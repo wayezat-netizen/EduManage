@@ -9,6 +9,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../features/auth/domain/entities/app_user.dart';
 import '../../features/auth/presentation/controllers/auth_controller.dart';
+import 'app_sidebar.dart';
 import 'nav_config.dart';
 
 class AppShell extends ConsumerWidget {
@@ -52,12 +53,10 @@ class AppShell extends ConsumerWidget {
                 ),
                 Divider(height: 1, color: t.border),
                 Expanded(
-                  child: ListView(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    children: [
-                      for (final entry in AppNav.forRole(user.role))
-                        ..._buildEntry(context, t, base, location, entry),
-                    ],
+                  child: AppSidebarNav(
+                    role: user.role,
+                    base: base,
+                    location: location,
                   ),
                 ),
                 Divider(height: 1, color: t.border),
@@ -91,81 +90,6 @@ class AppShell extends ConsumerWidget {
     );
   }
 
-  List<Widget> _buildEntry(
-    BuildContext context,
-    AppTokens t,
-    String base,
-    String location,
-    NavEntry entry,
-  ) {
-    switch (entry) {
-      case NavLeaf(:final item):
-        return [_navTile(context, t, base, location, item)];
-      case NavSection(:final group):
-        return [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
-            child: Text(
-              group.label.toUpperCase(),
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-                color: t.gray,
-                letterSpacing: 0.5,
-              ),
-            ),
-          ),
-          for (final item in group.items)
-            _navTile(context, t, base, location, item),
-        ];
-    }
-  }
-
-  Widget _navTile(
-    BuildContext context,
-    AppTokens t,
-    String base,
-    String location,
-    NavItem item,
-  ) {
-    final fullPath = '$base/${item.path}';
-    final active = location == fullPath;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
-      child: Material(
-        color: active ? t.sidebarActiveBg : Colors.transparent,
-        borderRadius: BorderRadius.circular(t.radiusSm),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(t.radiusSm),
-          onTap: () => context.go(fullPath),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            child: Row(
-              children: [
-                Icon(
-                  item.icon,
-                  size: 20,
-                  color: active ? t.sidebarActiveColor : t.gray,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    item.label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: active ? t.sidebarActiveColor : t.text,
-                      fontWeight: active ? FontWeight.w600 : FontWeight.w500,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 class _TopBar extends StatelessWidget {

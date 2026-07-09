@@ -3,6 +3,12 @@
 /// [NavItem], not writing new nav widgets or route boilerplate.
 ///
 /// `path` is the go_router sub-path under the role shell (e.g. `/admin/students`).
+///
+/// The information architecture is designed **per role**, not inherited from
+/// Admin with items hidden by a flag: Admin gets the full management structure;
+/// Teacher and Student get lean, purpose-built menus scoped to what that role
+/// actually does (build_plan §4A/§4B, audit role scoping). Shared routes/pages
+/// are reused across roles where appropriate — only the menu shape differs.
 library;
 
 import 'package:flutter/material.dart';
@@ -45,29 +51,173 @@ class NavSection extends NavEntry {
   final NavGroup group;
 }
 
-/// The nav tree per role. Kept intentionally small for the skeleton; the team
-/// fleshes each role out per the module breakdown (plan §7).
 class AppNav {
   const AppNav._();
 
+  // ── Shared item lists (defined once, composed into role menus) ───────────
+  // Finance items are reused by both the Admin "Fees & Finance" section and the
+  // Finance role's own sidebar, so there is exactly one definition of each.
+
+  static const _financeQueueItems = <NavItem>[
+    NavItem(path: 'new-admission', label: 'New Admission', icon: Icons.person_add_rounded),
+    NavItem(path: 'new-classes', label: 'List of New Classes', icon: Icons.class_rounded),
+  ];
+
+  static const _feePlanItems = <NavItem>[
+    NavItem(path: 'class-fee-plan', label: 'Class Fee Plan', icon: Icons.groups_rounded),
+    NavItem(path: 'student-fee-plan', label: 'Student Fee Plan', icon: Icons.person_rounded),
+    NavItem(path: 'challans', label: 'Challan', icon: Icons.receipt_long_rounded),
+  ];
+
+  static const _scholarshipItems = <NavItem>[
+    NavItem(path: 'scholarships', label: 'Scholarship', icon: Icons.volunteer_activism_rounded),
+    NavItem(path: 'scholarships-given', label: 'Scholarships Given', icon: Icons.fact_check_rounded),
+  ];
+
+  static const _financeReportItems = <NavItem>[
+    NavItem(path: 'reports-complete', label: 'Complete Fee Reports', icon: Icons.assessment_rounded),
+    NavItem(path: 'reports-yearly', label: 'Yearly Reports', icon: Icons.calendar_month_rounded),
+  ];
+
+  // ── ADMIN ────────────────────────────────────────────────────────────────
+  // Full management IA. Grouping verified item-by-item against the audit's
+  // actual sidebar (§2, §3, §4, §5, §6, §7), then organized for a first-time
+  // user rather than mirroring the reference site's fragmentation.
   static const admin = <NavEntry>[
     NavLeaf(NavItem(path: 'dashboard', label: 'Dashboard', icon: Icons.grid_view_rounded)),
+
+    // School Setup — audit §2 ("Sidebar → School: Sections, Classes, Subjects,
+    // Terms, Academic Year") + §4.1 (Terms/Academic Year live under School, NOT
+    // under Examination). Subject catalogues for every curriculum track
+    // (incl. Board/Cambridge subjects) belong here, tagged by curriculum_type.
     NavSection(NavGroup('School Setup', Icons.apartment_rounded, [
       NavItem(path: 'school-profile', label: 'School Profile', icon: Icons.business_rounded),
       NavItem(path: 'sections', label: 'Sections', icon: Icons.category_rounded),
       NavItem(path: 'classes', label: 'Classes', icon: Icons.class_rounded),
       NavItem(path: 'subjects', label: 'Subjects', icon: Icons.menu_book_rounded),
+      NavItem(path: 'academic-year', label: 'Academic Year', icon: Icons.calendar_today_rounded),
+      NavItem(path: 'terms', label: 'Terms', icon: Icons.date_range_rounded),
     ])),
-    NavLeaf(NavItem(path: 'students', label: 'Students', icon: Icons.people_rounded)),
-    NavLeaf(NavItem(path: 'teachers', label: 'Teachers', icon: Icons.badge_rounded)),
-    NavLeaf(NavItem(path: 'attendance', label: 'Attendance', icon: Icons.event_available_rounded)),
-    NavLeaf(NavItem(path: 'exams', label: 'Exams & Results', icon: Icons.assignment_rounded)),
-    NavLeaf(NavItem(path: 'fees', label: 'Fees & Finance', icon: Icons.payments_rounded)),
+
+    // Staff — audit §2 exact list: "Dash Board, Teachers, Add New Teacher,
+    // Transferred(IN), Transferred(OUT), Staff Vacated, Staff (non-teaching),
+    // Add New Staff". Teacher vs non-teaching are filtered views of one Staff
+    // entity (plan §2: extensible `post`, not 4 hardcoded roles).
+    NavSection(NavGroup('Staff', Icons.badge_rounded, [
+      NavItem(path: 'staff-dashboard', label: 'Staff Dashboard', icon: Icons.dashboard_rounded),
+      NavItem(path: 'teachers', label: 'Teachers', icon: Icons.people_alt_rounded),
+      NavItem(path: 'add-new-teacher', label: 'Add New Teacher', icon: Icons.person_add_alt_1_rounded),
+      NavItem(path: 'staff-non-teaching', label: 'Staff (Non-Teaching)', icon: Icons.groups_rounded),
+      NavItem(path: 'add-new-staff', label: 'Add New Staff', icon: Icons.person_add_rounded),
+      NavItem(path: 'staff-transferred-in', label: 'Transferred (In)', icon: Icons.login_rounded),
+      NavItem(path: 'staff-transferred-out', label: 'Transferred (Out)', icon: Icons.logout_rounded),
+      NavItem(path: 'staff-vacated', label: 'Staff Vacated', icon: Icons.person_off_rounded),
+    ])),
+
+    // Administrator — audit §2: "Sidebar → Administrator: Administrator, Add
+    // Administrator". A login/privilege layer derived from Staff records, kept
+    // as its own section exactly as the reference site does.
+    NavSection(NavGroup('Administrator', Icons.admin_panel_settings_rounded, [
+      NavItem(path: 'administrator', label: 'Administrator', icon: Icons.shield_rounded),
+      NavItem(path: 'add-administrator', label: 'Add Administrator', icon: Icons.add_moderator_rounded),
+    ])),
+
+    // Students — audit §3 exact list, all flat siblings under Students (the
+    // reference site does NOT split these into further sub-parents):
+    // "Students, Change Password, Transferred(IN), Old Student Registration,
+    // Registration, Admission, Add Student Fee, Rejected, Expelled/Left,
+    // Graduated, Transferred(OUT), Freezed". NOTE: "Add Student Fee" here is a
+    // per-student fee action that lives under Students in the reference site —
+    // distinct from Finance's "Student Fee Plan" (both confirmed to exist as
+    // separate sidebar entries in different sections, audit §3 vs §5).
+    NavSection(NavGroup('Students', Icons.people_rounded, [
+      NavItem(path: 'students', label: 'Students', icon: Icons.people_rounded),
+      NavItem(path: 'registration', label: 'Registration', icon: Icons.how_to_reg_rounded),
+      NavItem(path: 'admission', label: 'Admission', icon: Icons.assignment_turned_in_rounded),
+      NavItem(path: 'add-student-fee', label: 'Add Student Fee', icon: Icons.payments_rounded),
+      NavItem(path: 'change-password', label: 'Change Password', icon: Icons.password_rounded),
+      NavItem(path: 'old-student-registration', label: 'Old Student Registration', icon: Icons.history_edu_rounded),
+      NavItem(path: 'rejected', label: 'Rejected', icon: Icons.cancel_rounded),
+      NavItem(path: 'expelled-left', label: 'Expelled / Left', icon: Icons.remove_circle_outline_rounded),
+      NavItem(path: 'graduated', label: 'Graduated', icon: Icons.school_rounded),
+      NavItem(path: 'freezed', label: 'Freezed', icon: Icons.ac_unit_rounded),
+      NavItem(path: 'students-transferred-in', label: 'Transferred (In)', icon: Icons.login_rounded),
+      NavItem(path: 'students-transferred-out', label: 'Transferred (Out)', icon: Icons.logout_rounded),
+    ])),
+
+    // Attendance — audit §6: "Attendance (report builder), Attendance
+    // (Marking), Edit Attendance, Holidays". The reference site has two sidebar
+    // items both literally labelled "Attendance"; disambiguated here via the
+    // audit's own parentheticals.
+    NavSection(NavGroup('Attendance', Icons.event_available_rounded, [
+      NavItem(path: 'attendance-marking', label: 'Mark Attendance', icon: Icons.checklist_rounded),
+      NavItem(path: 'edit-attendance', label: 'Edit Attendance', icon: Icons.edit_calendar_rounded),
+      NavItem(path: 'attendance-reports', label: 'Attendance Reports', icon: Icons.summarize_rounded),
+      NavItem(path: 'holidays', label: 'Holidays', icon: Icons.beach_access_rounded),
+    ])),
+
+    // Examination — the reference site fragments this into FOUR parallel menus
+    // (Junior / Middle / Board / Cambridge, audit §4.2) purely because it is
+    // four separate codebases with no shared table. Plan §2 locks in ONE
+    // unified Exam entity with a `curriculum_type` discriminator, so the nav is
+    // unified to match the product we are building — NOT the reference site's
+    // duplication. Every distinct capability across the four is preserved as a
+    // sub-item (Success Table/Fail Students = Middle; Board Groups + Student
+    // Registry = Board/Cambridge curriculum-track enrolment; Syllabus =
+    // Junior/Cambridge). The 4×-duplicated "Examination"/"Annual Result"/exam-
+    // creation forms collapse into one Marks Entry / Results / Start Term flow.
+    // Excluded (plan Phase 8 backlog / dormant): GAT-LAPLA, Point System,
+    // Add Point, Extra Classes, Performance Duration.
+    NavSection(NavGroup('Examination', Icons.assignment_rounded, [
+      NavItem(path: 'start-term-examination', label: 'Start Term Examination', icon: Icons.play_circle_outline_rounded),
+      NavItem(path: 'marks-entry', label: 'Marks Entry', icon: Icons.edit_note_rounded),
+      NavItem(path: 'results', label: 'Results', icon: Icons.grade_rounded),
+      NavItem(path: 'success-table', label: 'Classes Success Table', icon: Icons.table_chart_rounded),
+      NavItem(path: 'fail-students', label: 'Fail Students', icon: Icons.report_gmailerrorred_rounded),
+      NavItem(path: 'board-groups', label: 'Board Groups', icon: Icons.groups_2_rounded),
+      NavItem(path: 'student-registry', label: 'Student Registry', icon: Icons.how_to_reg_rounded),
+      NavItem(path: 'syllabus', label: 'Syllabus', icon: Icons.menu_book_rounded),
+      NavItem(path: 'promotion', label: 'Promotion', icon: Icons.trending_up_rounded),
+      NavItem(path: 'report-card', label: 'Report Card', icon: Icons.description_rounded),
+    ])),
+
+    // Fees & Finance — audit §5 (Finance + Finance Reports). Admin has full
+    // access, so the whole finance surface is exposed here as one collapsible
+    // section, reusing the shared finance item lists.
+    NavSection(NavGroup('Fees & Finance', Icons.payments_rounded, [
+      ..._financeQueueItems,
+      ..._feePlanItems,
+      ..._scholarshipItems,
+      ..._financeReportItems,
+    ])),
+
+    // Notice Board — audit §7: "Notice, Saved Notice, Add Notice, Student
+    // Notice" (one-way broadcast).
+    NavSection(NavGroup('Notice Board', Icons.campaign_rounded, [
+      NavItem(path: 'notice', label: 'Notice', icon: Icons.notifications_rounded),
+      NavItem(path: 'saved-notice', label: 'Saved Notice', icon: Icons.bookmark_rounded),
+      NavItem(path: 'add-notice', label: 'Add Notice', icon: Icons.add_alert_rounded),
+      NavItem(path: 'student-notice', label: 'Student Notice', icon: Icons.person_pin_rounded),
+    ])),
+
+    // SMS — audit §7: "Send SMS to Student, Send SMS to Teacher, Send SMS to
+    // Staff, View SMS". Kept separate from Notice Board per the reference
+    // site's own sidebar split.
+    NavSection(NavGroup('SMS', Icons.sms_rounded, [
+      NavItem(path: 'sms-to-student', label: 'Send SMS to Student', icon: Icons.send_rounded),
+      NavItem(path: 'sms-to-teacher', label: 'Send SMS to Teacher', icon: Icons.send_rounded),
+      NavItem(path: 'sms-to-staff', label: 'Send SMS to Staff', icon: Icons.send_rounded),
+      NavItem(path: 'view-sms', label: 'View SMS', icon: Icons.visibility_rounded),
+    ])),
+
     NavLeaf(NavItem(path: 'transport', label: 'Transport', icon: Icons.directions_bus_rounded)),
-    NavLeaf(NavItem(path: 'notices', label: 'Notices', icon: Icons.campaign_rounded)),
     NavLeaf(NavItem(path: 'settings', label: 'Settings', icon: Icons.settings_rounded)),
   ];
 
+  // ── TEACHER ────────────────────────────────────────────────────────────────
+  // Purpose-built and deliberately lean — a teacher only sees what they act on
+  // (build_plan §4B: Mark Attendance is the flagship). No admin management
+  // surface, no finance, no school setup. Kept flat for fast access.
   static const teacher = <NavEntry>[
     NavLeaf(NavItem(path: 'dashboard', label: 'Dashboard', icon: Icons.grid_view_rounded)),
     NavLeaf(NavItem(path: 'attendance', label: 'Mark Attendance', icon: Icons.event_available_rounded)),
@@ -78,37 +228,33 @@ class AppNav {
     NavLeaf(NavItem(path: 'notices', label: 'Notices', icon: Icons.campaign_rounded)),
   ];
 
-  /// Student surface (parent-view merged in) — build_plan §4A. All read-only.
+  // ── STUDENT ──────────────────────────────────────────────────────────────
+  // Student surface (parent-view merged in) — build_plan §4A. All read-only,
+  // scoped to the student's own record. Academic views are grouped; everything
+  // else is a direct leaf. No management/admin items ever appear here.
   static const student = <NavEntry>[
     NavLeaf(NavItem(path: 'dashboard', label: 'My Dashboard', icon: Icons.grid_view_rounded)),
-    NavLeaf(NavItem(path: 'notices', label: 'Notices', icon: Icons.campaign_rounded)),
-    NavLeaf(NavItem(path: 'marks', label: 'Marks & Grades', icon: Icons.grade_rounded)),
-    NavLeaf(NavItem(path: 'reportcard', label: 'Report Card', icon: Icons.description_rounded)),
-    NavLeaf(NavItem(path: 'homework', label: 'Homework', icon: Icons.assignment_turned_in_rounded)),
+    NavSection(NavGroup('Academics', Icons.school_rounded, [
+      NavItem(path: 'marks', label: 'Marks & Grades', icon: Icons.grade_rounded),
+      NavItem(path: 'reportcard', label: 'Report Card', icon: Icons.description_rounded),
+      NavItem(path: 'homework', label: 'Homework', icon: Icons.assignment_turned_in_rounded),
+    ])),
     NavLeaf(NavItem(path: 'attendance', label: 'My Attendance', icon: Icons.event_available_rounded)),
     NavLeaf(NavItem(path: 'timetable', label: 'Timetable', icon: Icons.schedule_rounded)),
     NavLeaf(NavItem(path: 'fees', label: 'Fee Status', icon: Icons.payments_rounded)),
+    NavLeaf(NavItem(path: 'notices', label: 'Notices', icon: Icons.campaign_rounded)),
     NavLeaf(NavItem(path: 'contact', label: 'Contact Teacher', icon: Icons.chat_rounded)),
   ];
 
-  /// Finance surface (accountant) — build_plan §4C.
+  // ── FINANCE (accountant) — build_plan §4C ────────────────────────────────
+  // Purpose-built finance IA, reusing the shared finance item lists.
   static const finance = <NavEntry>[
     NavLeaf(NavItem(path: 'dashboard', label: 'Dashboard', icon: Icons.grid_view_rounded)),
     NavLeaf(NavItem(path: 'new-admission', label: 'New Admission', icon: Icons.person_add_rounded)),
     NavLeaf(NavItem(path: 'new-classes', label: 'List of New Classes', icon: Icons.class_rounded)),
-    NavSection(NavGroup('Fee Plans', Icons.request_quote_rounded, [
-      NavItem(path: 'class-fee-plan', label: 'Class Fee Plan', icon: Icons.groups_rounded),
-      NavItem(path: 'student-fee-plan', label: 'Student Fee Plan', icon: Icons.person_rounded),
-      NavItem(path: 'challans', label: 'Challan', icon: Icons.receipt_long_rounded),
-    ])),
-    NavSection(NavGroup('Scholarships', Icons.school_rounded, [
-      NavItem(path: 'scholarships', label: 'Scholarship', icon: Icons.volunteer_activism_rounded),
-      NavItem(path: 'scholarships-given', label: 'Scholarships Given', icon: Icons.fact_check_rounded),
-    ])),
-    NavSection(NavGroup('Reports', Icons.summarize_rounded, [
-      NavItem(path: 'reports-complete', label: 'Complete Fee Reports', icon: Icons.assessment_rounded),
-      NavItem(path: 'reports-yearly', label: 'Yearly Reports', icon: Icons.calendar_month_rounded),
-    ])),
+    NavSection(NavGroup('Fee Plans', Icons.request_quote_rounded, _feePlanItems)),
+    NavSection(NavGroup('Scholarships', Icons.school_rounded, _scholarshipItems)),
+    NavSection(NavGroup('Reports', Icons.summarize_rounded, _financeReportItems)),
     NavLeaf(NavItem(path: 'transport', label: 'Transport', icon: Icons.directions_bus_rounded)),
   ];
 

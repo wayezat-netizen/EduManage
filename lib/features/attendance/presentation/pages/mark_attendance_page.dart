@@ -262,15 +262,19 @@ class _RosterRow extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = Theme.of(context).extension<AppTokens>()!;
     return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        CircleAvatar(
-          radius: 18,
-          backgroundColor: t.royal.withValues(alpha: 0.12),
-          child: Text(
-            student.studentName.isNotEmpty
-                ? student.studentName[0].toUpperCase()
-                : '?',
-            style: TextStyle(color: t.royal, fontWeight: FontWeight.w600),
+        Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: CircleAvatar(
+            radius: 18,
+            backgroundColor: t.royal.withValues(alpha: 0.12),
+            child: Text(
+              student.studentName.isNotEmpty
+                  ? student.studentName[0].toUpperCase()
+                  : '?',
+              style: TextStyle(color: t.royal, fontWeight: FontWeight.w600),
+            ),
           ),
         ),
         const SizedBox(width: 14),
@@ -286,21 +290,41 @@ class _RosterRow extends ConsumerWidget {
                 'Roll ${student.rollNo}',
                 style: TextStyle(color: t.gray, fontSize: 12),
               ),
+              const SizedBox(height: 8),
+              // Free-text Remarks box (audit §6): captured per student
+              // alongside the status.
+              TextFormField(
+                initialValue: student.remarks ?? '',
+                style: const TextStyle(fontSize: 13),
+                decoration: const InputDecoration(
+                  isDense: true,
+                  labelText: 'Remarks',
+                  hintText: 'Optional note',
+                ),
+                onChanged: (v) => ref
+                    .read(markAttendanceControllerProvider.notifier)
+                    .setRemarks(student.studentId, v),
+              ),
             ],
           ),
         ),
-        _StatusSelector(
-          status: student.status,
-          onChanged: (s) => ref
-              .read(markAttendanceControllerProvider.notifier)
-              .setStatus(student.studentId, s),
+        const SizedBox(width: 12),
+        Padding(
+          padding: const EdgeInsets.only(top: 2),
+          child: _StatusSelector(
+            status: student.status,
+            onChanged: (s) => ref
+                .read(markAttendanceControllerProvider.notifier)
+                .setStatus(student.studentId, s),
+          ),
         ),
       ],
     );
   }
 }
 
-/// Present / Absent / Leave segmented selector, colored from [AppTokens].
+/// Present / Absent / Late / Leave segmented selector, colored from
+/// [AppTokens]. Four states per the audit (§6).
 class _StatusSelector extends StatelessWidget {
   const _StatusSelector({required this.status, required this.onChanged});
 
@@ -313,7 +337,8 @@ class _StatusSelector extends StatelessWidget {
     final options = <(String, String, Color)>[
       (AttendanceStatus.present, 'P', t.green),
       (AttendanceStatus.absent, 'A', t.red),
-      (AttendanceStatus.leave, 'L', t.amber),
+      (AttendanceStatus.late, 'Lt', t.royal),
+      (AttendanceStatus.leave, 'Lv', t.amber),
     ];
     return Row(
       mainAxisSize: MainAxisSize.min,

@@ -10,6 +10,7 @@ library;
 import 'package:freezed_annotation/freezed_annotation.dart';
 
 import '../../../../core/constants/app_constants.dart';
+import 'staff_details.dart';
 
 part 'staff.freezed.dart';
 
@@ -31,6 +32,36 @@ class Staff with _$Staff {
     String? qualification,
     int? experienceYears,
     DateTime? joiningDate,
+    // ---- Add New Teacher fields (audit §2) -----------------------------------
+    // All optional so existing construction sites (DTO mapper, mocks) keep
+    // compiling; these are the structural fields the reference "Add New Teacher"
+    // form captures. NOTE: the reference site's plaintext login username/password
+    // fields are deliberately NOT modelled here — login provisioning is an Edge
+    // Function and credentials are hashed (plan §1, §2).
+    String? idCardNumber,
+    String? firstName,
+    String? lastName,
+    /// "Staff registration is not allowed without NOC!" — required checkbox.
+    @Default(false) bool nocConfirmed,
+    /// ~30-option Teacher Subject list; includes the CLASS TEACHER / ASSISTANT
+    /// TEACHER pseudo-subjects (see [TeacherSubjectOptions]).
+    String? teacherSubject,
+    String? nationality,
+    String? maritalStatus,
+    DateTime? dateOfBirth,
+    String? comments,
+    String? pictureUrl,
+    // Compensation block.
+    double? previousPackage,
+    double? basicSalary,
+    String? remarks,
+    // Present & Permanent Address blocks.
+    StaffAddress? presentAddress,
+    StaffAddress? permanentAddress,
+    // Repeatable blocks: Qualification 1–3, Experience 1–3, Reference 1–3.
+    @Default(<Qualification>[]) List<Qualification> qualifications,
+    @Default(<Experience>[]) List<Experience> experiences,
+    @Default(<StaffReference>[]) List<StaffReference> references,
   }) = _Staff;
 
   bool get isActive => status == StaffStatus.active;

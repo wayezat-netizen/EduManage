@@ -14,6 +14,8 @@ import '../../../../core/error/failure.dart';
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/widgets.dart';
 import '../../domain/entities/staff.dart';
+import '../../domain/entities/staff_details.dart';
+import '../../domain/staff_options.dart';
 import '../controllers/staff_list_controller.dart';
 
 class StaffListPage extends ConsumerWidget {
@@ -218,7 +220,15 @@ class _RowActions extends ConsumerWidget {
 }
 
 /// Add/Edit staff form. Hand-rolled dialog (Phase 1) — replace with
-/// `AppFormBuilder` when it lands.
+/// `AppFormBuilder` when it lands. Carries the full "Add New Teacher" field set
+/// documented in the audit (§2): basic info + NOC + subject/nationality, the
+/// Compensation block, Present/Permanent Address, and the repeatable
+/// Qualification/Experience/Reference 1–3 blocks.
+///
+/// Unlike the reference site, Add and Edit expose the SAME fields (the audit's
+/// Edit-omits-Qualification/Experience/Reference asymmetry was deliberately not
+/// copied — see plan §Phase 1). Login username/password are intentionally absent
+/// (hashed credentials via Edge Function, plan §1/§2).
 class _StaffFormDialog extends ConsumerStatefulWidget {
   const _StaffFormDialog({this.existing});
 
@@ -228,15 +238,119 @@ class _StaffFormDialog extends ConsumerStatefulWidget {
   ConsumerState<_StaffFormDialog> createState() => _StaffFormDialogState();
 }
 
+/// The 8 sub-fields of one Present/Permanent Address block (audit §2).
+class _AddressControllers {
+  _AddressControllers(StaffAddress? a)
+      : address = TextEditingController(text: a?.address ?? ''),
+        town = TextEditingController(text: a?.town ?? ''),
+        city = TextEditingController(text: a?.city ?? ''),
+        state = TextEditingController(text: a?.state ?? ''),
+        postalCode = TextEditingController(text: a?.postalCode ?? ''),
+        phone = TextEditingController(text: a?.phone ?? ''),
+        mobile = TextEditingController(text: a?.mobile ?? ''),
+        country = TextEditingController(text: a?.country ?? '');
+
+  final TextEditingController address;
+  final TextEditingController town;
+  final TextEditingController city;
+  final TextEditingController state;
+  final TextEditingController postalCode;
+  final TextEditingController phone;
+  final TextEditingController mobile;
+  final TextEditingController country;
+
+  void disposeAll() {
+    for (final c in [
+      address, town, city, state, postalCode, phone, mobile, country,
+    ]) {
+      c.dispose();
+    }
+  }
+
+  StaffAddress? toEntityOrNull() {
+    final a = StaffAddress(
+      address: _blankToNull(address.text),
+      town: _blankToNull(town.text),
+      city: _blankToNull(city.text),
+      state: _blankToNull(state.text),
+      postalCode: _blankToNull(postalCode.text),
+      phone: _blankToNull(phone.text),
+      mobile: _blankToNull(mobile.text),
+      country: _blankToNull(country.text),
+    );
+    final empty = a.address == null &&
+        a.town == null &&
+        a.city == null &&
+        a.state == null &&
+        a.postalCode == null &&
+        a.phone == null &&
+        a.mobile == null &&
+        a.country == null;
+    return empty ? null : a;
+  }
+}
+
+/// One repeatable Qualification/Experience/Reference row's controllers. Uses a
+/// generic 4-slot bag so the same widget builds all three block types.
+class _RepeatableRow {
+  _RepeatableRow(List<String?> initial)
+      : fields = List.generate(
+          4,
+          (i) => TextEditingController(
+            text: (i < initial.length ? initial[i] : null) ?? '',
+          ),
+        );
+
+  final List<TextEditingController> fields;
+
+  bool get isEmpty => fields.every((c) => c.text.trim().isEmpty);
+
+  void disposeAll() {
+    for (final c in fields) {
+      c.dispose();
+    }
+  }
+}
+
 class _StaffFormDialogState extends ConsumerState<_StaffFormDialog> {
   final _formKey = GlobalKey<FormState>();
+
+  // Basic info.
   late final TextEditingController _fullName;
-  late final TextEditingController _post;
+  late final TextEditingController _firstName;
+  late final TextEditingController _lastName;
+  late final TextEditingController _idCardNumber;
+  late final TextEditingController _nationality;
   late final TextEditingController _email;
   late final TextEditingController _phone;
-  late final TextEditingController _qualification;
-  late final TextEditingController _experience;
+  late final TextEditingController _comments;
+  late final TextEditingController _pictureUrl;
+
+  // Compensation + meta.
+  late final TextEditingController _previousPackage;
+  late final TextEditingController _basicSalary;
+  late final TextEditingController _remarks;
+  late final TextEditingController _qualification; // legacy summary field
+
+  // Non-text selections.
+  late String _post;
   late String _privilege;
+  String? _teacherSubject;
+  String? _gender;
+  String? _maritalStatus;
+  bool _nocConfirmed = false;
+  DateTime? _dateOfBirth;
+  late DateTime _joiningDate;
+
+  // Address blocks.
+  late final _AddressControllers _presentAddress;
+  late final _AddressControllers _permanentAddress;
+
+  // Repeatable blocks — 3 rows each (audit: Qualification/Experience/Reference 1–3).
+  late final List<_RepeatableRow> _qualifications;
+  late final List<_RepeatableRow> _experiences;
+  late final List<_RepeatableRow> _references;
+
   var _submitting = false;
 
   bool get _isEdit => widget.existing != null;
@@ -246,28 +360,72 @@ class _StaffFormDialogState extends ConsumerState<_StaffFormDialog> {
     super.initState();
     final e = widget.existing;
     _fullName = TextEditingController(text: e?.fullName ?? '');
-    _post = TextEditingController(text: e?.post ?? 'Teacher');
+    _firstName = TextEditingController(text: e?.firstName ?? '');
+    _lastName = TextEditingController(text: e?.lastName ?? '');
+    _idCardNumber = TextEditingController(text: e?.idCardNumber ?? '');
+    _nationality = TextEditingController(text: e?.nationality ?? '');
     _email = TextEditingController(text: e?.email ?? '');
     _phone = TextEditingController(text: e?.phone ?? '');
+    _comments = TextEditingController(text: e?.comments ?? '');
+    _pictureUrl = TextEditingController(text: e?.pictureUrl ?? '');
+    _previousPackage =
+        TextEditingController(text: e?.previousPackage?.toString() ?? '');
+    _basicSalary =
+        TextEditingController(text: e?.basicSalary?.toString() ?? '');
+    _remarks = TextEditingController(text: e?.remarks ?? '');
     _qualification = TextEditingController(text: e?.qualification ?? '');
-    _experience =
-        TextEditingController(text: e?.experienceYears?.toString() ?? '');
+
+    _post = e?.post ?? TeacherPostOptions.values.first;
     _privilege = e?.privilege ?? StaffPrivilege.none;
+    _teacherSubject = e?.teacherSubject;
+    _gender = e?.gender;
+    _maritalStatus = e?.maritalStatus;
+    _nocConfirmed = e?.nocConfirmed ?? false;
+    _dateOfBirth = e?.dateOfBirth;
+    _joiningDate = e?.joiningDate ?? DateTime.now();
+
+    _presentAddress = _AddressControllers(e?.presentAddress);
+    _permanentAddress = _AddressControllers(e?.permanentAddress);
+
+    List<_RepeatableRow> rows(int count, List<String?> Function(int) at) =>
+        List.generate(3, (i) => _RepeatableRow(i < count ? at(i) : const []));
+
+    final quals = e?.qualifications ?? const <Qualification>[];
+    _qualifications = rows(quals.length,
+        (i) => [quals[i].institute, quals[i].examPassed, quals[i].yearSession]);
+
+    final exps = e?.experiences ?? const <Experience>[];
+    _experiences = rows(exps.length,
+        (i) => [exps[i].organization, exps[i].position, exps[i].period]);
+
+    final refs = e?.references ?? const <StaffReference>[];
+    _references = rows(refs.length,
+        (i) => [refs[i].name, refs[i].designation, refs[i].institute, refs[i].email]);
   }
 
   @override
   void dispose() {
-    _fullName.dispose();
-    _post.dispose();
-    _email.dispose();
-    _phone.dispose();
-    _qualification.dispose();
-    _experience.dispose();
+    for (final c in [
+      _fullName, _firstName, _lastName, _idCardNumber, _nationality,
+      _email, _phone, _comments, _pictureUrl, _previousPackage, _basicSalary,
+      _remarks, _qualification,
+    ]) {
+      c.dispose();
+    }
+    _presentAddress.disposeAll();
+    _permanentAddress.disposeAll();
+    for (final r in [..._qualifications, ..._experiences, ..._references]) {
+      r.disposeAll();
+    }
     super.dispose();
   }
 
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
+    if (!_nocConfirmed) {
+      _snack('Staff registration is not allowed without NOC!');
+      return;
+    }
     setState(() => _submitting = true);
 
     final base = widget.existing;
@@ -275,17 +433,58 @@ class _StaffFormDialogState extends ConsumerState<_StaffFormDialog> {
       id: base?.id ?? 'new',
       schoolId: base?.schoolId ?? 'demo-school',
       fullName: _fullName.text.trim(),
-      post: _post.text.trim(),
+      post: _post,
       privilege: _privilege,
       status: base?.status ?? StaffStatus.active,
       profileId: base?.profileId,
-      email: _email.text.trim().isEmpty ? null : _email.text.trim(),
-      phone: _phone.text.trim().isEmpty ? null : _phone.text.trim(),
-      gender: base?.gender,
-      qualification:
-          _qualification.text.trim().isEmpty ? null : _qualification.text.trim(),
-      experienceYears: int.tryParse(_experience.text.trim()),
-      joiningDate: base?.joiningDate ?? DateTime.now(),
+      firstName: _blankToNull(_firstName.text),
+      lastName: _blankToNull(_lastName.text),
+      idCardNumber: _blankToNull(_idCardNumber.text),
+      nocConfirmed: _nocConfirmed,
+      teacherSubject: _teacherSubject,
+      nationality: _blankToNull(_nationality.text),
+      gender: _gender,
+      maritalStatus: _maritalStatus,
+      dateOfBirth: _dateOfBirth,
+      email: _blankToNull(_email.text),
+      phone: _blankToNull(_phone.text),
+      comments: _blankToNull(_comments.text),
+      pictureUrl: _blankToNull(_pictureUrl.text),
+      qualification: _blankToNull(_qualification.text),
+      previousPackage: double.tryParse(_previousPackage.text.trim()),
+      basicSalary: double.tryParse(_basicSalary.text.trim()),
+      remarks: _blankToNull(_remarks.text),
+      joiningDate: _joiningDate,
+      presentAddress: _presentAddress.toEntityOrNull(),
+      permanentAddress: _permanentAddress.toEntityOrNull(),
+      qualifications: [
+        for (final r in _qualifications)
+          if (!r.isEmpty)
+            Qualification(
+              institute: _blankToNull(r.fields[0].text),
+              examPassed: _blankToNull(r.fields[1].text),
+              yearSession: _blankToNull(r.fields[2].text),
+            ),
+      ],
+      experiences: [
+        for (final r in _experiences)
+          if (!r.isEmpty)
+            Experience(
+              organization: _blankToNull(r.fields[0].text),
+              position: _blankToNull(r.fields[1].text),
+              period: _blankToNull(r.fields[2].text),
+            ),
+      ],
+      references: [
+        for (final r in _references)
+          if (!r.isEmpty)
+            StaffReference(
+              name: _blankToNull(r.fields[0].text),
+              designation: _blankToNull(r.fields[1].text),
+              institute: _blankToNull(r.fields[2].text),
+              email: _blankToNull(r.fields[3].text),
+            ),
+      ],
     );
 
     final notifier = ref.read(staffListControllerProvider.notifier);
@@ -298,31 +497,119 @@ class _StaffFormDialogState extends ConsumerState<_StaffFormDialog> {
     Navigator.of(context).pop();
   }
 
+  void _snack(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
   @override
   Widget build(BuildContext context) {
+    // Post dropdown must always contain the current value (post is an
+    // extensible string, plan §2 — a custom/legacy value stays selectable).
+    final postOptions = <String>{
+      ...StaffPostOptions.values,
+      _post,
+    }.toList();
+
     return AlertDialog(
       title: Text(_isEdit ? 'Edit Staff' : 'Add Staff'),
       content: Form(
         key: _formKey,
         child: SizedBox(
-          width: 380,
+          width: 560,
           child: SingleChildScrollView(
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                TextFormField(
-                  controller: _fullName,
-                  decoration: const InputDecoration(labelText: 'Full name'),
-                  validator: _required,
+                // ---- Basic info -------------------------------------------
+                const _FormSection('Basic Information'),
+                DropdownButtonFormField<String>(
+                  initialValue: _post,
+                  decoration: const InputDecoration(labelText: 'Post *'),
+                  items: [
+                    for (final p in postOptions)
+                      DropdownMenuItem(value: p, child: Text(p)),
+                  ],
+                  onChanged: (v) =>
+                      setState(() => _post = v ?? postOptions.first),
                 ),
                 const SizedBox(height: 12),
                 TextFormField(
-                  controller: _post,
+                  controller: _idCardNumber,
+                  keyboardType: TextInputType.number,
+                  decoration:
+                      const InputDecoration(labelText: 'ID Card Number *'),
+                ),
+                const SizedBox(height: 12),
+                _TwoUp(
+                  left: TextFormField(
+                    controller: _firstName,
+                    decoration:
+                        const InputDecoration(labelText: 'First Name *'),
+                  ),
+                  right: TextFormField(
+                    controller: _lastName,
+                    decoration:
+                        const InputDecoration(labelText: 'Last Name *'),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _fullName,
                   decoration: const InputDecoration(
-                    labelText: 'Post',
-                    hintText: 'e.g. Teacher, Coordinator, Librarian',
+                    labelText: 'Full name (display) *',
                   ),
                   validator: _required,
+                ),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String>(
+                  initialValue: _teacherSubject,
+                  isExpanded: true,
+                  decoration:
+                      const InputDecoration(labelText: 'Teacher Subject'),
+                  items: [
+                    for (final s in TeacherSubjectOptions.values)
+                      DropdownMenuItem(value: s, child: Text(s)),
+                  ],
+                  onChanged: (v) => setState(() => _teacherSubject = v),
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _nationality,
+                  decoration: const InputDecoration(
+                    labelText: 'Nationality',
+                    hintText: 'Country (reference site uses a full country list)',
+                  ),
+                ),
+                const SizedBox(height: 12),
+                _RadioRow(
+                  label: 'Gender',
+                  options: GenderOptions.values,
+                  value: _gender,
+                  onChanged: (v) => setState(() => _gender = v),
+                ),
+                const SizedBox(height: 8),
+                _RadioRow(
+                  label: 'Marital Status',
+                  options: MaritalStatusOptions.values,
+                  value: _maritalStatus,
+                  onChanged: (v) => setState(() => _maritalStatus = v),
+                ),
+                const SizedBox(height: 8),
+                _DateField(
+                  label: 'Date of Birth',
+                  value: _dateOfBirth,
+                  onChanged: (d) => setState(() => _dateOfBirth = d),
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _pictureUrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Picture (URL / path)',
+                    hintText: 'Upload wired later — path placeholder for now',
+                  ),
                 ),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
@@ -342,39 +629,120 @@ class _StaffFormDialogState extends ConsumerState<_StaffFormDialog> {
                       setState(() => _privilege = v ?? StaffPrivilege.none),
                 ),
                 const SizedBox(height: 12),
-                TextFormField(
-                  controller: _email,
-                  keyboardType: TextInputType.emailAddress,
-                  decoration: const InputDecoration(labelText: 'Email'),
-                  validator: (v) {
-                    final s = (v ?? '').trim();
-                    if (s.isEmpty) return null; // optional
-                    return s.contains('@') ? null : 'Enter a valid email';
-                  },
+                _TwoUp(
+                  left: TextFormField(
+                    controller: _email,
+                    keyboardType: TextInputType.emailAddress,
+                    decoration: const InputDecoration(labelText: 'Email'),
+                    validator: (v) {
+                      final s = (v ?? '').trim();
+                      if (s.isEmpty) return null; // optional
+                      return s.contains('@') ? null : 'Enter a valid email';
+                    },
+                  ),
+                  right: TextFormField(
+                    controller: _phone,
+                    decoration: const InputDecoration(labelText: 'Phone'),
+                  ),
                 ),
                 const SizedBox(height: 12),
                 TextFormField(
-                  controller: _phone,
-                  decoration: const InputDecoration(labelText: 'Phone'),
+                  controller: _comments,
+                  maxLines: 2,
+                  decoration: const InputDecoration(labelText: 'Comments'),
+                ),
+                const SizedBox(height: 12),
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  controlAffinity: ListTileControlAffinity.leading,
+                  value: _nocConfirmed,
+                  onChanged: (v) => setState(() => _nocConfirmed = v ?? false),
+                  title: const Text('NOC provided *'),
+                  subtitle: const Text(
+                    'Staff registration is not allowed without NOC!',
+                  ),
+                ),
+
+                // ---- Qualification 1–3 ------------------------------------
+                const _FormSection('Qualification (1–3)'),
+                for (var i = 0; i < _qualifications.length; i++) ...[
+                  if (i > 0) const SizedBox(height: 10),
+                  _RepeatableFields(
+                    title: 'Qualification ${i + 1}',
+                    labels: const ['Institute', 'Exam Passed', 'Year / Session'],
+                    row: _qualifications[i],
+                  ),
+                ],
+
+                // ---- Experience 1–3 ---------------------------------------
+                const _FormSection('Experience (1–3)'),
+                for (var i = 0; i < _experiences.length; i++) ...[
+                  if (i > 0) const SizedBox(height: 10),
+                  _RepeatableFields(
+                    title: 'Experience ${i + 1}',
+                    labels: const ['Organization', 'Position', 'Period'],
+                    row: _experiences[i],
+                  ),
+                ],
+
+                // ---- Present Address --------------------------------------
+                const _FormSection('Present Address'),
+                _AddressFields(controllers: _presentAddress),
+
+                // ---- Permanent Address ------------------------------------
+                const _FormSection('Permanent Address'),
+                _AddressFields(controllers: _permanentAddress),
+
+                // ---- Reference 1–3 ----------------------------------------
+                const _FormSection('Reference (1–3)'),
+                for (var i = 0; i < _references.length; i++) ...[
+                  if (i > 0) const SizedBox(height: 10),
+                  _RepeatableFields(
+                    title: 'Reference ${i + 1}',
+                    labels: const [
+                      'Name',
+                      'Designation',
+                      'Institute',
+                      'Email',
+                    ],
+                    row: _references[i],
+                  ),
+                ],
+
+                // ---- Compensation -----------------------------------------
+                const _FormSection('Compensation'),
+                _TwoUp(
+                  left: TextFormField(
+                    controller: _previousPackage,
+                    keyboardType: TextInputType.number,
+                    decoration:
+                        const InputDecoration(labelText: 'Previous Package'),
+                  ),
+                  right: TextFormField(
+                    controller: _basicSalary,
+                    keyboardType: TextInputType.number,
+                    decoration:
+                        const InputDecoration(labelText: 'Basic (salary)'),
+                  ),
                 ),
                 const SizedBox(height: 12),
                 TextFormField(
                   controller: _qualification,
-                  decoration:
-                      const InputDecoration(labelText: 'Qualification'),
+                  decoration: const InputDecoration(
+                    labelText: 'Qualification (summary)',
+                  ),
+                ),
+                const SizedBox(height: 8),
+                _DateField(
+                  label: 'Date of Joining *',
+                  value: _joiningDate,
+                  onChanged: (d) => setState(() => _joiningDate = d),
                 ),
                 const SizedBox(height: 12),
                 TextFormField(
-                  controller: _experience,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(
-                    labelText: 'Experience (years)',
-                  ),
-                  validator: (v) {
-                    final s = (v ?? '').trim();
-                    if (s.isEmpty) return null;
-                    return int.tryParse(s) == null ? 'Enter a number' : null;
-                  },
+                  controller: _remarks,
+                  maxLines: 2,
+                  decoration: const InputDecoration(labelText: 'Remarks'),
                 ),
               ],
             ),
@@ -402,4 +770,233 @@ class _StaffFormDialogState extends ConsumerState<_StaffFormDialog> {
 
   static String? _required(String? v) =>
       (v == null || v.trim().isEmpty) ? 'Required' : null;
+}
+
+String? _blankToNull(String v) => v.trim().isEmpty ? null : v.trim();
+
+/// A bold section header used to group the form's sub-sections.
+class _FormSection extends StatelessWidget {
+  const _FormSection(this.title);
+
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).extension<AppTokens>()!;
+    return Padding(
+      padding: const EdgeInsets.only(top: 20, bottom: 8),
+      child: Text(
+        title,
+        style: TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.w700,
+          color: t.royal,
+          letterSpacing: 0.3,
+        ),
+      ),
+    );
+  }
+}
+
+/// Two form fields laid out side by side, stacking on narrow widths.
+class _TwoUp extends StatelessWidget {
+  const _TwoUp({required this.left, required this.right});
+
+  final Widget left;
+  final Widget right;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(child: left),
+        const SizedBox(width: 12),
+        Expanded(child: right),
+      ],
+    );
+  }
+}
+
+/// A labelled radio group (used for Gender and Marital Status).
+class _RadioRow extends StatelessWidget {
+  const _RadioRow({
+    required this.label,
+    required this.options,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final String label;
+  final List<String> options;
+  final String? value;
+  final ValueChanged<String?> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).extension<AppTokens>()!;
+    return RadioGroup<String>(
+      groupValue: value,
+      onChanged: onChanged,
+      child: Row(
+        children: [
+          SizedBox(
+            width: 120,
+            child: Text(label, style: TextStyle(color: t.gray)),
+          ),
+          for (final o in options)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: InkWell(
+                onTap: () => onChanged(o),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Radio<String>(value: o),
+                    Text(o),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A read-only date field with a picker button.
+class _DateField extends StatelessWidget {
+  const _DateField({
+    required this.label,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final String label;
+  final DateTime? value;
+  final ValueChanged<DateTime> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return InputDecorator(
+      decoration: InputDecoration(labelText: label),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              value == null
+                  ? 'Not set'
+                  : '${value!.year}-${value!.month.toString().padLeft(2, '0')}'
+                      '-${value!.day.toString().padLeft(2, '0')}',
+            ),
+          ),
+          TextButton(
+            onPressed: () async {
+              final picked = await showDatePicker(
+                context: context,
+                initialDate: value ?? DateTime(2000),
+                firstDate: DateTime(1950),
+                lastDate: DateTime.now().add(const Duration(days: 365)),
+              );
+              if (picked != null) onChanged(picked);
+            },
+            child: const Text('Pick'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The 8 sub-fields of a Present/Permanent Address block.
+class _AddressFields extends StatelessWidget {
+  const _AddressFields({required this.controllers});
+
+  final _AddressControllers controllers;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        TextFormField(
+          controller: controllers.address,
+          decoration: const InputDecoration(labelText: 'Address'),
+        ),
+        const SizedBox(height: 10),
+        _TwoUp(
+          left: TextFormField(
+            controller: controllers.town,
+            decoration: const InputDecoration(labelText: 'Town'),
+          ),
+          right: TextFormField(
+            controller: controllers.city,
+            decoration: const InputDecoration(labelText: 'City'),
+          ),
+        ),
+        const SizedBox(height: 10),
+        _TwoUp(
+          left: TextFormField(
+            controller: controllers.state,
+            decoration: const InputDecoration(labelText: 'State'),
+          ),
+          right: TextFormField(
+            controller: controllers.postalCode,
+            decoration: const InputDecoration(labelText: 'Postal Code'),
+          ),
+        ),
+        const SizedBox(height: 10),
+        _TwoUp(
+          left: TextFormField(
+            controller: controllers.phone,
+            decoration: const InputDecoration(labelText: 'Phone'),
+          ),
+          right: TextFormField(
+            controller: controllers.mobile,
+            decoration: const InputDecoration(labelText: 'Mobile'),
+          ),
+        ),
+        const SizedBox(height: 10),
+        TextFormField(
+          controller: controllers.country,
+          decoration: const InputDecoration(labelText: 'Country'),
+        ),
+      ],
+    );
+  }
+}
+
+/// A single Qualification/Experience/Reference row, built from a shared
+/// [_RepeatableRow] and a label list (3 or 4 fields).
+class _RepeatableFields extends StatelessWidget {
+  const _RepeatableFields({
+    required this.title,
+    required this.labels,
+    required this.row,
+  });
+
+  final String title;
+  final List<String> labels;
+  final _RepeatableRow row;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).extension<AppTokens>()!;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          style: TextStyle(fontSize: 12, color: t.gray),
+        ),
+        const SizedBox(height: 6),
+        for (var i = 0; i < labels.length; i++) ...[
+          if (i > 0) const SizedBox(height: 8),
+          TextFormField(
+            controller: row.fields[i],
+            decoration: InputDecoration(labelText: labels[i]),
+          ),
+        ],
+      ],
+    );
+  }
 }

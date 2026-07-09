@@ -114,6 +114,15 @@ class _SummaryView extends StatelessWidget {
                 tint: t.amber,
               ),
             ),
+            SizedBox(
+              width: 240,
+              child: StatCard(
+                label: 'Pending Homework',
+                value: summary.pendingHomework.toString(),
+                icon: Icons.assignment_turned_in_rounded,
+                tint: t.amber,
+              ),
+            ),
           ],
         ),
         const SizedBox(height: 24),

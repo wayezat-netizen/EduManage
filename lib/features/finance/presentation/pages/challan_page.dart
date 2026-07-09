@@ -116,9 +116,11 @@ class _ChallanTable extends ConsumerWidget {
             ),
             dataTextStyle: TextStyle(color: t.text, fontSize: 13),
             columns: const [
+              DataColumn(label: Text('CHALLAN NO')),
               DataColumn(label: Text('STUDENT')),
               DataColumn(label: Text('CLASS')),
               DataColumn(label: Text('TITLE')),
+              DataColumn(label: Text('INSTALLMENT')),
               DataColumn(label: Text('AMOUNT')),
               DataColumn(label: Text('DUE DATE')),
               DataColumn(label: Text('STATUS')),
@@ -128,9 +130,17 @@ class _ChallanTable extends ConsumerWidget {
               for (final c in challans)
                 DataRow(
                   cells: [
+                    DataCell(Text(c.challanNo ?? c.id)),
                     DataCell(Text(c.studentName)),
                     DataCell(Text(c.className)),
                     DataCell(Text(c.title)),
+                    DataCell(
+                      Text(
+                        c.installmentNumber == null
+                            ? '—'
+                            : '#${c.installmentNumber}',
+                      ),
+                    ),
                     DataCell(Text(formatPkr(c.amount))),
                     DataCell(Text(formatDate(c.dueDate))),
                     DataCell(
