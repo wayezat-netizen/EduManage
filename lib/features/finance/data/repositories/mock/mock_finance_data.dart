@@ -38,6 +38,8 @@ List<FeeChallan> seedChallans() {
       dueDate: daysFromNow(dueOffset),
       status: status,
       paidDate: paidOffset == null ? null : daysFromNow(paidOffset),
+      challanNo: 'CH-${seq.toString().padLeft(4, '0')}',
+      installmentNumber: 1,
     );
   }
 

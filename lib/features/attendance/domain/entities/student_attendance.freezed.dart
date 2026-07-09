@@ -21,6 +21,7 @@ mixin _$StudentAttendance {
   String get studentName => throw _privateConstructorUsedError;
   String get rollNo => throw _privateConstructorUsedError;
   String get status => throw _privateConstructorUsedError;
+  String? get remarks => throw _privateConstructorUsedError;
 
   /// Create a copy of StudentAttendance
   /// with the given fields replaced by the non-null parameter values.
@@ -41,6 +42,7 @@ abstract class $StudentAttendanceCopyWith<$Res> {
     String studentName,
     String rollNo,
     String status,
+    String? remarks,
   });
 }
 
@@ -63,6 +65,7 @@ class _$StudentAttendanceCopyWithImpl<$Res, $Val extends StudentAttendance>
     Object? studentName = null,
     Object? rollNo = null,
     Object? status = null,
+    Object? remarks = freezed,
   }) {
     return _then(
       _value.copyWith(
@@ -82,6 +85,10 @@ class _$StudentAttendanceCopyWithImpl<$Res, $Val extends StudentAttendance>
                 ? _value.status
                 : status // ignore: cast_nullable_to_non_nullable
                       as String,
+            remarks: freezed == remarks
+                ? _value.remarks
+                : remarks // ignore: cast_nullable_to_non_nullable
+                      as String?,
           )
           as $Val,
     );
@@ -102,6 +109,7 @@ abstract class _$$StudentAttendanceImplCopyWith<$Res>
     String studentName,
     String rollNo,
     String status,
+    String? remarks,
   });
 }
 
@@ -123,6 +131,7 @@ class __$$StudentAttendanceImplCopyWithImpl<$Res>
     Object? studentName = null,
     Object? rollNo = null,
     Object? status = null,
+    Object? remarks = freezed,
   }) {
     return _then(
       _$StudentAttendanceImpl(
@@ -142,6 +151,10 @@ class __$$StudentAttendanceImplCopyWithImpl<$Res>
             ? _value.status
             : status // ignore: cast_nullable_to_non_nullable
                   as String,
+        remarks: freezed == remarks
+            ? _value.remarks
+            : remarks // ignore: cast_nullable_to_non_nullable
+                  as String?,
       ),
     );
   }
@@ -155,6 +168,7 @@ class _$StudentAttendanceImpl implements _StudentAttendance {
     required this.studentName,
     required this.rollNo,
     required this.status,
+    this.remarks,
   });
 
   @override
@@ -165,10 +179,12 @@ class _$StudentAttendanceImpl implements _StudentAttendance {
   final String rollNo;
   @override
   final String status;
+  @override
+  final String? remarks;
 
   @override
   String toString() {
-    return 'StudentAttendance(studentId: $studentId, studentName: $studentName, rollNo: $rollNo, status: $status)';
+    return 'StudentAttendance(studentId: $studentId, studentName: $studentName, rollNo: $rollNo, status: $status, remarks: $remarks)';
   }
 
   @override
@@ -181,12 +197,13 @@ class _$StudentAttendanceImpl implements _StudentAttendance {
             (identical(other.studentName, studentName) ||
                 other.studentName == studentName) &&
             (identical(other.rollNo, rollNo) || other.rollNo == rollNo) &&
-            (identical(other.status, status) || other.status == status));
+            (identical(other.status, status) || other.status == status) &&
+            (identical(other.remarks, remarks) || other.remarks == remarks));
   }
 
   @override
   int get hashCode =>
-      Object.hash(runtimeType, studentId, studentName, rollNo, status);
+      Object.hash(runtimeType, studentId, studentName, rollNo, status, remarks);
 
   /// Create a copy of StudentAttendance
   /// with the given fields replaced by the non-null parameter values.
@@ -206,6 +223,7 @@ abstract class _StudentAttendance implements StudentAttendance {
     required final String studentName,
     required final String rollNo,
     required final String status,
+    final String? remarks,
   }) = _$StudentAttendanceImpl;
 
   @override
@@ -216,6 +234,8 @@ abstract class _StudentAttendance implements StudentAttendance {
   String get rollNo;
   @override
   String get status;
+  @override
+  String? get remarks;
 
   /// Create a copy of StudentAttendance
   /// with the given fields replaced by the non-null parameter values.

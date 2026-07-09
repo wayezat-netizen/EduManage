@@ -18,7 +18,7 @@ class StatusBadge extends StatelessWidget {
     final tone = switch (s) {
       'present' || 'paid' || 'approved' || 'active' => BadgeTone.success,
       'absent' || 'overdue' || 'rejected' || 'expelled' => BadgeTone.danger,
-      'leave' || 'pending' => BadgeTone.warning,
+      'leave' || 'late' || 'pending' => BadgeTone.warning,
       _ => BadgeTone.neutral,
     };
     return StatusBadge(status, tone: tone);

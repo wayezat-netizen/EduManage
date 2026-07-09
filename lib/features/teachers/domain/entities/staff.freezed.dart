@@ -29,7 +29,39 @@ mixin _$Staff {
   String? get gender => throw _privateConstructorUsedError;
   String? get qualification => throw _privateConstructorUsedError;
   int? get experienceYears => throw _privateConstructorUsedError;
-  DateTime? get joiningDate => throw _privateConstructorUsedError;
+  DateTime? get joiningDate =>
+      throw _privateConstructorUsedError; // ---- Add New Teacher fields (audit §2) -----------------------------------
+  // All optional so existing construction sites (DTO mapper, mocks) keep
+  // compiling; these are the structural fields the reference "Add New Teacher"
+  // form captures. NOTE: the reference site's plaintext login username/password
+  // fields are deliberately NOT modelled here — login provisioning is an Edge
+  // Function and credentials are hashed (plan §1, §2).
+  String? get idCardNumber => throw _privateConstructorUsedError;
+  String? get firstName => throw _privateConstructorUsedError;
+  String? get lastName => throw _privateConstructorUsedError;
+
+  /// "Staff registration is not allowed without NOC!" — required checkbox.
+  bool get nocConfirmed => throw _privateConstructorUsedError;
+
+  /// ~30-option Teacher Subject list; includes the CLASS TEACHER / ASSISTANT
+  /// TEACHER pseudo-subjects (see [TeacherSubjectOptions]).
+  String? get teacherSubject => throw _privateConstructorUsedError;
+  String? get nationality => throw _privateConstructorUsedError;
+  String? get maritalStatus => throw _privateConstructorUsedError;
+  DateTime? get dateOfBirth => throw _privateConstructorUsedError;
+  String? get comments => throw _privateConstructorUsedError;
+  String? get pictureUrl =>
+      throw _privateConstructorUsedError; // Compensation block.
+  double? get previousPackage => throw _privateConstructorUsedError;
+  double? get basicSalary => throw _privateConstructorUsedError;
+  String? get remarks =>
+      throw _privateConstructorUsedError; // Present & Permanent Address blocks.
+  StaffAddress? get presentAddress => throw _privateConstructorUsedError;
+  StaffAddress? get permanentAddress =>
+      throw _privateConstructorUsedError; // Repeatable blocks: Qualification 1–3, Experience 1–3, Reference 1–3.
+  List<Qualification> get qualifications => throw _privateConstructorUsedError;
+  List<Experience> get experiences => throw _privateConstructorUsedError;
+  List<StaffReference> get references => throw _privateConstructorUsedError;
 
   /// Create a copy of Staff
   /// with the given fields replaced by the non-null parameter values.
@@ -56,7 +88,28 @@ abstract class $StaffCopyWith<$Res> {
     String? qualification,
     int? experienceYears,
     DateTime? joiningDate,
+    String? idCardNumber,
+    String? firstName,
+    String? lastName,
+    bool nocConfirmed,
+    String? teacherSubject,
+    String? nationality,
+    String? maritalStatus,
+    DateTime? dateOfBirth,
+    String? comments,
+    String? pictureUrl,
+    double? previousPackage,
+    double? basicSalary,
+    String? remarks,
+    StaffAddress? presentAddress,
+    StaffAddress? permanentAddress,
+    List<Qualification> qualifications,
+    List<Experience> experiences,
+    List<StaffReference> references,
   });
+
+  $StaffAddressCopyWith<$Res>? get presentAddress;
+  $StaffAddressCopyWith<$Res>? get permanentAddress;
 }
 
 /// @nodoc
@@ -87,6 +140,24 @@ class _$StaffCopyWithImpl<$Res, $Val extends Staff>
     Object? qualification = freezed,
     Object? experienceYears = freezed,
     Object? joiningDate = freezed,
+    Object? idCardNumber = freezed,
+    Object? firstName = freezed,
+    Object? lastName = freezed,
+    Object? nocConfirmed = null,
+    Object? teacherSubject = freezed,
+    Object? nationality = freezed,
+    Object? maritalStatus = freezed,
+    Object? dateOfBirth = freezed,
+    Object? comments = freezed,
+    Object? pictureUrl = freezed,
+    Object? previousPackage = freezed,
+    Object? basicSalary = freezed,
+    Object? remarks = freezed,
+    Object? presentAddress = freezed,
+    Object? permanentAddress = freezed,
+    Object? qualifications = null,
+    Object? experiences = null,
+    Object? references = null,
   }) {
     return _then(
       _value.copyWith(
@@ -142,9 +213,109 @@ class _$StaffCopyWithImpl<$Res, $Val extends Staff>
                 ? _value.joiningDate
                 : joiningDate // ignore: cast_nullable_to_non_nullable
                       as DateTime?,
+            idCardNumber: freezed == idCardNumber
+                ? _value.idCardNumber
+                : idCardNumber // ignore: cast_nullable_to_non_nullable
+                      as String?,
+            firstName: freezed == firstName
+                ? _value.firstName
+                : firstName // ignore: cast_nullable_to_non_nullable
+                      as String?,
+            lastName: freezed == lastName
+                ? _value.lastName
+                : lastName // ignore: cast_nullable_to_non_nullable
+                      as String?,
+            nocConfirmed: null == nocConfirmed
+                ? _value.nocConfirmed
+                : nocConfirmed // ignore: cast_nullable_to_non_nullable
+                      as bool,
+            teacherSubject: freezed == teacherSubject
+                ? _value.teacherSubject
+                : teacherSubject // ignore: cast_nullable_to_non_nullable
+                      as String?,
+            nationality: freezed == nationality
+                ? _value.nationality
+                : nationality // ignore: cast_nullable_to_non_nullable
+                      as String?,
+            maritalStatus: freezed == maritalStatus
+                ? _value.maritalStatus
+                : maritalStatus // ignore: cast_nullable_to_non_nullable
+                      as String?,
+            dateOfBirth: freezed == dateOfBirth
+                ? _value.dateOfBirth
+                : dateOfBirth // ignore: cast_nullable_to_non_nullable
+                      as DateTime?,
+            comments: freezed == comments
+                ? _value.comments
+                : comments // ignore: cast_nullable_to_non_nullable
+                      as String?,
+            pictureUrl: freezed == pictureUrl
+                ? _value.pictureUrl
+                : pictureUrl // ignore: cast_nullable_to_non_nullable
+                      as String?,
+            previousPackage: freezed == previousPackage
+                ? _value.previousPackage
+                : previousPackage // ignore: cast_nullable_to_non_nullable
+                      as double?,
+            basicSalary: freezed == basicSalary
+                ? _value.basicSalary
+                : basicSalary // ignore: cast_nullable_to_non_nullable
+                      as double?,
+            remarks: freezed == remarks
+                ? _value.remarks
+                : remarks // ignore: cast_nullable_to_non_nullable
+                      as String?,
+            presentAddress: freezed == presentAddress
+                ? _value.presentAddress
+                : presentAddress // ignore: cast_nullable_to_non_nullable
+                      as StaffAddress?,
+            permanentAddress: freezed == permanentAddress
+                ? _value.permanentAddress
+                : permanentAddress // ignore: cast_nullable_to_non_nullable
+                      as StaffAddress?,
+            qualifications: null == qualifications
+                ? _value.qualifications
+                : qualifications // ignore: cast_nullable_to_non_nullable
+                      as List<Qualification>,
+            experiences: null == experiences
+                ? _value.experiences
+                : experiences // ignore: cast_nullable_to_non_nullable
+                      as List<Experience>,
+            references: null == references
+                ? _value.references
+                : references // ignore: cast_nullable_to_non_nullable
+                      as List<StaffReference>,
           )
           as $Val,
     );
+  }
+
+  /// Create a copy of Staff
+  /// with the given fields replaced by the non-null parameter values.
+  @override
+  @pragma('vm:prefer-inline')
+  $StaffAddressCopyWith<$Res>? get presentAddress {
+    if (_value.presentAddress == null) {
+      return null;
+    }
+
+    return $StaffAddressCopyWith<$Res>(_value.presentAddress!, (value) {
+      return _then(_value.copyWith(presentAddress: value) as $Val);
+    });
+  }
+
+  /// Create a copy of Staff
+  /// with the given fields replaced by the non-null parameter values.
+  @override
+  @pragma('vm:prefer-inline')
+  $StaffAddressCopyWith<$Res>? get permanentAddress {
+    if (_value.permanentAddress == null) {
+      return null;
+    }
+
+    return $StaffAddressCopyWith<$Res>(_value.permanentAddress!, (value) {
+      return _then(_value.copyWith(permanentAddress: value) as $Val);
+    });
   }
 }
 
@@ -170,7 +341,30 @@ abstract class _$$StaffImplCopyWith<$Res> implements $StaffCopyWith<$Res> {
     String? qualification,
     int? experienceYears,
     DateTime? joiningDate,
+    String? idCardNumber,
+    String? firstName,
+    String? lastName,
+    bool nocConfirmed,
+    String? teacherSubject,
+    String? nationality,
+    String? maritalStatus,
+    DateTime? dateOfBirth,
+    String? comments,
+    String? pictureUrl,
+    double? previousPackage,
+    double? basicSalary,
+    String? remarks,
+    StaffAddress? presentAddress,
+    StaffAddress? permanentAddress,
+    List<Qualification> qualifications,
+    List<Experience> experiences,
+    List<StaffReference> references,
   });
+
+  @override
+  $StaffAddressCopyWith<$Res>? get presentAddress;
+  @override
+  $StaffAddressCopyWith<$Res>? get permanentAddress;
 }
 
 /// @nodoc
@@ -200,6 +394,24 @@ class __$$StaffImplCopyWithImpl<$Res>
     Object? qualification = freezed,
     Object? experienceYears = freezed,
     Object? joiningDate = freezed,
+    Object? idCardNumber = freezed,
+    Object? firstName = freezed,
+    Object? lastName = freezed,
+    Object? nocConfirmed = null,
+    Object? teacherSubject = freezed,
+    Object? nationality = freezed,
+    Object? maritalStatus = freezed,
+    Object? dateOfBirth = freezed,
+    Object? comments = freezed,
+    Object? pictureUrl = freezed,
+    Object? previousPackage = freezed,
+    Object? basicSalary = freezed,
+    Object? remarks = freezed,
+    Object? presentAddress = freezed,
+    Object? permanentAddress = freezed,
+    Object? qualifications = null,
+    Object? experiences = null,
+    Object? references = null,
   }) {
     return _then(
       _$StaffImpl(
@@ -255,6 +467,78 @@ class __$$StaffImplCopyWithImpl<$Res>
             ? _value.joiningDate
             : joiningDate // ignore: cast_nullable_to_non_nullable
                   as DateTime?,
+        idCardNumber: freezed == idCardNumber
+            ? _value.idCardNumber
+            : idCardNumber // ignore: cast_nullable_to_non_nullable
+                  as String?,
+        firstName: freezed == firstName
+            ? _value.firstName
+            : firstName // ignore: cast_nullable_to_non_nullable
+                  as String?,
+        lastName: freezed == lastName
+            ? _value.lastName
+            : lastName // ignore: cast_nullable_to_non_nullable
+                  as String?,
+        nocConfirmed: null == nocConfirmed
+            ? _value.nocConfirmed
+            : nocConfirmed // ignore: cast_nullable_to_non_nullable
+                  as bool,
+        teacherSubject: freezed == teacherSubject
+            ? _value.teacherSubject
+            : teacherSubject // ignore: cast_nullable_to_non_nullable
+                  as String?,
+        nationality: freezed == nationality
+            ? _value.nationality
+            : nationality // ignore: cast_nullable_to_non_nullable
+                  as String?,
+        maritalStatus: freezed == maritalStatus
+            ? _value.maritalStatus
+            : maritalStatus // ignore: cast_nullable_to_non_nullable
+                  as String?,
+        dateOfBirth: freezed == dateOfBirth
+            ? _value.dateOfBirth
+            : dateOfBirth // ignore: cast_nullable_to_non_nullable
+                  as DateTime?,
+        comments: freezed == comments
+            ? _value.comments
+            : comments // ignore: cast_nullable_to_non_nullable
+                  as String?,
+        pictureUrl: freezed == pictureUrl
+            ? _value.pictureUrl
+            : pictureUrl // ignore: cast_nullable_to_non_nullable
+                  as String?,
+        previousPackage: freezed == previousPackage
+            ? _value.previousPackage
+            : previousPackage // ignore: cast_nullable_to_non_nullable
+                  as double?,
+        basicSalary: freezed == basicSalary
+            ? _value.basicSalary
+            : basicSalary // ignore: cast_nullable_to_non_nullable
+                  as double?,
+        remarks: freezed == remarks
+            ? _value.remarks
+            : remarks // ignore: cast_nullable_to_non_nullable
+                  as String?,
+        presentAddress: freezed == presentAddress
+            ? _value.presentAddress
+            : presentAddress // ignore: cast_nullable_to_non_nullable
+                  as StaffAddress?,
+        permanentAddress: freezed == permanentAddress
+            ? _value.permanentAddress
+            : permanentAddress // ignore: cast_nullable_to_non_nullable
+                  as StaffAddress?,
+        qualifications: null == qualifications
+            ? _value._qualifications
+            : qualifications // ignore: cast_nullable_to_non_nullable
+                  as List<Qualification>,
+        experiences: null == experiences
+            ? _value._experiences
+            : experiences // ignore: cast_nullable_to_non_nullable
+                  as List<Experience>,
+        references: null == references
+            ? _value._references
+            : references // ignore: cast_nullable_to_non_nullable
+                  as List<StaffReference>,
       ),
     );
   }
@@ -277,7 +561,28 @@ class _$StaffImpl extends _Staff {
     this.qualification,
     this.experienceYears,
     this.joiningDate,
-  }) : super._();
+    this.idCardNumber,
+    this.firstName,
+    this.lastName,
+    this.nocConfirmed = false,
+    this.teacherSubject,
+    this.nationality,
+    this.maritalStatus,
+    this.dateOfBirth,
+    this.comments,
+    this.pictureUrl,
+    this.previousPackage,
+    this.basicSalary,
+    this.remarks,
+    this.presentAddress,
+    this.permanentAddress,
+    final List<Qualification> qualifications = const <Qualification>[],
+    final List<Experience> experiences = const <Experience>[],
+    final List<StaffReference> references = const <StaffReference>[],
+  }) : _qualifications = qualifications,
+       _experiences = experiences,
+       _references = references,
+       super._();
 
   @override
   final String id;
@@ -307,10 +612,82 @@ class _$StaffImpl extends _Staff {
   final int? experienceYears;
   @override
   final DateTime? joiningDate;
+  // ---- Add New Teacher fields (audit §2) -----------------------------------
+  // All optional so existing construction sites (DTO mapper, mocks) keep
+  // compiling; these are the structural fields the reference "Add New Teacher"
+  // form captures. NOTE: the reference site's plaintext login username/password
+  // fields are deliberately NOT modelled here — login provisioning is an Edge
+  // Function and credentials are hashed (plan §1, §2).
+  @override
+  final String? idCardNumber;
+  @override
+  final String? firstName;
+  @override
+  final String? lastName;
+
+  /// "Staff registration is not allowed without NOC!" — required checkbox.
+  @override
+  @JsonKey()
+  final bool nocConfirmed;
+
+  /// ~30-option Teacher Subject list; includes the CLASS TEACHER / ASSISTANT
+  /// TEACHER pseudo-subjects (see [TeacherSubjectOptions]).
+  @override
+  final String? teacherSubject;
+  @override
+  final String? nationality;
+  @override
+  final String? maritalStatus;
+  @override
+  final DateTime? dateOfBirth;
+  @override
+  final String? comments;
+  @override
+  final String? pictureUrl;
+  // Compensation block.
+  @override
+  final double? previousPackage;
+  @override
+  final double? basicSalary;
+  @override
+  final String? remarks;
+  // Present & Permanent Address blocks.
+  @override
+  final StaffAddress? presentAddress;
+  @override
+  final StaffAddress? permanentAddress;
+  // Repeatable blocks: Qualification 1–3, Experience 1–3, Reference 1–3.
+  final List<Qualification> _qualifications;
+  // Repeatable blocks: Qualification 1–3, Experience 1–3, Reference 1–3.
+  @override
+  @JsonKey()
+  List<Qualification> get qualifications {
+    if (_qualifications is EqualUnmodifiableListView) return _qualifications;
+    // ignore: implicit_dynamic_type
+    return EqualUnmodifiableListView(_qualifications);
+  }
+
+  final List<Experience> _experiences;
+  @override
+  @JsonKey()
+  List<Experience> get experiences {
+    if (_experiences is EqualUnmodifiableListView) return _experiences;
+    // ignore: implicit_dynamic_type
+    return EqualUnmodifiableListView(_experiences);
+  }
+
+  final List<StaffReference> _references;
+  @override
+  @JsonKey()
+  List<StaffReference> get references {
+    if (_references is EqualUnmodifiableListView) return _references;
+    // ignore: implicit_dynamic_type
+    return EqualUnmodifiableListView(_references);
+  }
 
   @override
   String toString() {
-    return 'Staff(id: $id, schoolId: $schoolId, fullName: $fullName, post: $post, privilege: $privilege, status: $status, profileId: $profileId, email: $email, phone: $phone, gender: $gender, qualification: $qualification, experienceYears: $experienceYears, joiningDate: $joiningDate)';
+    return 'Staff(id: $id, schoolId: $schoolId, fullName: $fullName, post: $post, privilege: $privilege, status: $status, profileId: $profileId, email: $email, phone: $phone, gender: $gender, qualification: $qualification, experienceYears: $experienceYears, joiningDate: $joiningDate, idCardNumber: $idCardNumber, firstName: $firstName, lastName: $lastName, nocConfirmed: $nocConfirmed, teacherSubject: $teacherSubject, nationality: $nationality, maritalStatus: $maritalStatus, dateOfBirth: $dateOfBirth, comments: $comments, pictureUrl: $pictureUrl, previousPackage: $previousPackage, basicSalary: $basicSalary, remarks: $remarks, presentAddress: $presentAddress, permanentAddress: $permanentAddress, qualifications: $qualifications, experiences: $experiences, references: $references)';
   }
 
   @override
@@ -337,11 +714,52 @@ class _$StaffImpl extends _Staff {
             (identical(other.experienceYears, experienceYears) ||
                 other.experienceYears == experienceYears) &&
             (identical(other.joiningDate, joiningDate) ||
-                other.joiningDate == joiningDate));
+                other.joiningDate == joiningDate) &&
+            (identical(other.idCardNumber, idCardNumber) ||
+                other.idCardNumber == idCardNumber) &&
+            (identical(other.firstName, firstName) ||
+                other.firstName == firstName) &&
+            (identical(other.lastName, lastName) ||
+                other.lastName == lastName) &&
+            (identical(other.nocConfirmed, nocConfirmed) ||
+                other.nocConfirmed == nocConfirmed) &&
+            (identical(other.teacherSubject, teacherSubject) ||
+                other.teacherSubject == teacherSubject) &&
+            (identical(other.nationality, nationality) ||
+                other.nationality == nationality) &&
+            (identical(other.maritalStatus, maritalStatus) ||
+                other.maritalStatus == maritalStatus) &&
+            (identical(other.dateOfBirth, dateOfBirth) ||
+                other.dateOfBirth == dateOfBirth) &&
+            (identical(other.comments, comments) ||
+                other.comments == comments) &&
+            (identical(other.pictureUrl, pictureUrl) ||
+                other.pictureUrl == pictureUrl) &&
+            (identical(other.previousPackage, previousPackage) ||
+                other.previousPackage == previousPackage) &&
+            (identical(other.basicSalary, basicSalary) ||
+                other.basicSalary == basicSalary) &&
+            (identical(other.remarks, remarks) || other.remarks == remarks) &&
+            (identical(other.presentAddress, presentAddress) ||
+                other.presentAddress == presentAddress) &&
+            (identical(other.permanentAddress, permanentAddress) ||
+                other.permanentAddress == permanentAddress) &&
+            const DeepCollectionEquality().equals(
+              other._qualifications,
+              _qualifications,
+            ) &&
+            const DeepCollectionEquality().equals(
+              other._experiences,
+              _experiences,
+            ) &&
+            const DeepCollectionEquality().equals(
+              other._references,
+              _references,
+            ));
   }
 
   @override
-  int get hashCode => Object.hash(
+  int get hashCode => Object.hashAll([
     runtimeType,
     id,
     schoolId,
@@ -356,7 +774,25 @@ class _$StaffImpl extends _Staff {
     qualification,
     experienceYears,
     joiningDate,
-  );
+    idCardNumber,
+    firstName,
+    lastName,
+    nocConfirmed,
+    teacherSubject,
+    nationality,
+    maritalStatus,
+    dateOfBirth,
+    comments,
+    pictureUrl,
+    previousPackage,
+    basicSalary,
+    remarks,
+    presentAddress,
+    permanentAddress,
+    const DeepCollectionEquality().hash(_qualifications),
+    const DeepCollectionEquality().hash(_experiences),
+    const DeepCollectionEquality().hash(_references),
+  ]);
 
   /// Create a copy of Staff
   /// with the given fields replaced by the non-null parameter values.
@@ -382,6 +818,24 @@ abstract class _Staff extends Staff {
     final String? qualification,
     final int? experienceYears,
     final DateTime? joiningDate,
+    final String? idCardNumber,
+    final String? firstName,
+    final String? lastName,
+    final bool nocConfirmed,
+    final String? teacherSubject,
+    final String? nationality,
+    final String? maritalStatus,
+    final DateTime? dateOfBirth,
+    final String? comments,
+    final String? pictureUrl,
+    final double? previousPackage,
+    final double? basicSalary,
+    final String? remarks,
+    final StaffAddress? presentAddress,
+    final StaffAddress? permanentAddress,
+    final List<Qualification> qualifications,
+    final List<Experience> experiences,
+    final List<StaffReference> references,
   }) = _$StaffImpl;
   const _Staff._() : super._();
 
@@ -410,7 +864,53 @@ abstract class _Staff extends Staff {
   @override
   int? get experienceYears;
   @override
-  DateTime? get joiningDate;
+  DateTime? get joiningDate; // ---- Add New Teacher fields (audit §2) -----------------------------------
+  // All optional so existing construction sites (DTO mapper, mocks) keep
+  // compiling; these are the structural fields the reference "Add New Teacher"
+  // form captures. NOTE: the reference site's plaintext login username/password
+  // fields are deliberately NOT modelled here — login provisioning is an Edge
+  // Function and credentials are hashed (plan §1, §2).
+  @override
+  String? get idCardNumber;
+  @override
+  String? get firstName;
+  @override
+  String? get lastName;
+
+  /// "Staff registration is not allowed without NOC!" — required checkbox.
+  @override
+  bool get nocConfirmed;
+
+  /// ~30-option Teacher Subject list; includes the CLASS TEACHER / ASSISTANT
+  /// TEACHER pseudo-subjects (see [TeacherSubjectOptions]).
+  @override
+  String? get teacherSubject;
+  @override
+  String? get nationality;
+  @override
+  String? get maritalStatus;
+  @override
+  DateTime? get dateOfBirth;
+  @override
+  String? get comments;
+  @override
+  String? get pictureUrl; // Compensation block.
+  @override
+  double? get previousPackage;
+  @override
+  double? get basicSalary;
+  @override
+  String? get remarks; // Present & Permanent Address blocks.
+  @override
+  StaffAddress? get presentAddress;
+  @override
+  StaffAddress? get permanentAddress; // Repeatable blocks: Qualification 1–3, Experience 1–3, Reference 1–3.
+  @override
+  List<Qualification> get qualifications;
+  @override
+  List<Experience> get experiences;
+  @override
+  List<StaffReference> get references;
 
   /// Create a copy of Staff
   /// with the given fields replaced by the non-null parameter values.

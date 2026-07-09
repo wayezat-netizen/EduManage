@@ -39,11 +39,19 @@ class AdmissionStatus {
 }
 
 /// Daily attendance states (see `attendance.status`).
+///
+/// Four states, per the audit (§6) and plan §Phase 5 — Present / Absent / Late
+/// / Leave. `late` was added to reach the documented 4-state model (the earlier
+/// 3-state version was missing it).
 class AttendanceStatus {
   const AttendanceStatus._();
   static const present = 'present';
   static const absent = 'absent';
+  static const late = 'late';
   static const leave = 'leave';
+
+  /// Every state, in the display order used by the marking selector.
+  static const values = <String>[present, absent, late, leave];
 }
 
 /// Fee challan states (see `fee_challans.status`).

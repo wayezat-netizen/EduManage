@@ -32,6 +32,19 @@ class MarkAttendanceController extends AsyncNotifier<List<StudentAttendance>> {
     ]);
   }
 
+  /// Optimistically set one student's free-text remarks (audit §6).
+  void setRemarks(String studentId, String remarks) {
+    final current = state.valueOrNull;
+    if (current == null) return;
+    state = AsyncData([
+      for (final e in current)
+        if (e.studentId == studentId)
+          e.copyWith(remarks: remarks.trim().isEmpty ? null : remarks.trim())
+        else
+          e,
+    ]);
+  }
+
   /// Set every student in the roster to [status] (e.g. "Mark all present").
   void markAll(String status) {
     final current = state.valueOrNull;

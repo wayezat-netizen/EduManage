@@ -24,6 +24,15 @@ class FeeChallan with _$FeeChallan {
     required DateTime dueDate,
     required String status,
     DateTime? paidDate,
+    // ---- Challan-list columns (audit §5 "Challan lifecycle") ----------------
+    // The reference site's per-student challan history shows Challan No and
+    // Instalment Number (each installment of a fee plan is its own challan row,
+    // e.g. 12 installments = 12 challans). Optional so existing construction
+    // sites keep compiling.
+    /// Human-readable challan number (distinct from the internal [id]).
+    String? challanNo,
+    /// 1-based installment index this challan settles.
+    int? installmentNumber,
   }) = _FeeChallan;
 
   /// True once the due date has passed and the challan is still unpaid.
