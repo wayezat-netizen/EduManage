@@ -1,0 +1,118 @@
+/// Offline/mock [AuthRepository] — signs in against a small set of demo users
+/// so the whole app runs without a Supabase backend (build_plan Phase 1). Wired
+/// automatically when `--dart-define` credentials are absent (see
+/// `AppConfig.isConfigured` / `authRepositoryProvider`).
+///
+/// Adapted from Ayesha's `MockAuthService` demo accounts, re-expressed against
+/// this repo's [AuthRepository] interface + [AppUser] entity so login drives the
+/// real router/role shells.
+library;
+
+import 'dart:async';
+
+import 'package:fpdart/fpdart.dart';
+
+import '../../../../core/constants/app_constants.dart';
+import '../../../../core/error/failure.dart';
+import '../../domain/entities/app_user.dart';
+import '../../domain/repositories/auth_repository.dart';
+
+/// A demo credential + the profile it maps to.
+class DemoAccount {
+  const DemoAccount({
+    required this.email,
+    required this.password,
+    required this.user,
+  });
+
+  final String email;
+  final String password;
+  final AppUser user;
+}
+
+/// The demo accounts — one per role in the 4-role model.
+const demoAccounts = <DemoAccount>[
+  DemoAccount(
+    email: 'admin@edumanage.pk',
+    password: 'admin123',
+    user: AppUser(
+      id: 'demo-admin',
+      schoolId: 'demo-school',
+      fullName: 'Ayesha Khan',
+      email: 'admin@edumanage.pk',
+      role: AppRole.admin,
+    ),
+  ),
+  DemoAccount(
+    email: 'teacher@edumanage.pk',
+    password: 'teacher123',
+    user: AppUser(
+      id: 'demo-teacher',
+      schoolId: 'demo-school',
+      fullName: 'Ahmed Raza',
+      email: 'teacher@edumanage.pk',
+      role: AppRole.teacher,
+    ),
+  ),
+  DemoAccount(
+    email: 'student@edumanage.pk',
+    password: 'student123',
+    user: AppUser(
+      id: 'demo-student',
+      schoolId: 'demo-school',
+      fullName: 'Ali Hassan',
+      email: 'student@edumanage.pk',
+      role: AppRole.student,
+    ),
+  ),
+  DemoAccount(
+    email: 'finance@edumanage.pk',
+    password: 'finance123',
+    user: AppUser(
+      id: 'demo-finance',
+      schoolId: 'demo-school',
+      fullName: 'Wayez Aamir',
+      email: 'finance@edumanage.pk',
+      role: AppRole.finance,
+    ),
+  ),
+];
+
+class MockAuthRepository implements AuthRepository {
+  final _authState = StreamController<bool>.broadcast();
+  AppUser? _current;
+
+  @override
+  Future<Either<Failure, AppUser?>> currentUser() async => Right(_current);
+
+  @override
+  Future<Either<Failure, AppUser>> signIn({
+    required String email,
+    required String password,
+  }) async {
+    // Small delay so the loading state is visible, like a real request.
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+
+    final match = demoAccounts.where(
+      (a) =>
+          a.email.toLowerCase() == email.trim().toLowerCase() &&
+          a.password == password,
+    );
+    if (match.isEmpty) {
+      return const Left(AuthFailure('Invalid email or password.'));
+    }
+    _current = match.first.user;
+    _authState.add(true);
+    return Right(_current!);
+  }
+
+  @override
+  Future<Either<Failure, Unit>> signOut() async {
+    _current = null;
+    _authState.add(false);
+    return const Right(unit);
+  }
+
+  @override
+  Stream<bool> authStateChanges() => _authState.stream;
+}

@@ -1,0 +1,176 @@
+<style>
+#cd2 svg.classDiagram .divider path { stroke-opacity: 0.5; }
+#cd2 svg.classDiagram .row-rect-odd path,
+#cd2 svg.classDiagram .row-rect-odd rect,
+#cd2 svg.classDiagram .row-rect-even path,
+#cd2 svg.classDiagram .row-rect-even rect { stroke: none !important; }
+</style>
+<div id="cd2"></div>
+<script type="module">
+import mermaid from 'https://esm.sh/mermaid@11/dist/mermaid.esm.min.mjs';
+const dark = matchMedia('(prefers-color-scheme: dark)').matches;
+await document.fonts.ready;
+mermaid.initialize({
+  startOnLoad: false,
+  theme: 'base',
+  fontFamily: '"Anthropic Sans", sans-serif',
+  themeVariables: {
+    darkMode: dark,
+    fontSize: '13px',
+    fontFamily: '"Anthropic Sans", sans-serif',
+    lineColor: dark ? '#9c9a92' : '#73726c',
+    textColor: dark ? '#c2c0b6' : '#3d3d3a',
+  },
+});
+
+const src = `classDiagram
+  class User {
+    +int userId
+    +string fullName
+    +string email
+    +string password
+    +string role
+  }
+  class Admin {
+    +int adminId
+    +string department
+  }
+  class VicePrincipal {
+    +int vpId
+    +int sectionId
+  }
+  class Teacher {
+    +int teacherId
+    +string qualification
+    +date joiningDate
+    +string status
+  }
+  class Parent {
+    +int parentId
+    +string phone
+    +string address
+  }
+  class Section {
+    +int sectionId
+    +string sectionName
+    +int vpId
+  }
+  class ClassSection {
+    +int classId
+    +string className
+    +int sectionId
+    +int classTeacherId
+  }
+  class Subject {
+    +int subjectId
+    +string subjectName
+    +int classId
+    +int teacherId
+  }
+  class Student {
+    +int studentId
+    +string rollNumber
+    +string fullName
+    +string gender
+    +date dob
+    +int parentId
+    +int classId
+    +int routeId
+    +string admissionStatus
+  }
+  class Enrollment {
+    +int enrollmentId
+    +int studentId
+    +int subjectId
+    +string academicYear
+  }
+  class Attendance {
+    +int attendanceId
+    +int studentId
+    +int classId
+    +date date
+    +string status
+    +int markedBy
+  }
+  class Exam {
+    +int examId
+    +string examName
+    +string examType
+    +int classId
+    +date examDate
+  }
+  class Result {
+    +int resultId
+    +int examId
+    +int studentId
+    +int subjectId
+    +float marksObtained
+    +string grade
+  }
+  class ReportCard {
+    +int reportCardId
+    +int studentId
+    +int examId
+    +string overallGrade
+  }
+  class FeePlan {
+    +int feePlanId
+    +int classId
+    +float amount
+    +string frequency
+  }
+  class FeeChallan {
+    +int challanId
+    +int studentId
+    +int feePlanId
+    +date dueDate
+    +string status
+  }
+  class Scholarship {
+    +int scholarshipId
+    +int studentId
+    +float discountPercentage
+    +int approvedBy
+  }
+  class TransportRoute {
+    +int routeId
+    +string routeName
+    +string vehicleNumber
+  }
+
+  User <|-- Admin
+  User <|-- VicePrincipal
+  User <|-- Teacher
+  User <|-- Parent
+
+  Section "1" -- "1" VicePrincipal : headed by
+  Section "1" -- "0..*" ClassSection : contains
+  ClassSection "1" -- "0..*" Student : enrolls
+  ClassSection "1" -- "0..*" Subject : offers
+  Teacher "1" -- "0..*" Subject : teaches
+  Teacher "0..1" -- "0..*" ClassSection : class teacher of
+  Parent "1" -- "0..*" Student : guardian of
+  Student "1" -- "0..*" Enrollment : takes
+  Subject "1" -- "0..*" Enrollment : included in
+  Student "1" -- "0..*" Attendance : has
+  Teacher "1" -- "0..*" Attendance : marks
+  ClassSection "1" -- "0..*" Exam : scheduled for
+  Exam "1" -- "0..*" Result : produces
+  Student "1" -- "0..*" Result : receives
+  Subject "1" -- "0..*" Result : evaluated in
+  Student "1" -- "0..*" ReportCard : has
+  Exam "1" -- "0..*" ReportCard : generates
+  ClassSection "1" -- "0..*" FeePlan : defines
+  Student "1" -- "0..*" FeeChallan : billed
+  FeePlan "1" -- "0..*" FeeChallan : based on
+  Student "1" -- "0..1" Scholarship : may receive
+  Admin "1" -- "0..*" Scholarship : approves
+  TransportRoute "1" -- "0..*" Student : transports
+`;
+
+const { svg } = await mermaid.render('cd2-svg', src);
+document.getElementById('cd2').innerHTML = svg;
+
+document.querySelectorAll('#cd2 svg.classDiagram .node rect').forEach(el => el.setAttribute('rx', '8'));
+document.querySelectorAll('#cd2 svg.classDiagram .divider').forEach(d => d.setAttribute('stroke-opacity', '0.5'));
+</script>

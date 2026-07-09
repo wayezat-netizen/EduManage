@@ -1,0 +1,49 @@
+import 'package:flutter/material.dart';
+
+import '../theme/app_tokens.dart';
+
+enum BadgeTone { success, danger, warning, neutral, info }
+
+/// Pill badge for statuses (present/absent, paid/overdue, approved/pending…).
+/// Pass a raw status string via [StatusBadge.forStatus] to auto-pick a tone.
+class StatusBadge extends StatelessWidget {
+  const StatusBadge(this.label, {super.key, this.tone = BadgeTone.neutral});
+
+  final String label;
+  final BadgeTone tone;
+
+  /// Maps common status strings to a tone so callers don't repeat the mapping.
+  factory StatusBadge.forStatus(String status) {
+    final s = status.toLowerCase();
+    final tone = switch (s) {
+      'present' || 'paid' || 'approved' || 'active' => BadgeTone.success,
+      'absent' || 'overdue' || 'rejected' || 'expelled' => BadgeTone.danger,
+      'leave' || 'pending' => BadgeTone.warning,
+      _ => BadgeTone.neutral,
+    };
+    return StatusBadge(status, tone: tone);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).extension<AppTokens>()!;
+    final (fg, bg) = switch (tone) {
+      BadgeTone.success => (t.green, t.greenLt),
+      BadgeTone.danger => (t.red, t.redLt),
+      BadgeTone.warning => (t.amber, t.amberLt),
+      BadgeTone.info => (t.royal, t.sidebarActiveBg),
+      BadgeTone.neutral => (t.gray, t.bg2),
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(color: fg, fontSize: 12, fontWeight: FontWeight.w600),
+      ),
+    );
+  }
+}

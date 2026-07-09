@@ -1,0 +1,1796 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>EduManage — Premium School Management System</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800;900&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root,html[data-theme="clean-blue"]{
+  --navy:#1A1F36;--navy-deep:#12152B;--navy-mid:#2A3050;
+  --royal:#4A7BF7;--royal-light:#6B93FA;--royal-hover:#3A6AE6;
+  --gold:#4A7BF7;--gold-light:#6B93FA;--gold-dark:#3A6AE6;--gold-glow:rgba(74,123,247,0.18);
+  --bg:#F7F8FA;--bg2:#EFF1F5;--white:#FFFFFF;
+  --text:#1A1F36;--gray:#6E7487;--gray-lt:#9CA3B5;
+  --border:#E5E7EC;--border2:#D1D5DE;
+  --green:#22A06B;--green-lt:#DFFCF0;
+  --red:#E34850;--red-lt:#FFEDEE;
+  --amber:#E58E26;--amber-lt:#FFF4E5;
+  --blue-lt:#EEF2FF;
+  --r:14px;--r-sm:10px;--r-lg:20px;
+  --sh:0 1px 3px rgba(0,0,0,0.04),0 1px 2px rgba(0,0,0,0.03);
+  --sh-md:0 4px 16px rgba(0,0,0,0.06);
+  --sh-lg:0 12px 40px rgba(0,0,0,0.1);
+  --sb-bg:#FFFFFF;--sb-border:#ECEEF2;
+  --sb-text:#4A4E5A;--sb-text-lt:#9CA3B5;
+  --sb-hover:#F5F6F8;--sb-active-bg:#EEF2FF;--sb-active-color:#4A7BF7;
+  --sb-active-bar:#4A7BF7;--sb-brand-color:#1A1F36;
+  --sb-logo-bg:linear-gradient(135deg,#4A7BF7,#6B93FA);--sb-logo-color:#fff;
+  --sb-foot-border:#ECEEF2;--sb-foot-text:#6E7487;
+  --sb-badge-bg:#4A7BF7;--sb-badge-color:#fff;
+  --theme-name:'Clean Blue';
+}
+html[data-theme="warm-sage"]{
+  --navy:#2D3B2D;--navy-deep:#1F2B1F;--navy-mid:#3D4D3D;
+  --royal:#2D7A4F;--royal-light:#3A9963;--royal-hover:#246B43;
+  --gold:#2D7A4F;--gold-light:#3A9963;--gold-dark:#246B43;--gold-glow:rgba(45,122,79,0.18);
+  --bg:#F6F5F0;--bg2:#EFEEE8;--white:#FFFFFF;
+  --text:#2D3B2D;--gray:#6B7268;--gray-lt:#9BA396;
+  --border:#E3E1D9;--border2:#D4D1C8;
+  --green:#2D7A4F;--green-lt:#E3F5ED;
+  --red:#C9434E;--red-lt:#FCEAEC;
+  --amber:#C68B2C;--amber-lt:#FEF3E2;
+  --blue-lt:#EFF5EA;
+  --r:14px;--r-sm:10px;--r-lg:20px;
+  --sh:0 1px 3px rgba(0,0,0,0.04),0 1px 2px rgba(0,0,0,0.03);
+  --sh-md:0 4px 16px rgba(0,0,0,0.06);
+  --sh-lg:0 12px 40px rgba(0,0,0,0.1);
+  --sb-bg:#FDFCF8;--sb-border:#E8E6DE;
+  --sb-text:#4A5248;--sb-text-lt:#8A9186;
+  --sb-hover:#F2F0E8;--sb-active-bg:#E5F0DA;--sb-active-color:#2D7A4F;
+  --sb-active-bar:#2D7A4F;--sb-brand-color:#2D3B2D;
+  --sb-logo-bg:linear-gradient(135deg,#2D7A4F,#3A9963);--sb-logo-color:#fff;
+  --sb-foot-border:#E8E6DE;--sb-foot-text:#6B7268;
+  --sb-badge-bg:#2D7A4F;--sb-badge-color:#fff;
+  --theme-name:'Warm Sage';
+}
+html[data-theme="soft-lavender"]{
+  --navy:#292548;--navy-deep:#1E1A3A;--navy-mid:#3D3860;
+  --royal:#6C63FF;--royal-light:#8B83FF;--royal-hover:#5B52EE;
+  --gold:#6C63FF;--gold-light:#8B83FF;--gold-dark:#5B52EE;--gold-glow:rgba(108,99,255,0.18);
+  --bg:#F6F5FA;--bg2:#EEEDF5;--white:#FFFFFF;
+  --text:#292548;--gray:#6E6B82;--gray-lt:#9D9AB2;
+  --border:#E3E1EE;--border2:#D2D0E0;
+  --green:#22A06B;--green-lt:#DFFCF0;
+  --red:#E34850;--red-lt:#FFEDEE;
+  --amber:#D4892E;--amber-lt:#FEF3E2;
+  --blue-lt:#EEECFF;
+  --r:14px;--r-sm:10px;--r-lg:20px;
+  --sh:0 1px 3px rgba(0,0,0,0.04),0 1px 2px rgba(0,0,0,0.03);
+  --sh-md:0 4px 16px rgba(0,0,0,0.06);
+  --sh-lg:0 12px 40px rgba(0,0,0,0.1);
+  --sb-bg:#FFFFFF;--sb-border:#ECEAF5;
+  --sb-text:#4A4762;--sb-text-lt:#9D9AB2;
+  --sb-hover:#F5F3FC;--sb-active-bg:#EEECFF;--sb-active-color:#6C63FF;
+  --sb-active-bar:#6C63FF;--sb-brand-color:#292548;
+  --sb-logo-bg:linear-gradient(135deg,#6C63FF,#8B83FF);--sb-logo-color:#fff;
+  --sb-foot-border:#ECEAF5;--sb-foot-text:#6E6B82;
+  --sb-badge-bg:#6C63FF;--sb-badge-color:#fff;
+  --theme-name:'Soft Lavender';
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+html,body{height:100%;font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);-webkit-font-smoothing:antialiased;}
+::-webkit-scrollbar{width:6px;height:6px;}
+::-webkit-scrollbar-thumb{background:#C3D0DB;border-radius:10px;}
+
+#welcome{position:fixed;inset:0;z-index:999;display:flex;align-items:center;justify-content:center;overflow:hidden;}
+.w-bg{position:absolute;inset:0;background:url('https://images.unsplash.com/photo-1580582932707-520aed937b7b?auto=format&fit=crop&w=1800&q=85') center/cover no-repeat;}
+.w-overlay{position:absolute;inset:0;background:linear-gradient(135deg,rgba(26,31,54,0.96) 0%,rgba(26,31,54,0.88) 50%,rgba(74,123,247,0.72) 100%);}
+.w-glow{position:absolute;pointer-events:none;border-radius:50%;background:radial-gradient(circle,var(--gold-glow),transparent 70%);}
+.w-glow-1{width:700px;height:700px;top:-200px;right:-100px;animation:glow1 20s ease-in-out infinite;}
+.w-glow-2{width:500px;height:500px;bottom:-200px;left:-100px;animation:glow2 25s ease-in-out infinite;}
+@keyframes glow1{0%,100%{transform:translate(0,0);}50%{transform:translate(-40px,50px);}}
+@keyframes glow2{0%,100%{transform:translate(0,0);}50%{transform:translate(50px,-40px);}}
+.w-inner{position:relative;z-index:2;width:100%;max-width:1200px;padding:40px 50px;display:grid;grid-template-columns:1.2fr 0.8fr;gap:60px;align-items:center;}
+.w-left{color:#fff;animation:fadeUp 0.9s ease;}
+.w-pill{display:inline-flex;align-items:center;gap:8px;background:rgba(74,123,247,0.15);border:1px solid rgba(74,123,247,0.45);padding:7px 18px;border-radius:30px;font-size:12.5px;font-weight:700;color:#8BABFF;margin-bottom:26px;letter-spacing:0.04em;}
+.w-pill .blink{width:7px;height:7px;border-radius:50%;background:#6B93FA;animation:blink 2s infinite;}
+@keyframes blink{0%,100%{opacity:1;}50%{opacity:0.3;}}
+.w-left h1{font-family:'Outfit',sans-serif;font-weight:900;font-size:52px;line-height:1.06;letter-spacing:-1.5px;margin-bottom:20px;}
+.w-left h1 em{color:#8BABFF;font-style:normal;}
+.w-left p{font-size:16.5px;color:rgba(255,255,255,0.78);line-height:1.65;max-width:480px;margin-bottom:36px;}
+.w-stats{display:flex;gap:38px;}
+.w-stat .n{font-family:'Outfit',sans-serif;font-size:30px;font-weight:800;color:#fff;}
+.w-stat .l{font-size:12px;color:rgba(255,255,255,0.6);margin-top:2px;}
+
+.w-right{animation:fadeUp 0.9s ease 0.15s both;}
+.w-card{background:rgba(255,255,255,0.97);backdrop-filter:blur(20px);border-radius:22px;padding:36px 32px;box-shadow:var(--sh-lg);}
+.w-card-top{display:flex;align-items:center;gap:12px;margin-bottom:8px;}
+.w-logo{width:44px;height:44px;border-radius:13px;background:linear-gradient(135deg,var(--navy),var(--royal));display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+.w-logo svg{width:26px;height:26px;}
+.w-card-name{font-family:'Outfit',sans-serif;font-weight:800;font-size:20px;color:var(--navy);}
+.w-card-sub{font-size:13px;color:var(--gray);margin-bottom:28px;}
+.role-cards{display:flex;flex-direction:column;gap:12px;}
+.role-card{
+  display:flex;align-items:center;gap:16px;
+  padding:18px 20px;border-radius:14px;cursor:pointer;
+  border:2px solid var(--border);background:var(--bg);
+  transition:all 0.22s;position:relative;overflow:hidden;
+}
+.role-card::before{content:'';position:absolute;inset:0;opacity:0;transition:opacity 0.22s;}
+.role-card:hover{transform:translateX(4px);border-color:var(--royal);box-shadow:0 4px 18px rgba(26,79,139,0.13);}
+.role-card:hover::before{opacity:1;}
+.role-card.admin-card:hover{border-color:var(--navy);}
+.role-card.teacher-card:hover{border-color:var(--royal);}
+.role-card.parent-card:hover{border-color:var(--gold-dark);}
+.role-icon{width:46px;height:46px;border-radius:13px;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+.role-icon svg{width:24px;height:24px;}
+.role-icon.admin{background:linear-gradient(135deg,#3A4A6B,#1A1F36);}
+.role-icon.teacher{background:linear-gradient(135deg,#6B93FA,#4A7BF7);}
+.role-icon.parent{background:linear-gradient(135deg,#3A9963,#2D7A4F);}
+.role-info .role-title{font-weight:700;font-size:15px;color:var(--text);}
+.role-info .role-desc{font-size:12px;color:var(--gray);margin-top:3px;}
+.role-arrow{margin-left:auto;color:var(--gray-lt);transition:all 0.2s;}
+.role-card:hover .role-arrow{color:var(--royal);transform:translateX(4px);}
+.role-card.admin-card:hover .role-arrow{color:var(--navy);}
+.role-card.parent-card:hover .role-arrow{color:var(--gold-dark);}
+.w-demo-note{text-align:center;font-size:12px;color:var(--gray-lt);margin-top:18px;}
+@keyframes fadeUp{from{opacity:0;transform:translateY(24px);}to{opacity:1;transform:translateY(0);}}
+
+#app{display:none;min-height:100vh;}
+.layout{display:flex;min-height:100vh;}
+
+.sidebar{
+  width:258px;background:var(--sb-bg);color:var(--sb-text);
+  display:flex;flex-direction:column;position:fixed;top:0;left:0;bottom:0;z-index:100;
+  transition:width 0.3s ease;overflow:hidden;border-right:1px solid var(--sb-border);
+}
+.sb-brand{display:flex;align-items:center;gap:11px;padding:22px 20px;border-bottom:1px solid var(--sb-border);flex-shrink:0;}
+.sb-logo{width:38px;height:38px;border-radius:11px;background:var(--sb-logo-bg);display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+.sb-logo svg{width:22px;height:22px;color:var(--sb-logo-color);}
+.sb-name{font-family:'Outfit',sans-serif;font-weight:800;font-size:18px;color:var(--sb-brand-color);}
+.sb-tag{font-size:10px;color:var(--sb-text-lt);letter-spacing:0.05em;text-transform:uppercase;}
+.sb-scroll{flex:1;overflow-y:auto;overflow-x:hidden;padding-bottom:12px;}
+.sb-scroll::-webkit-scrollbar{width:0;}
+.nav-sec{padding:14px 12px 2px;}
+.nav-lbl{font-size:10px;text-transform:uppercase;letter-spacing:0.09em;color:var(--sb-text-lt);padding:0 10px;margin-bottom:7px;font-weight:700;}
+.nav-item{
+  display:flex;align-items:center;gap:11px;padding:10px 12px;margin-bottom:2px;border-radius:10px;
+  color:var(--sb-text);cursor:pointer;font-size:13.5px;font-weight:500;
+  transition:background 0.15s,color 0.15s;position:relative;border:none;background:none;
+  width:100%;text-align:left;font-family:'Inter',sans-serif;white-space:nowrap;
+}
+.nav-item:hover{background:var(--sb-hover);color:var(--text);}
+.nav-item.active{background:var(--sb-active-bg);color:var(--sb-active-color);font-weight:700;}
+.nav-item.active::before{content:'';position:absolute;left:0;top:8px;bottom:8px;width:3px;background:var(--sb-active-bar);border-radius:0 3px 3px 0;}
+.nav-item svg{width:17px;height:17px;flex-shrink:0;}
+.nav-badge{margin-left:auto;background:var(--sb-badge-bg);color:var(--sb-badge-color);font-size:10px;font-weight:800;padding:2px 7px;border-radius:9px;}
+
+.nav-group{margin-bottom:2px;}
+.nav-group-header{
+  display:flex;align-items:center;gap:11px;padding:10px 12px;border-radius:10px;
+  color:var(--sb-text);cursor:pointer;font-size:13.5px;font-weight:500;
+  width:100%;text-align:left;border:none;background:none;font-family:'Inter',sans-serif;
+}
+.nav-group-header:hover{background:var(--sb-hover);color:var(--text);}
+.nav-group-header svg:first-child{width:17px;height:17px;flex-shrink:0;}
+.nav-group-header span{flex:1;}
+.nav-group-header .chev{width:14px;height:14px;flex-shrink:0;transition:transform 0.2s;}
+.nav-group.open .nav-group-header{color:var(--text);background:var(--sb-hover);font-weight:600;}
+.nav-group.open .nav-group-header .chev{transform:rotate(180deg);}
+.nav-submenu{max-height:0;overflow:hidden;transition:max-height 0.25s ease;}
+.nav-group.open .nav-submenu{max-height:420px;}
+.nav-subitem{
+  display:flex;align-items:center;gap:9px;padding:8px 12px 8px 41px;margin-bottom:1px;border-radius:9px;
+  color:var(--sb-text-lt);cursor:pointer;font-size:12.5px;font-weight:500;width:100%;text-align:left;
+  border:none;background:none;font-family:'Inter',sans-serif;position:relative;
+}
+.nav-subitem:hover{background:var(--sb-hover);color:var(--text);}
+.nav-subitem.active{background:var(--sb-active-bg);color:var(--sb-active-color);font-weight:600;}
+.nav-subitem.active::before{content:'';position:absolute;left:22px;top:50%;transform:translateY(-50%);width:4px;height:4px;border-radius:50%;background:var(--sb-active-bar);}
+.nav-subitem .dot{width:4px;height:4px;border-radius:50%;background:currentColor;opacity:0.4;flex-shrink:0;}
+.nav-subitem .nav-badge{margin-left:auto;}
+
+.sb-foot{padding:14px 18px;border-top:1px solid var(--sb-foot-border);display:flex;align-items:center;gap:10px;flex-shrink:0;}
+.sb-av{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:'Outfit',sans-serif;font-weight:800;font-size:13px;color:#fff;flex-shrink:0;}
+.sb-av.admin{background:var(--royal);}
+.sb-av.teacher{background:#4a9fb5;}
+.sb-av.parent{background:#2BA471;}
+.sb-who{font-size:13px;font-weight:700;color:var(--text);}
+.sb-role{font-size:11px;color:var(--sb-foot-text);}
+.sb-logout{margin-left:auto;color:var(--sb-text-lt);cursor:pointer;flex-shrink:0;}
+.sb-logout:hover{color:var(--text);}
+
+.main{margin-left:258px;flex:1;display:flex;flex-direction:column;min-width:0;}
+.topbar{
+  background:var(--white);border-bottom:1px solid var(--border);
+  padding:16px 32px;display:flex;align-items:center;justify-content:space-between;
+  position:sticky;top:0;z-index:50;
+}
+.topbar-left h1{font-family:'Outfit',sans-serif;font-size:22px;font-weight:700;letter-spacing:-0.4px;}
+.topbar-left .breadcrumb{font-size:12px;color:var(--gray);margin-top:2px;}
+.topbar-right{display:flex;align-items:center;gap:10px;}
+.t-search{display:flex;align-items:center;gap:8px;background:var(--bg);border:1.5px solid var(--border);border-radius:10px;padding:9px 14px;font-size:13px;color:var(--gray);width:220px;}
+.t-search svg{width:14px;height:14px;flex-shrink:0;}
+.icon-btn{width:38px;height:38px;border-radius:10px;border:1.5px solid var(--border);background:var(--white);display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--gray);position:relative;}
+.icon-btn:hover{background:var(--bg);}
+.icon-btn svg{width:17px;height:17px;}
+.ndot{position:absolute;top:8px;right:9px;width:7px;height:7px;border-radius:50%;background:var(--red);border:1.5px solid #fff;}
+.user-chip{display:flex;align-items:center;gap:9px;background:var(--bg);border:1.5px solid var(--border);border-radius:10px;padding:6px 12px 6px 7px;cursor:pointer;}
+.user-chip .av{width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:'Outfit',sans-serif;font-weight:800;font-size:11px;color:#fff;}
+.user-chip .av.admin{background:var(--royal);}
+.user-chip .av.teacher{background:#4a9fb5;}
+.user-chip .av.parent{background:#2BA471;}
+.user-chip .uname{font-size:13px;font-weight:700;}
+
+.content{padding:28px 32px 60px;flex:1;}
+.page{display:none;animation:fadeUp 0.3s ease;}
+.page.active{display:block;}
+
+.grid-4{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin-bottom:22px;}
+.grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;}
+.grid-2{display:grid;grid-template-columns:2fr 1fr;gap:18px;}
+.grid-2e{display:grid;grid-template-columns:1fr 1fr;gap:18px;}
+.mt{margin-top:22px;}
+.card{background:var(--white);border:1px solid var(--border);border-radius:var(--r);padding:22px;box-shadow:var(--sh);}
+.card-gl{background:rgba(255,255,255,0.82);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,0.6);}
+.c-head{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:4px;}
+.c-title{font-family:'Outfit',sans-serif;font-weight:700;font-size:16px;letter-spacing:-0.2px;}
+.c-sub{font-size:12.5px;color:var(--gray);margin-bottom:16px;}
+
+.kpi{background:var(--white);border:1px solid var(--border);border-radius:var(--r);padding:20px;position:relative;overflow:hidden;transition:transform 0.2s,box-shadow 0.2s;cursor:default;}
+.kpi:hover{transform:translateY(-3px);box-shadow:var(--sh-md);}
+.kpi-icon{width:44px;height:44px;border-radius:13px;display:flex;align-items:center;justify-content:center;margin-bottom:14px;}
+.kpi-icon svg{width:22px;height:22px;}
+.kpi-num{font-family:'Outfit',sans-serif;font-size:28px;font-weight:800;letter-spacing:-0.6px;}
+.kpi-lbl{font-size:12.5px;color:var(--gray);margin-top:2px;}
+.kpi-delta{font-size:11.5px;font-weight:700;margin-top:10px;display:flex;align-items:center;gap:4px;}
+.up{color:var(--green);}
+.dn{color:var(--red);}
+.kpi-accent{position:absolute;bottom:-12px;right:-12px;width:80px;height:80px;border-radius:50%;opacity:0.07;}
+
+.badge{display:inline-flex;align-items:center;gap:4px;padding:4px 11px;border-radius:20px;font-size:11px;font-weight:700;}
+.b-green{background:var(--green-lt);color:var(--green);}
+.b-red{background:var(--red-lt);color:var(--red);}
+.b-amber{background:var(--amber-lt);color:var(--amber);}
+.b-blue{background:var(--blue-lt);color:var(--royal);}
+.b-gray{background:#EEF2F6;color:var(--gray);}
+.b-navy{background:rgba(15,41,66,0.1);color:var(--navy);}
+
+.btn{display:inline-flex;align-items:center;gap:6px;padding:10px 18px;border-radius:var(--r-sm);font-size:13px;font-weight:700;font-family:'Inter',sans-serif;cursor:pointer;border:none;transition:all 0.15s;}
+.btn-primary{background:var(--navy);color:#fff;}
+.btn-primary:hover{background:var(--navy-deep);}
+.btn-royal{background:var(--royal);color:#fff;}
+.btn-royal:hover{background:var(--royal-light);}
+.btn-gold{background:linear-gradient(135deg,var(--gold-light),var(--gold-dark));color:var(--navy-deep);}
+.btn-gold:hover{opacity:0.9;}
+.btn-outline{background:var(--white);color:var(--text);border:1.5px solid var(--border);}
+.btn-outline:hover{background:var(--bg);}
+.btn-danger{background:var(--red-lt);color:var(--red);border:1.5px solid var(--red-lt);}
+.btn-sm{padding:6px 12px;font-size:12px;}
+.btn-xs{padding:4px 10px;font-size:11px;}
+
+table{width:100%;border-collapse:collapse;}
+th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:0.05em;color:var(--gray);font-weight:700;padding:11px 14px;border-bottom:1px solid var(--border);white-space:nowrap;}
+td{padding:12px 14px;font-size:13px;border-bottom:1px solid var(--border);vertical-align:middle;}
+tr:last-child td{border-bottom:none;}
+tr.tr:hover{background:var(--bg);}
+
+.av-cell{display:flex;align-items:center;gap:10px;}
+.av{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:'Outfit',sans-serif;font-weight:700;font-size:12px;color:#fff;flex-shrink:0;}
+.pname{font-weight:700;font-size:13px;}
+.pmeta{font-size:11.5px;color:var(--gray);}
+
+.toolbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;gap:10px;flex-wrap:wrap;}
+.search-inp{display:flex;align-items:center;gap:8px;background:var(--bg);border:1.5px solid var(--border);border-radius:10px;padding:9px 14px;font-size:13px;color:var(--gray);width:260px;}
+.search-inp svg{width:14px;height:14px;flex-shrink:0;}
+.tabs{display:flex;gap:3px;background:var(--bg);padding:4px;border-radius:11px;width:fit-content;margin-bottom:20px;}
+.tab{padding:8px 16px;border-radius:8px;font-size:13px;font-weight:700;color:var(--gray);cursor:pointer;border:none;background:none;font-family:'Inter',sans-serif;}
+.tab.active{background:#fff;color:var(--navy);box-shadow:var(--sh);}
+.prog-bar{height:8px;background:var(--bg2);border-radius:10px;overflow:hidden;}
+.prog-fill{height:100%;border-radius:10px;transition:width 1.2s ease;}
+.divider{height:1px;background:var(--border);margin:20px 0;}
+
+.qa-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;}
+.qa-btn{display:flex;flex-direction:column;align-items:center;gap:10px;padding:18px 12px;border-radius:14px;cursor:pointer;border:1.5px solid var(--border);background:var(--white);transition:all 0.2s;font-family:'Inter',sans-serif;}
+.qa-btn:hover{border-color:var(--royal);transform:translateY(-2px);box-shadow:var(--sh-md);}
+.qa-icon{width:42px;height:42px;border-radius:12px;display:flex;align-items:center;justify-content:center;}
+.qa-icon svg{width:20px;height:20px;}
+.qa-label{font-size:12px;font-weight:700;color:var(--text);text-align:center;}
+
+.notice-item{display:flex;gap:14px;padding:14px 0;border-bottom:1px solid var(--border);}
+.notice-item:last-child{border-bottom:none;}
+.n-icon{width:38px;height:38px;border-radius:10px;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+.n-title{font-size:13.5px;font-weight:700;}
+.n-meta{font-size:12px;color:var(--gray);margin-top:3px;}
+.pinned-dot{width:7px;height:7px;border-radius:50%;background:var(--gold);display:inline-block;margin-right:5px;}
+
+.mini-cal{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center;}
+.cal-head div{font-size:10.5px;font-weight:700;color:var(--gray);padding:5px 0;}
+.cal-day{font-size:12px;padding:6px 4px;border-radius:7px;cursor:pointer;}
+.cal-day:hover{background:var(--bg2);}
+.cal-day.today{background:var(--navy);color:#fff;font-weight:700;}
+.cal-day.event{background:var(--gold-glow);color:var(--gold-dark);font-weight:700;}
+.cal-day.other{color:var(--gray-lt);}
+
+.tt-grid{display:grid;grid-template-columns:80px repeat(6,1fr);gap:8px;font-size:12.5px;}
+.tt-head{font-weight:700;color:var(--gray);font-size:11.5px;text-align:center;padding:8px;background:var(--bg);border-radius:8px;}
+.tt-time{display:flex;align-items:center;justify-content:center;font-size:11.5px;color:var(--gray);font-weight:600;}
+.tt-cell{border-radius:10px;padding:10px 12px;min-height:66px;display:flex;flex-direction:column;justify-content:center;}
+.tt-sub{font-weight:700;font-size:13px;}
+.tt-teacher{font-size:11px;opacity:0.8;margin-top:2px;}
+.tt-room{font-size:10.5px;opacity:0.65;margin-top:2px;}
+
+.rc-header{background:linear-gradient(135deg,var(--navy),var(--royal));color:#fff;padding:30px;border-radius:var(--r) var(--r) 0 0;display:flex;justify-content:space-between;align-items:center;}
+.rc-school{font-family:'Outfit',sans-serif;font-size:24px;font-weight:800;}
+.rc-subtitle{font-size:13px;opacity:0.7;margin-top:4px;}
+.rc-logo-box{width:60px;height:60px;border-radius:14px;background:rgba(255,255,255,0.15);display:flex;align-items:center;justify-content:center;}
+
+.child-banner{background:linear-gradient(135deg,var(--royal),var(--navy));color:#fff;border-radius:var(--r);padding:28px;display:flex;justify-content:space-between;align-items:center;margin-bottom:22px;}
+.cb-left h2{font-family:'Outfit',sans-serif;font-size:24px;font-weight:800;}
+.cb-left p{font-size:13px;opacity:0.75;margin-top:4px;}
+.cb-av{width:64px;height:64px;border-radius:50%;background:rgba(255,255,255,0.2);display:flex;align-items:center;justify-content:center;font-family:'Outfit',sans-serif;font-size:24px;font-weight:800;}
+
+.t-banner{background:linear-gradient(135deg,#1A4F8B,#0F2942);color:#fff;border-radius:var(--r);padding:24px 28px;margin-bottom:22px;display:flex;justify-content:space-between;align-items:center;}
+
+.fin-kpi{color:#fff;border-radius:var(--r);padding:22px;position:relative;overflow:hidden;}
+.fin-kpi .kpi-num{color:#fff;}
+.fin-kpi .kpi-lbl{color:rgba(255,255,255,0.75);}
+.fin-kpi .kpi-delta{color:rgba(255,255,255,0.85);}
+
+canvas{max-width:100%;}
+/* Screenshot-style add-on */
+.soft-page{display:flex;flex-direction:column;gap:22px;}
+.soft-card{background:#fff;border:1px solid var(--border);border-radius:14px;padding:28px;box-shadow:var(--sh);}
+.soft-tabs{display:flex;gap:12px;margin-bottom:22px;}
+.soft-tab{border:0;background:transparent;padding:13px 24px;border-radius:12px;font-weight:800;color:var(--gray);cursor:pointer;}
+.soft-tab.active{background:#fff;color:var(--text);box-shadow:var(--sh);}
+.chart-box{height:300px;}
+.chart-box-sm{height:240px;}
+.clean-table th{font-size:12px;color:#647386;letter-spacing:.04em;}
+.clean-table td{font-size:15px;padding:18px 14px;}
+.status-pill{display:inline-flex;padding:7px 15px;border-radius:999px;font-size:12px;font-weight:800;}
+.paid{background:var(--green-lt);color:var(--green);}
+.pending{background:var(--amber-lt);color:var(--amber);}
+.overdue{background:var(--red-lt);color:var(--red);}
+.metric-card{background:#fff;border:1px solid var(--border);border-radius:14px;padding:30px;min-height:170px;position:relative;overflow:hidden;}
+.metric-card:after{content:"";position:absolute;right:-20px;bottom:-20px;width:110px;height:110px;border-radius:50%;background:rgba(0,0,0,.03);}
+.finance-tile{border-radius:14px;padding:28px;color:#fff;font-weight:800;}
+.att-btn{width:44px;height:38px;border-radius:12px;font-weight:900;cursor:pointer;background:#fff;}
+.att-p{border:2px solid var(--green);color:var(--green);}
+.att-a{border:2px solid var(--red);color:var(--red);}
+.att-l{border:2px solid var(--amber);color:var(--amber);}
+.att-p.active{background:var(--green);color:#fff;}
+.att-a.active{background:var(--red);color:#fff;}
+.att-l.active{background:var(--amber);color:#fff;}
+.timetable-grid{display:grid;grid-template-columns:110px repeat(6,1fr);gap:10px;}
+.tt-slot{border-radius:12px;padding:18px;font-weight:800;min-height:86px;display:flex;align-items:center;}
+
+.theme-switcher{display:flex;gap:8px;align-items:center;}
+.theme-btn{width:28px;height:28px;border-radius:50%;border:2.5px solid var(--border);cursor:pointer;transition:all .2s;position:relative;}
+.theme-btn:hover{transform:scale(1.15);box-shadow:0 2px 8px rgba(0,0,0,.12);}
+.theme-btn.active{border-color:var(--royal);box-shadow:0 0 0 2px var(--gold-glow);}
+.theme-btn[data-theme="clean-blue"]{background:linear-gradient(135deg,#fff 50%,#4A7BF7 50%);}
+.theme-btn[data-theme="warm-sage"]{background:linear-gradient(135deg,#F6F5F0 50%,#2D7A4F 50%);}
+.theme-btn[data-theme="soft-lavender"]{background:linear-gradient(135deg,#F6F5FA 50%,#6C63FF 50%);}
+
+.att-official-table{width:100%;border-collapse:collapse;}
+.att-official-table th{text-align:left;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--gray);font-weight:700;padding:14px;border-bottom:2px solid var(--border);white-space:nowrap;background:var(--bg);}
+.att-official-table td{padding:14px;font-size:13.5px;border-bottom:1px solid var(--border);font-weight:600;}
+.att-official-table tr:last-child td{border-bottom:none;}
+.att-official-table tr:hover td{background:var(--bg);}
+.att-official-table .att-danger{background:var(--red-lt);color:var(--red);font-weight:900;}
+.att-official-table .att-danger td{background:var(--red-lt);color:var(--red);}
+.att-pct{display:inline-flex;align-items:center;justify-content:center;padding:5px 14px;border-radius:8px;font-weight:900;font-size:13px;min-width:52px;text-align:center;}
+.att-pct.good{background:var(--green-lt);color:var(--green);}
+.att-pct.warn{background:var(--amber-lt);color:var(--amber);}
+.att-pct.bad{background:var(--red-lt);color:var(--red);}
+
+.tt-matrix{width:100%;border-collapse:collapse;}
+.tt-matrix th{text-align:center;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--gray);font-weight:700;padding:12px 10px;border-bottom:2px solid var(--border);background:var(--bg);}
+.tt-matrix th:first-child{text-align:left;width:90px;}
+.tt-matrix td{padding:0;border:1px solid var(--border);text-align:center;vertical-align:middle;height:72px;}
+.tt-matrix td:first-child{text-align:left;padding:12px;font-weight:700;font-size:12px;color:var(--gray);background:var(--bg);border-left:none;}
+.tt-matrix .tt-m-cell{padding:8px 6px;display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;}
+.tt-m-sub{font-weight:800;font-size:13px;color:var(--text);}
+.tt-m-teacher{font-size:11px;color:var(--gray);margin-top:2px;}
+.tt-m-room{font-size:10px;color:var(--gray-lt);margin-top:1px;}
+.tt-matrix .tt-break{background:var(--bg);color:var(--gray);font-weight:700;font-size:12px;font-style:italic;}
+
+.fee-status-card{background:var(--white);border:1px solid var(--border);border-radius:14px;overflow:hidden;}
+.fee-student-header{background:linear-gradient(135deg,var(--navy),var(--royal));color:#fff;padding:28px;display:flex;justify-content:space-between;align-items:center;}
+.fee-student-header h2{font-family:Outfit;font-size:22px;font-weight:800;}
+.fee-student-header p{font-size:13px;opacity:.75;margin-top:4px;}
+.fee-summary-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;padding:24px;}
+.fee-summary-item{text-align:center;padding:18px;background:var(--bg);border-radius:14px;}
+.fee-summary-item .fs-value{font-family:Outfit;font-size:26px;font-weight:800;}
+.fee-summary-item .fs-label{font-size:12px;color:var(--gray);margin-top:4px;font-weight:600;}
+.fee-history-table{width:100%;}
+.fee-history-table th{text-align:left;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--gray);font-weight:700;padding:14px 20px;border-bottom:2px solid var(--border);background:var(--bg);}
+.fee-history-table td{padding:14px 20px;font-size:13.5px;border-bottom:1px solid var(--border);font-weight:500;}
+.fee-history-table tr:last-child td{border-bottom:none;}
+.fee-history-table tr:hover td{background:var(--bg);}
+
+.contact-teacher-card{background:var(--white);border:1px solid var(--border);border-radius:14px;padding:28px;}
+.teacher-option{display:flex;align-items:center;gap:14px;padding:14px 16px;border:1.5px solid var(--border);border-radius:12px;cursor:pointer;transition:all .2s;margin-bottom:8px;}
+.teacher-option:hover{border-color:var(--royal);background:var(--blue-lt);}
+.teacher-option.selected{border-color:var(--royal);background:var(--blue-lt);box-shadow:0 0 0 2px rgba(26,79,139,.15);}
+.teacher-option .to-name{font-weight:700;font-size:14px;}
+.teacher-option .to-sub{font-size:12px;color:var(--gray);}
+</style>
+</head>
+<body>
+
+<div id="welcome">
+  <div class="w-bg"></div>
+  <div class="w-overlay"></div>
+  <div class="w-glow w-glow-1"></div>
+  <div class="w-glow w-glow-2"></div>
+  <div class="w-inner">
+    <div class="w-left">
+      <div class="w-pill"><span class="blink"></span>Pakistan's #1 School ERP Platform</div>
+      <h1>Manage every<br>corner of your<br><em>school, smarter.</em></h1>
+      <p>EduManage brings students, teachers, parents, attendance, fees, exams, and timetables into one elegant dashboard — giving your school a professional edge.</p>
+      <div class="w-stats">
+        <div class="w-stat"><div class="n">1,284</div><div class="l">Students</div></div>
+        <div class="w-stat"><div class="n">86</div><div class="l">Teachers</div></div>
+        <div class="w-stat"><div class="n">94%</div><div class="l">Attendance</div></div>
+        <div class="w-stat"><div class="n">Rs 8.4M</div><div class="l">Fees Collected</div></div>
+      </div>
+    </div>
+    <div class="w-right">
+      <div class="w-card">
+        <div class="w-card-top">
+          <div class="w-logo"><svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2"><path d="M12 3 2 8l10 5 10-5-10-5Z"/><path d="M6 10.5V16c0 1 2.5 3 6 3s6-2 6-3v-5.5"/><path d="M22 8v6"/></svg></div>
+          <div class="w-card-name">EduManage</div>
+        </div>
+        <div class="w-card-sub">Select your role to enter the dashboard</div>
+        <div class="role-cards">
+          <div class="role-card admin-card" onclick="enterApp('admin')">
+            <div class="role-icon admin"><svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2"><path d="M12 12c2.7 0 5-1.3 5-3S14.7 6 12 6s-5 1.3-5 3 2.3 3 5 3Z"/><path d="M3 21v-1a7 7 0 0 1 7-7h4a7 7 0 0 1 7 7v1"/><circle cx="19" cy="5" r="3" fill="none" stroke="white"/></svg></div>
+            <div class="role-info">
+              <div class="role-title">Administrator</div>
+              <div class="role-desc">Full access · Finance · Settings · All Modules</div>
+            </div>
+            <svg class="role-arrow" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12h14M13 5l7 7-7 7"/></svg>
+          </div>
+          <div class="role-card teacher-card" onclick="enterApp('teacher')">
+            <div class="role-icon teacher"><svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="m8 21 4-4 4 4"/><path d="M2 12h20"/></svg></div>
+            <div class="role-info">
+              <div class="role-title">Teacher</div>
+              <div class="role-desc">Classes · Attendance · Marks · Timetable</div>
+            </div>
+            <svg class="role-arrow" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12h14M13 5l7 7-7 7"/></svg>
+          </div>
+          <div class="role-card parent-card" onclick="enterApp('parent')">
+            <div class="role-icon parent"><svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2"><circle cx="9" cy="7" r="3"/><path d="M3 20c0-3 2.5-5 6-5s6 2 6 5"/><circle cx="18" cy="9" r="2.5"/><path d="M14.5 14.5c2.7.3 5.5 2 5.5 5.5"/></svg></div>
+            <div class="role-info">
+              <div class="role-title">Student</div>
+              <div class="role-desc">My progress · Fees · Attendance · Messages</div>
+            </div>
+            <svg class="role-arrow" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12h14M13 5l7 7-7 7"/></svg>
+          </div>
+        </div>
+        <div class="w-demo-note">Click any role to explore the full interactive prototype</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="app">
+  <aside class="sidebar" id="sidebar">
+    <div class="sb-brand">
+      <div class="sb-logo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 3 2 8l10 5 10-5-10-5Z"/><path d="M6 10.5V16c0 1 2.5 3 6 3s6-2 6-3v-5.5"/><path d="M22 8v6"/></svg></div>
+      <div><div class="sb-name">EduManage</div><div class="sb-tag">School ERP</div></div>
+    </div>
+    <div class="sb-scroll" id="sidebar-nav"></div>
+    <div class="sb-foot">
+      <div class="sb-av" id="sb-av-el"></div>
+      <div><div class="sb-who" id="sb-who"></div><div class="sb-role" id="sb-role"></div></div>
+      <svg class="sb-logout" onclick="logout()" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5M21 12H9"/></svg>
+    </div>
+  </aside>
+  <div class="main">
+    <div class="topbar">
+      <div class="topbar-left">
+        <h1 id="page-title">Dashboard</h1>
+        <div class="breadcrumb" id="page-sub">Home / Dashboard</div>
+      </div>
+      <div class="topbar-right">
+        <div class="theme-switcher">
+          <div class="theme-btn active" data-theme="clean-blue" title="Clean Blue" onclick="setTheme('clean-blue')"></div>
+          <div class="theme-btn" data-theme="warm-sage" title="Warm Sage" onclick="setTheme('warm-sage')"></div>
+          <div class="theme-btn" data-theme="soft-lavender" title="Soft Lavender" onclick="setTheme('soft-lavender')"></div>
+        </div>
+        <div class="t-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Quick search…</div>
+        <div class="icon-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg><div class="ndot"></div></div>
+        <div class="user-chip">
+          <div class="av" id="top-av"></div>
+          <span class="uname" id="top-uname"></span>
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
+        </div>
+      </div>
+    </div>
+    <div class="content" id="content"></div>
+  </div>
+</div>
+
+<script>
+const ROLES = {
+  admin:{
+    name:'Ayesha Khan', initials:'AK', roleLabel:'Administrator',
+    nav:[
+      {sec:'Overview',items:[
+        {id:'dashboard',label:'Dashboard',icon:'grid'},
+        {id:'notices',label:'Notice Board',icon:'bell',badge:3},
+      ]},
+      {sec:'School',items:[
+        {label:'School Setup',icon:'building',children:[
+          {id:'school_profile',label:'School Profile'},
+          {id:'school_sections',label:'Sections'},
+          {id:'school_classes',label:'Classes'},
+          {id:'school_subjects',label:'Subjects'},
+          {id:'school_terms',label:'Terms & Academic Year'},
+        ]},
+      ]},
+      {sec:'People',items:[
+        {label:'Students',icon:'user',children:[
+          {id:'students',label:'All Students'},
+          {id:'admissions',label:'Admission / Registration'},
+          {id:'student_transfers',label:'Transferred In/Out'},
+          {id:'student_exits',label:'Rejected / Expelled / Graduated'},
+        ]},
+        {label:'Teachers',icon:'chalkboard',children:[
+          {id:'teachers',label:'All Teachers'},
+          {id:'add_teacher',label:'Add New Teacher'},
+          {id:'staff_transfers',label:'Staff Transfers / Vacated'},
+        ]},
+      ]},
+      {sec:'Academics',items:[
+        {label:'Attendance',icon:'calendar-check',children:[
+          {id:'attendance',label:'Mark Attendance'},
+          {id:'attendance_history',label:'Attendance History'},
+          {id:'holidays',label:'Holidays'},
+        ]},
+        {label:'Exams & Results',icon:'file-text',children:[
+          {id:'exams',label:'Exam Schedule & Results'},
+          {id:'enter_marks',label:'Enter Marks'},
+          {id:'gat_lapla',label:'GAT / LAPLA Results'},
+        ]},
+        {id:'reportcard',label:'Report Card',icon:'award'},
+        {id:'timetable',label:'Timetable',icon:'clock'},
+        {id:'library',label:'Library',icon:'book'},
+      ]},
+      {sec:'Examination Boards',items:[
+        {label:'Junior',icon:'award',children:[
+          {id:'junior_examination',label:'Examination'},
+          {id:'junior_performance',label:'My Performance Duration'},
+          {id:'junior_add_point',label:'Add Point'},
+          {id:'junior_point_system',label:'Point System'},
+          {id:'junior_add_extra',label:'Add Extra Classes'},
+          {id:'junior_extra_classes',label:'Extra Classes'},
+          {id:'junior_syllabus',label:'Syllabus'},
+          {id:'junior_annual_result',label:'Annual Result'},
+        ]},
+        {label:'Middle',icon:'file-text',children:[
+          {id:'middle_examination',label:'Examination'},
+          {id:'middle_success_table',label:'Classes Success Table'},
+          {id:'middle_fail_students',label:'Fail Students'},
+          {id:'middle_annual_result',label:'Annual Result'},
+        ]},
+        {label:'Board',icon:'trophy',children:[
+          {id:'board_examination',label:'Examination'},
+          {id:'board_add_exam',label:'Add Board Exam'},
+          {id:'board_exams',label:'Board Exams'},
+          {id:'board_add_group',label:'Add Board Group'},
+          {id:'board_groups',label:'Board Groups'},
+          {id:'board_add_subject',label:'Add Board Subject'},
+          {id:'board_subjects',label:'Board Subjects'},
+          {id:'board_registry',label:'Student Registry'},
+          {id:'board_result_entry',label:'Student Result Entry'},
+          {id:'board_results',label:'Student Results'},
+        ]},
+        {label:'Cambridge',icon:'settings',children:[
+          {id:'cambridge_examination',label:'Examination'},
+          {id:'cambridge_start',label:'Start Cambridge Exam'},
+          {id:'cambridge_add_students',label:'Add Students'},
+          {id:'cambridge_add_subjects',label:'Add Subjects'},
+          {id:'cambridge_subjects',label:'Subjects'},
+          {id:'cambridge_annual',label:'Annual Results'},
+        ]},
+      ]},
+      {sec:'Finance',items:[
+        {id:'fees',label:'Fees & Finance',icon:'credit-card'},
+        {label:'Finance',icon:'layers',children:[
+          {id:'new_admission_fee',label:'New Admission'},
+          {id:'list_new_classes',label:'List of New Classes'},
+          {id:'class_fee_plan',label:'Class Fee Plan'},
+          {id:'student_fee_plan',label:'Student Fee Plan'},
+          {id:'challan',label:'Challan'},
+          {id:'scholarship',label:'Scholarship'},
+          {id:'scholarship_list',label:'List of Scholarship Given'},
+        ]},
+        {label:'Finance Reports',icon:'file-text',children:[
+          {id:'complete_fee_reports',label:'Complete Fee Reports'},
+          {id:'yearly_reports',label:'Yearly Reports'},
+        ]},
+        {id:'transport',label:'Transport',icon:'bus'},
+      ]},
+      {sec:'System',items:[
+        {label:'Reports',icon:'grid',children:[
+          {id:'reports_usage',label:'Usage Report'},
+          {id:'reports_staff',label:'Staff Report'},
+          {id:'reports_student',label:'Student Report'},
+          {id:'reports_examination',label:'Examination Report'},
+        ]},
+        {label:'Document',icon:'download',children:[
+          {id:'doc_official',label:'Official Documents'},
+          {id:'doc_essential',label:'Essential Documents'},
+          {id:'doc_annual_plans',label:'Annual Plans'},
+          {id:'doc_booklists',label:'Book Lists'},
+          {id:'doc_letters',label:'Letters And Notices'},
+          {id:'doc_subject_distribution',label:'Subject Distribution'},
+          {id:'doc_user_manual',label:'User Manual'},
+        ]},
+        {id:'settings',label:'Settings',icon:'settings'},
+      ]},
+    ]
+  },
+  teacher:{
+    name:'Mr. Imran Sheikh', initials:'IS', roleLabel:'Mathematics Teacher',
+    nav:[
+      {sec:'Overview',items:[
+        {id:'teacher_dash',label:'My Dashboard',icon:'grid'},
+        {id:'notices',label:'Notice Board',icon:'bell',badge:2},
+      ]},
+      {sec:'Classroom',items:[
+        {label:'Attendance',icon:'calendar-check',children:[
+          {id:'teacher_attendance',label:'Mark Attendance'},
+          {id:'attendance_history',label:'Attendance History'},
+        ]},
+        {label:'Marks & Work',icon:'edit',children:[
+          {id:'teacher_marks',label:'Enter Marks'},
+          {id:'teacher_assignments',label:'Assignments'},
+        ]},
+        {id:'timetable',label:'My Timetable',icon:'clock'},
+      ]},
+      {sec:'Students',items:[
+        {id:'students',label:'My Students',icon:'user'},
+      ]},
+    ]
+  },
+  parent:{
+    name:'Sara Ahmed', initials:'SA', roleLabel:'Student — Class 6-A',
+    nav:[
+      {sec:'Overview',items:[
+        {id:'parent_dash',label:'My Dashboard',icon:'grid'},
+        {id:'notices',label:'Notices & News',icon:'bell'},
+      ]},
+      {sec:'Academics',items:[
+        {label:'Academics',icon:'award',children:[
+          {id:'parent_marks',label:'Marks & Grades'},
+          {id:'reportcard',label:'Report Card'},
+          {id:'parent_homework',label:'Homework'},
+        ]},
+        {id:'parent_attendance',label:'Attendance',icon:'calendar-check'},
+        {id:'timetable',label:'Timetable',icon:'clock'},
+      ]},
+      {sec:'Finance',items:[
+        {id:'parent_fees',label:'Fee Status',icon:'credit-card'},
+      ]},
+      {sec:'Communication',items:[
+        {id:'parent_messages',label:'Contact Teacher',icon:'message'},
+      ]},
+    ]
+  }
+};
+
+let currentRole='admin';
+let charts={};
+
+function icon(name,size=17){
+  const ico={
+    grid:`<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>`,
+    bell:`<path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>`,
+    user:`<circle cx="12" cy="8" r="3.5"/><path d="M5 20c0-3.5 3-6 7-6s7 2.5 7 6"/>`,
+    chalkboard:`<rect x="2" y="3" width="20" height="14" rx="2"/><path d="m8 21 4-4 4 4"/><path d="M2 12h20"/>`,
+    users:`<circle cx="9" cy="7" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20c0-3 2.5-5 6-5s6 2 6 5"/><path d="M14.5 14.5c2.7.3 5.5 2 5.5 5.5"/>`,
+    'calendar-check':`<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/><path d="m8.5 14 1.8 1.8L13.5 12"/>`,
+    'file-text':`<path d="M9 2h6l5 5v13a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Z"/><path d="M9 13h6M9 17h4"/>`,
+    award:`<circle cx="12" cy="8" r="6"/><path d="M8.5 14.5 7 22l5-3 5 3-1.5-7.5"/>`,
+    clock:`<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>`,
+    book:`<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z"/>`,
+    'credit-card':`<rect x="2" y="6" width="20" height="13" rx="2"/><circle cx="12" cy="12.5" r="3"/><path d="M6 6V5a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/>`,
+    bus:`<rect x="3" y="6" width="15" height="10" rx="2"/><path d="M18 9h2.5l1.5 3v4h-4"/><circle cx="7" cy="18" r="1.7"/><circle cx="16" cy="18" r="1.7"/>`,
+    settings:`<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 10 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 5.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/>`,
+    edit:`<path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5Z"/>`,
+    message:`<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2Z"/>`,
+    plus:`<path d="M12 5v14M5 12h14"/>`,
+    download:`<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>`,
+    phone:`<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.69 12a19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 3.62 1h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 8.91a16 16 0 0 0 5.5 5.5l.8-.79a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 21 16z"/>`,
+    print:`<polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/>`,
+    pay:`<rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/>`,
+    building:`<rect x="4" y="2" width="16" height="20" rx="1"/><path d="M9 22v-4h6v4"/><path d="M9 6h1M14 6h1M9 10h1M14 10h1M9 14h1M14 14h1"/>`,
+    swap:`<path d="M7 3v14"/><path d="m3 7 4-4 4 4"/><path d="M17 21V7"/><path d="m13 17 4 4 4-4"/>`,
+    userplus:`<circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.5 3-6 6-6"/><path d="M19 8v6M16 11h6"/>`,
+    userx:`<circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.5 3-6 6-6"/><path d="m17 8 5 5M22 8l-5 5"/>`,
+    calendarx:`<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/><path d="m9.5 14 5 5m0-5-5 5"/>`,
+    lock:`<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>`,
+    trophy:`<path d="M8 4h8v4a4 4 0 0 1-8 0V4Z"/><path d="M8 5H4v2a4 4 0 0 0 4 4"/><path d="M16 5h4v2a4 4 0 0 1-4 4"/><path d="M12 13v4M9 21h6M10 17h4v4h-4z"/>`,
+    layers:`<path d="m12 2 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/>`,
+  };
+  return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ico[name]||''}</svg>`;
+}
+
+const avatarColors=['#0F2942','#1A4F8B','#B8872A','#2BA471','#D64550','#6B4FA0','#1A7A8B'];
+function initials(n){return n.split(' ').map(p=>p[0]).slice(0,2).join('').toUpperCase();}
+function avColor(n){let h=0;for(let c of n)h+=c.charCodeAt(0);return avatarColors[h%avatarColors.length];}
+function avEl(n,size=34,extra=''){return `<div class="av" style="background:${avColor(n)};width:${size}px;height:${size}px;font-size:${Math.floor(size*0.37)}px;${extra}">${initials(n)}</div>`;}
+
+const students=[
+  {name:'Sara Ahmed',cls:'6-A',roll:'STU-101',att:'98%',fee:'Paid',grade:'A+',gender:'F'},
+  {name:'Hassan Raza',cls:'8-B',roll:'STU-102',att:'95%',fee:'Paid',grade:'A',gender:'M'},
+  {name:'Ayesha Tariq',cls:'5-C',roll:'STU-103',att:'91%',fee:'Pending',grade:'B+',gender:'F'},
+  {name:'Bilal Hussain',cls:'9-A',roll:'STU-104',att:'88%',fee:'Paid',grade:'B',gender:'M'},
+  {name:'Fatima Noor',cls:'7-B',roll:'STU-105',att:'76%',fee:'Overdue',grade:'C+',gender:'F'},
+  {name:'Usman Ali',cls:'10-A',roll:'STU-106',att:'97%',fee:'Paid',grade:'A+',gender:'M'},
+  {name:'Zainab Malik',cls:'4-A',roll:'STU-107',att:'93%',fee:'Paid',grade:'A',gender:'F'},
+];
+const teachers=[
+  {name:'Imran Sheikh',sub:'Mathematics',exp:'12 yrs',type:'Full-time',status:'Active'},
+  {name:'Nadia Farooq',sub:'English',exp:'8 yrs',type:'Full-time',status:'Active'},
+  {name:'Tariq Mehmood',sub:'Physics',exp:'15 yrs',type:'Full-time',status:'On Leave'},
+  {name:'Sana Javed',sub:'Computer Science',exp:'5 yrs',type:'Part-time',status:'Active'},
+  {name:'Asad Khan',sub:'Chemistry',exp:'9 yrs',type:'Full-time',status:'Active'},
+  {name:'Mariam Yousaf',sub:'Biology',exp:'6 yrs',type:'Full-time',status:'Active'},
+];
+
+function enterApp(role){
+  currentRole=role;
+  document.getElementById('welcome').style.display='none';
+  document.getElementById('app').style.display='block';
+  buildSidebar(role);
+  updateTopbar(role);
+  navigateTo(role==='admin'?'dashboard':role==='teacher'?'teacher_dash':'parent_dash');
+}
+let selectedTeacher=-1;
+function selectTeacher(i){
+  document.querySelectorAll('.teacher-option').forEach((el,j)=>{
+    el.classList.remove('selected');
+    const ck=document.getElementById('to-check-'+j);
+    if(ck) ck.style.display='none';
+  });
+  selectedTeacher=i;
+  const el=document.getElementById('to-'+i);
+  if(el) el.classList.add('selected');
+  const ck=document.getElementById('to-check-'+i);
+  if(ck) ck.style.display='block';
+}
+
+function setTheme(theme){
+  document.documentElement.setAttribute('data-theme',theme);
+  document.querySelectorAll('.theme-btn').forEach(b=>{b.classList.toggle('active',b.dataset.theme===theme);});
+  /* Re-render charts with new theme colors */
+  const active=document.querySelector('.nav-item.active, .nav-subitem.active');
+  if(active && active.dataset.page) setTimeout(()=>{destroyCharts();buildCharts(active.dataset.page);},50);
+}
+
+function logout(){
+  destroyCharts();
+  document.getElementById('welcome').style.display='flex';
+  document.getElementById('app').style.display='none';
+}
+
+function buildSidebar(role){
+  const cfg=ROLES[role];
+  const el=document.getElementById('sb-av-el');
+  el.textContent=cfg.initials;
+  el.className='sb-av '+role;
+  document.getElementById('sb-who').textContent=cfg.name;
+  document.getElementById('sb-role').textContent=cfg.roleLabel;
+  const nav=document.getElementById('sidebar-nav');
+  nav.innerHTML='';
+  cfg.nav.forEach(sec=>{
+    let h=`<div class="nav-sec"><div class="nav-lbl">${sec.sec}</div>`;
+    sec.items.forEach(it=>{
+      if(it.children && it.children.length){
+        h+=`<div class="nav-group">
+          <button class="nav-group-header" type="button" onclick="toggleNavGroup(this)">
+            ${icon(it.icon)}<span>${it.label}</span>
+            <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+          <div class="nav-submenu">
+            ${it.children.map(c=>`<button class="nav-subitem" data-page="${c.id}" onclick="navigateTo('${c.id}')"><span class="dot"></span>${c.label}${c.badge?`<span class="nav-badge">${c.badge}</span>`:''}</button>`).join('')}
+          </div>
+        </div>`;
+      } else {
+        h+=`<button class="nav-item" data-page="${it.id}" onclick="navigateTo('${it.id}')">
+          ${icon(it.icon)}${it.label}
+          ${it.badge?`<span class="nav-badge">${it.badge}</span>`:''}
+        </button>`;
+      }
+    });
+    h+='</div>';
+    nav.insertAdjacentHTML('beforeend',h);
+  });
+}
+
+function toggleNavGroup(headerBtn){
+  const grp=headerBtn.closest('.nav-group');
+  const wasOpen=grp.classList.contains('open');
+  grp.parentElement.querySelectorAll('.nav-group').forEach(g=>g.classList.remove('open'));
+  if(!wasOpen) grp.classList.add('open');
+}
+
+function updateTopbar(role){
+  const cfg=ROLES[role];
+  const av=document.getElementById('top-av');
+  av.textContent=cfg.initials;
+  av.className='av '+role;
+  document.getElementById('top-uname').textContent=cfg.name;
+}
+
+function navigateTo(pageId){
+  document.querySelectorAll('.nav-item, .nav-subitem').forEach(b=>{b.classList.toggle('active',b.dataset.page===pageId);});
+  document.querySelectorAll('.nav-group').forEach(g=>{
+    if(g.querySelector('.nav-subitem.active')) g.classList.add('open');
+  });
+  destroyCharts();
+  const content=document.getElementById('content');
+  content.innerHTML='';
+  const page=document.createElement('div');
+  page.className='page active';
+  const builder=pages[pageId]||pages['404'];
+  page.innerHTML=builder();
+  content.appendChild(page);
+  const meta=pageMeta[pageId]||{title:pageId,sub:'EduManage'};
+  document.getElementById('page-title').textContent=meta.title;
+  document.getElementById('page-sub').textContent=meta.sub;
+  setTimeout(()=>buildCharts(pageId),100);
+}
+
+function destroyCharts(){
+  Object.values(charts).forEach(c=>{try{c.destroy();}catch(e){}});
+  charts={};
+}
+const pageMeta={
+  dashboard:{title:'Admin Dashboard',sub:'Home / Dashboard'},
+  students:{title:'Students',sub:'Students / Dashboard'},
+  admissions:{title:'Admission / Registration',sub:'Students / Admission'},
+  attendance:{title:'Attendance',sub:'Attendance / Marking'},
+  school_classes:{title:'Classes',sub:'School / Classes'},
+  school_sections:{title:'Sections',sub:'School / Sections'},
+  school_profile:{title:'School',sub:'School / Profile'},
+  school_subjects:{title:'Subjects',sub:'School / Subjects'},
+  school_terms:{title:'Academic Year',sub:'School / Terms'},
+  teachers:{title:'Staff',sub:'Staff / Dashboard'},
+  add_teacher:{title:'Add New Teacher',sub:'Staff / Add Teacher'},
+  staff_transfers:{title:'Staff Transfers',sub:'Staff / Transfers'},
+  student_transfers:{title:'Student Transfers',sub:'Students / Transfers'},
+  student_exits:{title:'Student Status',sub:'Students / Status'},
+  attendance_history:{title:'Attendance History',sub:'Attendance / History'},
+  holidays:{title:'Holidays',sub:'Attendance / Holidays'},
+  exams:{title:'Start Term Examination',sub:'Examination / Start Term'},
+  enter_marks:{title:'Enter Marks',sub:'Examination / Marks'},
+  gat_lapla:{title:'GAT-LAPLA Results',sub:'Examination / Results'},
+  notices:{title:'Notice Board',sub:'Notice Board'},
+  reportcard:{title:'Report Card',sub:'Academics / Report Card'},
+  timetable:{title:'Timetable',sub:'Academics / Timetable'},
+  library:{title:'Library',sub:'Academics / Library'},
+  fees:{title:'Fees & Finance',sub:'Finance / Fees'},
+  transport:{title:'Transport',sub:'Finance / Transport'},
+  settings:{title:'Settings',sub:'System / Settings'},
+
+  new_admission_fee:{title:'New Admission',sub:'Finance / New Admission'},
+  list_new_classes:{title:'List of New Classes',sub:'Finance / New Classes'},
+  class_fee_plan:{title:'Class Fee Plan',sub:'Finance / Class Fee Plan'},
+  student_fee_plan:{title:'Student Fee Plan',sub:'Finance / Student Fee Plan'},
+  challan:{title:'Challan',sub:'Finance / Challan'},
+  scholarship:{title:'Scholarship',sub:'Finance / Scholarship'},
+  scholarship_list:{title:'List of Scholarship Given',sub:'Finance / Scholarship'},
+  complete_fee_reports:{title:'Complete Fee Reports',sub:'Finance Reports / Complete Fee Reports'},
+  yearly_reports:{title:'Yearly Reports',sub:'Finance Reports / Yearly Reports'},
+
+  junior_examination:{title:'Junior Examination',sub:'Examination Boards / Junior'},
+  junior_performance:{title:'My Performance Duration',sub:'Junior / Performance Duration'},
+  junior_add_point:{title:'Add Point',sub:'Junior / Add Point'},
+  junior_point_system:{title:'Point System',sub:'Junior / Point System'},
+  junior_add_extra:{title:'Add Extra Classes',sub:'Junior / Add Extra Classes'},
+  junior_extra_classes:{title:'Extra Classes',sub:'Junior / Extra Classes'},
+  junior_syllabus:{title:'Syllabus',sub:'Junior / Syllabus'},
+  junior_annual_result:{title:'Annual Result',sub:'Junior / Annual Result'},
+
+  middle_examination:{title:'Middle Examination',sub:'Examination Boards / Middle'},
+  middle_success_table:{title:'Classes Success Table',sub:'Middle / Success Table'},
+  middle_fail_students:{title:'Fail Students',sub:'Middle / Fail Students'},
+  middle_annual_result:{title:'Annual Result',sub:'Middle / Annual Result'},
+
+  board_examination:{title:'Board Examination',sub:'Examination Boards / Board'},
+  board_add_exam:{title:'Add Board Exam',sub:'Board / Add Board Exam'},
+  board_exams:{title:'Board Exams',sub:'Board / Board Exams'},
+  board_add_group:{title:'Add Board Group',sub:'Board / Add Board Group'},
+  board_groups:{title:'Board Groups',sub:'Board / Board Groups'},
+  board_add_subject:{title:'Add Board Subject',sub:'Board / Add Board Subject'},
+  board_subjects:{title:'Board Subjects',sub:'Board / Board Subjects'},
+  board_registry:{title:'Student Registry',sub:'Board / Student Registry'},
+  board_result_entry:{title:'Student Result Entry',sub:'Board / Result Entry'},
+  board_results:{title:'Student Results',sub:'Board / Student Results'},
+
+  cambridge_examination:{title:'Cambridge Examination',sub:'Examination Boards / Cambridge'},
+  cambridge_start:{title:'Start Cambridge Exam',sub:'Cambridge / Start Exam'},
+  cambridge_add_students:{title:'Add Students',sub:'Cambridge / Add Students'},
+  cambridge_add_subjects:{title:'Add Subjects',sub:'Cambridge / Add Subjects'},
+  cambridge_subjects:{title:'Subjects',sub:'Cambridge / Subjects'},
+  cambridge_annual:{title:'Annual Results',sub:'Cambridge / Annual Results'},
+
+  reports_usage:{title:'Usage Report',sub:'Reports / Usage Report'},
+  reports_staff:{title:'Staff Report',sub:'Reports / Staff Report'},
+  reports_student:{title:'Student Report',sub:'Reports / Student Report'},
+  reports_examination:{title:'Examination Report',sub:'Reports / Examination Report'},
+
+  doc_official:{title:'Official Documents',sub:'Document / Official Documents'},
+  doc_essential:{title:'Essential Documents',sub:'Document / Essential Documents'},
+  doc_annual_plans:{title:'Annual Plans',sub:'Document / Annual Plans'},
+  doc_booklists:{title:'Book Lists',sub:'Document / Book Lists'},
+  doc_letters:{title:'Letters And Notices',sub:'Document / Letters And Notices'},
+  doc_subject_distribution:{title:'Subject Distribution',sub:'Document / Subject Distribution'},
+  doc_user_manual:{title:'User Manual',sub:'Document / User Manual'},
+  parent_dash:{title:'My Dashboard',sub:'Home / My Dashboard'},
+  parent_fees:{title:'Fee Status',sub:'Finance / Fee Status'},
+  parent_attendance:{title:'My Attendance',sub:'Academics / Attendance'},
+  parent_messages:{title:'Contact Teacher',sub:'Communication / Contact Teacher'},
+  parent_marks:{title:'Marks & Grades',sub:'Academics / Marks'},
+  parent_homework:{title:'Homework',sub:'Academics / Homework'},
+  teacher_dash:{title:'My Dashboard',sub:'Home / My Dashboard'},
+  teacher_attendance:{title:'Mark Attendance',sub:'Classroom / Attendance'},
+  teacher_marks:{title:'Enter Marks',sub:'Classroom / Marks'},
+  teacher_assignments:{title:'Assignments',sub:'Classroom / Assignments'}
+};
+
+const classGroups=[
+  {name:'A Level',total:79,classes:['A Level-1 A','A Level-1 B','A Level-1 C','A Level-1 D']},
+  {name:'HSSC Section',total:191,classes:['FSc-1A','FSc-1B','FSc-1C','FSc-1D','FSc-2A','FSc-2B','FSc-2C','FSc-2D']},
+  {name:'Middle Section',total:187,classes:['6-A','6-B','6-C','6-D','7-A','7-B','7-C','7-D','8-A','8-B','8-C','8-D']},
+  {name:'O Level',total:137,classes:['O Level-1A','O Level-1B','O Level-1C','O Level-1D','O Level-2A','O Level-2B','O Level-2C','O Level-2D']},
+  {name:'SSC Section',total:95,classes:['9-A','9-B','9-C','9-D','10-A','10-B','10-C','10-D']}
+];
+
+const admissionRows=[
+  ['1','FINAL TEST TEST','3138','6-A','Middle Section','2019-05-22'],
+  ['2','KALEEM ULLAH','3139','6-B','Middle Section','2021-09-08'],
+  ['3','ALI SHAHZAD','3037','FSc-1B','HSSC Section','2018-07-26'],
+  ['4','SALAR BABAR','2810','A Level-1 A','A Level','2017-08-22'],
+  ['5','MUHAMMAD USMAN-UL-HAQUE','2177','FSc-1A','HSSC Section','2015-08-03'],
+  ['6','SHAHMIR RIZWAN','2185','FSc-1C','HSSC Section','2015-08-04'],
+  ['7','FOUAD AZIZ','2830','O Level-2B','O Level','2017-09-14']
+];
+
+let admissionStatus={};
+let attendanceStatus={};
+
+function panel(title,color,body){
+  const dark=color==='var(--royal)'||color==='var(--red)'||color==='var(--green)'||color==='#1A4F8B';
+  return `<div class="card" style="padding:0;overflow:hidden;">
+    <div style="background:${color};color:${dark?'#fff':'var(--text)'};padding:16px 18px;font-weight:800;font-size:16px;">${title}</div>
+    <div style="padding:18px;">${body}</div>
+  </div>`;
+}
+function inputBox(id,placeholder,btnFn){
+  return `<div style="display:flex;border:1.5px solid var(--border);border-radius:8px;overflow:hidden;background:#fff;">
+    <input id="${id}" placeholder="${placeholder}" style="flex:1;border:none;padding:13px 14px;font-family:Inter;font-size:14px;outline:none;">
+    <button onclick="${btnFn}" style="width:48px;border:none;border-left:1px solid var(--border);background:#fff;cursor:pointer;">${icon('grid',18)}</button>
+  </div>`;
+}
+function selectBox(list,id=''){
+  return `<select ${id?`id="${id}"`:''} style="width:100%;border:1.5px solid var(--border);border-radius:9px;padding:12px 14px;background:#fff;font-family:Inter;font-size:14px;">${list.map(x=>`<option>${x}</option>`).join('')}</select>`;
+}
+function table(head,rows){
+  return `<table><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr>${rows.map(r=>`<tr class="tr">${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')}</table>`;
+}
+function field(label,value=''){
+  return `<div><label style="font-size:12px;font-weight:800;color:var(--gray);display:block;margin-bottom:7px;">${label}</label><input value="${value}" style="width:100%;border:1.5px solid var(--border);border-radius:10px;padding:11px 14px;font-family:Inter;background:var(--bg);"></div>`;
+}
+function classCount(cls){
+  const n=cls.split('').reduce((a,c)=>a+c.charCodeAt(0),0);
+  return 15+(n%18);
+}
+function renderClassLinks(){
+  return `<div style="display:grid;grid-template-columns:repeat(5,1fr);gap:26px;">
+    ${classGroups.map(g=>`<div>
+      <div style="font-weight:900;font-size:18px;margin-bottom:6px;">${g.name}</div>
+      <div style="font-weight:800;color:var(--gray);margin-bottom:12px;">(" ${g.total} ")</div>
+      ${g.classes.map(c=>`<button onclick="showClassStudents('${g.name}','${c}')" style="display:block;border:none;background:none;color:var(--royal);font-weight:900;font-size:16px;margin:9px 0;cursor:pointer;text-align:left;">${c} (${classCount(c)})</button>`).join('')}
+    </div>`).join('')}
+  </div><div id="classResult" class="card mt" style="display:none;"></div>`;
+}
+function showClassStudents(section,cls){
+  const box=document.getElementById('classResult');
+  const rows=students.map((s,i)=>[i+1,s.name,cls,section,s.roll||`STU-${101+i}`]);
+  box.style.display='block';
+  box.innerHTML=`<div class="c-title">${cls} Students</div><div class="c-sub">${section}</div>${table(['Sr.#','Name','Class','Section','Roll No'],rows)}`;
+}
+function searchStudent(type){
+  const id=type==='roll'?'rollSearch':'nameSearch';
+  const val=(document.getElementById(id)?.value||'').toLowerCase();
+  const found=students.filter((s,i)=>type==='roll'
+    ? (`${s.roll||'STU-'+(101+i)}`.toLowerCase().includes(val))
+    : s.name.toLowerCase().includes(val)
+  );
+  document.getElementById('studentSearchResult').innerHTML=found.length
+    ? table(['Name','Class','Roll No','Attendance'],found.map((s,i)=>[s.name,s.cls,s.roll||`STU-${101+i}`,s.att||'94%']))
+    : `<div style="color:var(--red);font-weight:700;">No student found.</div>`;
+}
+function searchResult(){
+  const sec=document.getElementById('resultSection')?.value;
+  const cls=document.getElementById('resultClass')?.value;
+  document.getElementById('resultSearchBox').innerHTML=table(['Student','Section','Class','Result','Grade'],students.slice(0,6).map((s,i)=>[s.name,sec,cls,`${78+i*3}%`,i>3?'B+':'A']));
+}
+function setAdmission(id,status){
+  admissionStatus[id]=status;
+  const el=document.getElementById(`adm-status-${id}`);
+  if(el) el.innerHTML=`<span class="badge ${status==='Approved'?'b-green':status==='Rejected'?'b-red':'b-amber'}">${status}</span>`;
+}
+function admissionActions(id){
+  return `<button class="btn btn-xs btn-outline" onclick="alert('Payment opened for registration #${id}')">Registration Payment</button>
+  <button class="btn btn-xs" style="background:var(--green-lt);color:var(--green);" onclick="setAdmission('${id}','Approved')">Approve</button>
+  <button class="btn btn-xs" style="background:var(--red-lt);color:var(--red);" onclick="setAdmission('${id}','Rejected')">Reject</button>
+  <button class="btn btn-xs" style="background:var(--amber-lt);color:var(--amber);" onclick="setAdmission('${id}','Reconsider')">Reconsider</button>
+  <span id="adm-status-${id}" style="margin-left:8px;">${admissionStatus[id]?`<span class="badge b-blue">${admissionStatus[id]}</span>`:''}</span>`;
+}
+function markAttendance(i,status){
+  attendanceStatus[i]=status;
+  ['Present','Absent','Leave'].forEach(s=>{
+    const b=document.getElementById(`att-${i}-${s}`);
+    if(!b) return;
+    b.style.background='#fff';
+    b.style.color=s==='Present'?'var(--green)':s==='Absent'?'var(--red)':'var(--amber)';
+  });
+  const active=document.getElementById(`att-${i}-${status}`);
+  active.style.color='#fff';
+  active.style.background=status==='Present'?'var(--green)':status==='Absent'?'var(--red)':'var(--amber)';
+}
+function attendanceButtons(i){
+  return ['Present','Absent','Leave'].map(s=>`<button id="att-${i}-${s}" onclick="markAttendance(${i},'${s}')" class="btn btn-xs" style="border:1px solid ${s==='Present'?'var(--green)':s==='Absent'?'var(--red)':'var(--amber)'};background:#fff;color:${s==='Present'?'var(--green)':s==='Absent'?'var(--red)':'var(--amber)'};">${s}</button>`).join(' ');
+}
+
+const pages={
+dashboard:()=>`
+<div class="grid-4">
+  ${kpi('Total Students','1,284',icon('user'),'#E8F1FB','#1A4F8B','↑ 4.2% from last term','up')}
+  ${kpi('Total Teachers','86',icon('chalkboard'),'#E3F5ED','#2BA471','↑ 3 new this term','up')}
+  ${kpi('Fee Collected','Rs 8.4M',icon('credit-card'),'#FBF1DD','#D4A537','↑ 92% of total dues','up')}
+  ${kpi("Today's Attendance",'94.1%',icon('calendar-check'),'#FCEAEC','#D64550','↓ 1.3% vs yesterday','dn')}
+</div>
+<div class="grid-2 mt">
+  <div class="card"><div class="c-title">Monthly Attendance Trend</div><div class="c-sub">School-wide attendance % over the academic year</div><div style="height:300px;"><canvas id="dashAttendanceChart"></canvas></div></div>
+  <div class="card"><div class="c-title">Student Gender Split</div><div class="c-sub">Overall enrollment breakdown</div><div style="height:300px;"><canvas id="dashGenderChart"></canvas></div></div>
+</div>
+<div class="grid-2e mt">
+  ${panel('Right Now','var(--royal)',table([],[
+    ['1','Total Schools','9','Total Terms'],
+    ['689','Total Students','70','Total Staff'],
+    ['8','Total Sections','36','Total Classes'],
+    ['5','Total Departments','8','Total Posts'],
+    ['437','Total Subjects','289','Total Exams']
+  ]))}
+  ${panel('Empty Mark Finder','#FFF7D8',`<div class="grid-2e">${selectBox(['Select Section','Middle Section','SSC Section'])}${selectBox(['Select Class','6-A','6-B','10-A'])}${selectBox(['Select Term','Term 1','Term 2'])}${selectBox(['Select Exam','GAT','LAPLA'])}</div><div style="text-align:center;margin-top:16px;"><button class="btn btn-royal" style="min-width:180px;">Find</button></div>`)}
+</div>`,
+
+students:()=>`
+${panel('Student By Sections/Classes','#DDEFF8',renderClassLinks())}
+<div class="grid-2e mt">
+  ${panel('Search Student','#F8DFE2',`
+    <div style="display:flex;flex-direction:column;gap:14px;">
+      ${inputBox('rollSearch','Roll Number',"searchStudent('roll')")}
+      ${inputBox('nameSearch',"Students' Name","searchStudent('name')")}
+      <div id="studentSearchResult"></div>
+    </div>`)}
+  ${panel('Search Student By Result','#DDEFF8',`
+    <div style="display:flex;flex-direction:column;gap:14px;">
+      ${selectBox(['Select Section','A Level','HSSC Section','Middle Section','O Level','SSC Section'],'resultSection')}
+      ${selectBox(['Select Class','6-A','6-B','7-A','8-A','9-A','10-A','FSc-1A'],'resultClass')}
+      ${selectBox(['Select Exam','GAT','LAPLA','Mid Term','Final Term'],'resultExam')}
+      <button onclick="searchResult()" class="btn btn-royal" style="width:220px;align-self:center;">GO</button>
+      <div id="resultSearchBox"></div>
+    </div>`)}
+</div>`,
+
+admissions:()=>`<div class="card" style="padding:0;overflow:hidden;">${table(['Sr.#','Name','Reg #','Class','Section','Test Date','Action'],admissionRows.map(r=>[...r,admissionActions(r[2])]))}</div>`,
+
+attendance:()=>`<div class="card"><div class="toolbar"><div><div class="c-title">Mark Attendance</div><div class="c-sub">Choose Present, Absent, or Leave for each student</div></div><button class="btn btn-gold" onclick="alert('Attendance saved successfully')">Save Attendance</button></div>${table(['Student','Class','Status'],students.map((s,i)=>[s.name,s.cls,attendanceButtons(i)]))}</div>`,
+
+school_classes:()=>`${panel('Classes','#DDEFF8',renderClassLinks())}`,
+school_sections:()=>`<div class="card">${table(['Section','Students','Classes'],classGroups.map(g=>[g.name,g.total,g.classes.length]))}</div>`,
+school_profile:()=>`<div class="card"><div class="c-title">School Profile</div><div class="grid-2e mt">${field('School Name','Smartech School')}${field('Academic Year','2025 - 2026')}${field('Principal','School Admin')}${field('Phone','+92 21 34559086')}</div><button class="btn btn-primary mt">Save School</button></div>`,
+school_subjects:()=>`<div class="card">${table(['Subject','Section','Teacher'],[['Mathematics','Middle Section','Imran Sheikh'],['English','HSSC Section','Nadia Farooq'],['Science','Middle Section','Sana Javed'],['Computer','SSC Section','Asad Khan']])}</div>`,
+school_terms:()=>`<div class="card">${table(['Term','Academic Year','Status'],[['Term 1','2025 - 2026','Completed'],['Term 2','2025 - 2026','Active'],['Final Term','2025 - 2026','Upcoming']])}</div>`,
+
+teachers:()=>`<div class="card">${table(['Name','Role','Subject / Dept','Status'],teachers.map(t=>[t.name,'Teacher',t.sub,t.status]))}</div>`,
+add_teacher:()=>`<div class="card"><div class="c-title">Add New Teacher</div><div class="grid-2e mt">${field('Teacher Name')}${field('Subject')}${field('Phone')}${field('CNIC')}</div><button onclick="alert('Teacher added successfully')" class="btn btn-primary mt">Save Teacher</button></div>`,
+staff_transfers:()=>`<div class="card">${table(['Name','Type','Department','Date'],[['Kamran Ali','Transferred(IN)','Science','2026-06-10'],['Saba Noor','Transferred(OUT)','English','2026-05-18'],['Naveed Iqbal','Staff Vacated','Admin','2026-04-30']])}</div>`,
+
+student_transfers:()=>`<div class="card">${table(['Student','Class','Type','Date'],[['Hammad Ali','8-B','Transferred(IN)','2026-06-12'],['Saad Noor','7-A','Transferred(OUT)','2026-05-26']])}</div>`,
+student_exits:()=>`<div class="card">${table(['Student','Class','Status','Date'],[['Hamza Tariq','9-A','Rejected','2026-05-10'],['Zoya Malik','8-B','Expelled / Left','2026-04-22'],['Usman Ali','10-B','Graduated','2026-06-20'],['Noor Fatima','6-A','Freezed','2026-06-25']])}</div>`,
+
+attendance_history:()=>`<div class="card"><div class="grid-4">${selectBox(['Select Section','Middle Section'])}${selectBox(['Select Class','6-A','6-B','10-A'])}${field('Date','2026-07-02')}<button class="btn btn-royal" style="height:43px;margin-top:23px;">Search</button></div></div>`,
+holidays:()=>`<div class="card"><div class="grid-2e">${field('Holiday Title','Summer Break')}${field('Date','2026-07-15')}</div><button class="btn btn-primary mt">Mark Holiday</button></div>`,
+exams:()=>`<div class="card"><div class="grid-4">${selectBox(['Term 1','Term 2'])}${selectBox(['Middle Section'])}${field('Start Date','2026-07-24')}${field('End Date','2026-07-29')}</div><button class="btn btn-primary mt">Start Examination</button></div>`,
+enter_marks:()=>`<div class="card">${table(['Student','Class','Marks','Grade'],students.slice(0,5).map(s=>[s.name,s.cls,'<input value="85" style="width:80px;padding:7px;">','A']))}<button class="btn btn-primary mt">Save Marks</button></div>`,
+gat_lapla:()=>`<div class="card">${table(['Student','Class','GAT','LAPLA','Result'],students.slice(0,6).map((s,i)=>[s.name,s.cls,80+i,76+i,'Pass']))}</div>`,
+
+notices:()=>`<div class="card">${table(['Notice','Date'],[['Holiday Notice','2026-07-14'],['Exam Schedule Released','2026-07-24']])}</div>`,
+reportcard:()=>pages.gat_lapla(),
+timetable:()=>`<div class="card">${table(['Period','Time','Subject','Teacher'],[['1','08:00 - 09:00','Math','Imran Sheikh'],['2','09:00 - 10:00','English','Nadia Farooq']])}</div>`,
+library:()=>`<div class="card">${table(['Book','Issued To','Due Date'],[['English Reader','Sara Ahmed','2026-07-10']])}</div>`,
+fees:()=>`<div class="card">${table(['Fee Type','Amount','Status'],[['Term Fee','Rs 24,000','Paid'],['Transport','Rs 5,000','Pending']])}</div>`,
+transport:()=>`<div class="card">${table(['Route','Driver','Students'],[['Route A','Akram Khan','42'],['Route B','Javed Iqbal','38']])}</div>`,
+settings:()=>pages.school_profile(),
+
+teacher_dash:()=>pages.teachers(),
+teacher_attendance:()=>pages.attendance(),
+teacher_marks:()=>pages.enter_marks(),
+teacher_assignments:()=>`<div class="card">${table(['Assignment','Class','Due'],[['Chapter 4 Exercises','8-B','2026-07-05']])}</div>`,
+parent_dash:()=>`
+<div class="soft-page">
+  <div class="fee-status-card" style="margin-bottom:22px;">
+    <div class="fee-student-header">
+      <div>
+        <h2>Welcome back, Sara Ahmed</h2>
+        <p>Class 6-A · Roll No: STU-101 · Academic Year 2025-2026</p>
+      </div>
+      <div style="width:64px;height:64px;border-radius:50%;background:rgba(255,255,255,.2);display:flex;align-items:center;justify-content:center;font-family:Outfit;font-size:24px;font-weight:800;color:#fff;">SA</div>
+    </div>
+  </div>
+  <div class="grid-4">
+    ${metric('Attendance','98%',icon('calendar-check'),'#E3F5ED','#2BA471','Excellent standing')}
+    ${metric('Current Grade','A+',icon('award'),'#E8F1FB','#1A4F8B','Top 5% in class')}
+    ${metric('Fee Status','Paid',icon('credit-card'),'#FBF1DD','#D4A537','1 upcoming due')}
+    ${metric('Rank in Class','3rd',icon('trophy'),'#FCEAEC','#D64550','Out of 32 students')}
+  </div>
+  <div class="grid-2">
+    <div class="soft-card"><div class="c-title">Performance Over Time</div><div class="c-sub">Term-wise academic progress</div><div class="chart-box"><canvas id="performanceTimeChart"></canvas></div></div>
+    <div class="soft-card"><div class="c-title">Today's Schedule</div><div class="c-sub">Upcoming classes</div>
+      ${[['08:00','Mathematics','Mr. Imran','R-201'],['08:45','English','Ms. Nadia','R-201'],['09:50','Physics','Mr. Tariq','Lab 1'],['10:35','Computer','Ms. Sana','Lab 3']].map((c,i)=>`<div style="display:flex;align-items:center;gap:14px;padding:14px 0;${i<3?'border-bottom:1px solid var(--border);':''}">
+        <div style="min-width:55px;font-weight:800;font-size:13px;color:var(--royal);">${c[0]}</div>
+        <div style="flex:1;"><b>${c[1]}</b><div style="color:var(--gray);font-size:12px;">${c[2]} · ${c[3]}</div></div>
+      </div>`).join('')}
+    </div>
+  </div>
+</div>`,
+parent_marks:()=>pages.gat_lapla(),
+parent_homework:()=>pages.teacher_assignments(),
+parent_attendance:()=>`
+<div class="soft-page">
+  <div class="fee-status-card">
+    <div class="fee-student-header">
+      <div>
+        <h2>Sara Ahmed — Attendance Record</h2>
+        <p>Class 6-A · Academic Year 2025-2026</p>
+      </div>
+      <div style="text-align:right;">
+        <div style="font-size:32px;font-weight:900;">98%</div>
+        <div style="font-size:12px;opacity:.7;">Overall Attendance</div>
+      </div>
+    </div>
+    <div class="fee-summary-grid">
+      <div class="fee-summary-item">
+        <div class="fs-value" style="color:var(--green);">186</div>
+        <div class="fs-label">Days Present</div>
+      </div>
+      <div class="fee-summary-item">
+        <div class="fs-value" style="color:var(--red);">4</div>
+        <div class="fs-label">Days Absent</div>
+      </div>
+      <div class="fee-summary-item">
+        <div class="fs-value" style="color:var(--amber);">2</div>
+        <div class="fs-label">Leaves</div>
+      </div>
+    </div>
+  </div>
+  <div class="soft-card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+      <div><div class="c-title">Month-wise Attendance</div><div class="c-sub">Below 75% is highlighted in red — minimum required attendance</div></div>
+      <button class="btn btn-outline" onclick="window.print()">${icon('print',13)} Print Report</button>
+    </div>
+    <table class="att-official-table">
+      <tr><th>Month</th><th>Working Days</th><th>Present</th><th>Absent</th><th>Leave</th><th>Percentage</th><th>Status</th></tr>
+      <tr><td><b>August 2025</b></td><td>22</td><td>22</td><td>0</td><td>0</td><td><span class="att-pct good">100%</span></td><td><span class="clean-pill status-good">Excellent</span></td></tr>
+      <tr><td><b>September 2025</b></td><td>22</td><td>21</td><td>1</td><td>0</td><td><span class="att-pct good">95%</span></td><td><span class="clean-pill status-good">Good</span></td></tr>
+      <tr><td><b>October 2025</b></td><td>20</td><td>20</td><td>0</td><td>0</td><td><span class="att-pct good">100%</span></td><td><span class="clean-pill status-good">Excellent</span></td></tr>
+      <tr><td><b>November 2025</b></td><td>21</td><td>21</td><td>0</td><td>0</td><td><span class="att-pct good">100%</span></td><td><span class="clean-pill status-good">Excellent</span></td></tr>
+      <tr><td><b>December 2025</b></td><td>16</td><td>15</td><td>0</td><td>1</td><td><span class="att-pct good">94%</span></td><td><span class="clean-pill status-good">Good</span></td></tr>
+      <tr><td><b>January 2026</b></td><td>22</td><td>22</td><td>0</td><td>0</td><td><span class="att-pct good">100%</span></td><td><span class="clean-pill status-good">Excellent</span></td></tr>
+      <tr><td><b>February 2026</b></td><td>20</td><td>19</td><td>0</td><td>1</td><td><span class="att-pct good">95%</span></td><td><span class="clean-pill status-good">Good</span></td></tr>
+      <tr><td><b>March 2026</b></td><td>22</td><td>21</td><td>1</td><td>0</td><td><span class="att-pct good">95%</span></td><td><span class="clean-pill status-good">Good</span></td></tr>
+      <tr><td><b>April 2026</b></td><td>20</td><td>19</td><td>1</td><td>0</td><td><span class="att-pct good">95%</span></td><td><span class="clean-pill status-good">Good</span></td></tr>
+      <tr><td><b>May 2026</b></td><td>18</td><td>17</td><td>1</td><td>0</td><td><span class="att-pct good">94%</span></td><td><span class="clean-pill status-good">Good</span></td></tr>
+      <tr><td><b>June 2026</b></td><td>10</td><td>9</td><td>0</td><td>0</td><td><span class="att-pct good">90%</span></td><td><span class="clean-pill status-good">Good</span></td></tr>
+    </table>
+    <div style="margin-top:20px;padding:16px;background:var(--bg);border-radius:12px;display:flex;align-items:center;gap:12px;">
+      <div style="display:flex;gap:10px;align-items:center;">
+        <span class="att-pct good" style="font-size:11px;">≥ 90%</span><span style="font-size:12px;color:var(--gray);">Excellent / Good</span>
+      </div>
+      <div style="display:flex;gap:10px;align-items:center;margin-left:16px;">
+        <span class="att-pct warn" style="font-size:11px;">75-89%</span><span style="font-size:12px;color:var(--gray);">Needs Attention</span>
+      </div>
+      <div style="display:flex;gap:10px;align-items:center;margin-left:16px;">
+        <span class="att-pct bad" style="font-size:11px;">< 75%</span><span style="font-size:12px;color:var(--gray);font-weight:700;">Below Minimum — Row Highlighted Red</span>
+      </div>
+    </div>
+  </div>
+</div>`,
+parent_fees:()=>`
+<div class="soft-page">
+  <div class="fee-status-card">
+    <div class="fee-student-header">
+      <div>
+        <h2>Sara Ahmed</h2>
+        <p>Class 6-A · Roll No: STU-101 · Session 2025-2026</p>
+      </div>
+      <div style="text-align:right;">
+        <div style="font-size:13px;opacity:.7;">Account Status</div>
+        <span class="clean-pill status-warn" style="margin-top:6px;">1 Pending</span>
+      </div>
+    </div>
+    <div class="fee-summary-grid">
+      <div class="fee-summary-item">
+        <div class="fs-value" style="color:var(--navy);">Rs 96,000</div>
+        <div class="fs-label">Total Annual Fee</div>
+      </div>
+      <div class="fee-summary-item">
+        <div class="fs-value" style="color:var(--green);">Rs 72,000</div>
+        <div class="fs-label">Total Paid</div>
+      </div>
+      <div class="fee-summary-item">
+        <div class="fs-value" style="color:var(--red);">Rs 24,000</div>
+        <div class="fs-label">Remaining Balance</div>
+      </div>
+    </div>
+  </div>
+  <div class="soft-card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+      <div><div class="c-title">Fee Ledger</div><div class="c-sub">Term-wise payment records</div></div>
+      <button class="btn btn-outline" onclick="window.print()">${icon('print',13)} Print Statement</button>
+    </div>
+    <table class="fee-history-table">
+      <tr><th>Description</th><th>Due Date</th><th>Amount</th><th>Paid On</th><th>Method</th><th>Status</th></tr>
+      <tr><td><b>Term 1 Tuition Fee</b><div style="color:var(--gray);font-size:12px;">Includes lab & activity charges</div></td><td>30 Sep 2025</td><td><b>Rs 18,000</b></td><td>28 Sep 2025</td><td>Bank Transfer</td><td>${pill('Paid','paid')}</td></tr>
+      <tr><td><b>Term 1 Transport Fee</b></td><td>30 Sep 2025</td><td><b>Rs 5,000</b></td><td>28 Sep 2025</td><td>Bank Transfer</td><td>${pill('Paid','paid')}</td></tr>
+      <tr><td><b>Term 2 Tuition Fee</b><div style="color:var(--gray);font-size:12px;">Includes lab & activity charges</div></td><td>31 Jan 2026</td><td><b>Rs 18,000</b></td><td>30 Jan 2026</td><td>Cash</td><td>${pill('Paid','paid')}</td></tr>
+      <tr><td><b>Term 2 Transport Fee</b></td><td>31 Jan 2026</td><td><b>Rs 5,000</b></td><td>30 Jan 2026</td><td>Cash</td><td>${pill('Paid','paid')}</td></tr>
+      <tr><td><b>Term 3 Exam Fee</b></td><td>15 May 2026</td><td><b>Rs 2,000</b></td><td>14 May 2026</td><td>Online Transfer</td><td>${pill('Paid','paid')}</td></tr>
+      <tr><td><b>Term 3 Tuition Fee</b><div style="color:var(--gray);font-size:12px;">Includes lab & activity charges</div></td><td>30 Jun 2026</td><td><b>Rs 18,000</b></td><td>29 Jun 2026</td><td>Bank Transfer</td><td>${pill('Paid','paid')}</td></tr>
+      <tr><td><b>Term 3 Transport Fee</b></td><td>30 Jun 2026</td><td><b>Rs 5,000</b></td><td>29 Jun 2026</td><td>Bank Transfer</td><td>${pill('Paid','paid')}</td></tr>
+      <tr style="background:var(--amber-lt);"><td><b>Final Term Tuition Fee</b><div style="color:var(--amber);font-size:12px;">Due in 26 days</div></td><td><b style="color:var(--amber);">31 Jul 2026</b></td><td><b>Rs 18,000</b></td><td>—</td><td>—</td><td>${pill('Pending','pending')}</td></tr>
+      <tr><td><b>Final Term Transport Fee</b></td><td>31 Jul 2026</td><td><b>Rs 5,000</b></td><td>—</td><td>—</td><td>${pill('Upcoming','pending')}</td></tr>
+      <tr><td><b>Annual Exam Fee</b></td><td>15 Aug 2026</td><td><b>Rs 1,000</b></td><td>—</td><td>—</td><td>${pill('Upcoming','pending')}</td></tr>
+    </table>
+    <div style="display:flex;justify-content:flex-end;padding:20px 20px 0;gap:10px;">
+      <button class="btn btn-outline" onclick="toast('Downloading fee statement')">${icon('download',13)} Download PDF</button>
+      <button class="btn btn-royal" onclick="toast('Opening online payment portal')">${icon('pay',13)} Pay Online</button>
+    </div>
+  </div>
+</div>`,
+parent_messages:()=>`
+<div class="soft-page">
+  <div class="contact-teacher-card">
+    <div class="pretty-head"><div><div class="pretty-title">Contact Teacher</div><div class="pretty-sub">Select a teacher and send your message</div></div></div>
+    <div style="margin-bottom:20px;">
+      <label style="font-size:12px;font-weight:800;color:var(--gray);display:block;margin-bottom:10px;">SELECT TEACHER</label>
+      <div id="teacherList">
+        ${teachers.map((t,i)=>`<div class="teacher-option" id="to-${i}" onclick="selectTeacher(${i})">
+          ${tinyAv(t.name)}
+          <div style="flex:1;"><div class="to-name">${t.name}</div><div class="to-sub">${t.sub} · ${t.type}</div></div>
+          <div id="to-check-${i}" style="display:none;color:var(--royal);font-weight:900;font-size:18px;">✓</div>
+        </div>`).join('')}
+      </div>
+    </div>
+    <div style="margin-bottom:16px;">
+      <label style="font-size:12px;font-weight:800;color:var(--gray);display:block;margin-bottom:7px;">REGARDING</label>
+      <select style="width:100%;border:1.5px solid var(--border);border-radius:10px;padding:12px 14px;font-family:Inter;background:var(--bg);">
+        <option>General Inquiry</option>
+        <option>Academic Performance</option>
+        <option>Attendance Issue</option>
+        <option>Fee Related</option>
+        <option>Behaviour / Discipline</option>
+        <option>Homework / Assignment</option>
+        <option>Request for Meeting</option>
+        <option>Other</option>
+      </select>
+    </div>
+    ${field('Subject','Regarding Sara Ahmed — Class 6-A')}
+    <div style="margin-top:16px;">
+      <label style="font-size:12px;font-weight:800;color:var(--gray);display:block;margin-bottom:7px;">MESSAGE</label>
+      <textarea style="width:100%;border:1.5px solid var(--border);border-radius:10px;padding:12px 14px;font-family:Inter;background:var(--bg);min-height:120px;resize:vertical;" placeholder="Type your message here..."></textarea>
+    </div>
+    <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:20px;">
+      <button class="btn btn-outline">Cancel</button>
+      <button class="btn btn-royal" onclick="toast('Message sent to selected teacher')">${icon('message',14)} Send Message</button>
+    </div>
+  </div>
+  <div class="soft-card">
+    <div class="c-title">Previous Messages</div>
+    <div class="c-sub" style="margin-bottom:16px;">Your recent communication history</div>
+    ${[['Mr. Imran Sheikh','Re: Mathematics performance','Thank you for sharing Sara\'s progress report. She has been improving in problem solving.','2 days ago','Mathematics'],['Ms. Nadia Farooq','English homework query','The reading assignment has been extended to next Monday.','1 week ago','English']].map(m=>`<div style="display:flex;gap:16px;padding:18px 0;border-bottom:1px solid var(--border);">
+      ${tinyAv(m[0])}
+      <div style="flex:1;">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <b>${m[0]}</b>
+          <span style="font-size:12px;color:var(--gray);">${m[3]}</span>
+        </div>
+        <div style="font-weight:700;margin-top:4px;color:var(--royal);">${m[1]}</div>
+        <p style="margin-top:6px;color:var(--gray);font-size:13px;line-height:1.5;">${m[2]}</p>
+        <span class="clean-pill status-good" style="margin-top:8px;font-size:11px;">${m[4]}</span>
+      </div>
+    </div>`).join('')}
+  </div>
+</div>`,
+'404':()=>`<div class="card" style="text-align:center;padding:60px;">Page not found</div>`
+};
+
+
+
+function pill(text,type){return `<span class="status-pill ${type}">${text}</span>`;}
+function metric(title,value,ic,bg,color,sub=''){
+  return `<div class="metric-card"><div class="kpi-icon" style="background:${bg};color:${color};">${ic}</div><div class="kpi-num">${value}</div><div class="kpi-lbl">${title}</div>${sub?`<div class="kpi-delta">${sub}</div>`:''}</div>`;
+}
+function softTable(head,rows){
+  return `<table class="clean-table"><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr>${rows.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')}</table>`;
+}
+function tinyAv(n){
+  return `<div style="width:48px;height:48px;border-radius:50%;background:${avColor(n)};color:#fff;display:inline-flex;align-items:center;justify-content:center;font-weight:900;margin-right:14px;">${initials(n)}</div>`;
+}
+function setAtt(row,type){
+  ['p','a','l'].forEach(x=>document.getElementById(`att-${row}-${x}`)?.classList.remove('active'));
+  document.getElementById(`att-${row}-${type}`)?.classList.add('active');
+}
+
+Object.assign(pages,{
+dashboard:()=>`
+<div class="soft-page">
+  <div class="grid-4">
+    ${metric('Total Students','1,284',icon('user'),'#E8F1FB','#1A4F8B','↑ 4.2% from last term')}
+    ${metric('Total Teachers','86',icon('chalkboard'),'#E3F5ED','#2BA471','↑ 3 new this term')}
+    ${metric('Fee Collected','Rs 8.4M',icon('credit-card'),'#FBF1DD','#D4A537','↑ 92% of total dues')}
+    ${metric("Today's Attendance",'94.1%',icon('calendar-check'),'#FCEAEC','#D64550','↓ 1.3% vs yesterday')}
+  </div>
+  <div class="grid-2">
+    <div class="soft-card"><div class="c-title">Weekly Attendance</div><div class="c-sub">Present vs absent, last 10 school days</div><div class="chart-box"><canvas id="dailyAttendanceChart"></canvas></div></div>
+    <div class="soft-card"><div class="c-title">Monthly Fee Collection</div><div class="c-sub">Revenue collected per month (Rs '000)</div><div class="chart-box"><canvas id="monthlyRevenueChart"></canvas></div></div>
+  </div>
+</div>`,
+
+notices:()=>`
+<div class="soft-page">
+  <div style="display:flex;justify-content:space-between;align-items:center;"><div style="font-size:18px;color:var(--gray);">3 new notices</div><button class="btn btn-royal">${icon('plus',14)} Post Notice</button></div>
+  <div class="grid-2">
+    <div class="soft-card"><div class="c-title">Pinned Notices</div><div class="c-sub">Important - visible to all</div>
+      ${[['Holiday Notice','School will remain closed on 14th August. Classes resume on 15th August.','Admin Office · 2 days ago','#FBF1DD','#D4A537'],['Exam Schedule Released','Mid-term examination schedule for Classes 6-10 has been published.','Academic Department · 5 days ago','#E8F1FB','#1A4F8B'],['Fee Due Date Reminder','Term 2 fee is due by 30th June 2026.','Finance Office · 1 week ago','#FCEAEC','#D64550']].map(n=>`<div style="display:flex;gap:16px;padding:20px 0;border-bottom:1px solid var(--border);"><div class="kpi-icon" style="background:${n[3]};color:${n[4]};">${icon('bell')}</div><div><b>${n[0]}</b><p style="margin:8px 0;line-height:1.5;">${n[1]}</p><span style="color:var(--gray);">${n[2]}</span></div></div>`).join('')}
+    </div>
+    <div class="soft-card"><div class="c-title">Upcoming Events</div><div class="c-sub">School calendar highlights</div>
+      ${[['24-29 Jul','Mid-term Examinations','All classes, Hall A & B'],['27 Jul','Parent-Teacher Meeting','Junior section, 9 AM - 1 PM'],['1 Aug','Sports Day','Main ground, formal dress'],['10 Aug','Annual Prize Distribution','Auditorium, 5 PM'],['15 Aug','Independence Day','Public holiday - school closed']].map(e=>`<div style="display:grid;grid-template-columns:100px 1fr;padding:18px 0;border-bottom:1px solid var(--border);"><b style="color:var(--royal);">${e[0]}</b><div><b>${e[1]}</b><div style="color:var(--gray);">${e[2]}</div></div></div>`).join('')}
+    </div>
+  </div>
+</div>`,
+
+students:()=>`
+<div class="soft-page">
+  <div style="display:flex;justify-content:space-between;"><div class="search-inp">${icon('user')} Search students by name or class...</div><div><button class="btn btn-outline">Export</button> <button class="btn btn-royal">${icon('plus',14)} Add Student</button></div></div>
+  <div class="soft-card" style="padding:0;overflow:hidden;">${softTable(['Student','Class','Roll No','Attendance','Fee Status','Grade','Actions'],students.map(s=>[
+    `${tinyAv(s.name)}<b>${s.name}</b><div style="color:var(--gray);font-size:13px;">${s.roll}</div>`,
+    `<b>${s.cls}</b>`,s.roll,`<b>${s.att}</b>`,
+    pill(s.fee.toLowerCase()==='paid'?'Paid':s.fee,s.fee.toLowerCase()==='paid'?'paid':s.fee.toLowerCase()==='pending'?'pending':'overdue'),
+    `<b>${s.grade}</b>`,
+    `<button class="btn btn-xs btn-outline">View</button> <button class="btn btn-xs btn-outline">Edit</button> <button class="btn btn-xs btn-danger">Del</button>`
+  ]))}</div>
+</div>`,
+
+teachers:()=>`
+<div class="soft-page">
+  <div style="display:flex;justify-content:space-between;"><div class="search-inp">${icon('chalkboard')} Search by name or subject...</div><button class="btn btn-royal">${icon('plus',14)} Add Teacher</button></div>
+  <div class="grid-3">${teachers.map(t=>`<div class="soft-card"><div style="display:flex;justify-content:space-between;align-items:center;">${tinyAv(t.name)}${pill(t.status,t.status==='Active'?'paid':'pending')}</div><h3 style="margin-top:24px;">${t.name}</h3><p style="color:var(--gray);">${t.sub} · ${t.exp} experience · ${t.type}</p><div class="divider"></div><button class="btn btn-outline" style="width:48%;">Profile</button> <button class="btn btn-royal" style="width:48%;">Schedule</button></div>`).join('')}</div>
+</div>`,
+
+attendance:()=>`
+<div class="soft-page">
+  <div class="grid-4">
+    ${metric('Present Today','1,208',icon('user'),'#E3F5ED','#2BA471','94.1% rate')}
+    ${metric('Absent','52',icon('user'),'#FCEAEC','#D64550','4% of total')}
+    ${metric('On Leave','24',icon('calendar-check'),'#FBF1DD','#D4A537','2% of total')}
+    ${metric('Classes Marked','22/28',icon('chalkboard'),'#E8F1FB','#1A4F8B','78% complete')}
+  </div>
+  <div class="grid-3">
+    <div class="soft-card" style="grid-column:span 2;"><div class="c-title">Daily Attendance (10-day)</div><div class="chart-box-sm"><canvas id="attendanceStackChart"></canvas></div></div>
+    <div class="soft-card"><div class="c-title">Today's Overview</div><div class="chart-box-sm"><canvas id="attendanceDonutChart"></canvas></div></div>
+  </div>
+  <div class="grid-2">
+    <div class="soft-card"><div style="display:flex;justify-content:space-between;"><div><div class="c-title">Class 6-A - Mathematics</div><div class="c-sub">Today · Period 3</div></div><button class="btn btn-gold">Save Attendance</button></div>
+      ${softTable(['Student','Roll','Mark'],students.slice(0,5).map((s,i)=>[`${tinyAv(s.name)}<b>${s.name}</b>`,`0${i+1}`,`<button id="att-${i}-p" onclick="setAtt(${i},'p')" class="att-btn att-p">P</button> <button id="att-${i}-a" onclick="setAtt(${i},'a')" class="att-btn att-a">A</button> <button id="att-${i}-l" onclick="setAtt(${i},'l')" class="att-btn att-l">L</button>`]))}
+    </div>
+    <div class="soft-card"><div class="c-title">Lowest Attendance</div><div class="c-sub">Students needing attention</div>
+      ${[['Fatima Noor','7-B','76%'],['Ahmed Siddiqui','6-B','81%'],['Zaid Omer','8-A','84%']].map(x=>`<div style="display:flex;align-items:center;justify-content:space-between;padding:18px 0;border-bottom:1px solid var(--border);"><div>${tinyAv(x[0])}<b>${x[0]}</b><div style="color:var(--gray);margin-left:62px;">${x[1]}</div></div>${pill(x[2],x[2]==='76%'?'overdue':'pending')}</div>`).join('')}
+    </div>
+  </div>
+</div>`,
+
+exams:()=>`
+<div class="soft-page">
+  <div class="soft-tabs"><button class="soft-tab active">Exam Schedule</button><button class="soft-tab">Enter Marks</button><button class="soft-tab">Results</button><button class="soft-tab">Report Card</button></div>
+  <div class="grid-2">
+    <div class="soft-card"><div class="c-title">Upcoming Exam Schedule</div><div class="c-sub">Mid-term - Class 8</div>${softTable(['Subject','Date','Time','Room'],[['Mathematics','24 Jul','9:00 AM','Hall A'],['English','25 Jul','9:00 AM','Hall A'],['Physics','27 Jul','9:00 AM','Lab 2'],['Computer Science','29 Jul','11:00 AM','Lab 1']])}</div>
+    <div class="soft-card"><div class="c-title">Grade Distribution</div><div class="c-sub">Current term - all classes</div><div class="chart-box"><canvas id="examGradeChart"></canvas></div></div>
+  </div>
+  <div class="grid-2">
+    <div class="soft-card"><div class="c-title">Subject-wise Class Average</div><div class="chart-box-sm"><canvas id="subjectAverageChart"></canvas></div></div>
+    <div class="soft-card"><div class="c-title">Performance Over Time</div><div class="chart-box-sm"><canvas id="performanceTimeChart"></canvas></div></div>
+  </div>
+</div>`,
+
+fees:()=>`
+<div class="soft-page">
+  <div class="grid-4">
+    <div class="finance-tile" style="background:var(--navy);">Total Expected<br><span style="font-size:34px;">Rs 9.1M</span><br><small>Current term</small></div>
+    <div class="finance-tile" style="background:var(--green);">Collected<br><span style="font-size:34px;">Rs 8.4M</span><br><small>92% of dues</small></div>
+    <div class="finance-tile" style="background:var(--amber);">Pending<br><span style="font-size:34px;">Rs 0.7M</span><br><small>8% outstanding</small></div>
+    <div class="finance-tile" style="background:var(--red);">Defaulters<br><span style="font-size:34px;">128</span><br><small>Overdue invoices</small></div>
+  </div>
+  <div class="grid-3">
+    <div class="soft-card" style="grid-column:span 1;"><div class="c-title">Monthly Revenue</div><div class="chart-box-sm"><canvas id="revenueChart"></canvas></div></div>
+    <div class="soft-card"><div class="c-title">Payment Methods</div><div class="chart-box-sm"><canvas id="paymentMethodChart"></canvas></div></div>
+    <div class="soft-card"><div class="c-title">Outstanding by Class</div><div class="chart-box-sm"><canvas id="outstandingChart"></canvas></div></div>
+  </div>
+  <div class="soft-card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+      <div><div class="c-title">Student Fee Status</div><div class="c-sub">Section-wise fee collection overview</div></div>
+      <div style="display:flex;gap:8px;"><button class="btn btn-outline">${icon('download',13)} Export</button><button class="btn btn-royal">${icon('plus',14)} Create Invoice</button></div>
+    </div>
+    ${softTable(['Student','Class','Invoice','Total Due','Paid','Balance','Status','Action'],[
+      ['Sara Ahmed','6-A','INV-3301','Rs 24,000','Rs 24,000','Rs 0',pill('Paid','paid'),'<button class="btn btn-xs btn-outline">Receipt</button>'],
+      ['Hassan Raza','8-B','INV-3302','Rs 18,000','Rs 18,000','Rs 0',pill('Paid','paid'),'<button class="btn btn-xs btn-outline">Receipt</button>'],
+      ['Ayesha Tariq','5-C','INV-3303','Rs 22,000','Rs 11,000','Rs 11,000',pill('Partial','pending'),'<button class="btn btn-xs btn-outline">Remind</button>'],
+      ['Bilal Hussain','9-A','INV-3304','Rs 21,000','Rs 21,000','Rs 0',pill('Paid','paid'),'<button class="btn btn-xs btn-outline">Receipt</button>'],
+      ['Fatima Noor','7-B','INV-3305','Rs 18,000','Rs 0','Rs 18,000',pill('Overdue','overdue'),'<button class="btn btn-xs btn-danger">Remind</button>'],
+      ['Usman Ali','10-A','INV-3306','Rs 21,000','Rs 21,000','Rs 0',pill('Paid','paid'),'<button class="btn btn-xs btn-outline">Receipt</button>'],
+      ['Zainab Malik','4-A','INV-3307','Rs 18,000','Rs 13,500','Rs 4,500',pill('Partial','pending'),'<button class="btn btn-xs btn-outline">Remind</button>']
+    ])}
+  </div>
+</div>`,
+
+transport:()=>`
+<div class="soft-page">
+  <div class="grid-4">
+    ${metric('Total Vehicles','12',icon('bus'),'#E8F1FB','#1A4F8B')}
+    ${metric('Students on Bus','184',icon('user'),'#E3F5ED','#2BA471')}
+    ${metric('Active Routes','5',icon('calendar-check'),'#FBF1DD','#D4A537')}
+    ${metric('Drivers','12',icon('user'),'#EEF2F6','#6B7785')}
+  </div>
+  <div class="grid-2">
+    <div class="soft-card"><div class="c-title">Route Occupancy</div><div class="c-sub">Students vs capacity</div><div class="chart-box"><canvas id="routeOccupancyChart"></canvas></div></div>
+    <div class="soft-card"><div class="c-title">Monthly Fuel Usage</div><div class="c-sub">Total fleet consumption</div><div class="chart-box"><canvas id="fuelUsageChart"></canvas></div></div>
+  </div>
+  <div class="soft-card">${softTable(['Route','Driver','Vehicle','Students','Capacity','Status'],[['Route A - DHA','Ahmed Nawaz','LEA-1234','42','50',pill('Active','paid')],['Route B - Gulberg','Tariq Shah','LEA-5678','38','45',pill('Active','paid')],['Route C - Model Town','Nasir Khan','LEA-9012','45','50',pill('Active','paid')]])}</div>
+</div>`
+});
+
+function chart(id,type,labels,datasets,extra={}){
+  const el=document.getElementById(id);
+  if(!el) return;
+  charts[id]=new Chart(el,{type,data:{labels,datasets},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom'}},...extra}});
+}
+function buildCharts(pageId){
+  destroyCharts();
+  const months=['Sep','Oct','Nov','Dec','Jan','Feb','Mar','Apr','May','Jun'];
+  const cs=getComputedStyle(document.documentElement);
+  const P=cs.getPropertyValue('--royal').trim()||'#4A7BF7';
+  const S=cs.getPropertyValue('--green').trim()||'#22A06B';
+  const R=cs.getPropertyValue('--red').trim()||'#E34850';
+  const A=cs.getPropertyValue('--amber').trim()||'#E58E26';
+  const N=cs.getPropertyValue('--navy').trim()||'#1A1F36';
+  const Pl=P+'22';
+  chart('dailyAttendanceChart','bar',['Mon','Tue','Wed','Thu','Fri','Mon','Tue','Wed','Thu','Fri'],[
+    {label:'Present',data:[1200,1190,1210,1180,1225,1195,1208,1176,1215,1202],backgroundColor:P,borderRadius:4},
+    {label:'Absent',data:[52,60,48,70,42,58,52,74,45,54],backgroundColor:A,borderRadius:4}
+  ],{scales:{x:{stacked:true,grid:{display:false}},y:{stacked:true,grid:{color:'#EEF2F6'}}}});
+  chart('todayOverviewChart','doughnut',['Present','Absent','Leave'],[{data:[94,4,2],backgroundColor:[P,R,A],borderWidth:0}],{cutout:'62%'});
+  chart('gradeDistributionChart','doughnut',['A+','A','B+','B','C+','C','F'],[{data:[18,24,21,16,9,7,5],backgroundColor:[N,P,'#7CA3FA',S,'#5DC490',A,R],borderWidth:0}],{cutout:'55%'});
+  chart('monthlyRevenueChart','bar',months,[{label:'Revenue',data:[610,700,670,730,790,760,830,780,870,830],backgroundColor:P,borderRadius:5}],{plugins:{legend:{display:false}},scales:{x:{grid:{display:false}},y:{grid:{color:'#EEF2F6'}}}});
+  chart('attendanceStackChart','bar',['Mon','Tue','Wed','Thu','Fri','Mon','Tue','Wed','Thu','Fri'],[
+    {label:'Present',data:[1200,1190,1210,1180,1225,1195,1208,1176,1215,1202],backgroundColor:P,borderRadius:4},
+    {label:'Absent',data:[52,60,48,70,42,58,52,74,45,54],backgroundColor:A,borderRadius:4}
+  ],{scales:{x:{stacked:true,grid:{display:false}},y:{stacked:true,grid:{color:'#EEF2F6'}}}});
+  chart('attendanceDonutChart','doughnut',['Present 94%','Absent 4%','Leave 2%'],[{data:[94,4,2],backgroundColor:[P,R,A],borderWidth:0}],{cutout:'62%'});
+  chart('examGradeChart','doughnut',['A+','A','B+','B','C+','C','F'],[{data:[18,24,21,16,9,7,5],backgroundColor:[N,P,'#7CA3FA',S,'#5DC490',A,R],borderWidth:0}],{cutout:'55%'});
+  chart('subjectAverageChart','bar',['Math','English','Physics','CS'],[{label:'Average',data:[88,92,79,85],backgroundColor:P}],{plugins:{legend:{display:false}}});
+  chart('performanceTimeChart','line',['Term 1','Term 2','Mid','Final'],[{label:'Sara',data:[78,82,85,88],borderColor:P,backgroundColor:Pl,fill:true,tension:.35}]);
+  chart('revenueChart','bar',months,[{label:'Revenue',data:[610,700,670,730,790,760,830,780,870,830],backgroundColor:N}],{plugins:{legend:{display:false}}});
+  chart('paymentMethodChart','doughnut',['Cash','Online Transfer','Bank Deposit'],[{data:[45,38,17],backgroundColor:[N,P,S],borderWidth:0}],{cutout:'55%'});
+  chart('outstandingChart','bar',['Class 6','Class 7','Class 8','Class 9','Class 10'],[{label:'Pending',data:[48,62,35,70,29],backgroundColor:R}],{plugins:{legend:{display:false}}});
+  chart('routeOccupancyChart','bar',['Route A','Route B','Route C','Route D','Route E'],[
+    {label:'Students',data:[42,38,45,31,28],backgroundColor:P},
+    {label:'Capacity',data:[50,45,50,40,35],backgroundColor:A}
+  ]);
+  chart('fuelUsageChart','line',months,[{label:'Fuel litres',data:[380,360,410,390,425,405,440,420,455,440],borderColor:A,backgroundColor:A+'22',fill:true,tension:.35}]);
+  chart('dashAttendanceChart','line',months,[{label:'Attendance %',data:[92,93,91,90,94,95,93,94,96,94],borderColor:P,backgroundColor:Pl,fill:true,tension:.35}]);
+  chart('dashGenderChart','doughnut',['Male','Female'],[{data:[54,46],backgroundColor:[P,S],borderWidth:0}],{cutout:'55%'});
+}
+/* CLEAN FUNCTIONAL PAGES - NO GRAPHS */
+const cleanStyle=document.createElement('style');
+cleanStyle.textContent=`
+.action-row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.mini-dashboard{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:20px}
+.mini-stat{background:#fff;border:1px solid var(--border);border-radius:16px;padding:20px;box-shadow:var(--sh)}
+.mini-stat b{font-size:28px;font-family:Outfit}
+.pretty-card{background:#fff;border:1px solid var(--border);border-radius:14px;padding:24px;box-shadow:var(--sh)}
+.pretty-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;gap:12px}
+.pretty-title{font-family:Outfit;font-size:20px;font-weight:800}
+.pretty-sub{font-size:13px;color:var(--gray);margin-top:3px}
+.form-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:16px}
+.class-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:18px}
+.class-link{display:block;border:0;background:#f7fafc;color:var(--royal);font-weight:900;padding:11px 12px;border-radius:12px;margin:8px 0;text-align:left;cursor:pointer}
+.class-link:hover{background:var(--blue-lt);transform:translateX(3px)}
+.status-good{background:var(--green-lt);color:var(--green)}
+.status-warn{background:var(--amber-lt);color:var(--amber)}
+.status-bad{background:var(--red-lt);color:var(--red)}
+.clean-pill{display:inline-flex;padding:6px 13px;border-radius:999px;font-size:12px;font-weight:800}
+.empty-panel{background:#f8fafc;border:1px dashed var(--border2);border-radius:14px;padding:18px;color:var(--gray);text-align:center}
+`;
+document.head.appendChild(cleanStyle);
+
+function niceTable(head,rows){
+  return `<table><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr>${rows.map(r=>`<tr class="tr">${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')}</table>`;
+}
+function niceInput(id,placeholder){
+  return `<input id="${id}" placeholder="${placeholder}" style="width:100%;border:1.5px solid var(--border);border-radius:10px;padding:12px 14px;font-family:Inter;background:var(--bg);">`;
+}
+function niceSelect(id,items){
+  return `<select id="${id}" style="width:100%;border:1.5px solid var(--border);border-radius:10px;padding:12px 14px;font-family:Inter;background:var(--bg);">${items.map(x=>`<option>${x}</option>`).join('')}</select>`;
+}
+function miniStat(label,value,color='var(--royal)'){
+  return `<div class="mini-stat"><b style="color:${color};">${value}</b><div style="color:var(--gray);font-weight:700;margin-top:4px;">${label}</div></div>`;
+}
+function toast(msg){alert(msg);}
+function classListBlock(){
+  const groups=[
+    ['A Level','79',['A Level-1 A','A Level-1 B','A Level-1 C','A Level-1 D']],
+    ['HSSC Section','191',['FSc-1A','FSc-1B','FSc-1C','FSc-1D','FSc-2A','FSc-2B','FSc-2C','FSc-2D']],
+    ['Middle Section','187',['6-A','6-B','6-C','6-D','7-A','7-B','7-C','7-D','8-A','8-B','8-C','8-D']],
+    ['O Level','137',['O Level-1A','O Level-1B','O Level-1C','O Level-1D','O Level-2A','O Level-2B','O Level-2C','O Level-2D']],
+    ['SSC Section','95',['9-A','9-B','9-C','9-D','10-A','10-B','10-C','10-D']]
+  ];
+  return `<div class="class-grid">${groups.map(g=>`<div><h3>${g[0]}</h3><div style="color:var(--gray);font-weight:800;margin-bottom:10px;">(" ${g[1]} ")</div>${g[2].map((c,i)=>`<button class="class-link" onclick="showClassBox('${g[0]}','${c}',${15+i})">${c} (${15+i})</button>`).join('')}</div>`).join('')}</div><div id="classBox" class="pretty-card mt" style="display:none;"></div>`;
+}
+function showClassBox(section,cls,count){
+  const box=document.getElementById('classBox');
+  box.style.display='block';
+  box.innerHTML=`<div class="pretty-head"><div><div class="pretty-title">${cls}</div><div class="pretty-sub">${section} · ${count} students</div></div><button class="btn btn-royal" onclick="toast('Opening add student form for ${cls}')">${icon('plus',14)} Add Student</button></div>${niceTable(['Roll','Student','Attendance','Fee'],students.slice(0,5).map((s,i)=>[`0${i+1}`,s.name,s.att,s.fee]))}`;
+}
+function filterTable(inputId,targetId,rows){
+  const q=(document.getElementById(inputId).value||'').toLowerCase();
+  const filtered=rows.filter(r=>r.join(' ').toLowerCase().includes(q));
+  document.getElementById(targetId).innerHTML=filtered.length?niceTable(['Name','Class/Dept','Status','Action'],filtered.map(r=>[r[0],r[1],r[2],`<button class="btn btn-xs btn-outline" onclick="toast('Viewing ${r[0]}')">View</button>`])):`<div class="empty-panel">No record found</div>`;
+}
+
+Object.assign(pages,{
+school_profile:()=>`<div class="pretty-card"><div class="pretty-head"><div><div class="pretty-title">School Profile</div><div class="pretty-sub">Manage school identity and academic session</div></div><button class="btn btn-primary" onclick="toast('School profile saved')">Save Changes</button></div><div class="mini-dashboard">${miniStat('Students','689')}${miniStat('Staff','70','var(--green)')}${miniStat('Classes','36','var(--amber)')}${miniStat('Subjects','437','var(--red)')}</div><div class="form-grid">${field('School Name','Smartech School')}${field('Academic Year','2025 - 2026')}${field('Principal','School Admin')}${field('Phone','+92 21 34559086')}${field('Email','admin@smartech.edu.pk')}${field('Address','Main Campus, Karachi')}</div></div>`,
+
+school_sections:()=>`<div class="pretty-card"><div class="pretty-head"><div><div class="pretty-title">Sections</div><div class="pretty-sub">Click a section to review its classes</div></div><button class="btn btn-royal" onclick="toast('New section form opened')">${icon('plus',14)} Add Section</button></div>${niceTable(['Section','Students','Classes','Status','Action'],[['A Level','79','4','Active','Manage'],['HSSC Section','191','8','Active','Manage'],['Middle Section','187','12','Active','Manage'],['O Level','137','8','Active','Manage'],['SSC Section','95','8','Active','Manage']].map(r=>[r[0],r[1],r[2],`<span class="clean-pill status-good">${r[3]}</span>`,`<button class="btn btn-xs btn-outline" onclick="navigateTo('school_classes')">${r[4]}</button>`]))}</div>`,
+
+school_classes:()=>`<div class="pretty-card"><div class="pretty-head"><div><div class="pretty-title">Classes</div><div class="pretty-sub">All sections are organized with A, B, C, D classes</div></div><button class="btn btn-royal" onclick="toast('Add class form opened')">${icon('plus',14)} Add Class</button></div>${classListBlock()}</div>`,
+
+school_subjects:()=>`<div class="pretty-card"><div class="pretty-head"><div><div class="pretty-title">Subjects</div><div class="pretty-sub">Assign subjects to sections and teachers</div></div><button class="btn btn-royal" onclick="toast('Add subject form opened')">${icon('plus',14)} Add Subject</button></div>${niceTable(['Subject','Section','Teacher','Status','Action'],[['Mathematics','Middle Section','Imran Sheikh','Active'],['English','HSSC Section','Nadia Farooq','Active'],['Science','Middle Section','Sana Javed','Active'],['Computer','SSC Section','Asad Khan','Active']].map(r=>[r[0],r[1],r[2],`<span class="clean-pill status-good">${r[3]}</span>`,`<button class="btn btn-xs btn-outline" onclick="toast('Editing ${r[0]}')">Edit</button>`]))}</div>`,
+
+school_terms:()=>`<div class="pretty-card"><div class="pretty-head"><div><div class="pretty-title">Terms & Academic Year</div><div class="pretty-sub">Control active term and result cycle</div></div><button class="btn btn-royal" onclick="toast('New academic year added')">${icon('plus',14)} Add Year</button></div>${niceTable(['Term','Academic Year','Start','End','Status'],[['Term 1','2025 - 2026','Aug 2025','Dec 2025','Completed'],['Term 2','2025 - 2026','Jan 2026','Apr 2026','Active'],['Final Term','2025 - 2026','May 2026','Jul 2026','Upcoming']].map(r=>[r[0],r[1],r[2],r[3],`<span class="clean-pill ${r[4]==='Active'?'status-good':r[4]==='Upcoming'?'status-warn':'status-bad'}">${r[4]}</span>`]))}</div>`,
+
+student_transfers:()=>`<div class="pretty-card"><div class="pretty-head"><div><div class="pretty-title">Student Transfers</div><div class="pretty-sub">Track transferred in and transferred out students</div></div><button class="btn btn-royal" onclick="toast('Transfer form opened')">${icon('plus',14)} Add Transfer</button></div>${niceTable(['Student','Class','Type','Reason','Date','Action'],[['Hammad Ali','8-B','Transferred(IN)','From another branch','2026-06-12'],['Saad Noor','7-A','Transferred(OUT)','Family relocation','2026-05-26']].map(r=>[r[0],r[1],`<span class="clean-pill status-warn">${r[2]}</span>`,r[3],r[4],`<button class="btn btn-xs btn-outline" onclick="toast('Transfer letter generated')">Letter</button>`]))}</div>`,
+
+student_exits:()=>`<div class="pretty-card"><div class="pretty-head"><div><div class="pretty-title">Student Status</div><div class="pretty-sub">Rejected, expelled, graduated and frozen records</div></div></div>${niceTable(['Student','Class','Status','Date','Action'],[['Hamza Tariq','9-A','Rejected','2026-05-10'],['Zoya Malik','8-B','Expelled / Left','2026-04-22'],['Usman Ali','10-B','Graduated','2026-06-20'],['Noor Fatima','6-A','Freezed','2026-06-25']].map(r=>[r[0],r[1],`<span class="clean-pill ${r[2]==='Graduated'?'status-good':'status-bad'}">${r[2]}</span>`,r[3],`<button class="btn btn-xs btn-outline" onclick="toast('Record opened')">View</button>`]))}</div>`,
+
+staff_transfers:()=>`<div class="pretty-card"><div class="pretty-head"><div><div class="pretty-title">Staff Transfers / Vacated</div><div class="pretty-sub">Complete movement history of staff</div></div><button class="btn btn-royal" onclick="toast('Staff transfer form opened')">${icon('plus',14)} New Record</button></div>${niceTable(['Name','Type','Department','Date','Action'],[['Kamran Ali','Transferred(IN)','Science','2026-06-10'],['Saba Noor','Transferred(OUT)','English','2026-05-18'],['Naveed Iqbal','Staff Vacated','Admin','2026-04-30']].map(r=>[r[0],`<span class="clean-pill status-warn">${r[1]}</span>`,r[2],r[3],`<button class="btn btn-xs btn-outline" onclick="toast('Document generated')">Document</button>`]))}</div>`,
+
+attendance_history:()=>`<div class="pretty-card"><div class="pretty-head"><div><div class="pretty-title">Attendance History</div><div class="pretty-sub">Search attendance by section, class and date</div></div></div><div class="form-grid">${niceSelect('attSec',['Select Section','Middle Section','SSC Section','HSSC Section'])}${niceSelect('attCls',['Select Class','6-A','6-B','9-A','10-A'])}${field('Date','2026-07-02')}<button class="btn btn-royal" onclick="document.getElementById('attResult').innerHTML=niceTable(['Student','Class','Present','Absent','Leave'],students.slice(0,5).map(s=>[s.name,s.cls,'Yes','No','No']))">Search</button></div><div id="attResult" class="mt empty-panel">Choose filters and press Search.</div></div>`,
+
+library:()=>`<div class="pretty-card"><div class="pretty-head"><div><div class="pretty-title">Library</div><div class="pretty-sub">Issue books, return books and check overdue records</div></div><div class="action-row"><button class="btn btn-outline" onclick="toast('Return book window opened')">Return Book</button><button class="btn btn-royal" onclick="toast('Issue book window opened')">Issue Book</button></div></div><div class="mini-dashboard">${miniStat('Total Books','4,280')}${miniStat('Issued Today','38','var(--green)')}${miniStat('Overdue','12','var(--red)')}${miniStat('Fine','Rs 2,400','var(--amber)')}</div>${niceTable(['Book','Issued To','Issue Date','Due Date','Status'],[['English Reader','Sara Ahmed','2026-06-25','2026-07-10','Active'],['Physics Principles','Hassan Raza','2026-06-20','2026-07-04','Active'],['Advanced Mathematics','Fatima Noor','2026-06-10','2026-06-29','Overdue']].map(r=>[r[0],r[1],r[2],r[3],`<span class="clean-pill ${r[4]==='Overdue'?'status-bad':'status-good'}">${r[4]}</span>`]))}</div>`,
+
+teacher_assignments:()=>`<div class="pretty-card"><div class="pretty-head"><div><div class="pretty-title">Assignments</div><div class="pretty-sub">Create and track classroom assignments</div></div><button class="btn btn-royal" onclick="toast('New assignment form opened')">${icon('plus',14)} New Assignment</button></div>${niceTable(['Assignment','Class','Due','Submitted','Status','Action'],[['Chapter 4 Exercises','8-B','2026-07-05','22/28','Active'],['Essay Writing','6-A','2026-07-06','18/25','Active'],['Algebra Worksheet','10-A','2026-07-08','14/30','Pending']].map(r=>[r[0],r[1],r[2],r[3],`<span class="clean-pill ${r[4]==='Active'?'status-good':'status-warn'}">${r[4]}</span>`,`<button class="btn btn-xs btn-outline" onclick="toast('Assignment opened')">Open</button>`]))}</div>`,
+
+timetable:()=>{
+  const ttData=[
+    {time:'08:00 – 08:45',mon:['Mathematics','Mr. Imran','R-201'],tue:['English','Ms. Nadia','R-201'],wed:['Physics','Mr. Tariq','Lab 1'],thu:['Mathematics','Mr. Imran','R-201'],fri:['Chemistry','Mr. Asad','Lab 2']},
+    {time:'08:45 – 09:30',mon:['English','Ms. Nadia','R-201'],tue:['Mathematics','Mr. Imran','R-201'],wed:['Chemistry','Mr. Asad','Lab 2'],thu:['Computer','Ms. Sana','Lab 3'],fri:['Mathematics','Mr. Imran','R-201']},
+    {time:'09:30 – 09:50',break:true},
+    {time:'09:50 – 10:35',mon:['Physics','Mr. Tariq','Lab 1'],tue:['Biology','Ms. Mariam','Lab 4'],wed:['English','Ms. Nadia','R-201'],thu:['Physics','Mr. Tariq','Lab 1'],fri:['English','Ms. Nadia','R-201']},
+    {time:'10:35 – 11:20',mon:['Computer','Ms. Sana','Lab 3'],tue:['Physics','Mr. Tariq','Lab 1'],wed:['Mathematics','Mr. Imran','R-201'],thu:['English','Ms. Nadia','R-201'],fri:['Biology','Ms. Mariam','Lab 4']},
+    {time:'11:20 – 11:40',break:true},
+    {time:'11:40 – 12:25',mon:['Biology','Ms. Mariam','Lab 4'],tue:['Chemistry','Mr. Asad','Lab 2'],wed:['Computer','Ms. Sana','Lab 3'],thu:['Biology','Ms. Mariam','Lab 4'],fri:['Physics','Mr. Tariq','Lab 1']},
+    {time:'12:25 – 13:10',mon:['Chemistry','Mr. Asad','Lab 2'],tue:['Computer','Ms. Sana','Lab 3'],wed:['Biology','Ms. Mariam','Lab 4'],thu:['Chemistry','Mr. Asad','Lab 2'],fri:['Computer','Ms. Sana','Lab 3']},
+    {time:'13:10 – 13:30',break:true,label:'Lunch & Prayer Break'},
+    {time:'13:30 – 14:15',mon:['Islamiat','Mr. Farhan','R-201'],tue:['Urdu','Ms. Hina','R-201'],wed:['Islamiat','Mr. Farhan','R-201'],thu:['Urdu','Ms. Hina','R-201'],fri:['Art / P.E.','Mr. Nadeem','Ground']},
+  ];
+  const colors=['rgba(26,79,139,.08)','rgba(43,164,113,.08)','rgba(212,165,55,.08)','rgba(214,69,80,.08)','rgba(14,116,144,.08)','rgba(107,79,160,.08)','rgba(232,140,48,.08)'];
+  const subColor={};let ci=0;
+  function getC(s){if(!subColor[s])subColor[s]=colors[ci++%colors.length];return subColor[s];}
+  const days=['mon','tue','wed','thu','fri'];
+  const dayNames=['Monday','Tuesday','Wednesday','Thursday','Friday'];
+  let rows='';
+  ttData.forEach(r=>{
+    if(r.break){
+      rows+=`<tr><td style="font-style:italic;">${r.time}</td>${days.map(()=>`<td class="tt-break">${r.label||'Break'}</td>`).join('')}</tr>`;
+    }else{
+      rows+=`<tr><td>${r.time}</td>${days.map(d=>{
+        const s=r[d];
+        return `<td style="background:${getC(s[0])}"><div class="tt-m-cell"><div class="tt-m-sub">${s[0]}</div><div class="tt-m-teacher">${s[1]}</div><div class="tt-m-room">${s[2]}</div></div></td>`;
+      }).join('')}</tr>`;
+    }
+  });
+  return `<div class="pretty-card"><div class="pretty-head"><div><div class="pretty-title">Weekly Timetable</div><div class="pretty-sub">Class 6-A · Term 2, 2025-2026</div></div><button class="btn btn-outline" onclick="window.print()">${icon('print',13)} Print</button></div><table class="tt-matrix"><tr><th>Time</th>${dayNames.map(d=>`<th>${d}</th>`).join('')}</tr>${rows}</table></div>`;
+}
+});
+
+/* ============ FINANCE MODULE ============ */
+const feePlans=[
+  ['A Level','Rs 32,000','Rs 8,500','2026-27'],
+  ['HSSC Section','Rs 24,000','Rs 6,000','2026-27'],
+  ['Middle Section','Rs 18,000','Rs 4,500','2026-27'],
+  ['O Level','Rs 28,000','Rs 7,200','2026-27'],
+  ['SSC Section','Rs 21,000','Rs 5,200','2026-27']
+];
+const scholarshipRows=[
+  ['Ayesha Tariq','5-C','Merit Scholarship','50%','2026-01-10','Active'],
+  ['Bilal Hussain','9-A','Need-Based','30%','2026-02-05','Active'],
+  ['Zainab Malik','4-A','Sports Scholarship','25%','2025-11-20','Active'],
+  ['Hassan Raza','8-B','Staff Ward','100%','2025-08-01','Active']
+];
+function docCard(title,meta,color){
+  return `<div class="pretty-card" style="display:flex;align-items:center;gap:16px;">
+    <div class="kpi-icon" style="background:${color}1A;color:${color};">${icon('download',20)}</div>
+    <div style="flex:1;"><b>${title}</b><div class="pretty-sub" style="margin-top:3px;">${meta}</div></div>
+    <button class="btn btn-xs btn-outline" onclick="toast('Downloading ${title}')">${icon('download',13)} Download</button>
+  </div>`;
+}
+function examBoardTable(rows){
+  return `<div class="form-grid" style="margin-bottom:18px;">${niceSelect('exSec',['Select Section','Middle Section','SSC Section','HSSC Section','O Level','A Level'])}${niceSelect('exCls',['Select Class','6-A','8-B','9-A','10-A','FSc-1A'])}</div>
+  ${niceTable(['Exam Name','Class','Section','Term Duration','Reports',''],rows.map(r=>[
+    `<b style="color:var(--royal);">${r[0]}</b>`,r[1],r[2],`Start: ${r[3]}<br>End: ${r[4]}`,
+    `<a href="#" onclick="toast('Opening report');return false;" style="color:var(--royal);font-weight:700;">In-Class</a> · <a href="#" onclick="toast('Opening report');return false;" style="color:var(--royal);font-weight:700;">Home Work</a> · <a href="#" onclick="toast('Opening report');return false;" style="color:var(--royal);font-weight:700;">Quizzes</a> · <a href="#" onclick="toast('Opening report');return false;" style="color:var(--royal);font-weight:700;">Final Marks</a>`,
+    `<button class="btn btn-xs btn-outline" onclick="toast('Exam locked')">${icon('lock',12)} Lock</button>`
+  ]))}`;
+}
+
+Object.assign(pages,{
+
+new_admission_fee:()=>`<div class="pretty-card"><div class="pretty-head"><div><div class="pretty-title">New Admission</div><div class="pretty-sub">Register a new student and generate the admission fee challan</div></div></div>
+<div class="form-grid">${field('Student Name')}${field('Father Name')}${niceSelect('naSec',['Select Section','A Level','HSSC Section','Middle Section','O Level','SSC Section'])}${niceSelect('naCls',['Select Class','6-A','7-A','8-A','9-A','10-A','FSc-1A'])}${field('CNIC / B-Form')}${field('Contact Number')}</div>
+<button class="btn btn-primary mt" onclick="toast('Admission registered and admission fee challan generated')">Register & Generate Challan</button>
+<div class="divider"></div>
+<div class="pretty-title" style="font-size:16px;">Recent Admissions</div>
+${niceTable(['Name','Class','Section','Admission Fee','Status'],[['Kaleem Ullah','6-B','Middle Section','Rs 15,000','Paid'],['Fouad Aziz','O Level-2B','O Level','Rs 18,000','Pending'],['Salar Babar','A Level-1 A','A Level','Rs 22,000','Paid']].map(r=>[r[0],r[1],r[2],r[3],`<span class="clean-pill ${r[4]==='Paid'?'status-good':'status-warn'}">${r[4]}</span>`]))}
+</div>`,
+
+list_new_classes:()=>`<div class="pretty-card"><div class="pretty-head"><div><div class="pretty-title">List of New Classes</div><div class="pretty-sub">Classes opened for the upcoming academic year 2026-27</div></div><button class="btn btn-royal" onclick="toast('New class form opened')">${icon('plus',14)} Add New Class</button></div>
+${niceTable(['Class','Section','Capacity','Enrolled','Status'],[['6-E','Middle Section','40','12','Open'],['9-E','SSC Section','40','8','Open'],['FSc-3A','HSSC Section','35','0','Planned'],['A Level-1 E','A Level','30','5','Open']].map(r=>[r[0],r[1],r[2],r[3],`<span class="clean-pill ${r[4]==='Open'?'status-good':'status-warn'}">${r[4]}</span>`]))}
+</div>`,
+
+class_fee_plan:()=>`<div class="pretty-card"><div class="pretty-head"><div><div class="pretty-title">Class Fee Plan</div><div class="pretty-sub">Monthly and admission fee structure by section</div></div><button class="btn btn-royal" onclick="toast('Fee plan form opened')">${icon('plus',14)} Add Fee Plan</button></div>
+${niceTable(['Section','Monthly Fee','Admission Fee','Academic Year','Action'],feePlans.map(r=>[r[0],r[1],r[2],r[3],`<button class="btn btn-xs btn-outline" onclick="toast('Editing ${r[0]} fee plan')">Edit</button>`]))}
+</div>`,
+
+student_fee_plan:()=>`<div class="pretty-card"><div class="pretty-head"><div><div class="pretty-title">Student Fee Plan</div><div class="pretty-sub">Individual fee adjustments, discounts and custom plans</div></div><button class="btn btn-royal" onclick="toast('Custom fee plan form opened')">${icon('plus',14)} Add Custom Plan</button></div>
+${niceTable(['Student','Class','Base Fee','Discount','Net Payable','Action'],students.slice(0,6).map((s,i)=>[s.name,s.cls,'Rs 18,000',i===2?'25%':i===4?'50%':'—',i===2?'Rs 13,500':i===4?'Rs 9,000':'Rs 18,000',`<button class="btn btn-xs btn-outline" onclick="toast('Editing plan for ${s.name}')">Edit</button>`]))}
+</div>`,
+
+challan:()=>`<div class="pretty-card"><div class="pretty-head"><div><div class="pretty-title">Generate Challan</div><div class="pretty-sub">Create a fee challan for a student</div></div></div>
+<div class="form-grid">${niceSelect('chSec',['Select Section','Middle Section','SSC Section','HSSC Section'])}${niceSelect('chCls',['Select Class','6-A','8-B','9-A','10-A'])}${field('Student Name / Roll No')}${field('Due Date','2026-07-31')}</div>
+<button class="btn btn-primary mt" onclick="toast('Challan generated and ready to print')">${icon('print',14)} Generate Challan</button>
+<div class="divider"></div>
+<div style="max-width:520px;margin:0 auto;border:2px dashed var(--border2);border-radius:16px;padding:26px;">
+  <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid var(--navy);padding-bottom:14px;margin-bottom:14px;">
+    <div><b style="font-family:Outfit;font-size:18px;color:var(--navy);">Smartech School</b><div class="pretty-sub">Fee Challan · Term 2, 2025-2026</div></div>
+    <span class="clean-pill status-warn">Pending</span>
+  </div>
+  <div class="form-grid" style="margin-bottom:14px;">
+    <div><div class="pretty-sub">Student</div><b>Sara Ahmed</b></div>
+    <div><div class="pretty-sub">Roll No</div><b>STU-101</b></div>
+    <div><div class="pretty-sub">Class</div><b>6-A</b></div>
+    <div><div class="pretty-sub">Due Date</div><b>31 Jul 2026</b></div>
+  </div>
+  ${niceTable(['Description','Amount'],[['Tuition Fee','Rs 18,000'],['Transport Fee','Rs 5,000'],['Exam Fee','Rs 1,000']])}
+  <div style="display:flex;justify-content:space-between;margin-top:14px;font-weight:900;font-size:16px;"><span>Total Payable</span><span style="color:var(--royal);">Rs 24,000</span></div>
+  <div class="action-row mt"><button class="btn btn-outline" onclick="window.print()">${icon('print',13)} Print</button><button class="btn btn-royal" onclick="toast('Challan marked as paid')">${icon('pay',13)} Mark Paid</button></div>
+</div>
+</div>`,
+
+scholarship:()=>`<div class="pretty-card"><div class="pretty-head"><div><div class="pretty-title">Scholarship</div><div class="pretty-sub">Award a new scholarship to a student</div></div></div>
+<div class="form-grid">${field('Student Name')}${niceSelect('scCls',['Select Class','4-A','5-C','8-B','9-A'])}${niceSelect('scType',['Merit Scholarship','Need-Based','Sports Scholarship','Staff Ward'])}${field('Discount %','50')}</div>
+<button class="btn btn-primary mt" onclick="toast('Scholarship awarded successfully')">Award Scholarship</button>
+</div>`,
+
+scholarship_list:()=>`<div class="pretty-card"><div class="pretty-head"><div><div class="pretty-title">List of Scholarship Given</div><div class="pretty-sub">All active and past scholarships</div></div><button class="btn btn-royal" onclick="navigateTo('scholarship')">${icon('plus',14)} New Scholarship</button></div>
+${niceTable(['Student','Class','Type','Discount','Awarded On','Status'],scholarshipRows.map(r=>[r[0],r[1],r[2],`<b style="color:var(--royal);">${r[3]}</b>`,r[4],`<span class="clean-pill status-good">${r[5]}</span>`]))}
+</div>`,
+
+complete_fee_reports:()=>`<div class="pretty-card"><div class="pretty-head"><div><div class="pretty-title">Complete Fee Reports</div><div class="pretty-sub">Consolidated fee collection summary</div></div><button class="btn btn-outline" onclick="window.print()">${icon('print',13)} Print</button></div>
+<div class="mini-dashboard">${miniStat('Total Expected','Rs 9.1M')}${miniStat('Collected','Rs 8.4M','var(--green)')}${miniStat('Pending','Rs 0.7M','var(--amber)')}${miniStat('Defaulters','128','var(--red)')}</div>
+<div class="soft-card" style="padding:20px;"><div class="c-title">Collection by Section</div><div class="chart-box-sm"><canvas id="feeReportChart"></canvas></div></div>
+</div>`,
+
+yearly_reports:()=>`<div class="pretty-card"><div class="pretty-head"><div><div class="pretty-title">Yearly Reports</div><div class="pretty-sub">Fee collection across academic years</div></div><button class="btn btn-outline" onclick="window.print()">${icon('print',13)} Print</button></div>
+${niceTable(['Academic Year','Expected','Collected','Collection Rate'],[['2023-24','Rs 7.6M','Rs 7.1M','93%'],['2024-25','Rs 8.3M','Rs 7.8M','94%'],['2025-26','Rs 9.1M','Rs 8.4M','92%']])}
+<div class="soft-card mt" style="padding:20px;"><div class="c-title">Year-over-Year Collection</div><div class="chart-box-sm"><canvas id="yearlyReportChart"></canvas></div></div>
+</div>`,
+
+/* ---- Junior Examination ---- */
+junior_examination:()=>`<div class="pretty-card"><div class="pretty-head"><div><div class="pretty-title">Junior Examination</div><div class="pretty-sub">Exams detail for junior classes</div></div></div>${examBoardTable([['3RD TERM 2025-26','6-A','Middle Section','01 Jan 2026','31 Mar 2026'],['2ND TERM 2025-26','6-A','Middle Section','21 Aug 2025','31 Dec 2025'],['1ST TERM 2025-26','7-B','Middle Section','02 Apr 2025','20 Aug 2025']])}</div>`,
+junior_performance:()=>`<div class="pretty-card"><div class="pretty-head"><div><div class="pretty-title">My Performance Duration</div><div class="pretty-sub">Compare performance across two terms</div></div></div><div class="form-grid">${niceSelect('jpFrom',['Term 1','Term 2','Final Term'])}${niceSelect('jpTo',['Term 2','Final Term'])}</div><button class="btn btn-royal mt" onclick="toast('Comparing performance')">Compare</button></div>`,
+junior_add_point:()=>`<div class="pretty-card"><div class="pretty-head"><div><div class="pretty-title">Add Point</div><div class="pretty-sub">Award or deduct behaviour/performance points</div></div></div><div class="form-grid">${niceSelect('apCls',['6-A','6-B','7-A','8-B'])}${field('Student Name')}${field('Points','5')}${field('Reason','Class participation')}</div><button class="btn btn-primary mt" onclick="toast('Point added')">Add Point</button></div>`,
+junior_point_system:()=>`<div class="pretty-card"><div class="pretty-head"><div><div class="pretty-title">Point System</div><div class="pretty-sub">Leaderboard of student points this term</div></div></div>${niceTable(['Student','Class','Points','Rank'],students.slice(0,6).map((s,i)=>[s.name,s.cls,90-i*6,`#${i+1}`]))}</div>`,
+junior_add_extra:()=>`<div class="pretty-card"><div class="pretty-head"><div><div class="pretty-title">Add Extra Classes</div><div class="pretty-sub">Schedule additional classes for exam preparation</div></div></div><div class="form-grid">${niceSelect('aeCls',['6-A','7-B','8-B'])}${field('Subject')}${field('Date','2026-07-15')}${field('Time','3:00 PM')}</div><button class="btn btn-primary mt" onclick="toast('Extra class scheduled')">Schedule</button></div>`,
+junior_extra_classes:()=>`<div class="pretty-card"><div class="pretty-head"><div><div class="pretty-title">Extra Classes</div><div class="pretty-sub">Upcoming scheduled sessions</div></div><button class="btn btn-royal" onclick="navigateTo('junior_add_extra')">${icon('plus',14)} Add</button></div>${niceTable(['Class','Subject','Date','Time','Teacher'],[['6-A','Mathematics','2026-07-15','3:00 PM','Imran Sheikh'],['8-B','English','2026-07-16','3:00 PM','Nadia Farooq']])}</div>`,
+junior_syllabus:()=>`<div class="pretty-card"><div class="pretty-head"><div><div class="pretty-title">Syllabus</div><div class="pretty-sub">Subject-wise syllabus coverage</div></div><button class="btn btn-royal" onclick="toast('Upload syllabus opened')">${icon('plus',14)} Upload</button></div>${niceTable(['Subject','Class','Coverage','Status'],[['Mathematics','6-A','82%','On Track'],['English','6-A','75%','On Track'],['Science','7-B','60%','Behind']].map(r=>[r[0],r[1],r[2],`<span class="clean-pill ${r[3]==='On Track'?'status-good':'status-warn'}">${r[3]}</span>`]))}</div>`,
+junior_annual_result:()=>`<div class="pretty-card"><div class="pretty-head"><div><div class="pretty-title">Junior Annual Result</div><div class="pretty-sub">Final annual results - junior section</div></div><button class="btn btn-outline" onclick="window.print()">${icon('print',13)} Print</button></div>${niceTable(['Student','Class','Percentage','Grade','Result'],students.slice(0,6).map((s,i)=>[s.name,s.cls,`${78+i*3}%`,s.grade,'Pass']))}</div>`,
+
+/* ---- Middle Examination ---- */
+middle_examination:()=>`<div class="pretty-card"><div class="pretty-head"><div><div class="pretty-title">Middle Examination</div><div class="pretty-sub">Exams detail for middle section classes</div></div></div>${examBoardTable([['3RD TERM 2025-26','8-B','Middle Section','01 Jan 2026','31 Mar 2026'],['2ND TERM 2025-26','9-A','SSC Section','21 Aug 2025','31 Dec 2025']])}</div>`,
+middle_success_table:()=>`<div class="pretty-card"><div class="pretty-head"><div><div class="pretty-title">Classes Success Table</div><div class="pretty-sub">Pass rate by class</div></div></div>${niceTable(['Class','Total Students','Passed','Pass Rate'],[['6-A','32','31','97%'],['7-B','30','26','87%'],['8-B','34','33','97%'],['9-A','29','24','83%']])}</div>`,
+middle_fail_students:()=>`<div class="pretty-card"><div class="pretty-head"><div><div class="pretty-title">Fail Students</div><div class="pretty-sub">Students requiring re-examination</div></div></div>${niceTable(['Student','Class','Subject','Marks','Status'],[['Fatima Noor','7-B','Mathematics','32%','Fail'],['Zaid Omer','8-A','Science','38%','Fail']].map(r=>[r[0],r[1],r[2],r[3],`<span class="clean-pill status-bad">${r[4]}</span>`]))}</div>`,
+middle_annual_result:()=>`<div class="pretty-card"><div class="pretty-head"><div><div class="pretty-title">Middle Annual Result</div><div class="pretty-sub">Final annual results - middle section</div></div><button class="btn btn-outline" onclick="window.print()">${icon('print',13)} Print</button></div>${niceTable(['Student','Class','Percentage','Grade','Result'],students.slice(1,7).map((s,i)=>[s.name,s.cls,`${74+i*3}%`,s.grade,'Pass']))}</div>`,
+
+/* ---- Board ---- */
+board_examination:()=>`<div class="pretty-card"><div class="pretty-head"><div><div class="pretty-title">Board Examination</div><div class="pretty-sub">Exams detail for board classes</div></div></div>${examBoardTable([['3RD TERM 2025-26','O Level-3B','Middle Section','01 Jan 2026','31 Mar 2026'],['2ND TERM 2025-26','O Level-3B','Middle Section','21 Aug 2025','31 Dec 2025'],['1ST TERM 2025-26','O Level-3B','Middle Section','02 Apr 2025','20 Aug 2025'],['3RD TERM 2025-26','A Level-2 B','A Level','01 Jan 2026','31 Mar 2026'],['3RD TERM 2025-26','A Level-1 B','A Level','01 Jan 2026','31 Mar 2026']])}</div>`,
+board_add_exam:()=>`<div class="pretty-card"><div class="pretty-head"><div><div class="pretty-title">Add Board Exam</div><div class="pretty-sub">Create a new board examination</div></div></div><div class="form-grid">${field('Exam Name','Annual Board Exam 2026')}${niceSelect('beGroup',['Matric Group','FSc Group','O Level Group','A Level Group'])}${field('Start Date','2026-08-01')}${field('End Date','2026-08-20')}</div><button class="btn btn-primary mt" onclick="toast('Board exam created')">Create Exam</button></div>`,
+board_exams:()=>`<div class="pretty-card"><div class="pretty-head"><div><div class="pretty-title">Board Exams</div><div class="pretty-sub">All configured board examinations</div></div><button class="btn btn-royal" onclick="navigateTo('board_add_exam')">${icon('plus',14)} Add Board Exam</button></div>${niceTable(['Exam Name','Group','Start','End','Status'],[['Annual Board Exam 2025','Matric Group','2025-08-01','2025-08-20','Completed'],['Annual Board Exam 2026','FSc Group','2026-08-01','2026-08-20','Upcoming']].map(r=>[r[0],r[1],r[2],r[3],`<span class="clean-pill ${r[4]==='Completed'?'status-good':'status-warn'}">${r[4]}</span>`]))}</div>`,
+board_add_group:()=>`<div class="pretty-card"><div class="pretty-head"><div><div class="pretty-title">Add Board Group</div><div class="pretty-sub">Define a new board group</div></div></div><div class="form-grid">${field('Group Name','Matric Group')}${field('Board Name','BISE Karachi')}</div><button class="btn btn-primary mt" onclick="toast('Board group added')">Add Group</button></div>`,
+board_groups:()=>`<div class="pretty-card"><div class="pretty-head"><div><div class="pretty-title">Board Groups</div><div class="pretty-sub">All registered board groups</div></div><button class="btn btn-royal" onclick="navigateTo('board_add_group')">${icon('plus',14)} Add Group</button></div>${niceTable(['Group Name','Board','Students'],[['Matric Group','BISE Karachi','182'],['FSc Group','BISE Karachi','191'],['O Level Group','Cambridge International','137'],['A Level Group','Cambridge International','79']])}</div>`,
+board_add_subject:()=>`<div class="pretty-card"><div class="pretty-head"><div><div class="pretty-title">Add Board Subject</div><div class="pretty-sub">Register a subject with a board group</div></div></div><div class="form-grid">${field('Subject Name')}${niceSelect('bsGroup',['Matric Group','FSc Group','O Level Group','A Level Group'])}${field('Max Marks','100')}</div><button class="btn btn-primary mt" onclick="toast('Board subject added')">Add Subject</button></div>`,
+board_subjects:()=>`<div class="pretty-card"><div class="pretty-head"><div><div class="pretty-title">Board Subjects</div><div class="pretty-sub">Subjects registered per board group</div></div><button class="btn btn-royal" onclick="navigateTo('board_add_subject')">${icon('plus',14)} Add Subject</button></div>${niceTable(['Subject','Group','Max Marks'],[['Mathematics','Matric Group','100'],['Physics','FSc Group','100'],['Computer Science','O Level Group','100'],['Business Studies','A Level Group','100']])}</div>`,
+board_registry:()=>`<div class="pretty-card"><div class="pretty-head"><div><div class="pretty-title">Student Registry</div><div class="pretty-sub">Board registration numbers for eligible students</div></div><button class="btn btn-royal" onclick="toast('Registry export started')">${icon('download',14)} Export</button></div>${niceTable(['Student','Class','Group','Registration No'],students.slice(0,6).map((s,i)=>[s.name,s.cls,'Matric Group',`REG-${4400+i}`]))}</div>`,
+board_result_entry:()=>`<div class="pretty-card"><div class="pretty-head"><div><div class="pretty-title">Student Result Entry</div><div class="pretty-sub">Enter board result marks per student</div></div></div>${niceTable(['Student','Registration No','Obtained Marks','Total Marks'],students.slice(0,5).map((s,i)=>[s.name,`REG-${4400+i}`,'<input value="780" style="width:90px;padding:7px;border:1.5px solid var(--border);border-radius:8px;">','1100']))}<button class="btn btn-primary mt" onclick="toast('Results saved')">Save Results</button></div>`,
+board_results:()=>`<div class="pretty-card"><div class="pretty-head"><div><div class="pretty-title">Student Results</div><div class="pretty-sub">Published board results</div></div><button class="btn btn-outline" onclick="window.print()">${icon('print',13)} Print</button></div>${niceTable(['Student','Registration No','Marks','Percentage','Grade'],students.slice(0,6).map((s,i)=>[s.name,`REG-${4400+i}`,`${780+i*10}/1100`,`${71+i}%`,s.grade]))}</div>`,
+
+/* ---- Cambridge ---- */
+cambridge_examination:()=>`<div class="pretty-card"><div class="pretty-head"><div><div class="pretty-title">Cambridge Examination</div><div class="pretty-sub">Exams detail for Cambridge (O/A Level) classes</div></div></div>${examBoardTable([['October/November 2025','O Level-2A','O Level','01 Sep 2025','30 Oct 2025'],['May/June 2026','A Level-1 A','A Level','01 Mar 2026','15 May 2026']])}</div>`,
+cambridge_start:()=>`<div class="pretty-card"><div class="pretty-head"><div><div class="pretty-title">Start Cambridge Exam</div><div class="pretty-sub">Configure a new Cambridge examination session</div></div></div><div class="form-grid">${niceSelect('ceSeries',['October/November 2026','May/June 2026'])}${niceSelect('ceLevel',['O Level','A Level'])}${field('Registration Deadline','2026-08-01')}${field('Exam Start Date','2026-10-05')}</div><button class="btn btn-primary mt" onclick="toast('Cambridge exam session started')">Start Exam Session</button></div>`,
+cambridge_add_students:()=>`<div class="pretty-card"><div class="pretty-head"><div><div class="pretty-title">Add Students</div><div class="pretty-sub">Register students for the Cambridge session</div></div></div><div class="form-grid">${field('Candidate Name')}${niceSelect('caCls',['O Level-1A','O Level-2B','A Level-1 A'])}${field('Candidate Number')}</div><button class="btn btn-primary mt" onclick="toast('Candidate registered')">Add Candidate</button></div>`,
+cambridge_add_subjects:()=>`<div class="pretty-card"><div class="pretty-head"><div><div class="pretty-title">Add Subjects</div><div class="pretty-sub">Add a Cambridge syllabus subject</div></div></div><div class="form-grid">${field('Subject Name','Computer Science')}${field('Syllabus Code','2210')}${niceSelect('csLevel',['O Level','A Level'])}</div><button class="btn btn-primary mt" onclick="toast('Subject added')">Add Subject</button></div>`,
+cambridge_subjects:()=>`<div class="pretty-card"><div class="pretty-head"><div><div class="pretty-title">Subjects</div><div class="pretty-sub">Registered Cambridge subjects</div></div><button class="btn btn-royal" onclick="navigateTo('cambridge_add_subjects')">${icon('plus',14)} Add Subject</button></div>${niceTable(['Subject','Syllabus Code','Level'],[['Computer Science','2210','O Level'],['Mathematics','9709','A Level'],['Business Studies','9609','A Level'],['Physics','5054','O Level']])}</div>`,
+cambridge_annual:()=>`<div class="pretty-card"><div class="pretty-head"><div><div class="pretty-title">Annual Results</div><div class="pretty-sub">Cambridge annual results summary</div></div><button class="btn btn-outline" onclick="window.print()">${icon('print',13)} Print</button></div>${niceTable(['Candidate','Class','Grade','Result'],students.slice(0,5).map((s,i)=>[s.name,s.cls,['A*','A','B','A','A*'][i],'Pass']))}</div>`,
+
+/* ---- Reports ---- */
+reports_usage:()=>`<div class="pretty-card"><div class="pretty-head"><div><div class="pretty-title">Usage Report</div><div class="pretty-sub">System-wide activity summary</div></div></div><div class="mini-dashboard">${miniStat('Active Users','214')}${miniStat('Logins Today','168','var(--green)')}${miniStat('Avg Session','12 min','var(--amber)')}${miniStat('Modules Used','19','var(--royal)')}</div>${niceTable(['Module','Times Opened','Last Used'],[['Attendance','482','Today'],['Fees & Finance','311','Today'],['Exams & Results','204','Yesterday'],['Timetable','176','Today']])}</div>`,
+reports_staff:()=>`<div class="pretty-card"><div class="pretty-head"><div><div class="pretty-title">Staff Report</div><div class="pretty-sub">Attendance and workload summary</div></div><button class="btn btn-outline" onclick="window.print()">${icon('print',13)} Print</button></div>${niceTable(['Teacher','Subject','Classes Taught','Attendance'],teachers.map(t=>[t.name,t.sub,Math.floor(Math.random()*3)+3,'96%']))}</div>`,
+reports_student:()=>`<div class="pretty-card"><div class="pretty-head"><div><div class="pretty-title">Student Report</div><div class="pretty-sub">Overall academic and attendance summary</div></div><button class="btn btn-outline" onclick="window.print()">${icon('print',13)} Print</button></div>${niceTable(['Student','Class','Attendance','Fee Status','Grade'],students.map(s=>[s.name,s.cls,s.att,s.fee,s.grade]))}</div>`,
+reports_examination:()=>`<div class="pretty-card"><div class="pretty-head"><div><div class="pretty-title">Examination Report</div><div class="pretty-sub">Consolidated result summary across sections</div></div><button class="btn btn-outline" onclick="window.print()">${icon('print',13)} Print</button></div>${niceTable(['Section','Students Appeared','Passed','Pass Rate'],[['A Level','79','76','96%'],['HSSC Section','191','178','93%'],['Middle Section','187','172','92%'],['O Level','137','131','96%'],['SSC Section','95','86','91%']])}</div>`,
+
+/* ---- Documents ---- */
+doc_official:()=>`<div style="display:flex;flex-direction:column;gap:14px;">${docCard('School Registration Certificate','PDF · Updated Jan 2026','#1A4F8B')}${docCard('Affiliation Letter','PDF · Updated Mar 2025','#1A4F8B')}${docCard('NOC from Education Department','PDF · Updated Jun 2024','#1A4F8B')}</div>`,
+doc_essential:()=>`<div style="display:flex;flex-direction:column;gap:14px;">${docCard('Student Handbook 2026-27','PDF · 42 pages','#2BA471')}${docCard('Staff Code of Conduct','PDF · 18 pages','#2BA471')}${docCard('Parent Orientation Guide','PDF · 12 pages','#2BA471')}</div>`,
+doc_annual_plans:()=>`<div style="display:flex;flex-direction:column;gap:14px;">${docCard('Academic Calendar 2026-27','PDF · Updated Jun 2026','#D4A537')}${docCard('Annual Sports & Events Plan','PDF · Updated May 2026','#D4A537')}${docCard('Annual Examination Plan','PDF · Updated May 2026','#D4A537')}</div>`,
+doc_booklists:()=>`<div style="display:flex;flex-direction:column;gap:14px;">${docCard('Book List — Middle Section','PDF · Updated Apr 2026','#B8872A')}${docCard('Book List — SSC Section','PDF · Updated Apr 2026','#B8872A')}${docCard('Book List — A/O Level','PDF · Updated Apr 2026','#B8872A')}</div>`,
+doc_letters:()=>`<div style="display:flex;flex-direction:column;gap:14px;">${docCard('Holiday Notice — Independence Day','PDF · 15 Aug 2026','#D64550')}${docCard('Fee Due Reminder Letter','PDF · Template','#D64550')}${docCard('Parent-Teacher Meeting Invitation','PDF · Template','#D64550')}</div>`,
+doc_subject_distribution:()=>`<div class="pretty-card">${niceTable(['Section','Subjects Count','Distribution Sheet'],[['Middle Section','8'],['SSC Section','9'],['O Level','10']].map(r=>[r[0],r[1],`<button class="btn btn-xs btn-outline" onclick="toast('Downloading distribution sheet')">Download</button>`]))}</div>`,
+doc_user_manual:()=>`<div style="display:flex;flex-direction:column;gap:14px;">${docCard('EduManage User Manual — Administrator','PDF · 64 pages','#0F2942')}${docCard('EduManage User Manual — Teacher','PDF · 28 pages','#0F2942')}${docCard('EduManage User Manual — Parent/Student','PDF · 16 pages','#0F2942')}</div>`
+});
+
+function buildFinanceCharts(){
+  const cs=getComputedStyle(document.documentElement);
+  const P=cs.getPropertyValue('--royal').trim()||'#4A7BF7';
+  const A=cs.getPropertyValue('--amber').trim()||'#E58E26';
+  chart('feeReportChart','bar',['A Level','HSSC','Middle','O Level','SSC'],[
+    {label:'Expected',data:[2500,4300,3400,3800,2100],backgroundColor:P+'33',borderRadius:5},
+    {label:'Collected',data:[2380,3950,3150,3650,1900],backgroundColor:P,borderRadius:5}
+  ],{scales:{x:{grid:{display:false}},y:{grid:{color:'#EEF2F6'}}}});
+  chart('yearlyReportChart','line',['2023-24','2024-25','2025-26'],[
+    {label:'Expected (M)',data:[7.6,8.3,9.1],borderColor:A,backgroundColor:A+'22',fill:true,tension:.35},
+    {label:'Collected (M)',data:[7.1,7.8,8.4],borderColor:P,backgroundColor:P+'22',fill:true,tension:.35}
+  ]);
+}
+const _origBuildCharts=buildCharts;
+buildCharts=function(pageId){
+  _origBuildCharts(pageId);
+  if(pageId==='complete_fee_reports'||pageId==='yearly_reports') setTimeout(buildFinanceCharts,50);
+};
+</script>
+
+</body>
+</html>

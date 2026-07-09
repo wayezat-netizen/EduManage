@@ -1,0 +1,39 @@
+/// Talks to Supabase Auth + the `profiles` table. The only place in the auth
+/// feature that imports the Supabase SDK.
+library;
+
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../../../core/constants/app_constants.dart';
+import '../dtos/app_user_dto.dart';
+
+class AuthRemoteDataSource {
+  AuthRemoteDataSource(this._client);
+
+  final SupabaseClient _client;
+
+  Future<AppUserDto?> currentProfile() async {
+    final user = _client.auth.currentUser;
+    if (user == null) return null;
+    return _fetchProfile(user.id);
+  }
+
+  Future<AppUserDto> signIn(String email, String password) async {
+    final res = await _client.auth
+        .signInWithPassword(email: email, password: password);
+    final id = res.user!.id;
+    return _fetchProfile(id);
+  }
+
+  Future<void> signOut() => _client.auth.signOut();
+
+  /// Emits `true` when authenticated, `false` otherwise.
+  Stream<bool> authStateChanges() =>
+      _client.auth.onAuthStateChange.map((s) => s.session != null);
+
+  Future<AppUserDto> _fetchProfile(String id) async {
+    final row =
+        await _client.from(Tables.profiles).select().eq('id', id).single();
+    return AppUserDto.fromJson(row);
+  }
+}
