@@ -103,7 +103,7 @@ Widget _pageFor(AppRole role, NavItem item) => switch ((role, item.path)) {
   (AppRole.teacher, 'attendance') => const MarkAttendancePage(),
   // Student (Ayesha).
   (AppRole.student, 'dashboard') => const StudentDashboardPage(),
-  (AppRole.student, 'notices') => const NoticesPage(),
+  (AppRole.student, 'notices') => const NoticeBoardPage(),
   (AppRole.student, 'timetable') => const TimetablePage(),
   (AppRole.student, 'fees') => const StudentFeeStatusPage(),
   // Finance (Wayez).
