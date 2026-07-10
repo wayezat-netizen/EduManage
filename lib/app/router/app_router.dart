@@ -7,7 +7,6 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-
 import '../../core/constants/app_constants.dart';
 import '../../core/widgets/feature_placeholder.dart';
 import '../../features/attendance/presentation/pages/mark_attendance_page.dart';
@@ -23,6 +22,15 @@ import '../../features/student/presentation/pages/student_fee_status_page.dart';
 import '../../features/teacher/presentation/pages/teacher_dashboard_page.dart';
 import '../../features/teachers/presentation/pages/staff_list_page.dart';
 import '../../features/timetable/presentation/pages/timetable_page.dart';
+import '../../features/school_setup/presentation/pages/sections_page.dart';
+import '../../features/school_setup/presentation/pages/classes_page.dart';
+import '../../features/school_setup/presentation/pages/school_profile_page.dart';
+import '../../features/students/presentation/pages/students_page.dart';
+import '../../features/students/presentation/pages/students_overview_page.dart';
+import '../../features/subjects/presentation/screens/subjects_list_screen.dart';
+import '../../features/subjects/presentation/screens/edit_subject_screen.dart';
+import '../../features/subjects/presentation/screens/add_subject_screen.dart';
+import '../../features/subjects/data/subject_model.dart';
 import 'app_shell.dart';
 import 'nav_config.dart';
 
@@ -87,6 +95,21 @@ ShellRoute _shellRouteFor(Ref ref, AppRole role) {
           path: '$base/${item.path}',
           builder: (context, state) => _pageFor(role, item),
         ),
+      // Subjects edit/add need paths leavesFor() can't produce
+      // (it only generates static paths from NavItem.path) — admin only.
+      if (role == AppRole.admin)
+        GoRoute(
+          path: '$base/subjects/edit/:id',
+          builder: (context, state) => EditSubjectScreen(
+            subjectId: state.pathParameters['id']!,
+            initial: state.extra as SubjectModel?,
+          ),
+        ),
+      if (role == AppRole.admin)
+        GoRoute(
+          path: '$base/subjects/add',
+          builder: (context, state) => const AddSubjectScreen(),
+        ),
     ],
   );
 }
@@ -96,6 +119,11 @@ ShellRoute _shellRouteFor(Ref ref, AppRole role) {
 Widget _pageFor(AppRole role, NavItem item) => switch ((role, item.path)) {
   // Admin (unowned surface, §4D) — generic skeleton dashboard for now.
   (AppRole.admin, 'dashboard') => const DashboardPage(),
+  (AppRole.admin, 'school-profile') => const SchoolProfilePage(),
+  (AppRole.admin, 'students') => const StudentsOverviewPage(),
+  (AppRole.admin, 'sections') => const SectionsPage(),
+  (AppRole.admin, 'classes') => const ClassesPage(),
+  (AppRole.admin, 'subjects') => const SubjectsListScreen(),
   // Teachers/Staff management (Phase 1).
   (AppRole.admin, 'teachers') => const StaffListPage(),
   // Teacher (Saba).

@@ -46,41 +46,45 @@ class WelcomeScreen extends StatelessWidget {
             child: LayoutBuilder(
               builder: (context, constraints) {
                 final isWide = constraints.maxWidth >= 940;
-                return Center(
-                  child: Padding(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: isWide ? 40 : 20,
-                      vertical: 32,
-                    ),
-                    child: _Entrance(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 1180),
-                        child: isWide
-                            ? IntrinsicHeight(
-                                child: Row(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: [
-                                    const Expanded(flex: 6, child: _HeroPanel()),
-                                    const SizedBox(width: 28),
-                                    Expanded(
-                                      flex: 5,
-                                      child: _PortalCard(
-                                        onSelect: (r) => _goToLogin(context, r),
+                return SingleChildScrollView(
+                  child: Center(
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: isWide ? 40 : 20,
+                        vertical: 32,
+                      ),
+                      child: _Entrance(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 1180),
+                          child: isWide
+                              ? IntrinsicHeight(
+                                  child: Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      const Expanded(
+                                          flex: 6, child: _HeroPanel()),
+                                      const SizedBox(width: 28),
+                                      Expanded(
+                                        flex: 5,
+                                        child: _PortalCard(
+                                          onSelect: (r) =>
+                                              _goToLogin(context, r),
+                                        ),
                                       ),
+                                    ],
+                                  ),
+                                )
+                              : Column(
+                                  children: [
+                                    const _HeroPanel(),
+                                    const SizedBox(height: 24),
+                                    _PortalCard(
+                                      onSelect: (r) => _goToLogin(context, r),
                                     ),
                                   ],
                                 ),
-                              )
-                            : Column(
-                                children: [
-                                  const _HeroPanel(),
-                                  const SizedBox(height: 24),
-                                  _PortalCard(
-                                    onSelect: (r) => _goToLogin(context, r),
-                                  ),
-                                ],
-                              ),
+                        ),
                       ),
                     ),
                   ),

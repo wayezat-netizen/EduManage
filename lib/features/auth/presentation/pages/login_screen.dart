@@ -81,29 +81,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       errorMessage = null;
     });
 
-    // Real auth: awaited, then explicitly checked for success/failure. On
-    // success the auth state flips and the router's redirect guard navigates to
-    // this user's dashboard — we never navigate manually, so a failed or
-    // unresolved sign-in can never reach a dashboard.
-    await ref
+    final failure = await ref
         .read(authControllerProvider.notifier)
         .signIn(_emailController.text, _passwordController.text);
 
     if (!mounted) return;
 
-    final state = ref.read(authControllerProvider);
-    if (state case AsyncError(:final error)) {
-      final message = error is Failure ? error.message : '$error';
+    if (failure != null) {
       setState(() {
         isLoading = false;
-        errorMessage = message;
-      });
-      return;
-    }
-    if (state.valueOrNull == null) {
-      setState(() {
-        isLoading = false;
-        errorMessage = 'Invalid email or password.';
+        errorMessage = failure.message;
       });
       return;
     }

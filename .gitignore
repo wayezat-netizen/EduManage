@@ -49,6 +49,7 @@ app.*.map.json
 .env
 .env.*
 !.env.example
+env.json
 
 # Android signing
 android/key.properties
