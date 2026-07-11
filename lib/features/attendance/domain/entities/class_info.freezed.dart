@@ -21,6 +21,12 @@ mixin _$ClassInfo {
   String get name => throw _privateConstructorUsedError;
   int get studentCount => throw _privateConstructorUsedError;
 
+  /// Curriculum track this class belongs to — one of `CurriculumType`
+  /// (`junior` / `middle` / `board` / `cambridge`). Drives the four separate
+  /// Examination systems (audit Part A.4). Defaults to `junior` so older
+  /// construction sites keep compiling.
+  String get curriculumType => throw _privateConstructorUsedError;
+
   /// Create a copy of ClassInfo
   /// with the given fields replaced by the non-null parameter values.
   @JsonKey(includeFromJson: false, includeToJson: false)
@@ -33,7 +39,7 @@ abstract class $ClassInfoCopyWith<$Res> {
   factory $ClassInfoCopyWith(ClassInfo value, $Res Function(ClassInfo) then) =
       _$ClassInfoCopyWithImpl<$Res, ClassInfo>;
   @useResult
-  $Res call({String id, String name, int studentCount});
+  $Res call({String id, String name, int studentCount, String curriculumType});
 }
 
 /// @nodoc
@@ -54,6 +60,7 @@ class _$ClassInfoCopyWithImpl<$Res, $Val extends ClassInfo>
     Object? id = null,
     Object? name = null,
     Object? studentCount = null,
+    Object? curriculumType = null,
   }) {
     return _then(
       _value.copyWith(
@@ -69,6 +76,10 @@ class _$ClassInfoCopyWithImpl<$Res, $Val extends ClassInfo>
                 ? _value.studentCount
                 : studentCount // ignore: cast_nullable_to_non_nullable
                       as int,
+            curriculumType: null == curriculumType
+                ? _value.curriculumType
+                : curriculumType // ignore: cast_nullable_to_non_nullable
+                      as String,
           )
           as $Val,
     );
@@ -84,7 +95,7 @@ abstract class _$$ClassInfoImplCopyWith<$Res>
   ) = __$$ClassInfoImplCopyWithImpl<$Res>;
   @override
   @useResult
-  $Res call({String id, String name, int studentCount});
+  $Res call({String id, String name, int studentCount, String curriculumType});
 }
 
 /// @nodoc
@@ -104,6 +115,7 @@ class __$$ClassInfoImplCopyWithImpl<$Res>
     Object? id = null,
     Object? name = null,
     Object? studentCount = null,
+    Object? curriculumType = null,
   }) {
     return _then(
       _$ClassInfoImpl(
@@ -119,6 +131,10 @@ class __$$ClassInfoImplCopyWithImpl<$Res>
             ? _value.studentCount
             : studentCount // ignore: cast_nullable_to_non_nullable
                   as int,
+        curriculumType: null == curriculumType
+            ? _value.curriculumType
+            : curriculumType // ignore: cast_nullable_to_non_nullable
+                  as String,
       ),
     );
   }
@@ -131,6 +147,7 @@ class _$ClassInfoImpl implements _ClassInfo {
     required this.id,
     required this.name,
     required this.studentCount,
+    this.curriculumType = 'junior',
   });
 
   @override
@@ -140,9 +157,17 @@ class _$ClassInfoImpl implements _ClassInfo {
   @override
   final int studentCount;
 
+  /// Curriculum track this class belongs to — one of `CurriculumType`
+  /// (`junior` / `middle` / `board` / `cambridge`). Drives the four separate
+  /// Examination systems (audit Part A.4). Defaults to `junior` so older
+  /// construction sites keep compiling.
+  @override
+  @JsonKey()
+  final String curriculumType;
+
   @override
   String toString() {
-    return 'ClassInfo(id: $id, name: $name, studentCount: $studentCount)';
+    return 'ClassInfo(id: $id, name: $name, studentCount: $studentCount, curriculumType: $curriculumType)';
   }
 
   @override
@@ -153,11 +178,14 @@ class _$ClassInfoImpl implements _ClassInfo {
             (identical(other.id, id) || other.id == id) &&
             (identical(other.name, name) || other.name == name) &&
             (identical(other.studentCount, studentCount) ||
-                other.studentCount == studentCount));
+                other.studentCount == studentCount) &&
+            (identical(other.curriculumType, curriculumType) ||
+                other.curriculumType == curriculumType));
   }
 
   @override
-  int get hashCode => Object.hash(runtimeType, id, name, studentCount);
+  int get hashCode =>
+      Object.hash(runtimeType, id, name, studentCount, curriculumType);
 
   /// Create a copy of ClassInfo
   /// with the given fields replaced by the non-null parameter values.
@@ -173,6 +201,7 @@ abstract class _ClassInfo implements ClassInfo {
     required final String id,
     required final String name,
     required final int studentCount,
+    final String curriculumType,
   }) = _$ClassInfoImpl;
 
   @override
@@ -181,6 +210,13 @@ abstract class _ClassInfo implements ClassInfo {
   String get name;
   @override
   int get studentCount;
+
+  /// Curriculum track this class belongs to — one of `CurriculumType`
+  /// (`junior` / `middle` / `board` / `cambridge`). Drives the four separate
+  /// Examination systems (audit Part A.4). Defaults to `junior` so older
+  /// construction sites keep compiling.
+  @override
+  String get curriculumType;
 
   /// Create a copy of ClassInfo
   /// with the given fields replaced by the non-null parameter values.

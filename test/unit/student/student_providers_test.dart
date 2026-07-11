@@ -23,5 +23,24 @@ void main() {
         isTrue,
       );
     });
+
+    test('dashboard feesDue is derived from this student\'s unpaid challans',
+        () async {
+      // Cross-module sync: the Student dashboard KPI must equal the sum of the
+      // student's own unpaid challans from the shared finance repo — never a
+      // static number that could drift from their Fee Status page.
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+
+      final challans = await container.read(studentFeeChallansProvider.future);
+      final expectedDue = challans
+          .where((c) => c.status != 'paid')
+          .fold<double>(0, (sum, c) => sum + c.amount);
+
+      final summary =
+          await container.read(studentDashboardControllerProvider.future);
+      expect(summary.feesDue, expectedDue);
+      expect(summary.feesDue, greaterThan(0)); // std-02 has real dues
+    });
   });
 }

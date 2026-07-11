@@ -68,7 +68,7 @@ class _StudentFormDialogState extends ConsumerState<StudentFormDialog> {
               const SizedBox(height: 8),
               classesAsync.when(
                 loading: () => const LinearProgressIndicator(),
-                error: (_, __) => const Text('Could not load classes'),
+                error: (_, _) => const Text('Could not load classes'),
                 data: (classes) => DropdownButtonFormField<String>(
                   initialValue: _selectedClassId,
                   decoration: const InputDecoration(labelText: 'Class'),
@@ -84,7 +84,7 @@ class _StudentFormDialogState extends ConsumerState<StudentFormDialog> {
               const SizedBox(height: 8),
               sectionsAsync.when(
                 loading: () => const LinearProgressIndicator(),
-                error: (_, __) => const Text('Could not load sections'),
+                error: (_, _) => const Text('Could not load sections'),
                 data: (sections) => DropdownButtonFormField<String>(
                   initialValue: _selectedSectionId,
                   decoration: const InputDecoration(labelText: 'Section'),

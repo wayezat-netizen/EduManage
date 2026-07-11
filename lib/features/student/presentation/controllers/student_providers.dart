@@ -10,6 +10,7 @@ library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/constants/app_constants.dart';
 import '../../../finance/domain/entities/fee_challan.dart';
 import '../../../finance/presentation/controllers/finance_providers.dart';
 import '../../data/repositories/mock/in_memory_student_repository.dart';
@@ -29,7 +30,15 @@ class StudentDashboardController extends AsyncNotifier<StudentDashboardSummary> 
   @override
   Future<StudentDashboardSummary> build() async {
     final result = await ref.watch(studentRepositoryProvider).dashboard();
-    return result.getOrElse((failure) => throw failure);
+    final summary = result.getOrElse((failure) => throw failure);
+    // "Fees Due" is DERIVED from the shared finance challans (the same repo
+    // Wayez writes), not a static number — so the dashboard KPI can never
+    // disagree with this student's Fee Status page (build_plan §4C contract).
+    final challans = await ref.watch(studentFeeChallansProvider.future);
+    final due = challans
+        .where((c) => c.status != FeeStatus.paid)
+        .fold<double>(0, (sum, c) => sum + c.amount);
+    return summary.copyWith(feesDue: due);
   }
 }
 

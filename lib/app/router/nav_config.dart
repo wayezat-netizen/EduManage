@@ -79,6 +79,32 @@ class AppNav {
     NavItem(path: 'reports-yearly', label: 'Yearly Reports', icon: Icons.calendar_month_rounded),
   ];
 
+  // The four Examination systems (audit Part A.4). Each is a separate nav
+  // section over the same three shared screens, distinguished by a path prefix
+  // that maps to a `curriculum_type` in the router.
+  static const _examSections = <NavEntry>[
+    NavSection(NavGroup('Junior', Icons.looks_one_rounded, [
+      NavItem(path: 'junior-exams', label: 'Examination', icon: Icons.assignment_rounded),
+      NavItem(path: 'junior-marks', label: 'Marks Entry', icon: Icons.edit_note_rounded),
+      NavItem(path: 'junior-results', label: 'Results', icon: Icons.grade_rounded),
+    ])),
+    NavSection(NavGroup('Middle', Icons.looks_two_rounded, [
+      NavItem(path: 'middle-exams', label: 'Examination', icon: Icons.assignment_rounded),
+      NavItem(path: 'middle-marks', label: 'Marks Entry', icon: Icons.edit_note_rounded),
+      NavItem(path: 'middle-results', label: 'Results', icon: Icons.grade_rounded),
+    ])),
+    NavSection(NavGroup('Board', Icons.workspace_premium_rounded, [
+      NavItem(path: 'board-exams', label: 'Examination', icon: Icons.assignment_rounded),
+      NavItem(path: 'board-marks', label: 'Marks Entry', icon: Icons.edit_note_rounded),
+      NavItem(path: 'board-results', label: 'Results', icon: Icons.grade_rounded),
+    ])),
+    NavSection(NavGroup('Cambridge', Icons.public_rounded, [
+      NavItem(path: 'cambridge-exams', label: 'Examination', icon: Icons.assignment_rounded),
+      NavItem(path: 'cambridge-marks', label: 'Marks Entry', icon: Icons.edit_note_rounded),
+      NavItem(path: 'cambridge-results', label: 'Results', icon: Icons.grade_rounded),
+    ])),
+  ];
+
   // ── ADMIN ────────────────────────────────────────────────────────────────
   // Full management IA. Grouping verified item-by-item against the audit's
   // actual sidebar (§2, §3, §4, §5, §6, §7), then organized for a first-time
@@ -156,30 +182,18 @@ class AppNav {
       NavItem(path: 'holidays', label: 'Holidays', icon: Icons.beach_access_rounded),
     ])),
 
-    // Examination — the reference site fragments this into FOUR parallel menus
-    // (Junior / Middle / Board / Cambridge, audit §4.2) purely because it is
-    // four separate codebases with no shared table. Plan §2 locks in ONE
-    // unified Exam entity with a `curriculum_type` discriminator, so the nav is
-    // unified to match the product we are building — NOT the reference site's
-    // duplication. Every distinct capability across the four is preserved as a
-    // sub-item (Success Table/Fail Students = Middle; Board Groups + Student
-    // Registry = Board/Cambridge curriculum-track enrolment; Syllabus =
-    // Junior/Cambridge). The 4×-duplicated "Examination"/"Annual Result"/exam-
-    // creation forms collapse into one Marks Entry / Results / Start Term flow.
-    // Excluded (plan Phase 8 backlog / dormant): GAT-LAPLA, Point System,
-    // Add Point, Extra Classes, Performance Duration.
-    NavSection(NavGroup('Examination', Icons.assignment_rounded, [
-      NavItem(path: 'start-term-examination', label: 'Start Term Examination', icon: Icons.play_circle_outline_rounded),
-      NavItem(path: 'marks-entry', label: 'Marks Entry', icon: Icons.edit_note_rounded),
-      NavItem(path: 'results', label: 'Results', icon: Icons.grade_rounded),
-      NavItem(path: 'success-table', label: 'Classes Success Table', icon: Icons.table_chart_rounded),
-      NavItem(path: 'fail-students', label: 'Fail Students', icon: Icons.report_gmailerrorred_rounded),
-      NavItem(path: 'board-groups', label: 'Board Groups', icon: Icons.groups_2_rounded),
-      NavItem(path: 'student-registry', label: 'Student Registry', icon: Icons.how_to_reg_rounded),
-      NavItem(path: 'syllabus', label: 'Syllabus', icon: Icons.menu_book_rounded),
-      NavItem(path: 'promotion', label: 'Promotion', icon: Icons.trending_up_rounded),
-      NavItem(path: 'report-card', label: 'Report Card', icon: Icons.description_rounded),
-    ])),
+    // Examination — replicated as FOUR separate curriculum systems, exactly per
+    // the audit's LOCKED decision (Part A.4): Junior / Middle / Board /
+    // Cambridge. Backed by ONE shared exam engine (a `curriculum_type`
+    // discriminator on Exam/Result), so the four nav faces reuse the same
+    // Examination / Marks Entry / Results screens parameterised by curriculum
+    // (build_plan §4D "one engine, four rule-sets"). Core spine first; per-
+    // system specifics (Junior points/syllabus, Middle success/fail, Board
+    // groups/registry/subjects, Cambridge subjects/students) come later.
+    // Report Card + Promotion are cross-curriculum, built once as shared leaves.
+    ..._examSections,
+    NavLeaf(NavItem(path: 'report-card', label: 'Report Card', icon: Icons.description_rounded)),
+    NavLeaf(NavItem(path: 'promotion', label: 'Promotion', icon: Icons.trending_up_rounded)),
 
     // Fees & Finance — audit §5 (Finance + Finance Reports). Admin has full
     // access, so the whole finance surface is exposed here as one collapsible

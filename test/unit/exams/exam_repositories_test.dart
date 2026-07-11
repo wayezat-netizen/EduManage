@@ -1,0 +1,170 @@
+import 'package:edumanage/core/constants/app_constants.dart';
+import 'package:edumanage/features/attendance/data/repositories/mock/mock_attendance_data.dart'
+    as roster;
+import 'package:edumanage/features/exams/data/repositories/mock/in_memory_exam_repository.dart';
+import 'package:edumanage/features/exams/data/repositories/mock/in_memory_mark_repository.dart';
+import 'package:edumanage/features/exams/data/repositories/mock/mock_exam_data.dart';
+import 'package:edumanage/features/exams/domain/entities/exam_result.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  group('gradeFor', () {
+    test('maps percentages to the grade scale', () {
+      expect(gradeFor(85), 'A+');
+      expect(gradeFor(72), 'A');
+      expect(gradeFor(65), 'B');
+      expect(gradeFor(55), 'C');
+      expect(gradeFor(45), 'D');
+      expect(gradeFor(30), 'F');
+    });
+  });
+
+  group('StudentExamResult', () {
+    test('aggregates totals, percentage, grade and pass/fail', () {
+      const r = StudentExamResult(
+        studentId: 's1',
+        studentName: 'A',
+        scores: [
+          SubjectScore(subjectName: 'Eng', maxMarks: 100, obtained: 80),
+          SubjectScore(subjectName: 'Math', maxMarks: 100, obtained: 60),
+        ],
+      );
+      expect(r.obtainedTotal, 140);
+      expect(r.maxTotal, 200);
+      expect(r.percentage, closeTo(70, 1e-6));
+      expect(r.grade, 'A');
+      expect(r.passed, isTrue);
+    });
+
+    test('a failed subject fails the overall result', () {
+      const r = StudentExamResult(
+        studentId: 's1',
+        studentName: 'A',
+        scores: [
+          SubjectScore(subjectName: 'Eng', maxMarks: 100, obtained: 90),
+          SubjectScore(subjectName: 'Math', maxMarks: 100, obtained: 20),
+        ],
+      );
+      expect(r.percentage, closeTo(55, 1e-6)); // aggregate above pass mark…
+      expect(r.passed, isFalse); // …but one subject failed
+    });
+  });
+
+  group('InMemoryExamRepository', () {
+    test('fetchExams returns only that curriculum, one exam per class', () async {
+      final repo = InMemoryExamRepository();
+      final junior =
+          (await repo.fetchExams(CurriculumType.junior)).getOrElse((_) => []);
+      final juniorClasses = roster.seedClasses
+          .where((c) => c.curriculumType == CurriculumType.junior)
+          .length;
+      expect(junior, isNotEmpty);
+      expect(junior.length, juniorClasses);
+      expect(
+        junior.every((e) => e.curriculumType == CurriculumType.junior),
+        isTrue,
+      );
+    });
+
+    test('startTerm creates one exam per class, and rejects duplicates',
+        () async {
+      final repo = InMemoryExamRepository();
+      final created = (await repo.startTerm(
+        curriculumType: CurriculumType.junior,
+        termName: 'Term 2',
+      ))
+          .getOrElse((f) => throw StateError(f.message));
+      final juniorClasses = roster.seedClasses
+          .where((c) => c.curriculumType == CurriculumType.junior)
+          .length;
+      expect(created.length, juniorClasses);
+      expect(created.every((e) => e.termName == 'Term 2'), isTrue);
+
+      // Second call for the same term → all classes already have it → Failure.
+      final again = await repo.startTerm(
+        curriculumType: CurriculumType.junior,
+        termName: 'Term 2',
+      );
+      expect(again.isLeft(), isTrue);
+    });
+
+    test('examForStudent resolves the student\'s own class exam', () async {
+      final repo = InMemoryExamRepository();
+      final exam =
+          (await repo.examForStudent('std-02')).getOrElse((f) => throw f);
+      expect(exam, isNotNull);
+      expect(exam!.classId, 'cls-6a'); // Fatima Noor is in Grade 6 - A
+    });
+  });
+
+  group('InMemoryMarkRepository', () {
+    test('fetchGrid returns one row per student in the class', () async {
+      final repo = InMemoryMarkRepository();
+      final grid = (await repo.fetchGrid(
+        examId: 'exam-cls-6a-mid',
+        classId: 'cls-6a',
+        subjectId: 'eng',
+      ))
+          .getOrElse((_) => []);
+      final classSize = roster.seedRosters()['cls-6a']!.length;
+      expect(grid.length, classSize);
+      expect(grid.every((m) => m.marksObtained != null), isTrue); // seeded
+    });
+
+    test('saveMarks persists an edited mark', () async {
+      final repo = InMemoryMarkRepository();
+      final grid = (await repo.fetchGrid(
+        examId: 'exam-cls-6a-mid',
+        classId: 'cls-6a',
+        subjectId: 'eng',
+      ))
+          .getOrElse((_) => []);
+      final edited = grid.first.copyWith(marksObtained: 99);
+      await repo.saveMarks([edited]);
+
+      final reloaded = (await repo.fetchExamMarks('exam-cls-6a-mid'))
+          .getOrElse((_) => [])
+          .firstWhere(
+            (m) => m.studentId == edited.studentId && m.subjectId == 'eng',
+          );
+      expect(reloaded.marksObtained, 99);
+    });
+  });
+
+  group('exam seed consistency with the shared roster', () {
+    final classIds = {for (final c in roster.seedClasses) c.id};
+    final studentIds = {
+      for (final list in roster.seedRosters().values)
+        for (final s in list) s.studentId,
+    };
+
+    test('every seeded exam targets a real roster class', () {
+      for (final e in seedExams()) {
+        expect(classIds.contains(e.classId), isTrue, reason: e.id);
+      }
+    });
+
+    test('every seeded mark references a roster student, within range', () {
+      for (final m in seedMarks()) {
+        expect(studentIds.contains(m.studentId), isTrue);
+        expect(m.marksObtained, isNotNull);
+        expect(m.marksObtained! >= 0 && m.marksObtained! <= 100, isTrue);
+      }
+    });
+
+    test('every curriculum system has at least one class', () {
+      for (final curr in [
+        CurriculumType.junior,
+        CurriculumType.middle,
+        CurriculumType.board,
+        CurriculumType.cambridge,
+      ]) {
+        expect(
+          roster.seedClasses.any((c) => c.curriculumType == curr),
+          isTrue,
+          reason: 'no class for $curr',
+        );
+      }
+    });
+  });
+}

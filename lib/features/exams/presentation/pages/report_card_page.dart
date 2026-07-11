@@ -1,0 +1,170 @@
+/// Report Card — shared screen (built once, role-aware). Admin picks a
+/// curriculum → exam → student and views the card; the Student sees only their
+/// own (pass [studentId]).
+library;
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../../core/widgets/widgets.dart';
+import '../../domain/entities/exam.dart';
+import '../../domain/entities/exam_result.dart';
+import '../controllers/exam_list_controller.dart';
+import '../controllers/exam_providers.dart';
+import '../exam_format.dart';
+import '../widgets/report_card_view.dart';
+
+class ReportCardPage extends ConsumerStatefulWidget {
+  const ReportCardPage({super.key, this.studentId});
+
+  /// When set, the page shows only this student's own card (Student role).
+  final String? studentId;
+
+  @override
+  ConsumerState<ReportCardPage> createState() => _ReportCardPageState();
+}
+
+class _ReportCardPageState extends ConsumerState<ReportCardPage> {
+  String _curriculum = examCurricula.first;
+  Exam? _exam;
+  StudentExamResult? _pickedStudent;
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.studentId != null) return _StudentOwnCard(studentId: widget.studentId!);
+
+    final exams = ref.watch(examListControllerProvider(_curriculum));
+    final results =
+        _exam == null ? null : ref.watch(examResultsProvider(_exam!));
+
+    return PageScaffold(
+      title: 'Report Card',
+      subtitle: 'Generate a student’s term report card.',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          AppCard(
+            child: Wrap(
+              spacing: 16,
+              runSpacing: 12,
+              children: [
+                SizedBox(
+                  width: 180,
+                  child: DropdownButtonFormField<String>(
+                    initialValue: _curriculum,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                        labelText: 'Curriculum', isDense: true),
+                    items: [
+                      for (final c in examCurricula)
+                        DropdownMenuItem(
+                            value: c, child: Text(curriculumLabel(c))),
+                    ],
+                    onChanged: (c) => setState(() {
+                      _curriculum = c!;
+                      _exam = null;
+                      _pickedStudent = null;
+                    }),
+                  ),
+                ),
+                SizedBox(
+                  width: 240,
+                  child: exams.when(
+                    loading: () => const LinearProgressIndicator(),
+                    error: (e, _) => Text('Error: $e'),
+                    data: (list) => DropdownButtonFormField<Exam>(
+                      initialValue: _exam,
+                      isExpanded: true,
+                      decoration:
+                          const InputDecoration(labelText: 'Exam', isDense: true),
+                      hint: const Text('Select exam'),
+                      items: [
+                        for (final e in list)
+                          DropdownMenuItem(
+                            value: e,
+                            child: Text('${e.className} · ${e.termName}'),
+                          ),
+                      ],
+                      onChanged: (e) => setState(() {
+                        _exam = e;
+                        _pickedStudent = null;
+                      }),
+                    ),
+                  ),
+                ),
+                SizedBox(
+                  width: 220,
+                  child: (results?.valueOrNull != null)
+                      ? DropdownButtonFormField<StudentExamResult>(
+                          initialValue: _pickedStudent,
+                          isExpanded: true,
+                          decoration: const InputDecoration(
+                              labelText: 'Student', isDense: true),
+                          hint: const Text('Select student'),
+                          items: [
+                            for (final r in results!.value!)
+                              DropdownMenuItem(
+                                  value: r, child: Text(r.studentName)),
+                          ],
+                          onChanged: (r) => setState(() => _pickedStudent = r),
+                        )
+                      : const SizedBox(),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 20),
+          if (_exam != null && _pickedStudent != null)
+            ReportCardView(exam: _exam!, result: _pickedStudent!)
+          else
+            const EmptyState(
+              icon: Icons.description_rounded,
+              title: 'Pick an exam and student',
+              message: 'Select a curriculum, exam and student to view the card.',
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The Student role's own report card — no pickers, resolves their class exam.
+class _StudentOwnCard extends ConsumerWidget {
+  const _StudentOwnCard({required this.studentId});
+
+  final String studentId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final examAsync = ref.watch(studentExamProvider(studentId));
+    return PageScaffold(
+      title: 'Report Card',
+      subtitle: 'Your latest term report card.',
+      child: AsyncView<Exam?>(
+        value: examAsync,
+        refresh: studentExamProvider(studentId),
+        builder: (exam) {
+          if (exam == null) {
+            return const EmptyState(
+              icon: Icons.description_rounded,
+              title: 'No report card yet',
+              message: 'Your exam results are not available yet.',
+            );
+          }
+          final card =
+              ref.watch(reportCardProvider((exam: exam, studentId: studentId)));
+          return AsyncView<StudentExamResult?>(
+            value: card,
+            refresh: reportCardProvider((exam: exam, studentId: studentId)),
+            builder: (result) => result == null
+                ? const EmptyState(
+                    icon: Icons.description_rounded,
+                    title: 'No results recorded',
+                  )
+                : ReportCardView(exam: exam, result: result),
+          );
+        },
+      ),
+    );
+  }
+}

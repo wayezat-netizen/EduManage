@@ -1,0 +1,95 @@
+import 'package:edumanage/features/attendance/data/repositories/mock/mock_attendance_data.dart'
+    as roster;
+import 'package:edumanage/features/students/data/repositories/mock/mock_student_data.dart';
+import 'package:edumanage/features/students/data/repositories/mock/mock_student_repository.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  group('MockStudentRepository', () {
+    test('lists enrolled roster students plus the exited ones', () async {
+      final repo = MockStudentRepository();
+      final all = await repo.getStudents();
+
+      final rosterCount = roster
+          .seedRosters()
+          .values
+          .fold<int>(0, (sum, list) => sum + list.length);
+      final active =
+          all.where((s) => s.status == StudentStatus.active).length;
+      expect(active, rosterCount); // every enrolled student
+      expect(all.length, greaterThan(rosterCount)); // + exited history
+    });
+
+    test('addStudent derives class/section names and defaults to active',
+        () async {
+      final repo = MockStudentRepository();
+      final before = (await repo.getStudents()).length;
+      await repo.addStudent(
+        fullName: 'New Student',
+        rollNumber: 'X-1',
+        classId: 'cls-6a',
+        sectionId: 'sec-junior',
+      );
+      final all = await repo.getStudents();
+      expect(all.length, before + 1);
+      final added = all.firstWhere((s) => s.fullName == 'New Student');
+      expect(added.className, 'Grade 6 - A'); // derived
+      expect(added.sectionName, 'Junior'); // derived
+      expect(added.status, StudentStatus.active);
+    });
+
+    test('updateStudent changes status (expel/graduate/freeze)', () async {
+      final repo = MockStudentRepository();
+      final target = (await repo.getStudents())
+          .firstWhere((s) => s.status == StudentStatus.active);
+      await repo.updateStudent(
+        id: target.id,
+        fullName: target.fullName,
+        status: StudentStatus.graduated,
+      );
+      final reloaded =
+          (await repo.getStudents()).firstWhere((s) => s.id == target.id);
+      expect(reloaded.status, StudentStatus.graduated);
+    });
+
+    test('deleteStudent removes the record', () async {
+      final repo = MockStudentRepository();
+      final target = (await repo.getStudents()).first;
+      await repo.deleteStudent(target.id);
+      final all = await repo.getStudents();
+      expect(all.any((s) => s.id == target.id), isFalse);
+    });
+  });
+
+  group('students ↔ shared roster consistency', () {
+    test('every enrolled student matches the roster (id, name, class)', () {
+      final rosterName = <String, String>{};
+      final rosterClass = <String, String>{};
+      final classNames = {for (final c in roster.seedClasses) c.id: c.name};
+      roster.seedRosters().forEach((classId, rows) {
+        for (final r in rows) {
+          rosterName[r.studentId] = r.studentName;
+          rosterClass[r.studentId] = classNames[classId]!;
+        }
+      });
+
+      for (final s in seedStudents()
+          .where((s) => s.status == StudentStatus.active)) {
+        expect(rosterName[s.id], s.fullName, reason: s.id);
+        expect(rosterClass[s.id], s.className, reason: s.id);
+      }
+    });
+
+    test('each status view has at least one student', () {
+      final all = seedStudents();
+      for (final status in [
+        StudentStatus.rejected,
+        StudentStatus.expelled,
+        StudentStatus.graduated,
+        StudentStatus.frozen,
+      ]) {
+        expect(all.any((s) => s.status == status), isTrue, reason: status);
+      }
+    });
+  });
+}

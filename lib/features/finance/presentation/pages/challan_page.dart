@@ -1,9 +1,6 @@
 /// Challan screen — lists all fee challans with status, and the two write
 /// actions: mark a challan paid, and bulk-generate challans for a class.
 /// Renders loading / empty / error states (screen DoD).
-///
-/// TODO(team): migrate the inline [DataTable] to the shared `AppDataTable`
-/// (sortable/paginated/exportable) once that design-system widget lands.
 library;
 
 import 'package:flutter/material.dart';
@@ -101,69 +98,59 @@ class _ChallanTable extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final t = Theme.of(context).extension<AppTokens>()!;
-    return AppCard(
-      padding: EdgeInsets.zero,
-      child: SizedBox(
-        width: double.infinity,
-        child: SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: DataTable(
-            headingTextStyle: TextStyle(
-              color: t.gray,
-              fontWeight: FontWeight.w600,
-              fontSize: 12,
-            ),
-            dataTextStyle: TextStyle(color: t.text, fontSize: 13),
-            columns: const [
-              DataColumn(label: Text('CHALLAN NO')),
-              DataColumn(label: Text('STUDENT')),
-              DataColumn(label: Text('CLASS')),
-              DataColumn(label: Text('TITLE')),
-              DataColumn(label: Text('INSTALLMENT')),
-              DataColumn(label: Text('AMOUNT')),
-              DataColumn(label: Text('DUE DATE')),
-              DataColumn(label: Text('STATUS')),
-              DataColumn(label: Text('')),
-            ],
-            rows: [
-              for (final c in challans)
-                DataRow(
-                  cells: [
-                    DataCell(Text(c.challanNo ?? c.id)),
-                    DataCell(Text(c.studentName)),
-                    DataCell(Text(c.className)),
-                    DataCell(Text(c.title)),
-                    DataCell(
-                      Text(
-                        c.installmentNumber == null
-                            ? '—'
-                            : '#${c.installmentNumber}',
-                      ),
-                    ),
-                    DataCell(Text(formatPkr(c.amount))),
-                    DataCell(Text(formatDate(c.dueDate))),
-                    DataCell(
-                      StatusBadge.forStatus(
-                        c.isOverdue ? 'overdue' : c.status,
-                      ),
-                    ),
-                    DataCell(
-                      c.status == 'paid'
-                          ? const SizedBox.shrink()
-                          : TextButton(
-                              onPressed: () => ref
-                                  .read(challanControllerProvider.notifier)
-                                  .markPaid(c.id),
-                              child: const Text('Mark paid'),
-                            ),
-                    ),
-                  ],
-                ),
-            ],
+    return AppDataTable<FeeChallan>(
+      rows: challans,
+      initialSortColumn: 6, // due date
+      columns: [
+        AppColumn(
+          label: 'Challan No',
+          cell: (c) => Text(c.challanNo ?? c.id),
+          sortBy: (c) => c.challanNo ?? c.id,
+        ),
+        AppColumn(
+          label: 'Student',
+          cell: (c) => Text(c.studentName),
+          sortBy: (c) => c.studentName,
+        ),
+        AppColumn(
+          label: 'Class',
+          cell: (c) => Text(c.className),
+          sortBy: (c) => c.className,
+        ),
+        AppColumn(label: 'Title', cell: (c) => Text(c.title)),
+        AppColumn(
+          label: 'Installment',
+          cell: (c) => Text(
+            c.installmentNumber == null ? '—' : '#${c.installmentNumber}',
           ),
         ),
-      ),
+        AppColumn(
+          label: 'Amount',
+          numeric: true,
+          cell: (c) => Text(formatPkr(c.amount)),
+          sortBy: (c) => c.amount,
+        ),
+        AppColumn(
+          label: 'Due Date',
+          cell: (c) => Text(formatDate(c.dueDate)),
+          sortBy: (c) => c.dueDate,
+        ),
+        AppColumn(
+          label: 'Status',
+          cell: (c) => StatusBadge.forStatus(c.isOverdue ? 'overdue' : c.status),
+        ),
+        AppColumn(
+          label: '',
+          cell: (c) => c.status == 'paid'
+              ? const SizedBox.shrink()
+              : TextButton(
+                  onPressed: () => ref
+                      .read(challanControllerProvider.notifier)
+                      .markPaid(c.id),
+                  child: const Text('Mark paid'),
+                ),
+        ),
+      ],
     );
   }
 }

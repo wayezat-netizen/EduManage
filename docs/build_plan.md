@@ -49,10 +49,19 @@ so shells and RLS stay simple:
 
 | App role (`AppRole`) | Shell base | Owned by | Notes |
 |---|---|---|---|
-| `admin` | `/admin` | (see §4D) | full access; School Setup, Boards, Reports, Docs |
+| `admin` | `/admin` | (see §4D) | full access; School Setup, Boards, Reports, Docs, **Fees & Finance** |
 | `teacher` | `/teacher` | Saba | |
-| `student` | `/student` | Ayesha | parent-view merged into student for now |
-| `finance` | `/finance` | Wayez | accountant; admin-scoped finance pages |
+| `student` | `/student` | Ayesha | parent-view merged into student for now; inherits read-only Fee Status |
+| `finance` | `/finance` | Wayez | **DORMANT** — see note below |
+
+> **⚠️ UPDATE (2026-07-11): Finance is an ADMIN MODULE, not a separate login.**
+> Wayez decided Finance is accessed under the Admin dashboard ("Fees & Finance"
+> section + top-level Transport), not as its own role login. There is no Finance
+> welcome tile and no finance demo account. `AppRole.finance` + the `/finance`
+> shell/nav are retained **dormant** only for the Postgres `user_role` enum + RLS
+> (`0005_finance.sql`); `_pageFor` serves the finance pages to `AppRole.admin`.
+> The §4C screen list below is still the authoritative finance feature set — only
+> its *access path* changed (Admin, not a `/finance` login).
 
 **Ayesha's first foundation task:** update `AppRole` enum + `AppNav.shellBase` +
 `AppNav.forRole` to these four (drop `vice_principal`/`parent` for this scope, or
@@ -152,6 +161,16 @@ DoD = Definition of Done. Every screen: (a) UI from the shared widget kit,
 - **DoD:** teacher can only write for their assigned classes (RLS enforced, not just UI).
 
 ### 4C. 🟨 Wayez — Finance Module
+
+> **STATUS (2026-07-12): built end-to-end on mock data and wired under the ADMIN
+> shell** (see §1.1 update — finance is an admin module, not a `/finance` login).
+> Every screen below is implemented and reachable via Admin → "Fees & Finance"
+> (Transport via the top-level admin Transport leaf). The routes render at
+> `/admin/<path>` (e.g. `/admin/class-fee-plan`); the `/finance/*` column below is
+> the original plan and is now the dormant-shell path. Mock students/classes are
+> the shared roster (`cls-6a/7b/8a`, `std-01..10`) so Students/Attendance/Finance
+> agree. Remaining for Phase 2: real Supabase datasources/DTOs + RLS, challan
+> PDF/print, Edge-Function challan generation.
 
 | Screen | Route | Tables | Repository |
 |---|---|---|---|

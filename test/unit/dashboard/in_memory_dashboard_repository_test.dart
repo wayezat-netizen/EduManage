@@ -2,6 +2,8 @@
 // KPIs from the shared module seeds (attendance classes, staff, challans,
 // notices) rather than inventing numbers.
 
+import 'package:edumanage/features/attendance/data/repositories/mock/mock_attendance_data.dart'
+    as roster;
 import 'package:edumanage/features/dashboard/data/repositories/mock/in_memory_dashboard_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -13,8 +15,11 @@ void main() {
       final result = await repo.adminDashboard();
       final s = result.getOrElse((f) => throw f);
 
-      // 4 + 3 + 3 across the three seeded classes.
-      expect(s.totalStudents, 10);
+      // Sum of studentCount across every seeded class (derived, so this stays
+      // correct as the shared roster grows).
+      final expectedStudents =
+          roster.seedClasses.fold<int>(0, (sum, c) => sum + c.studentCount);
+      expect(s.totalStudents, expectedStudents);
       // Four seeded staff, of which two have post "Teacher".
       expect(s.totalStaff, 4);
       expect(s.totalTeachers, 2);

@@ -46,14 +46,15 @@ void main() {
     expect(find.text('Registration'), findsOneWidget);
     expect(find.text('Admission'), findsOneWidget);
 
-    // Open a second section → the first closes (single-open accordion).
-    await tester.tap(find.text('Examination'));
+    // Open a second section → the first closes (single-open accordion). The
+    // Junior examination system is a section with a Marks Entry child.
+    await tester.tap(find.text('Junior'));
     await tester.pumpAndSettle();
     expect(find.text('Registration'), findsNothing);
     expect(find.text('Marks Entry'), findsOneWidget);
 
     // Tap the open section's header again → it collapses.
-    await tester.tap(find.text('Examination'));
+    await tester.tap(find.text('Junior'));
     await tester.pumpAndSettle();
     expect(find.text('Marks Entry'), findsNothing);
   });
@@ -65,8 +66,8 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    // Deep-link into a route inside the Examination section.
-    await tester.pumpWidget(harness('/admin/marks-entry'));
+    // Deep-link into a route inside the Junior examination section.
+    await tester.pumpWidget(harness('/admin/junior-marks'));
     await tester.pumpAndSettle();
 
     // Its parent section is open on load, so the active child is visible.

@@ -16,6 +16,16 @@ lists) and the router `_shellRoles`/`_pageFor` are all on the 4 roles, with shel
 `finance` in `0002_academic_structure.sql`; the dormant `vice_principal`/`parent` values
 remain in the DB enum (Postgres can't easily drop enum values) but are unused by the app.
 
+**⚠️ Finance is an ADMIN MODULE, not a separate login (decided 2026-07-11 by Wayez).**
+Finance is surfaced under the Admin dashboard's "Fees & Finance" section (and the
+top-level Transport leaf); the student inherits a read-only Fee Status view. There is
+**no Finance role tile on the welcome screen and no finance demo account** — no one signs
+in "as finance". The `AppRole.finance` enum value + the dormant `/finance` shell/nav are
+kept only for the Postgres `user_role` enum + RLS (`0005_finance.sql`) and possible future
+use; `_pageFor` wires the finance pages for `AppRole.admin` (via
+`AppRole.finance || AppRole.admin` patterns). This supersedes build_plan §1.1/§4C's
+"finance = accountant with its own `/finance` shell login".
+
 **This repo is built by 3 people (Ayesha/Student, Saba/Teacher, Wayez/Finance) but
 integrated into one codebase by a single maintainer.** See "Integrating Teammate Code"
 below — it is not optional, it is the main defense against the codebase ending up with

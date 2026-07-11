@@ -1,63 +1,43 @@
-﻿import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+/// Students module (admin) wiring — Phase 1 in-memory, derived from the shared
+/// roster so the Students section is consistent with Attendance / Finance /
+/// Examination.
+///
+/// ── PHASE 2 SWAP POINT: replace [studentRepositoryProvider] with the
+/// Supabase-backed [SupabaseStudentRepository]; the list/filter providers below
+/// depend only on the interface + roster projection.
+library;
 
-import '../../data/repositories/supabase/supabase_student_repository.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../attendance/data/repositories/mock/mock_attendance_data.dart'
+    as roster;
+import '../../data/repositories/mock/mock_student_data.dart';
+import '../../data/repositories/mock/mock_student_repository.dart';
 import '../../domain/entities/student.dart';
 import '../../domain/repositories/student_repository.dart';
 
-final studentRepositoryProvider = Provider<StudentRepository>((ref) {
-  return SupabaseStudentRepository(Supabase.instance.client);
-});
+/// ⟵ PHASE-2 SWAP POINT.
+final studentRepositoryProvider = Provider<StudentRepository>(
+  (ref) => MockStudentRepository(),
+);
 
+/// Every student (enrolled + exited).
 final studentsProvider = FutureProvider.autoDispose<List<Student>>((ref) async {
-  final repo = ref.watch(studentRepositoryProvider);
-  return repo.getStudents();
+  return ref.watch(studentRepositoryProvider).getStudents();
 });
 
-final classesListProvider = FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {
-  final rows = await Supabase.instance.client.from('classes').select('id, name').order('name');
-  return (rows as List<dynamic>).cast<Map<String, dynamic>>();
+/// Class options `{id, name}` for the form + filters (from the shared roster).
+final classesListProvider =
+    FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {
+  return [
+    for (final c in roster.seedClasses) {'id': c.id, 'name': c.name},
+  ];
 });
 
-final sectionsListProvider = FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {
-  final rows = await Supabase.instance.client.from('sections').select('id, name').order('name');
-  return (rows as List<dynamic>).cast<Map<String, dynamic>>();
+/// Section options `{id, name}` — the curriculum groupings.
+final sectionsListProvider =
+    FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {
+  return [
+    for (final s in seedSections) {'id': s.id, 'name': s.name},
+  ];
 });
-// ── ADD to student_providers.dart (below existing providers) ──
-
-/// All sections (O Level, Middle, HSSC, SSC, A Level).
-final sectionsProvider = FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {
-  final rows = await Supabase.instance.client.from('sections').select('id, name').order('name');
-  return (rows as List<dynamic>).cast<Map<String, dynamic>>();
-});
-
-/// Classes belonging to one section, each annotated with a live student count.
-final classesForSectionProvider =
-    FutureProvider.autoDispose.family<List<Map<String, dynamic>>, String>((ref, sectionId) async {
-  final client = Supabase.instance.client;
-  final classRows = await client
-      .from('classes')
-      .select('id, name')
-      .eq('section_id', sectionId)
-      .order('name');
-  final classes = (classRows as List<dynamic>).cast<Map<String, dynamic>>();
-
-  final result = <Map<String, dynamic>>[];
-  for (final c in classes) {
-    final studentRows = await client
-        .from('students')
-        .select('id')
-        .eq('class_id', c['id']); 
-    result.add({...c, 'count': (studentRows as List).length});
-  }
-  return result;
-});
-
-/// Roster for one class (Sr#, Name, Roll No, Father Name via guardianName, status).
-final classRosterProvider =
-    FutureProvider.autoDispose.family<List<Student>, String>((ref, classId) async {
-  final repo = ref.watch(studentRepositoryProvider);
-  final all = await repo.getStudents();
-  return all.where((s) => s.classId == classId).toList();
-});
-

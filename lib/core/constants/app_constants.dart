@@ -62,6 +62,17 @@ class FeeStatus {
   static const overdue = 'overdue';
 }
 
+/// Scholarship approval states (see `scholarships.status`). The reference site
+/// exposed only APPROVED / NOT APPROVED (audit §B.4); a real workflow needs a
+/// distinct `pending` state before review, plus `rejected` as the terminal
+/// decline (Part-E decision 3: reject is an explicit, confirmed action).
+class ScholarshipStatus {
+  const ScholarshipStatus._();
+  static const pending = 'pending';
+  static const approved = 'approved';
+  static const rejected = 'rejected';
+}
+
 /// Staff employment states (see `staff.status`).
 class StaffStatus {
   const StaffStatus._();

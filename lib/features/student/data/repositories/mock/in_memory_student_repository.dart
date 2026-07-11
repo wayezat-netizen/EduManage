@@ -14,7 +14,10 @@ class InMemoryStudentRepository implements StudentRepository {
     return const Right(
       StudentDashboardSummary(
         attendancePct: 0.94,
-        feesDue: 11000,
+        // feesDue is DERIVED from the shared finance challans in
+        // StudentDashboardController (kept in sync with the Fee Status page);
+        // this placeholder is overridden there.
+        feesDue: 0,
         unreadNotices: 4,
         classesToday: 5,
         nextClass: 'Mathematics · 08:00',

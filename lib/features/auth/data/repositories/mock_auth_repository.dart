@@ -65,17 +65,10 @@ const demoAccounts = <DemoAccount>[
       role: AppRole.student,
     ),
   ),
-  DemoAccount(
-    email: 'finance@edumanage.pk',
-    password: 'finance123',
-    user: AppUser(
-      id: 'demo-finance',
-      schoolId: 'demo-school',
-      fullName: 'Wayez Aamir',
-      email: 'finance@edumanage.pk',
-      role: AppRole.finance,
-    ),
-  ),
+  // NOTE: no standalone Finance account. Finance is an ADMIN module (surfaced
+  // under the admin "Fees & Finance" section), not a separate login. The
+  // `AppRole.finance` value is retained in the enum for the DB `user_role` enum
+  // + RLS (0005_finance.sql), but no one signs in as finance in the app.
 ];
 
 class MockAuthRepository implements AuthRepository {
