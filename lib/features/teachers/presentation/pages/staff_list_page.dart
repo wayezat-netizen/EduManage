@@ -17,6 +17,8 @@ import '../../domain/entities/staff.dart';
 import '../../domain/entities/staff_details.dart';
 import '../../domain/staff_options.dart';
 import '../controllers/staff_list_controller.dart';
+import 'staff_detail_page.dart';
+import 'staff_extra_pages.dart';
 
 /// Which slice of staff a [StaffListPage] shows (audit §2: Teachers vs
 /// non-teaching Staff are filtered views of one entity; Staff Vacated is the
@@ -167,8 +169,8 @@ class _StaffTable extends ConsumerWidget {
             columns: const [
               DataColumn(label: Text('NAME')),
               DataColumn(label: Text('POST')),
-              DataColumn(label: Text('PRIVILEGE')),
-              DataColumn(label: Text('CONTACT')),
+              DataColumn(label: Text('ADDRESS')),
+              DataColumn(label: Text('DATE OF JOINING')),
               DataColumn(label: Text('STATUS')),
               DataColumn(label: Text('')),
             ],
@@ -177,29 +179,32 @@ class _StaffTable extends ConsumerWidget {
                 DataRow(
                   cells: [
                     DataCell(
-                      Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            s.fullName,
-                            style: const TextStyle(fontWeight: FontWeight.w600),
-                          ),
-                          if (s.qualification != null)
+                      InkWell(
+                        onTap: () => openStaffDetail(context, s),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
                             Text(
-                              s.qualification!,
-                              style: TextStyle(fontSize: 11, color: t.gray),
+                              s.fullName,
+                              style: TextStyle(
+                                fontWeight: FontWeight.w600,
+                                color: t.royal,
+                              ),
                             ),
-                        ],
+                            if (s.qualification != null)
+                              Text(
+                                s.qualification!,
+                                style: TextStyle(fontSize: 11, color: t.gray),
+                              ),
+                          ],
+                        ),
                       ),
                     ),
                     DataCell(Text(s.post)),
-                    DataCell(
-                      s.hasAdminPrivilege
-                          ? const StatusBadge('Admin', tone: BadgeTone.info)
-                          : Text('—', style: TextStyle(color: t.gray)),
-                    ),
-                    DataCell(Text(s.email ?? s.phone ?? '—')),
+                    DataCell(Text(_addressLine(s) ?? '—',
+                        style: TextStyle(color: t.gray))),
+                    DataCell(Text(_joiningLine(s))),
                     DataCell(StatusBadge.forStatus(s.status)),
                     DataCell(_RowActions(staff: s)),
                   ],
@@ -229,8 +234,13 @@ class _RowActions extends ConsumerWidget {
         ),
         TextButton(
           onPressed: () => _toggleStatus(context, ref),
-          child: Text(markingLeft ? 'Mark left' : 'Reinstate'),
+          child: Text(markingLeft ? 'Left' : 'Reinstate'),
         ),
+        if (markingLeft)
+          TextButton(
+            onPressed: () => _transfer(context, ref),
+            child: const Text('Transfer'),
+          ),
       ],
     );
   }
@@ -254,7 +264,76 @@ class _RowActions extends ConsumerWidget {
           status: markingLeft ? StaffStatus.left : StaffStatus.active,
         );
   }
+
+  /// Transfers the staff member to another branch: records an outbound transfer
+  /// and marks them left from this branch (audit §2 "Transferred (Out)").
+  Future<void> _transfer(BuildContext context, WidgetRef ref) async {
+    final branch = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Transfer ${staff.fullName}'),
+        content: SizedBox(
+          width: responsiveDialogWidth(context, 360),
+          child: TextField(
+            controller: branch,
+            autofocus: true,
+            decoration: const InputDecoration(
+              labelText: 'To Branch *',
+              hintText: 'Destination branch / campus',
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Transfer'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || branch.text.trim().isEmpty) return;
+    ref.read(staffTransfersProvider.notifier).add(
+          StaffTransfer(
+            staffName: staff.fullName,
+            branch: branch.text.trim(),
+            date: DateTime.now(),
+            inbound: false,
+          ),
+        );
+    await ref.read(staffListControllerProvider.notifier).setStatus(
+          staffId: staff.id,
+          status: StaffStatus.left,
+        );
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('${staff.fullName} transferred to ${branch.text.trim()}.'),
+      ),
+    );
+  }
 }
+
+/// A one-line address summary for the Teachers table (city / state, from the
+/// present address).
+String? _addressLine(Staff s) {
+  final a = s.presentAddress;
+  if (a == null) return null;
+  final parts = [a.city, a.state, a.country]
+      .where((p) => p != null && p.trim().isNotEmpty)
+      .cast<String>()
+      .toList();
+  return parts.isEmpty ? null : parts.join(', ');
+}
+
+String _joiningLine(Staff s) => s.joiningDate == null
+    ? '—'
+    : '${s.joiningDate!.year}-${s.joiningDate!.month.toString().padLeft(2, '0')}'
+        '-${s.joiningDate!.day.toString().padLeft(2, '0')}';
 
 /// Add/Edit staff form. Hand-rolled dialog (Phase 1) — replace with
 /// `AppFormBuilder` when it lands. Carries the full "Add New Teacher" field set
@@ -364,6 +443,12 @@ class _StaffFormDialogState extends ConsumerState<_StaffFormDialog> {
   late final TextEditingController _comments;
   late final TextEditingController _pictureUrl;
 
+  // Site login (reference "Teacher Site Authentication Detail"). New/Retype
+  // password are write-only; blank means "keep the current password".
+  late final TextEditingController _username;
+  late final TextEditingController _newPassword;
+  late final TextEditingController _retypePassword;
+
   // Compensation + meta.
   late final TextEditingController _previousPackage;
   late final TextEditingController _basicSalary;
@@ -406,6 +491,9 @@ class _StaffFormDialogState extends ConsumerState<_StaffFormDialog> {
     _phone = TextEditingController(text: e?.phone ?? '');
     _comments = TextEditingController(text: e?.comments ?? '');
     _pictureUrl = TextEditingController(text: e?.pictureUrl ?? '');
+    _username = TextEditingController(text: e?.username ?? '');
+    _newPassword = TextEditingController();
+    _retypePassword = TextEditingController();
     _previousPackage =
         TextEditingController(text: e?.previousPackage?.toString() ?? '');
     _basicSalary =
@@ -446,7 +534,7 @@ class _StaffFormDialogState extends ConsumerState<_StaffFormDialog> {
     for (final c in [
       _fullName, _firstName, _lastName, _idCardNumber, _nationality,
       _email, _phone, _comments, _pictureUrl, _previousPackage, _basicSalary,
-      _remarks, _qualification,
+      _remarks, _qualification, _username, _newPassword, _retypePassword,
     ]) {
       c.dispose();
     }
@@ -460,9 +548,21 @@ class _StaffFormDialogState extends ConsumerState<_StaffFormDialog> {
 
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
-    if (!_nocConfirmed) {
-      _snack('Staff registration is not allowed without NOC!');
+    final username = _username.text.trim();
+    if (username.isNotEmpty && username.length < 6) {
+      _snack('Username must be at least 6 characters.');
       return;
+    }
+    final newPass = _newPassword.text;
+    if (newPass.isNotEmpty) {
+      if (newPass.length < 6) {
+        _snack('Password must be at least 6 characters.');
+        return;
+      }
+      if (newPass != _retypePassword.text) {
+        _snack('Passwords do not match.');
+        return;
+      }
     }
     setState(() => _submitting = true);
 
@@ -488,6 +588,9 @@ class _StaffFormDialogState extends ConsumerState<_StaffFormDialog> {
       phone: _blankToNull(_phone.text),
       comments: _blankToNull(_comments.text),
       pictureUrl: _blankToNull(_pictureUrl.text),
+      username: _blankToNull(_username.text),
+      // Blank new-password keeps the existing one (edit); on add it stays null.
+      password: _blankToNull(_newPassword.text) ?? base?.password,
       qualification: _blankToNull(_qualification.text),
       previousPackage: double.tryParse(_previousPackage.text.trim()),
       basicSalary: double.tryParse(_basicSalary.text.trim()),
@@ -622,6 +725,43 @@ class _StaffFormDialogState extends ConsumerState<_StaffFormDialog> {
                   ),
                 ),
                 const SizedBox(height: 12),
+                TextFormField(
+                  controller: _username,
+                  decoration: const InputDecoration(
+                    labelText: 'User Name',
+                    hintText: 'Min. 6 characters',
+                  ),
+                ),
+                const SizedBox(height: 12),
+                _TwoUp(
+                  left: TextFormField(
+                    controller: _newPassword,
+                    obscureText: true,
+                    decoration: const InputDecoration(
+                      labelText: 'New Password',
+                      hintText: 'Min. 6 characters',
+                    ),
+                  ),
+                  right: TextFormField(
+                    controller: _retypePassword,
+                    obscureText: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Re-type Password',
+                    ),
+                  ),
+                ),
+                if (_isEdit)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(
+                      'Leave password blank to keep the current one.',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: Theme.of(context).extension<AppTokens>()!.gray,
+                      ),
+                    ),
+                  ),
+                const SizedBox(height: 12),
                 _RadioRow(
                   label: 'Gender',
                   options: GenderOptions.values,
@@ -695,9 +835,9 @@ class _StaffFormDialogState extends ConsumerState<_StaffFormDialog> {
                   controlAffinity: ListTileControlAffinity.leading,
                   value: _nocConfirmed,
                   onChanged: (v) => setState(() => _nocConfirmed = v ?? false),
-                  title: const Text('NOC provided *'),
+                  title: const Text('NOC provided'),
                   subtitle: const Text(
-                    'Staff registration is not allowed without NOC!',
+                    'Optional — check if a No Objection Certificate is on file.',
                   ),
                 ),
 

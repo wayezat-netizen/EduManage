@@ -50,7 +50,24 @@ mixin _$Staff {
   String? get maritalStatus => throw _privateConstructorUsedError;
   DateTime? get dateOfBirth => throw _privateConstructorUsedError;
   String? get comments => throw _privateConstructorUsedError;
-  String? get pictureUrl =>
+  String? get pictureUrl => throw _privateConstructorUsedError;
+
+  /// The school the staff member belongs to (display name for the detail
+  /// view's "School" row). The tenant key is [schoolId]; this is the label.
+  String? get schoolName => throw _privateConstructorUsedError;
+
+  /// The class this staff member is class teacher of, if any (detail view's
+  /// "Class Teacher" row). Distinct from the CLASS TEACHER pseudo-subject.
+  String? get classTeacherOf =>
+      throw _privateConstructorUsedError; // ---- Site login (reference "Teacher Site Authentication Detail", audit §2)
+  // Phase-1 MOCK ONLY: the reference site shows a plaintext username/password
+  // on the detail screen, and the Edit form sets them. These live on the
+  // in-memory entity purely for parity while on mock data. When the Supabase
+  // backend lands, [username] moves to `profiles` and the password is hashed
+  // via the invite/provision Edge Function — [password] is NEVER persisted
+  // in plaintext and is dropped from the DTO (plan §1/§2).
+  String? get username => throw _privateConstructorUsedError;
+  String? get password =>
       throw _privateConstructorUsedError; // Compensation block.
   double? get previousPackage => throw _privateConstructorUsedError;
   double? get basicSalary => throw _privateConstructorUsedError;
@@ -98,6 +115,10 @@ abstract class $StaffCopyWith<$Res> {
     DateTime? dateOfBirth,
     String? comments,
     String? pictureUrl,
+    String? schoolName,
+    String? classTeacherOf,
+    String? username,
+    String? password,
     double? previousPackage,
     double? basicSalary,
     String? remarks,
@@ -150,6 +171,10 @@ class _$StaffCopyWithImpl<$Res, $Val extends Staff>
     Object? dateOfBirth = freezed,
     Object? comments = freezed,
     Object? pictureUrl = freezed,
+    Object? schoolName = freezed,
+    Object? classTeacherOf = freezed,
+    Object? username = freezed,
+    Object? password = freezed,
     Object? previousPackage = freezed,
     Object? basicSalary = freezed,
     Object? remarks = freezed,
@@ -253,6 +278,22 @@ class _$StaffCopyWithImpl<$Res, $Val extends Staff>
                 ? _value.pictureUrl
                 : pictureUrl // ignore: cast_nullable_to_non_nullable
                       as String?,
+            schoolName: freezed == schoolName
+                ? _value.schoolName
+                : schoolName // ignore: cast_nullable_to_non_nullable
+                      as String?,
+            classTeacherOf: freezed == classTeacherOf
+                ? _value.classTeacherOf
+                : classTeacherOf // ignore: cast_nullable_to_non_nullable
+                      as String?,
+            username: freezed == username
+                ? _value.username
+                : username // ignore: cast_nullable_to_non_nullable
+                      as String?,
+            password: freezed == password
+                ? _value.password
+                : password // ignore: cast_nullable_to_non_nullable
+                      as String?,
             previousPackage: freezed == previousPackage
                 ? _value.previousPackage
                 : previousPackage // ignore: cast_nullable_to_non_nullable
@@ -351,6 +392,10 @@ abstract class _$$StaffImplCopyWith<$Res> implements $StaffCopyWith<$Res> {
     DateTime? dateOfBirth,
     String? comments,
     String? pictureUrl,
+    String? schoolName,
+    String? classTeacherOf,
+    String? username,
+    String? password,
     double? previousPackage,
     double? basicSalary,
     String? remarks,
@@ -404,6 +449,10 @@ class __$$StaffImplCopyWithImpl<$Res>
     Object? dateOfBirth = freezed,
     Object? comments = freezed,
     Object? pictureUrl = freezed,
+    Object? schoolName = freezed,
+    Object? classTeacherOf = freezed,
+    Object? username = freezed,
+    Object? password = freezed,
     Object? previousPackage = freezed,
     Object? basicSalary = freezed,
     Object? remarks = freezed,
@@ -507,6 +556,22 @@ class __$$StaffImplCopyWithImpl<$Res>
             ? _value.pictureUrl
             : pictureUrl // ignore: cast_nullable_to_non_nullable
                   as String?,
+        schoolName: freezed == schoolName
+            ? _value.schoolName
+            : schoolName // ignore: cast_nullable_to_non_nullable
+                  as String?,
+        classTeacherOf: freezed == classTeacherOf
+            ? _value.classTeacherOf
+            : classTeacherOf // ignore: cast_nullable_to_non_nullable
+                  as String?,
+        username: freezed == username
+            ? _value.username
+            : username // ignore: cast_nullable_to_non_nullable
+                  as String?,
+        password: freezed == password
+            ? _value.password
+            : password // ignore: cast_nullable_to_non_nullable
+                  as String?,
         previousPackage: freezed == previousPackage
             ? _value.previousPackage
             : previousPackage // ignore: cast_nullable_to_non_nullable
@@ -571,6 +636,10 @@ class _$StaffImpl extends _Staff {
     this.dateOfBirth,
     this.comments,
     this.pictureUrl,
+    this.schoolName,
+    this.classTeacherOf,
+    this.username,
+    this.password,
     this.previousPackage,
     this.basicSalary,
     this.remarks,
@@ -644,6 +713,27 @@ class _$StaffImpl extends _Staff {
   final String? comments;
   @override
   final String? pictureUrl;
+
+  /// The school the staff member belongs to (display name for the detail
+  /// view's "School" row). The tenant key is [schoolId]; this is the label.
+  @override
+  final String? schoolName;
+
+  /// The class this staff member is class teacher of, if any (detail view's
+  /// "Class Teacher" row). Distinct from the CLASS TEACHER pseudo-subject.
+  @override
+  final String? classTeacherOf;
+  // ---- Site login (reference "Teacher Site Authentication Detail", audit §2)
+  // Phase-1 MOCK ONLY: the reference site shows a plaintext username/password
+  // on the detail screen, and the Edit form sets them. These live on the
+  // in-memory entity purely for parity while on mock data. When the Supabase
+  // backend lands, [username] moves to `profiles` and the password is hashed
+  // via the invite/provision Edge Function — [password] is NEVER persisted
+  // in plaintext and is dropped from the DTO (plan §1/§2).
+  @override
+  final String? username;
+  @override
+  final String? password;
   // Compensation block.
   @override
   final double? previousPackage;
@@ -687,7 +777,7 @@ class _$StaffImpl extends _Staff {
 
   @override
   String toString() {
-    return 'Staff(id: $id, schoolId: $schoolId, fullName: $fullName, post: $post, privilege: $privilege, status: $status, profileId: $profileId, email: $email, phone: $phone, gender: $gender, qualification: $qualification, experienceYears: $experienceYears, joiningDate: $joiningDate, idCardNumber: $idCardNumber, firstName: $firstName, lastName: $lastName, nocConfirmed: $nocConfirmed, teacherSubject: $teacherSubject, nationality: $nationality, maritalStatus: $maritalStatus, dateOfBirth: $dateOfBirth, comments: $comments, pictureUrl: $pictureUrl, previousPackage: $previousPackage, basicSalary: $basicSalary, remarks: $remarks, presentAddress: $presentAddress, permanentAddress: $permanentAddress, qualifications: $qualifications, experiences: $experiences, references: $references)';
+    return 'Staff(id: $id, schoolId: $schoolId, fullName: $fullName, post: $post, privilege: $privilege, status: $status, profileId: $profileId, email: $email, phone: $phone, gender: $gender, qualification: $qualification, experienceYears: $experienceYears, joiningDate: $joiningDate, idCardNumber: $idCardNumber, firstName: $firstName, lastName: $lastName, nocConfirmed: $nocConfirmed, teacherSubject: $teacherSubject, nationality: $nationality, maritalStatus: $maritalStatus, dateOfBirth: $dateOfBirth, comments: $comments, pictureUrl: $pictureUrl, schoolName: $schoolName, classTeacherOf: $classTeacherOf, username: $username, password: $password, previousPackage: $previousPackage, basicSalary: $basicSalary, remarks: $remarks, presentAddress: $presentAddress, permanentAddress: $permanentAddress, qualifications: $qualifications, experiences: $experiences, references: $references)';
   }
 
   @override
@@ -735,6 +825,14 @@ class _$StaffImpl extends _Staff {
                 other.comments == comments) &&
             (identical(other.pictureUrl, pictureUrl) ||
                 other.pictureUrl == pictureUrl) &&
+            (identical(other.schoolName, schoolName) ||
+                other.schoolName == schoolName) &&
+            (identical(other.classTeacherOf, classTeacherOf) ||
+                other.classTeacherOf == classTeacherOf) &&
+            (identical(other.username, username) ||
+                other.username == username) &&
+            (identical(other.password, password) ||
+                other.password == password) &&
             (identical(other.previousPackage, previousPackage) ||
                 other.previousPackage == previousPackage) &&
             (identical(other.basicSalary, basicSalary) ||
@@ -784,6 +882,10 @@ class _$StaffImpl extends _Staff {
     dateOfBirth,
     comments,
     pictureUrl,
+    schoolName,
+    classTeacherOf,
+    username,
+    password,
     previousPackage,
     basicSalary,
     remarks,
@@ -828,6 +930,10 @@ abstract class _Staff extends Staff {
     final DateTime? dateOfBirth,
     final String? comments,
     final String? pictureUrl,
+    final String? schoolName,
+    final String? classTeacherOf,
+    final String? username,
+    final String? password,
     final double? previousPackage,
     final double? basicSalary,
     final String? remarks,
@@ -894,7 +1000,27 @@ abstract class _Staff extends Staff {
   @override
   String? get comments;
   @override
-  String? get pictureUrl; // Compensation block.
+  String? get pictureUrl;
+
+  /// The school the staff member belongs to (display name for the detail
+  /// view's "School" row). The tenant key is [schoolId]; this is the label.
+  @override
+  String? get schoolName;
+
+  /// The class this staff member is class teacher of, if any (detail view's
+  /// "Class Teacher" row). Distinct from the CLASS TEACHER pseudo-subject.
+  @override
+  String? get classTeacherOf; // ---- Site login (reference "Teacher Site Authentication Detail", audit §2)
+  // Phase-1 MOCK ONLY: the reference site shows a plaintext username/password
+  // on the detail screen, and the Edit form sets them. These live on the
+  // in-memory entity purely for parity while on mock data. When the Supabase
+  // backend lands, [username] moves to `profiles` and the password is hashed
+  // via the invite/provision Edge Function — [password] is NEVER persisted
+  // in plaintext and is dropped from the DTO (plan §1/§2).
+  @override
+  String? get username;
+  @override
+  String? get password; // Compensation block.
   @override
   double? get previousPackage;
   @override

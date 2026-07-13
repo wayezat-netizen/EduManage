@@ -12,6 +12,7 @@ import '../../../../core/widgets/widgets.dart';
 import '../../domain/entities/staff.dart';
 import '../../domain/staff_options.dart';
 import '../controllers/staff_list_controller.dart';
+import 'staff_detail_page.dart';
 import 'staff_list_page.dart';
 
 // ── Staff Dashboard ──────────────────────────────────────────────────────────
@@ -38,15 +39,56 @@ class StaffDashboardPage extends ConsumerWidget {
           final nonTeaching = active.length - teaching;
           final admins = list.where((s) => s.hasAdminPrivilege).length;
           final left = list.where((s) => !s.isActive).length;
-          return Wrap(
-            spacing: 16,
-            runSpacing: 16,
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _Kpi(label: 'Total Staff', value: '${list.length}'),
-              _Kpi(label: 'Teaching', value: '$teaching'),
-              _Kpi(label: 'Non-Teaching', value: '$nonTeaching'),
-              _Kpi(label: 'Administrators', value: '$admins'),
-              _Kpi(label: 'Vacated', value: '$left'),
+              Wrap(
+                spacing: 16,
+                runSpacing: 16,
+                children: [
+                  _Kpi(label: 'Total Staff', value: '${list.length}'),
+                  _Kpi(label: 'Teaching', value: '$teaching'),
+                  _Kpi(label: 'Non-Teaching', value: '$nonTeaching'),
+                  _Kpi(label: 'Administrators', value: '$admins'),
+                  _Kpi(label: 'Vacated', value: '$left'),
+                ],
+              ),
+              const SizedBox(height: 24),
+              Text('Staff',
+                  style: Theme.of(context)
+                      .textTheme
+                      .titleMedium
+                      ?.copyWith(fontWeight: FontWeight.w700)),
+              const SizedBox(height: 12),
+              active.isEmpty
+                  ? const EmptyState(
+                      icon: Icons.badge_rounded,
+                      title: 'No active staff',
+                    )
+                  : AppDataTable<Staff>(
+                      rows: active,
+                      columns: [
+                        AppColumn(
+                          label: 'Name',
+                          cell: (s) => TextButton(
+                            style: TextButton.styleFrom(
+                              padding: EdgeInsets.zero,
+                              minimumSize: const Size(0, 0),
+                              tapTargetSize:
+                                  MaterialTapTargetSize.shrinkWrap,
+                              alignment: Alignment.centerLeft,
+                            ),
+                            onPressed: () => openStaffDetail(context, s),
+                            child: Text(s.fullName),
+                          ),
+                        ),
+                        AppColumn(label: 'Post', cell: (s) => Text(s.post)),
+                        AppColumn(
+                          label: 'Date Of Joining',
+                          cell: (s) => Text(_fmtDate(s.joiningDate)),
+                        ),
+                      ],
+                    ),
             ],
           );
         },
@@ -54,6 +96,11 @@ class StaffDashboardPage extends ConsumerWidget {
     );
   }
 }
+
+String _fmtDate(DateTime? d) => d == null
+    ? '—'
+    : '${d.year}-${d.month.toString().padLeft(2, '0')}'
+        '-${d.day.toString().padLeft(2, '0')}';
 
 class _Kpi extends StatelessWidget {
   const _Kpi({required this.label, required this.value});

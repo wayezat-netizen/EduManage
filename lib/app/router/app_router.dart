@@ -45,6 +45,8 @@ import '../../features/student/presentation/pages/student_fee_status_page.dart';
 import '../../features/teacher/presentation/pages/teacher_dashboard_page.dart';
 import '../../features/teachers/presentation/pages/staff_list_page.dart';
 import '../../features/teachers/presentation/pages/staff_extra_pages.dart';
+import '../../features/teachers/presentation/pages/staff_detail_page.dart';
+import '../../features/teachers/domain/entities/staff.dart';
 import '../../features/notices/presentation/pages/notice_admin_pages.dart';
 import '../../features/notices/presentation/pages/simple_pages.dart';
 import '../../features/messaging/domain/entities/sms_message.dart';
@@ -146,6 +148,16 @@ ShellRoute _shellRouteFor(Ref ref, AppRole role) {
         GoRoute(
           path: '$base/subjects/add',
           builder: (context, state) => const AddSubjectScreen(),
+        ),
+      // Staff / Teacher read-only detail, reached from the Staff Dashboard and
+      // Teachers list by clicking a name.
+      if (role == AppRole.admin)
+        GoRoute(
+          path: '$base/staff/detail/:id',
+          builder: (context, state) => StaffDetailPage(
+            staffId: state.pathParameters['id']!,
+            initial: state.extra as Staff?,
+          ),
         ),
     ],
   );

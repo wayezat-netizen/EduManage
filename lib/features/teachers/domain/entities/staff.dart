@@ -51,6 +51,21 @@ class Staff with _$Staff {
     DateTime? dateOfBirth,
     String? comments,
     String? pictureUrl,
+    /// The school the staff member belongs to (display name for the detail
+    /// view's "School" row). The tenant key is [schoolId]; this is the label.
+    String? schoolName,
+    /// The class this staff member is class teacher of, if any (detail view's
+    /// "Class Teacher" row). Distinct from the CLASS TEACHER pseudo-subject.
+    String? classTeacherOf,
+    // ---- Site login (reference "Teacher Site Authentication Detail", audit §2)
+    // Phase-1 MOCK ONLY: the reference site shows a plaintext username/password
+    // on the detail screen, and the Edit form sets them. These live on the
+    // in-memory entity purely for parity while on mock data. When the Supabase
+    // backend lands, [username] moves to `profiles` and the password is hashed
+    // via the invite/provision Edge Function — [password] is NEVER persisted
+    // in plaintext and is dropped from the DTO (plan §1/§2).
+    String? username,
+    String? password,
     // Compensation block.
     double? previousPackage,
     double? basicSalary,
