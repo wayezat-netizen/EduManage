@@ -209,6 +209,14 @@ mixin _$Exam {
   /// Locked exams are read-only (audit: classes/exams can be "Locked").
   bool get locked => throw _privateConstructorUsedError;
 
+  /// Board only — the [BoardGroup] this exam is tied to (audit §B.3).
+  String? get boardGroupId => throw _privateConstructorUsedError;
+
+  /// Board / Cambridge only — the exam-type vocabulary that differs per
+  /// curriculum (Assessment/Grand/Send Up… for Board; Quiz/Week/Mock/Final
+  /// Term Result/Monthly for Cambridge). Null for Junior/Middle term exams.
+  String? get examType => throw _privateConstructorUsedError;
+
   /// Create a copy of Exam
   /// with the given fields replaced by the non-null parameter values.
   @JsonKey(includeFromJson: false, includeToJson: false)
@@ -230,6 +238,8 @@ abstract class $ExamCopyWith<$Res> {
     String name,
     List<ExamSubject> subjects,
     bool locked,
+    String? boardGroupId,
+    String? examType,
   });
 }
 
@@ -257,6 +267,8 @@ class _$ExamCopyWithImpl<$Res, $Val extends Exam>
     Object? name = null,
     Object? subjects = null,
     Object? locked = null,
+    Object? boardGroupId = freezed,
+    Object? examType = freezed,
   }) {
     return _then(
       _value.copyWith(
@@ -296,6 +308,14 @@ class _$ExamCopyWithImpl<$Res, $Val extends Exam>
                 ? _value.locked
                 : locked // ignore: cast_nullable_to_non_nullable
                       as bool,
+            boardGroupId: freezed == boardGroupId
+                ? _value.boardGroupId
+                : boardGroupId // ignore: cast_nullable_to_non_nullable
+                      as String?,
+            examType: freezed == examType
+                ? _value.examType
+                : examType // ignore: cast_nullable_to_non_nullable
+                      as String?,
           )
           as $Val,
     );
@@ -320,6 +340,8 @@ abstract class _$$ExamImplCopyWith<$Res> implements $ExamCopyWith<$Res> {
     String name,
     List<ExamSubject> subjects,
     bool locked,
+    String? boardGroupId,
+    String? examType,
   });
 }
 
@@ -344,6 +366,8 @@ class __$$ExamImplCopyWithImpl<$Res>
     Object? name = null,
     Object? subjects = null,
     Object? locked = null,
+    Object? boardGroupId = freezed,
+    Object? examType = freezed,
   }) {
     return _then(
       _$ExamImpl(
@@ -383,6 +407,14 @@ class __$$ExamImplCopyWithImpl<$Res>
             ? _value.locked
             : locked // ignore: cast_nullable_to_non_nullable
                   as bool,
+        boardGroupId: freezed == boardGroupId
+            ? _value.boardGroupId
+            : boardGroupId // ignore: cast_nullable_to_non_nullable
+                  as String?,
+        examType: freezed == examType
+            ? _value.examType
+            : examType // ignore: cast_nullable_to_non_nullable
+                  as String?,
       ),
     );
   }
@@ -401,6 +433,8 @@ class _$ExamImpl implements _Exam {
     required this.name,
     required final List<ExamSubject> subjects,
     this.locked = false,
+    this.boardGroupId,
+    this.examType,
   }) : _subjects = subjects;
 
   @override
@@ -430,9 +464,19 @@ class _$ExamImpl implements _Exam {
   @JsonKey()
   final bool locked;
 
+  /// Board only — the [BoardGroup] this exam is tied to (audit §B.3).
+  @override
+  final String? boardGroupId;
+
+  /// Board / Cambridge only — the exam-type vocabulary that differs per
+  /// curriculum (Assessment/Grand/Send Up… for Board; Quiz/Week/Mock/Final
+  /// Term Result/Monthly for Cambridge). Null for Junior/Middle term exams.
+  @override
+  final String? examType;
+
   @override
   String toString() {
-    return 'Exam(id: $id, schoolId: $schoolId, curriculumType: $curriculumType, classId: $classId, className: $className, termName: $termName, name: $name, subjects: $subjects, locked: $locked)';
+    return 'Exam(id: $id, schoolId: $schoolId, curriculumType: $curriculumType, classId: $classId, className: $className, termName: $termName, name: $name, subjects: $subjects, locked: $locked, boardGroupId: $boardGroupId, examType: $examType)';
   }
 
   @override
@@ -452,7 +496,11 @@ class _$ExamImpl implements _Exam {
                 other.termName == termName) &&
             (identical(other.name, name) || other.name == name) &&
             const DeepCollectionEquality().equals(other._subjects, _subjects) &&
-            (identical(other.locked, locked) || other.locked == locked));
+            (identical(other.locked, locked) || other.locked == locked) &&
+            (identical(other.boardGroupId, boardGroupId) ||
+                other.boardGroupId == boardGroupId) &&
+            (identical(other.examType, examType) ||
+                other.examType == examType));
   }
 
   @override
@@ -467,6 +515,8 @@ class _$ExamImpl implements _Exam {
     name,
     const DeepCollectionEquality().hash(_subjects),
     locked,
+    boardGroupId,
+    examType,
   );
 
   /// Create a copy of Exam
@@ -489,6 +539,8 @@ abstract class _Exam implements Exam {
     required final String name,
     required final List<ExamSubject> subjects,
     final bool locked,
+    final String? boardGroupId,
+    final String? examType,
   }) = _$ExamImpl;
 
   @override
@@ -511,6 +563,16 @@ abstract class _Exam implements Exam {
   /// Locked exams are read-only (audit: classes/exams can be "Locked").
   @override
   bool get locked;
+
+  /// Board only — the [BoardGroup] this exam is tied to (audit §B.3).
+  @override
+  String? get boardGroupId;
+
+  /// Board / Cambridge only — the exam-type vocabulary that differs per
+  /// curriculum (Assessment/Grand/Send Up… for Board; Quiz/Week/Mock/Final
+  /// Term Result/Monthly for Cambridge). Null for Junior/Middle term exams.
+  @override
+  String? get examType;
 
   /// Create a copy of Exam
   /// with the given fields replaced by the non-null parameter values.

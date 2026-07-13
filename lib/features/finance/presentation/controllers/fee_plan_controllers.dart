@@ -80,9 +80,12 @@ class StudentFeePlanController extends AsyncNotifier<List<FeePlan>> {
     return result.getOrElse((failure) => throw failure);
   }
 
-  Future<void> save(FeePlan plan) async {
-    await ref.read(feePlanRepositoryProvider).savePlan(plan);
+  /// Persists [plan] and returns the saved copy (with its assigned id) so the
+  /// caller can chain installment-challan generation, or null on failure.
+  Future<FeePlan?> save(FeePlan plan) async {
+    final result = await ref.read(feePlanRepositoryProvider).savePlan(plan);
     await _reload();
+    return result.toNullable();
   }
 
   Future<void> delete(String id) async {

@@ -76,7 +76,7 @@ void main() {
       ('Scholarships Given', 'Review, approve, or reject awarded scholarships.'),
       (
         'Complete Fee Reports',
-        'Expected vs. collected, broken down across the school.'
+        'School-wide financial reporting.'
       ),
       ('Yearly Reports', 'Fee income summarised per academic year.'),
     ];

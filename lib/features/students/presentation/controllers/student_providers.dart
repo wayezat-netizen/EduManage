@@ -7,19 +7,55 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../attendance/data/repositories/mock/mock_attendance_data.dart'
     as roster;
+import '../../data/repositories/mock/mock_registration_repository.dart';
 import '../../data/repositories/mock/mock_student_data.dart';
 import '../../data/repositories/mock/mock_student_repository.dart';
+import '../../data/repositories/mock/mock_transfer_repository.dart';
+import '../../domain/entities/registration.dart';
 import '../../domain/entities/student.dart';
+import '../../domain/entities/student_transfer.dart';
+import '../../domain/repositories/registration_repository.dart';
 import '../../domain/repositories/student_repository.dart';
+import '../../domain/repositories/transfer_repository.dart';
 
 final studentRepositoryProvider = Provider<StudentRepository>(
   (ref) => MockStudentRepository(),
 );
 
+<<<<<<< HEAD
 final studentsProvider = FutureProvider.autoDispose<List<Student>>((ref) async {
   return ref.watch(studentRepositoryProvider).getStudents();
 });
 
+=======
+/// Admission-pipeline repository (Stage-1 registrations + queue actions).
+final registrationRepositoryProvider = Provider<RegistrationRepository>(
+  (ref) => MockRegistrationRepository(),
+);
+
+/// Every student (enrolled + exited). Non-autoDispose so an admission Approve
+/// in another screen is reflected when the Students list is next read.
+final studentsProvider = FutureProvider<List<Student>>((ref) async {
+  return ref.watch(studentRepositoryProvider).getStudents();
+});
+
+/// All registrations for the Admission queue.
+final registrationsProvider = FutureProvider<List<Registration>>((ref) async {
+  return ref.watch(registrationRepositoryProvider).fetchRegistrations();
+});
+
+/// Branch-transfer repository (Transferred IN / OUT).
+final transferRepositoryProvider = Provider<TransferRepository>(
+  (ref) => MockTransferRepository(),
+);
+
+/// All transfers (both directions) for the Transferred IN/OUT views.
+final transfersProvider = FutureProvider<List<StudentTransfer>>((ref) async {
+  return ref.watch(transferRepositoryProvider).fetchTransfers();
+});
+
+/// Class options `{id, name}` for the form + filters (from the shared roster).
+>>>>>>> 6ac226518519a25dcf870ed3d413d73cc0c25f6b
 final classesListProvider =
     FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {
   return [

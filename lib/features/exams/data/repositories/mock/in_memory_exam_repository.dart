@@ -59,6 +59,34 @@ class InMemoryExamRepository implements ExamRepository {
   }
 
   @override
+  Future<Either<Failure, Exam>> createExam({
+    required String curriculumType,
+    required String classId,
+    required String className,
+    required String termName,
+    required String name,
+    required List<ExamSubject> subjects,
+    String? boardGroupId,
+    String? examType,
+  }) async {
+    _seq++;
+    final exam = Exam(
+      id: 'exam-$curriculumType-$_seq',
+      schoolId: 'demo-school',
+      curriculumType: curriculumType,
+      classId: classId,
+      className: className,
+      termName: termName,
+      name: name,
+      subjects: subjects,
+      boardGroupId: boardGroupId,
+      examType: examType,
+    );
+    _exams.add(exam);
+    return Right(exam);
+  }
+
+  @override
   Future<Either<Failure, Exam?>> examForStudent(String studentId) async {
     final classId = classIdForStudent(studentId);
     if (classId == null) return const Right(null);

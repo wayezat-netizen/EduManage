@@ -18,13 +18,65 @@ import '../../domain/entities/staff_details.dart';
 import '../../domain/staff_options.dart';
 import '../controllers/staff_list_controller.dart';
 
+/// Which slice of staff a [StaffListPage] shows (audit §2: Teachers vs
+/// non-teaching Staff are filtered views of one entity; Staff Vacated is the
+/// "left" status view).
+enum StaffView { all, teaching, nonTeaching, vacated }
+
+/// Opens the Add/Edit staff dialog. Public so the "Add New Teacher / Staff"
+/// nav leaves can reuse the exact same form.
+Future<void> showStaffForm(
+  BuildContext context, {
+  Staff? existing,
+  String? defaultPost,
+}) =>
+    showDialog<void>(
+      context: context,
+      builder: (_) =>
+          _StaffFormDialog(existing: existing, defaultPost: defaultPost),
+    );
+
 class StaffListPage extends ConsumerWidget {
-  const StaffListPage({super.key});
+  const StaffListPage({super.key, this.view = StaffView.all});
+
+  final StaffView view;
+
+  static const _nonTeaching = NonTeachingPostOptions.values;
+
+  (String, String) get _header => switch (view) {
+        StaffView.teaching => (
+            'Teachers',
+            'Teaching staff — posts, subjects, privileges, and status.'
+          ),
+        StaffView.nonTeaching => (
+            'Staff (Non-Teaching)',
+            'Support staff — security, library, admin, hostel, and more.'
+          ),
+        StaffView.vacated => (
+            'Staff Vacated',
+            'Staff who have left the school (reinstate available).'
+          ),
+        StaffView.all => (
+            'Teachers & Staff',
+            'Manage staff records, posts, privileges, and status.'
+          ),
+      };
+
+  bool _matches(Staff s) => switch (view) {
+        StaffView.teaching => s.isActive && !_nonTeaching.contains(s.post),
+        StaffView.nonTeaching => s.isActive && _nonTeaching.contains(s.post),
+        StaffView.vacated => !s.isActive,
+        StaffView.all => true,
+      };
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = Theme.of(context).extension<AppTokens>()!;
     final staff = ref.watch(staffListControllerProvider);
+    final (title, subtitle) = _header;
+    final defaultPost = view == StaffView.nonTeaching
+        ? NonTeachingPostOptions.values.first
+        : TeacherPostOptions.values.first;
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(24),
@@ -38,7 +90,7 @@ class StaffListPage extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Teachers & Staff',
+                      title,
                       style: TextStyle(
                         fontSize: 24,
                         fontWeight: FontWeight.w700,
@@ -46,18 +98,17 @@ class StaffListPage extends ConsumerWidget {
                       ),
                     ),
                     const SizedBox(height: 4),
-                    Text(
-                      'Manage staff records, posts, privileges, and status.',
-                      style: TextStyle(color: t.gray),
-                    ),
+                    Text(subtitle, style: TextStyle(color: t.gray)),
                   ],
                 ),
               ),
-              FilledButton.icon(
-                onPressed: () => _openForm(context, ref),
-                icon: const Icon(Icons.person_add_rounded),
-                label: const Text('Add Staff'),
-              ),
+              if (view != StaffView.vacated)
+                FilledButton.icon(
+                  onPressed: () =>
+                      showStaffForm(context, defaultPost: defaultPost),
+                  icon: const Icon(Icons.person_add_rounded),
+                  label: const Text('Add Staff'),
+                ),
             ],
           ),
           const SizedBox(height: 24),
@@ -75,32 +126,19 @@ class StaffListPage extends ConsumerWidget {
                 child: const Text('Retry'),
               ),
             ),
-            data: (list) => list.isEmpty
-                ? EmptyState(
-                    icon: Icons.badge_rounded,
-                    title: 'No staff yet',
-                    message: 'Add your first staff member to get started.',
-                    action: FilledButton.icon(
-                      onPressed: () => _openForm(context, ref),
-                      icon: const Icon(Icons.person_add_rounded),
-                      label: const Text('Add Staff'),
-                    ),
-                  )
-                : _StaffTable(staff: list),
+            data: (all) {
+              final list = all.where(_matches).toList();
+              return list.isEmpty
+                  ? const EmptyState(
+                      icon: Icons.badge_rounded,
+                      title: 'No staff here',
+                      message: 'No staff match this view yet.',
+                    )
+                  : _StaffTable(staff: list);
+            },
           ),
         ],
       ),
-    );
-  }
-
-  static Future<void> _openForm(
-    BuildContext context,
-    WidgetRef ref, {
-    Staff? existing,
-  }) async {
-    await showDialog<void>(
-      context: context,
-      builder: (_) => _StaffFormDialog(existing: existing),
     );
   }
 }
@@ -186,8 +224,7 @@ class _RowActions extends ConsumerWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         TextButton(
-          onPressed: () =>
-              StaffListPage._openForm(context, ref, existing: staff),
+          onPressed: () => showStaffForm(context, existing: staff),
           child: const Text('Edit'),
         ),
         TextButton(
@@ -230,9 +267,10 @@ class _RowActions extends ConsumerWidget {
 /// copied — see plan §Phase 1). Login username/password are intentionally absent
 /// (hashed credentials via Edge Function, plan §1/§2).
 class _StaffFormDialog extends ConsumerStatefulWidget {
-  const _StaffFormDialog({this.existing});
+  const _StaffFormDialog({this.existing, this.defaultPost});
 
   final Staff? existing;
+  final String? defaultPost;
 
   @override
   ConsumerState<_StaffFormDialog> createState() => _StaffFormDialogState();
@@ -375,7 +413,7 @@ class _StaffFormDialogState extends ConsumerState<_StaffFormDialog> {
     _remarks = TextEditingController(text: e?.remarks ?? '');
     _qualification = TextEditingController(text: e?.qualification ?? '');
 
-    _post = e?.post ?? TeacherPostOptions.values.first;
+    _post = e?.post ?? widget.defaultPost ?? TeacherPostOptions.values.first;
     _privilege = e?.privilege ?? StaffPrivilege.none;
     _teacherSubject = e?.teacherSubject;
     _gender = e?.gender;
@@ -517,7 +555,7 @@ class _StaffFormDialogState extends ConsumerState<_StaffFormDialog> {
       content: Form(
         key: _formKey,
         child: SizedBox(
-          width: 560,
+          width: responsiveDialogWidth(context, 560),
           child: SingleChildScrollView(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

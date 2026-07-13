@@ -11,6 +11,7 @@ import '../../../../core/constants/app_constants.dart';
 import '../../../../core/error/failure.dart';
 import '../../../../core/network/guard.dart';
 import '../../domain/entities/fee_challan.dart';
+import '../../domain/entities/fee_plan.dart';
 import '../../domain/repositories/challan_repository.dart';
 import '../datasources/fee_challan_remote_data_source.dart';
 
@@ -53,4 +54,32 @@ class ChallanRepositoryImpl implements ChallanRepository {
           ),
         ),
       );
+
+  @override
+  Future<Either<Failure, List<FeeChallan>>> generateInstallmentChallans(
+    FeePlan plan,
+  ) =>
+      // Same rationale as [generateForClass] — multi-row, idempotent, and
+      // triggered by a fee-plan save. Runs in the `generate-challans` Edge
+      // Function (build_plan §4C), not a client-side loop.
+      Future.value(
+        const Left(
+          UnknownFailure(
+            'Installment challan generation runs server-side '
+            '(generate-challans Edge Function) — not available from the '
+            'client build.',
+          ),
+        ),
+      );
+
+  @override
+  Future<Either<Failure, FeeChallan>> editChallan(FeeChallan challan) =>
+      guard(() async {
+        final dto = await _remote.update(challan.id, {
+          'title': challan.title,
+          'amount': challan.amount,
+          'due_date': challan.dueDate.toIso8601String(),
+        });
+        return dto.toEntity();
+      });
 }

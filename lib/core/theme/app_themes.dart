@@ -101,7 +101,23 @@ class AppThemes {
     return ThemeData(
       useMaterial3: true,
       scaffoldBackgroundColor: t.bg,
+<<<<<<< HEAD
       fontFamily: 'Inter',
+=======
+      // Comfortable, platform-appropriate control density on every device.
+      visualDensity: VisualDensity.adaptivePlatformDensity,
+      // Smooth, consistent transitions for full-page routes (welcome/login)
+      // across every platform.
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: FadeUpwardsPageTransitionsBuilder(),
+          TargetPlatform.iOS: FadeUpwardsPageTransitionsBuilder(),
+          TargetPlatform.macOS: FadeUpwardsPageTransitionsBuilder(),
+          TargetPlatform.windows: FadeUpwardsPageTransitionsBuilder(),
+          TargetPlatform.linux: FadeUpwardsPageTransitionsBuilder(),
+        },
+      ),
+>>>>>>> 6ac226518519a25dcf870ed3d413d73cc0c25f6b
       colorScheme: ColorScheme.fromSeed(
         seedColor: t.royal,
         primary: t.royal,

@@ -5,6 +5,7 @@
 
 import 'package:edumanage/core/theme/app_themes.dart';
 import 'package:edumanage/core/widgets/confirm_dialog.dart';
+import 'package:edumanage/features/finance/presentation/pages/challan_page.dart';
 import 'package:edumanage/features/finance/presentation/pages/class_fee_plan_page.dart';
 import 'package:edumanage/features/finance/presentation/pages/new_classes_page.dart';
 import 'package:edumanage/features/finance/presentation/pages/scholarships_given_page.dart';
@@ -96,6 +97,45 @@ void main() {
     // New route card appears alongside the seeded ones.
     expect(find.text('East Express'), findsOneWidget);
     expect(find.text('North Loop'), findsOneWidget);
+  });
+
+  testWidgets('Challan: Edit dialog updates a challan title', (tester) async {
+    await pumpPage(tester, const ChallanPage());
+
+    // Open the first row's Edit action (pencil icon).
+    final editIcons = find.byIcon(Icons.edit_outlined);
+    expect(editIcons, findsWidgets);
+    await tester.ensureVisible(editIcons.first);
+    await tester.tap(editIcons.first);
+    await tester.pumpAndSettle();
+
+    // Change the title and save.
+    final titleField = find.widgetWithText(TextFormField, 'Title');
+    expect(titleField, findsOneWidget);
+    await tester.enterText(find.byType(TextFormField).first, 'Reissued Tuition');
+    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Reissued Tuition'), findsOneWidget);
+  });
+
+  testWidgets('Challan: per-row Print opens the challan preview',
+      (tester) async {
+    await pumpPage(tester, const ChallanPage());
+
+    // Row Print buttons carry a 'Print' tooltip; the header bulk button does
+    // not — target the tooltip to avoid the header's print icon.
+    final printButtons = find.byTooltip('Print');
+    expect(printButtons, findsWidgets);
+    await tester.ensureVisible(printButtons.first);
+    await tester.tap(printButtons.first);
+    await tester.pumpAndSettle();
+
+    // The preview slip shows the 3-copy footer.
+    expect(
+      find.text('School Copy · Bank Copy · Student Copy'),
+      findsOneWidget,
+    );
   });
 
   testWidgets(

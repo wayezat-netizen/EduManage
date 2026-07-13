@@ -23,7 +23,16 @@ mixin _$Notice {
   String get body => throw _privateConstructorUsedError;
   DateTime get publishedAt => throw _privateConstructorUsedError;
   bool get pinned => throw _privateConstructorUsedError;
-  String get audience => throw _privateConstructorUsedError;
+  String get audience =>
+      throw _privateConstructorUsedError; // all | students | teachers
+  /// Bookmarked for the "Saved Notice" view (audit §7).
+  bool get saved => throw _privateConstructorUsedError;
+
+  /// Optional publish schedule (audit "Add Notice → Schedule").
+  DateTime? get scheduledFor => throw _privateConstructorUsedError;
+
+  /// Targeted class label for Student Notice (audit §7); null = whole audience.
+  String? get targetClass => throw _privateConstructorUsedError;
 
   /// Create a copy of Notice
   /// with the given fields replaced by the non-null parameter values.
@@ -44,6 +53,9 @@ abstract class $NoticeCopyWith<$Res> {
     DateTime publishedAt,
     bool pinned,
     String audience,
+    bool saved,
+    DateTime? scheduledFor,
+    String? targetClass,
   });
 }
 
@@ -69,6 +81,9 @@ class _$NoticeCopyWithImpl<$Res, $Val extends Notice>
     Object? publishedAt = null,
     Object? pinned = null,
     Object? audience = null,
+    Object? saved = null,
+    Object? scheduledFor = freezed,
+    Object? targetClass = freezed,
   }) {
     return _then(
       _value.copyWith(
@@ -100,6 +115,18 @@ class _$NoticeCopyWithImpl<$Res, $Val extends Notice>
                 ? _value.audience
                 : audience // ignore: cast_nullable_to_non_nullable
                       as String,
+            saved: null == saved
+                ? _value.saved
+                : saved // ignore: cast_nullable_to_non_nullable
+                      as bool,
+            scheduledFor: freezed == scheduledFor
+                ? _value.scheduledFor
+                : scheduledFor // ignore: cast_nullable_to_non_nullable
+                      as DateTime?,
+            targetClass: freezed == targetClass
+                ? _value.targetClass
+                : targetClass // ignore: cast_nullable_to_non_nullable
+                      as String?,
           )
           as $Val,
     );
@@ -122,6 +149,9 @@ abstract class _$$NoticeImplCopyWith<$Res> implements $NoticeCopyWith<$Res> {
     DateTime publishedAt,
     bool pinned,
     String audience,
+    bool saved,
+    DateTime? scheduledFor,
+    String? targetClass,
   });
 }
 
@@ -146,6 +176,9 @@ class __$$NoticeImplCopyWithImpl<$Res>
     Object? publishedAt = null,
     Object? pinned = null,
     Object? audience = null,
+    Object? saved = null,
+    Object? scheduledFor = freezed,
+    Object? targetClass = freezed,
   }) {
     return _then(
       _$NoticeImpl(
@@ -177,6 +210,18 @@ class __$$NoticeImplCopyWithImpl<$Res>
             ? _value.audience
             : audience // ignore: cast_nullable_to_non_nullable
                   as String,
+        saved: null == saved
+            ? _value.saved
+            : saved // ignore: cast_nullable_to_non_nullable
+                  as bool,
+        scheduledFor: freezed == scheduledFor
+            ? _value.scheduledFor
+            : scheduledFor // ignore: cast_nullable_to_non_nullable
+                  as DateTime?,
+        targetClass: freezed == targetClass
+            ? _value.targetClass
+            : targetClass // ignore: cast_nullable_to_non_nullable
+                  as String?,
       ),
     );
   }
@@ -193,6 +238,9 @@ class _$NoticeImpl implements _Notice {
     required this.publishedAt,
     this.pinned = false,
     this.audience = 'all',
+    this.saved = false,
+    this.scheduledFor,
+    this.targetClass,
   });
 
   @override
@@ -211,10 +259,23 @@ class _$NoticeImpl implements _Notice {
   @override
   @JsonKey()
   final String audience;
+  // all | students | teachers
+  /// Bookmarked for the "Saved Notice" view (audit §7).
+  @override
+  @JsonKey()
+  final bool saved;
+
+  /// Optional publish schedule (audit "Add Notice → Schedule").
+  @override
+  final DateTime? scheduledFor;
+
+  /// Targeted class label for Student Notice (audit §7); null = whole audience.
+  @override
+  final String? targetClass;
 
   @override
   String toString() {
-    return 'Notice(id: $id, schoolId: $schoolId, title: $title, body: $body, publishedAt: $publishedAt, pinned: $pinned, audience: $audience)';
+    return 'Notice(id: $id, schoolId: $schoolId, title: $title, body: $body, publishedAt: $publishedAt, pinned: $pinned, audience: $audience, saved: $saved, scheduledFor: $scheduledFor, targetClass: $targetClass)';
   }
 
   @override
@@ -231,7 +292,12 @@ class _$NoticeImpl implements _Notice {
                 other.publishedAt == publishedAt) &&
             (identical(other.pinned, pinned) || other.pinned == pinned) &&
             (identical(other.audience, audience) ||
-                other.audience == audience));
+                other.audience == audience) &&
+            (identical(other.saved, saved) || other.saved == saved) &&
+            (identical(other.scheduledFor, scheduledFor) ||
+                other.scheduledFor == scheduledFor) &&
+            (identical(other.targetClass, targetClass) ||
+                other.targetClass == targetClass));
   }
 
   @override
@@ -244,6 +310,9 @@ class _$NoticeImpl implements _Notice {
     publishedAt,
     pinned,
     audience,
+    saved,
+    scheduledFor,
+    targetClass,
   );
 
   /// Create a copy of Notice
@@ -264,6 +333,9 @@ abstract class _Notice implements Notice {
     required final DateTime publishedAt,
     final bool pinned,
     final String audience,
+    final bool saved,
+    final DateTime? scheduledFor,
+    final String? targetClass,
   }) = _$NoticeImpl;
 
   @override
@@ -279,7 +351,18 @@ abstract class _Notice implements Notice {
   @override
   bool get pinned;
   @override
-  String get audience;
+  String get audience; // all | students | teachers
+  /// Bookmarked for the "Saved Notice" view (audit §7).
+  @override
+  bool get saved;
+
+  /// Optional publish schedule (audit "Add Notice → Schedule").
+  @override
+  DateTime? get scheduledFor;
+
+  /// Targeted class label for Student Notice (audit §7); null = whole audience.
+  @override
+  String? get targetClass;
 
   /// Create a copy of Notice
   /// with the given fields replaced by the non-null parameter values.

@@ -66,5 +66,18 @@ void main() {
     await _tap(tester, 'Graduated');
     expect(find.text('Kamran Javed'), findsOneWidget);
     expect(find.text('Ayaan Khan'), findsNothing);
+
+    // Admission queue renders the seeded pending applicants (real page, not a
+    // FeaturePlaceholder).
+    await _tap(tester, 'Admission');
+    expect(find.text('Bilal Ahmed'), findsOneWidget);
+    expect(
+      find.text('This module is scaffolded and ready to build.'),
+      findsNothing,
+    );
+
+    // Registration (stage-1) form renders its required fields.
+    await _tap(tester, 'Registration');
+    expect(find.text('B-Form / CNIC No'), findsWidgets);
   });
 }

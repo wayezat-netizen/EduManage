@@ -48,13 +48,27 @@ void main() {
     expect(find.text('Add Student'), findsNothing);
   });
 
+  testWidgets('Student Detail view shows fields + admission slip',
+      (tester) async {
+    await pumpPage(tester, const StudentsOverviewPage());
+    // Open the first row's View (eye) action.
+    await tester.tap(find.byIcon(Icons.visibility_outlined).first);
+    await tester.pumpAndSettle();
+    expect(find.text('Identity'), findsOneWidget);
+    expect(find.text('Parent / Guardian'), findsOneWidget);
+    // The admission slip opens from the detail view.
+    await tester.tap(find.text('Get Admission Slip Here'));
+    await tester.pumpAndSettle();
+    expect(find.text('EduManage — Admission Slip'), findsOneWidget);
+  });
+
   testWidgets('Add Student form fetches class + section options',
       (tester) async {
     await pumpPage(tester, const StudentsOverviewPage());
     await tester.tap(find.text('Add Student'));
     await tester.pumpAndSettle();
     expect(find.byType(StudentFormDialog), findsOneWidget);
-    expect(find.text('Full Name'), findsWidgets);
+    expect(find.text('First Name'), findsWidgets);
     // The Class/Section dropdowns are populated from the shared roster.
     expect(find.text('Class'), findsWidgets);
     expect(find.text('Section'), findsWidgets);

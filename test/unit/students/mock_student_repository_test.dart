@@ -2,6 +2,7 @@ import 'package:edumanage/features/attendance/data/repositories/mock/mock_attend
     as roster;
 import 'package:edumanage/features/students/data/repositories/mock/mock_student_data.dart';
 import 'package:edumanage/features/students/data/repositories/mock/mock_student_repository.dart';
+import 'package:edumanage/features/students/domain/repositories/student_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -25,10 +26,12 @@ void main() {
       final repo = MockStudentRepository();
       final before = (await repo.getStudents()).length;
       await repo.addStudent(
-        fullName: 'New Student',
-        rollNumber: 'X-1',
-        classId: 'cls-6a',
-        sectionId: 'sec-junior',
+        const StudentInput(
+          fullName: 'New Student',
+          rollNumber: 'X-1',
+          classId: 'cls-6a',
+          sectionId: 'sec-junior',
+        ),
       );
       final all = await repo.getStudents();
       expect(all.length, before + 1);
@@ -38,18 +41,39 @@ void main() {
       expect(added.status, StudentStatus.active);
     });
 
-    test('updateStudent changes status (expel/graduate/freeze)', () async {
+    test('setStatus changes status and captures metadata', () async {
       final repo = MockStudentRepository();
       final target = (await repo.getStudents())
           .firstWhere((s) => s.status == StudentStatus.active);
-      await repo.updateStudent(
+      await repo.setStatus(
         id: target.id,
-        fullName: target.fullName,
         status: StudentStatus.graduated,
+        graduationYear: 2026,
       );
       final reloaded =
           (await repo.getStudents()).firstWhere((s) => s.id == target.id);
       expect(reloaded.status, StudentStatus.graduated);
+      expect(reloaded.graduationYear, 2026);
+    });
+
+    test('setStatus expel records the reason, reopen clears it', () async {
+      final repo = MockStudentRepository();
+      final target = (await repo.getStudents())
+          .firstWhere((s) => s.status == StudentStatus.active);
+      await repo.setStatus(
+        id: target.id,
+        status: StudentStatus.expelled,
+        expulsionReason: 'FEE DEFAULTER',
+      );
+      var reloaded =
+          (await repo.getStudents()).firstWhere((s) => s.id == target.id);
+      expect(reloaded.expulsionReason, 'FEE DEFAULTER');
+
+      await repo.setStatus(id: target.id, status: StudentStatus.active);
+      reloaded =
+          (await repo.getStudents()).firstWhere((s) => s.id == target.id);
+      expect(reloaded.status, StudentStatus.active);
+      expect(reloaded.expulsionReason, isNull);
     });
 
     test('deleteStudent removes the record', () async {

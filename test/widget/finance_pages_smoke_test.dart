@@ -42,7 +42,23 @@ void main() {
     await pumpPage(tester, const ChallanPage());
     expect(find.text('Fee Challans'), findsOneWidget);
     expect(find.text('Ayaan Khan'), findsWidgets);
-    expect(find.text('Mark paid'), findsWidgets); // action column still wired
+    expect(find.text('Pay'), findsWidgets); // action column still wired
+  });
+
+  testWidgets('Complete Fee Reports shows the 3 audit variants', (tester) async {
+    await pumpPage(tester, const CompleteFeeReportsPage());
+    // Complete Finance Report (default) shows the grand-total tiles.
+    expect(find.text('Total Expected (Grand Total)'), findsOneWidget);
+    expect(find.text('Installments (Total)'), findsOneWidget);
+    // The three report segments are present.
+    expect(find.text('Complete Finance Report'), findsWidgets);
+    expect(find.text('Detailed Finance Report'), findsWidgets);
+    expect(find.text('Student Fee Plan'), findsWidgets);
+
+    // Switch to the Student Fee Plan variant → seeded student rows appear.
+    await tester.tap(find.text('Student Fee Plan').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Ayaan Khan'), findsWidgets);
   });
 
   testWidgets('Class Fee Plan renders seeded plans', (tester) async {
@@ -91,8 +107,11 @@ void main() {
 
   testWidgets('Complete Fee Reports renders the breakdown', (tester) async {
     await pumpPage(tester, const CompleteFeeReportsPage());
-    expect(find.text('Complete Fee Reports'), findsOneWidget);
-    expect(find.text('By Class'), findsOneWidget);
+    expect(find.text('Complete Fee Reports'), findsWidgets);
+    // The By Class/By Student breakdown lives under the Detailed variant.
+    await tester.tap(find.text('Detailed Finance Report').last);
+    await tester.pumpAndSettle();
+    expect(find.text('By Class'), findsWidgets);
   });
 
   testWidgets('Yearly Reports renders seeded years', (tester) async {
