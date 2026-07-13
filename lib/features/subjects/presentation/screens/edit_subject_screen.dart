@@ -145,7 +145,7 @@ class _EditSubjectScreenState extends State<EditSubjectScreen> {
                           items: _teachers
                               .map((tch) => DropdownMenuItem(
                                     value: tch['id'] as String,
-                                    child: Text(tch['name'] as String),
+                                 child: Text((tch['full_name'] as String?) ?? '—'),
                                   ))
                               .toList(),
                           onChanged: (v) => setState(() => _selectedTeacherId = v),

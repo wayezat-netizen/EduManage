@@ -12,3 +12,13 @@ final classRepositoryProvider = Provider<ClassRepository>((ref) {
 final classesProvider = FutureProvider.autoDispose<List<SchoolClass>>((ref) async {
   return ref.watch(classRepositoryProvider).getClasses();
 });
+
+/// Teacher dropdown ke liye — staff table se.
+final classTeachersProvider =
+    FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {
+  final rows = await Supabase.instance.client
+      .from('staff')
+      .select('id, full_name')
+      .order('full_name');
+  return (rows as List).cast<Map<String, dynamic>>();
+});

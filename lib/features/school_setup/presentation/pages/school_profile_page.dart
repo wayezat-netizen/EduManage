@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/theme/app_tokens.dart';
 import '../controllers/school_profile_providers.dart';
 
 class SchoolProfilePage extends ConsumerStatefulWidget {
@@ -20,12 +21,14 @@ class _SchoolProfilePageState extends ConsumerState<SchoolProfilePage> {
 
   @override
   Widget build(BuildContext context) {
+    final t = Theme.of(context).extension<AppTokens>()!;
     final profileAsync = ref.watch(schoolProfileProvider);
 
     return Scaffold(
+      backgroundColor: t.bg,
       body: profileAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('Error: $e')),
+        error: (e, _) => Center(child: Text('Error: $e', style: TextStyle(color: t.red))),
         data: (profile) {
           if (!_initialized) {
             _nameController.text = profile.name;
@@ -45,15 +48,18 @@ class _SchoolProfilePageState extends ConsumerState<SchoolProfilePage> {
                   children: [
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
-                      children: const [
+                      children: [
                         Text('School Profile',
-                            style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
-                        SizedBox(height: 4),
+                            style: TextStyle(
+                                fontSize: 24,
+                                fontWeight: FontWeight.bold,
+                                color: t.text)),
+                        const SizedBox(height: 4),
                         Text('Manage school identity and academic session',
-                            style: TextStyle(color: Colors.grey)),
+                            style: TextStyle(color: t.gray)),
                       ],
                     ),
-                    ElevatedButton(
+                    FilledButton(
                       onPressed: () async {
                         final repo = ref.read(schoolProfileRepositoryProvider);
                         await repo.updateProfile(
@@ -66,14 +72,13 @@ class _SchoolProfilePageState extends ConsumerState<SchoolProfilePage> {
                         ref.invalidate(schoolProfileProvider);
                         if (context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('Saved successfully')),
+                            SnackBar(
+                              content: const Text('Saved successfully'),
+                              backgroundColor: t.green,
+                            ),
                           );
                         }
                       },
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.black,
-                        foregroundColor: Colors.white,
-                      ),
                       child: const Text('Save Changes'),
                     ),
                   ],
@@ -83,37 +88,44 @@ class _SchoolProfilePageState extends ConsumerState<SchoolProfilePage> {
                   spacing: 16,
                   runSpacing: 16,
                   children: [
-                    _StatCard(label: 'Students', value: profile.totalStudents, color: Colors.blue),
-                    _StatCard(label: 'Staff', value: profile.totalStaff, color: Colors.green),
-                    _StatCard(label: 'Classes', value: profile.totalClasses, color: Colors.orange),
-                    _StatCard(label: 'Subjects', value: profile.totalSubjects, color: Colors.red),
+                    _StatCard(label: 'Students', value: profile.totalStudents, color: t.royal),
+                    _StatCard(label: 'Staff', value: profile.totalStaff, color: t.green),
+                    _StatCard(label: 'Classes', value: profile.totalClasses, color: t.amber),
+                    _StatCard(label: 'Subjects', value: profile.totalSubjects, color: t.red),
                   ],
                 ),
                 const SizedBox(height: 24),
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(child: _field('School Name', _nameController)),
+                    Expanded(child: _field(t, 'School Name', _nameController)),
                     const SizedBox(width: 16),
-                    Expanded(child: _field('Academic Year', TextEditingController(text: profile.academicYear ?? ''), enabled: false)),
+                    Expanded(
+                      child: _field(
+                        t,
+                        'Academic Year',
+                        TextEditingController(text: profile.academicYear ?? ''),
+                        enabled: false,
+                      ),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 16),
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(child: _field('Principal', _principalController)),
+                    Expanded(child: _field(t, 'Principal', _principalController)),
                     const SizedBox(width: 16),
-                    Expanded(child: _field('Phone', _phoneController)),
+                    Expanded(child: _field(t, 'Phone', _phoneController)),
                   ],
                 ),
                 const SizedBox(height: 16),
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(child: _field('Email', _emailController)),
+                    Expanded(child: _field(t, 'Email', _emailController)),
                     const SizedBox(width: 16),
-                    Expanded(child: _field('Address', _addressController)),
+                    Expanded(child: _field(t, 'Address', _addressController)),
                   ],
                 ),
               ],
@@ -124,23 +136,28 @@ class _SchoolProfilePageState extends ConsumerState<SchoolProfilePage> {
     );
   }
 
-  Widget _field(String label, TextEditingController controller, {bool enabled = true}) {
+  Widget _field(AppTokens t, String label, TextEditingController controller,
+      {bool enabled = true}) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+        Text(label,
+            style: TextStyle(
+                fontWeight: FontWeight.w600, fontSize: 13, color: t.text)),
         const SizedBox(height: 6),
         TextField(
           controller: controller,
           enabled: enabled,
+          style: TextStyle(color: t.text),
           decoration: InputDecoration(
             filled: true,
-            fillColor: const Color(0xFFF7F8FA),
+            fillColor: t.bg2,
             border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(t.radiusSm),
               borderSide: BorderSide.none,
             ),
-            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           ),
         ),
       ],
@@ -156,13 +173,15 @@ class _StatCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = Theme.of(context).extension<AppTokens>()!;
     return Container(
       width: 200,
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Colors.grey.shade200),
+        color: t.surface,
+        borderRadius: BorderRadius.circular(t.radius),
+        border: Border.all(color: t.border),
+        boxShadow: t.shadowMd,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -170,7 +189,7 @@ class _StatCard extends StatelessWidget {
           Text('$value',
               style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: color)),
           const SizedBox(height: 4),
-          Text(label, style: const TextStyle(color: Colors.grey)),
+          Text(label, style: TextStyle(color: t.gray)),
         ],
       ),
     );

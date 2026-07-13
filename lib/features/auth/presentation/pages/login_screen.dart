@@ -3,6 +3,8 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+
+import '../../../../core/theme/app_tokens.dart';
 import '../controllers/auth_controller.dart';
 
 /// EduManage — Role-Aware Login Screen
@@ -30,21 +32,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   bool isLoading = false;
   String? errorMessage;
 
-  static const navy = Color(0xFF1D2951);
-  static const navyDeep = Color(0xFF12172E);
-  static const accentBlue = Color(0xFF8FAEFF);
-
-  // ---- Role-specific config ----
-  late final _RoleConfig _config = _roleConfigFor(widget.role);
-
-  _RoleConfig _roleConfigFor(String role) {
+  _RoleConfig _roleConfigFor(String role, AppTokens t) {
     switch (role) {
       case 'admin':
         return _RoleConfig(
           title: 'Administrator Login',
           subtitle: 'Sign in to manage the entire school system',
           icon: Icons.admin_panel_settings_outlined,
-          color: navy,
+          color: t.navy,
           hintEmail: 'admin@school.edu.pk',
         );
       case 'teacher':
@@ -52,7 +47,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           title: 'Teacher Login',
           subtitle: 'Sign in to access your classes & attendance',
           icon: Icons.school_outlined,
-          color: const Color(0xFF4A7BF7),
+          color: t.royal,
           hintEmail: 'teacher@school.edu.pk',
         );
       case 'student':
@@ -60,7 +55,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           title: 'Student Login',
           subtitle: 'Sign in to view your progress & fees',
           icon: Icons.person_outline,
-          color: const Color(0xFF2BA471),
+          color: t.green,
           hintEmail: 'student@school.edu.pk',
         );
       default:
@@ -68,7 +63,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           title: 'Login',
           subtitle: 'Sign in to continue to EduManage',
           icon: Icons.lock_outline,
-          color: navy,
+          color: t.navy,
           hintEmail: 'you@school.edu.pk',
         );
     }
@@ -106,33 +101,32 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final t = Theme.of(context).extension<AppTokens>()!;
+    final config = _roleConfigFor(widget.role, t);
+
     return Scaffold(
       body: Stack(
         children: [
-          // ---- Solid brand gradient background (no photo) ----
+          // ---- Brand gradient background: navy → royal → gold glow ----
           Container(
-            decoration: const BoxDecoration(
+            decoration: BoxDecoration(
               gradient: LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: [navyDeep, navy, Color(0xFF2A3B7A)],
+                colors: [t.navy, Color.lerp(t.navy, t.royal, 0.55)!, t.royal],
               ),
             ),
           ),
-
-          // ---- Soft decorative glow shapes ----
           Positioned(
             top: -120,
             right: -100,
-            child: _GlowCircle(size: 380, color: _config.color.withValues(alpha: 0.22)),
+            child: _GlowCircle(size: 380, color: config.color.withValues(alpha: 0.22)),
           ),
           Positioned(
             bottom: -140,
             left: -120,
-            child: _GlowCircle(size: 420, color: accentBlue.withValues(alpha: 0.12)),
+            child: _GlowCircle(size: 420, color: t.gold.withValues(alpha: 0.16)),
           ),
-
-          // ---- Content ----
           SafeArea(
             child: Column(
               children: [
@@ -153,12 +147,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             width: 30,
                             height: 30,
                             decoration: BoxDecoration(
-                              gradient: const LinearGradient(
-                                colors: [Colors.white, accentBlue],
+                              gradient: LinearGradient(
+                                colors: [Colors.white, t.royalLight],
                               ),
                               borderRadius: BorderRadius.circular(9),
                             ),
-                            child: const Icon(Icons.school, color: navy, size: 17),
+                            child: Icon(Icons.school, color: t.navy, size: 17),
                           ),
                           const SizedBox(width: 8),
                           const Text(
@@ -174,12 +168,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     ],
                   ),
                 ),
-
                 Expanded(
                   child: Center(
                     child: SingleChildScrollView(
                       padding: const EdgeInsets.symmetric(vertical: 24),
-                      child: _loginCard(),
+                      child: _loginCard(t, config),
                     ),
                   ),
                 ),
@@ -191,207 +184,203 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     );
   }
 
-  Widget _loginCard() {
-    // Responsive width: keeps Ayesha's 440px card on desktop but shrinks to fit
-    // narrow/phone widths (with a 24px gutter each side) instead of overflowing.
+  Widget _loginCard(AppTokens t, _RoleConfig config) {
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 440),
       child: Container(
         padding: const EdgeInsets.all(36),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: t.surface,
           borderRadius: BorderRadius.circular(26),
           boxShadow: [
             BoxShadow(
               blurRadius: 40,
               color: Colors.black.withValues(alpha: 0.25),
               offset: const Offset(0, 20),
-          ),
-        ],
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Center(
-            child: Container(
-              width: 60,
-              height: 60,
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [_config.color, _config.color.withValues(alpha: 0.7)],
-                ),
-                borderRadius: BorderRadius.circular(18),
-              ),
-              child: Icon(_config.icon, color: Colors.white, size: 28),
             ),
-          ),
-          const SizedBox(height: 20),
-          Text(
-            _config.title,
-            textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            _config.subtitle,
-            textAlign: TextAlign.center,
-            style: const TextStyle(color: Colors.grey, fontSize: 14),
-          ),
-          const SizedBox(height: 26),
-
-          // ---- Error banner (shown only on failed / unauthorized login) ----
-          if (errorMessage != null) ...[
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              decoration: BoxDecoration(
-                color: const Color(0xFFFDECEC),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: const Color(0xFFF5C2C2)),
-              ),
-              child: Row(
-                children: [
-                  const Icon(Icons.error_outline, color: Color(0xFFD64545), size: 20),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      errorMessage!,
-                      style: const TextStyle(color: Color(0xFFD64545), fontSize: 13),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 18),
           ],
-
-          _label('Email Address'),
-          const SizedBox(height: 8),
-          TextField(
-            controller: _emailController,
-            decoration: _fieldDecoration(
-              hint: _config.hintEmail,
-              icon: Icons.email_outlined,
-            ),
-          ),
-          const SizedBox(height: 18),
-
-          _label('Password'),
-          const SizedBox(height: 8),
-          TextField(
-            controller: _passwordController,
-            obscureText: obscurePassword,
-            decoration: _fieldDecoration(
-              hint: '••••••••',
-              icon: Icons.lock_outline,
-              suffix: IconButton(
-                icon: Icon(
-                  obscurePassword ? Icons.visibility_off_outlined : Icons.visibility_outlined,
-                  size: 20,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: Container(
+                width: 60,
+                height: 60,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [config.color, config.color.withValues(alpha: 0.7)],
+                  ),
+                  borderRadius: BorderRadius.circular(18),
                 ),
-                onPressed: () => setState(() => obscurePassword = !obscurePassword),
+                child: Icon(config.icon, color: Colors.white, size: 28),
               ),
             ),
-          ),
-          const SizedBox(height: 14),
-
-          Row(
-            children: [
-              SizedBox(
-                width: 24,
-                height: 24,
-                child: Checkbox(
-                  value: rememberMe,
-                  onChanged: (v) => setState(() => rememberMe = v ?? false),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
+            const SizedBox(height: 20),
+            Text(
+              config.title,
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: t.text),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              config.subtitle,
+              textAlign: TextAlign.center,
+              style: TextStyle(color: t.gray, fontSize: 14),
+            ),
+            const SizedBox(height: 26),
+            if (errorMessage != null) ...[
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                decoration: BoxDecoration(
+                  color: t.redLt,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: t.red.withValues(alpha: 0.35)),
                 ),
-              ),
-              const SizedBox(width: 8),
-              const Text('Remember Me', style: TextStyle(fontSize: 13.5)),
-              const Spacer(),
-              TextButton(
-                onPressed: () {},
-                style: TextButton.styleFrom(foregroundColor: _config.color, padding: EdgeInsets.zero),
-                child: const Text('Forgot Password?', style: TextStyle(fontSize: 13.5)),
-              ),
-            ],
-          ),
-          const SizedBox(height: 22),
-
-          SizedBox(
-            height: 54,
-            child: ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: _config.color,
-                elevation: 0,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-              ),
-              onPressed: isLoading ? null : _handleLogin,
-              child: isLoading
-                  ? const SizedBox(
-                      width: 22,
-                      height: 22,
-                      child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2.4),
-                    )
-                  : const Text(
-                      'LOGIN',
-                      style: TextStyle(
-                        fontSize: 15.5,
-                        color: Colors.white,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.5,
+                child: Row(
+                  children: [
+                    Icon(Icons.error_outline, color: t.red, size: 20),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        errorMessage!,
+                        style: TextStyle(color: t.red, fontSize: 13),
                       ),
                     ),
-            ),
-          ),
-
-          const SizedBox(height: 22),
-          Row(
-            children: [
-              Expanded(child: Divider(color: Colors.grey.shade300)),
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 14),
-                child: Text('OR', style: TextStyle(color: Colors.grey, fontSize: 12.5)),
+                  ],
+                ),
               ),
-              Expanded(child: Divider(color: Colors.grey.shade300)),
+              const SizedBox(height: 18),
             ],
-          ),
-          const SizedBox(height: 22),
-
-          Center(
-            child: RichText(
-              text: TextSpan(
-                style: const TextStyle(color: Colors.grey, fontSize: 13.5),
-                children: [
-                  const TextSpan(text: "Don't have an account? "),
-                  TextSpan(
-                    text: 'Contact Administrator',
-                    style: TextStyle(color: _config.color, fontWeight: FontWeight.w700),
-                    recognizer: TapGestureRecognizer()..onTap = () {},
+            _label('Email Address', t),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _emailController,
+              decoration: _fieldDecoration(t, config,
+                  hint: config.hintEmail, icon: Icons.email_outlined),
+            ),
+            const SizedBox(height: 18),
+            _label('Password', t),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _passwordController,
+              obscureText: obscurePassword,
+              decoration: _fieldDecoration(
+                t, config,
+                hint: '••••••••',
+                icon: Icons.lock_outline,
+                suffix: IconButton(
+                  icon: Icon(
+                    obscurePassword ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                    size: 20,
                   ),
-                ],
+                  onPressed: () => setState(() => obscurePassword = !obscurePassword),
+                ),
               ),
             ),
-          ),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                SizedBox(
+                  width: 24,
+                  height: 24,
+                  child: Checkbox(
+                    value: rememberMe,
+                    onChanged: (v) => setState(() => rememberMe = v ?? false),
+                    activeColor: t.royal,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text('Remember Me', style: TextStyle(fontSize: 13.5, color: t.text)),
+                const Spacer(),
+                TextButton(
+                  onPressed: () {},
+                  style: TextButton.styleFrom(foregroundColor: config.color, padding: EdgeInsets.zero),
+                  child: const Text('Forgot Password?', style: TextStyle(fontSize: 13.5)),
+                ),
+              ],
+            ),
+            const SizedBox(height: 22),
+            SizedBox(
+              height: 54,
+              child: ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: config.color,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                ),
+                onPressed: isLoading ? null : _handleLogin,
+                child: isLoading
+                    ? const SizedBox(
+                        width: 22,
+                        height: 22,
+                        child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2.4),
+                      )
+                    : const Text(
+                        'LOGIN',
+                        style: TextStyle(
+                          fontSize: 15.5,
+                          color: Colors.white,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.5,
+                        ),
+                      ),
+              ),
+            ),
+            const SizedBox(height: 22),
+            Row(
+              children: [
+                Expanded(child: Divider(color: t.border)),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  child: Text('OR', style: TextStyle(color: t.gray, fontSize: 12.5)),
+                ),
+                Expanded(child: Divider(color: t.border)),
+              ],
+            ),
+            const SizedBox(height: 22),
+            Center(
+              child: RichText(
+                text: TextSpan(
+                  style: TextStyle(color: t.gray, fontSize: 13.5),
+                  children: [
+                    const TextSpan(text: "Don't have an account? "),
+                    TextSpan(
+                      text: 'Contact Administrator',
+                      style: TextStyle(color: config.color, fontWeight: FontWeight.w700),
+                      recognizer: TapGestureRecognizer()..onTap = () {},
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ],
         ),
       ),
     );
   }
 
-  Widget _label(String text) => Text(
+  Widget _label(String text, AppTokens t) => Text(
         text,
-        style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Colors.black54),
+        style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: t.text.withValues(alpha: 0.7)),
       );
 
-  InputDecoration _fieldDecoration({required String hint, required IconData icon, Widget? suffix}) {
+  InputDecoration _fieldDecoration(
+    AppTokens t,
+    _RoleConfig config, {
+    required String hint,
+    required IconData icon,
+    Widget? suffix,
+  }) {
     return InputDecoration(
       hintText: hint,
-      hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 14),
-      prefixIcon: Icon(icon, size: 20, color: Colors.grey.shade600),
+      hintStyle: TextStyle(color: t.gray.withValues(alpha: 0.7), fontSize: 14),
+      prefixIcon: Icon(icon, size: 20, color: t.gray),
       suffixIcon: suffix,
       filled: true,
-      fillColor: const Color(0xFFF7F8FA),
+      fillColor: t.bg,
       contentPadding: const EdgeInsets.symmetric(vertical: 14, horizontal: 4),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
@@ -403,7 +392,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
-        borderSide: BorderSide(color: _config.color, width: 1.6),
+        borderSide: BorderSide(color: config.color, width: 1.6),
       ),
     );
   }
@@ -437,9 +426,7 @@ class _GlowCircle extends StatelessWidget {
       height: size,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        gradient: RadialGradient(
-          colors: [color, color.withValues(alpha: 0.0)],
-        ),
+        gradient: RadialGradient(colors: [color, color.withValues(alpha: 0.0)]),
       ),
     );
   }

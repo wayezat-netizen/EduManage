@@ -41,6 +41,8 @@ import '../../features/teachers/presentation/pages/staff_list_page.dart';
 import '../../features/timetable/presentation/pages/timetable_page.dart';
 import '../../features/school_setup/presentation/pages/sections_page.dart';
 import '../../features/school_setup/presentation/pages/classes_page.dart';
+import '../../features/school_setup/presentation/pages/academic_years_page.dart';
+import '../../features/school_setup/presentation/pages/terms_page.dart';
 import '../../features/school_setup/presentation/pages/school_profile_page.dart';
 import '../../features/students/data/repositories/mock/mock_student_data.dart'
     show StudentStatus;
@@ -150,6 +152,8 @@ Widget _pageFor(AppRole role, NavItem item) => switch ((role, item.path)) {
     const StudentsOverviewPage(statusFilter: StudentStatus.frozen),
   (AppRole.admin, 'sections') => const SectionsPage(),
   (AppRole.admin, 'classes') => const ClassesPage(),
+(AppRole.admin, 'academic-year') => const AcademicYearsPage(),
+(AppRole.admin, 'terms') => const TermsPage(),
   (AppRole.admin, 'subjects') => const SubjectsListScreen(),
   // Teachers/Staff management (Phase 1).
   (AppRole.admin, 'teachers') => const StaffListPage(),

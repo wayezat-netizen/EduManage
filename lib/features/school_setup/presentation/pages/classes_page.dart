@@ -1,11 +1,26 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../core/theme/app_tokens.dart'; // apna sahi path check kar lein
+import '../../../../core/theme/app_tokens.dart';
 import '../controllers/class_providers.dart';
 import '../controllers/section_providers.dart';
 import '../../domain/entities/school_class.dart';
 import '../widgets/pretty_card.dart';
+
+const _classTypeOptions = <String>[
+  'Nursery',
+  'Prep',
+  'Class 1',
+  'Class 2',
+  'Class 3',
+  'Class 4',
+  'Class 5',
+  'Class 6',
+  'Class 7',
+  'Class 8',
+  'Class 9',
+  'Class 10',
+];
 
 class ClassesPage extends ConsumerStatefulWidget {
   const ClassesPage({super.key});
@@ -67,7 +82,9 @@ class _ClassesPageState extends ConsumerState<ClassesPage> {
                 ),
                 data: (rows) {
                   final filtered = rows.where((c) {
-                    final haystack = '${c.name} ${c.sectionName ?? ''}'.toLowerCase();
+                    final haystack =
+                        '${c.name} ${c.sectionName ?? ''} ${c.classType ?? ''}'
+                            .toLowerCase();
                     return haystack.contains(_query);
                   }).toList();
 
@@ -87,6 +104,9 @@ class _ClassesPageState extends ConsumerState<ClassesPage> {
                       columns: const [
                         DataColumn(label: Text('Class Name')),
                         DataColumn(label: Text('Section')),
+                        DataColumn(label: Text('Type')),
+                        DataColumn(label: Text('Teacher')),
+                        DataColumn(label: Text('Capacity')),
                         DataColumn(label: Text('Students')),
                         DataColumn(label: Text('Actions')),
                       ],
@@ -95,6 +115,9 @@ class _ClassesPageState extends ConsumerState<ClassesPage> {
                           DataCell(Text(c.name,
                               style: const TextStyle(fontWeight: FontWeight.w700))),
                           DataCell(Text(c.sectionName ?? '-')),
+                          DataCell(Text(c.classType ?? '-')),
+                          DataCell(Text(c.teacherName ?? '-')),
+                          DataCell(Text(c.capacity?.toString() ?? '-')),
                           DataCell(Text('${c.studentCount}')),
                           DataCell(Row(
                             children: [
@@ -151,7 +174,7 @@ class _ClassesPageState extends ConsumerState<ClassesPage> {
       await ref.read(classRepositoryProvider).deleteClass(c.id);
       ref.invalidate(classesProvider);
     } catch (e) {
-      if (mounted) {
+      if (context.mounted) {
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text('Failed: $e')));
       }
@@ -168,52 +191,131 @@ class _ClassFormDialog extends ConsumerStatefulWidget {
 }
 
 class _ClassFormDialogState extends ConsumerState<_ClassFormDialog> {
+  final _formKey = GlobalKey<FormState>();
   late final _nameController = TextEditingController(text: widget.existing?.name ?? '');
+  late final _capacityController =
+      TextEditingController(text: widget.existing?.capacity?.toString() ?? '');
+  late final _descriptionController =
+      TextEditingController(text: widget.existing?.description ?? '');
+
   String? _selectedSectionId;
+  String? _selectedClassType;
+  String? _selectedTeacherId;
+  int? _selectedTotalWeekDays;
   bool _saving = false;
 
   @override
   void initState() {
     super.initState();
     _selectedSectionId = widget.existing?.sectionId;
+    _selectedClassType = widget.existing?.classType;
+    _selectedTeacherId = widget.existing?.teacherId;
+    _selectedTotalWeekDays = widget.existing?.totalWeekDays;
   }
 
   @override
   void dispose() {
     _nameController.dispose();
+    _capacityController.dispose();
+    _descriptionController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final sectionsAsync = ref.watch(sectionsProvider);
+    final teachersAsync = ref.watch(classTeachersProvider);
     final isEditing = widget.existing != null;
 
     return AlertDialog(
       title: Text(isEditing ? 'Edit Class' : 'Add Class'),
       content: SizedBox(
-        width: 400,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: _nameController,
-              decoration: const InputDecoration(labelText: 'Class Name'),
+        width: 420,
+        child: Form(
+          key: _formKey,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextFormField(
+                  controller: _nameController,
+                  decoration: const InputDecoration(labelText: 'Class Name *'),
+                  validator: (v) =>
+                      (v == null || v.trim().isEmpty) ? 'Required' : null,
+                ),
+                const SizedBox(height: 12),
+                sectionsAsync.when(
+                  loading: () => const LinearProgressIndicator(),
+                  error: (_, _) => const Text('Could not load sections'),
+                  data: (rows) => DropdownButtonFormField<String>(
+                    initialValue: _selectedSectionId,
+                    decoration: const InputDecoration(labelText: 'Section *'),
+                    items: rows
+                        .map((r) => DropdownMenuItem(value: r.id, child: Text(r.name)))
+                        .toList(),
+                    onChanged: (v) => setState(() => _selectedSectionId = v),
+                    validator: (v) => v == null ? 'Required' : null,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String>(
+                  initialValue: _selectedClassType,
+                  decoration: const InputDecoration(labelText: 'Class Type *'),
+                  items: _classTypeOptions
+                      .map((ctype) =>
+                          DropdownMenuItem(value: ctype, child: Text(ctype)))
+                      .toList(),
+                  onChanged: (v) => setState(() => _selectedClassType = v),
+                  validator: (v) => v == null ? 'Required' : null,
+                ),
+                const SizedBox(height: 12),
+                teachersAsync.when(
+                  loading: () => const LinearProgressIndicator(),
+                  error: (_, _) => const Text('Could not load teachers'),
+                  data: (rows) => DropdownButtonFormField<String>(
+                    initialValue: _selectedTeacherId,
+                    decoration: const InputDecoration(labelText: 'Teacher *'),
+                    hint: const Text('Select Teacher'),
+                    items: rows
+                        .map((row) => DropdownMenuItem(
+                              value: row['id'] as String,
+                              child: Text(row['full_name'] as String),
+                            ))
+                        .toList(),
+                    onChanged: (v) => setState(() => _selectedTeacherId = v),
+                    validator: (v) => v == null ? 'Required' : null,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<int>(
+                  initialValue: _selectedTotalWeekDays,
+                  decoration: const InputDecoration(labelText: 'Total Week days: *'),
+                  hint: const Text('Select Total Days'),
+                  items: List.generate(7, (i) => i + 1)
+                      .map((d) => DropdownMenuItem(value: d, child: Text('$d')))
+                      .toList(),
+                  onChanged: (v) => setState(() => _selectedTotalWeekDays = v),
+                  validator: (v) => v == null ? 'Required' : null,
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _capacityController,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(labelText: 'Class Capacity: *'),
+                  validator: (v) {
+                    final n = int.tryParse((v ?? '').trim());
+                    return (n == null || n <= 0) ? 'Enter a valid number' : null;
+                  },
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _descriptionController,
+                  maxLines: 3,
+                  decoration: const InputDecoration(labelText: 'Class Description'),
+                ),
+              ],
             ),
-            const SizedBox(height: 12),
-            sectionsAsync.when(
-              loading: () => const LinearProgressIndicator(),
-              error: (_, _) => const Text('Could not load sections'),
-              data: (rows) => DropdownButtonFormField<String>(
-                initialValue: _selectedSectionId,
-                decoration: const InputDecoration(labelText: 'Section'),
-                items: rows
-                    .map((r) => DropdownMenuItem(value: r.id, child: Text(r.name)))
-                    .toList(),
-                onChanged: (v) => setState(() => _selectedSectionId = v),
-              ),
-            ),
-          ],
+          ),
         ),
       ),
       actions: [
@@ -230,20 +332,35 @@ class _ClassFormDialogState extends ConsumerState<_ClassFormDialog> {
   }
 
   Future<void> _save() async {
-    final name = _nameController.text.trim();
-    if (name.isEmpty || _selectedSectionId == null) return;
+    if (!_formKey.currentState!.validate()) return;
 
     setState(() => _saving = true);
     final repo = ref.read(classRepositoryProvider);
+    final capacity = int.tryParse(_capacityController.text.trim());
+    final description = _descriptionController.text.trim();
+
     try {
       if (widget.existing != null) {
         await repo.updateClass(
           id: widget.existing!.id,
-          name: name,
+          name: _nameController.text.trim(),
           sectionId: _selectedSectionId!,
+          classType: _selectedClassType,
+          teacherId: _selectedTeacherId,
+          totalWeekDays: _selectedTotalWeekDays,
+          capacity: capacity,
+          description: description.isEmpty ? null : description,
         );
       } else {
-        await repo.addClass(name: name, sectionId: _selectedSectionId!);
+        await repo.addClass(
+          name: _nameController.text.trim(),
+          sectionId: _selectedSectionId!,
+          classType: _selectedClassType,
+          teacherId: _selectedTeacherId,
+          totalWeekDays: _selectedTotalWeekDays,
+          capacity: capacity,
+          description: description.isEmpty ? null : description,
+        );
       }
       if (mounted) Navigator.pop(context);
     } catch (e) {

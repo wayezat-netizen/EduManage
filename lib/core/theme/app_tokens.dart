@@ -1,149 +1,240 @@
-/// Design tokens as a [ThemeExtension] — the single source of truth for color,
-/// radius, and shadow across all three themes.
-///
-/// These mirror the CSS custom properties from the HTML prototype so widgets
-/// read `Theme.of(context).extension<AppTokens>()` instead of hard-coding
-/// colors. One widget kit + these tokens = three themes with zero per-widget
-/// branching.
-library;
-
 import 'package:flutter/material.dart';
 
+/// EduManage design tokens — one instance per [AppThemeId], values sourced
+/// 1:1 from the EduManage HTML prototype's CSS custom properties.
 @immutable
 class AppTokens extends ThemeExtension<AppTokens> {
   const AppTokens({
     required this.navy,
+    required this.navyDeep,
+    required this.navyMid,
     required this.royal,
     required this.royalLight,
+    required this.royalHover,
     required this.gold,
+    required this.goldLight,
+    required this.goldDark,
+    required this.goldGlow,
     required this.bg,
     required this.bg2,
+    required this.white,
     required this.surface,
     required this.text,
     required this.gray,
+    required this.grayLt,
     required this.border,
+    required this.border2,
     required this.green,
     required this.greenLt,
     required this.red,
     required this.redLt,
     required this.amber,
     required this.amberLt,
-    required this.sidebarBg,
-    required this.sidebarActiveBg,
-    required this.sidebarActiveColor,
+    required this.blueLt,
     required this.radius,
     required this.radiusSm,
     required this.radiusLg,
+    required this.shadow,
     required this.shadowMd,
+    required this.shadowLg,
+    required this.sidebarBg,
+    required this.sidebarBorder,
+    required this.sidebarText,
+    required this.sidebarTextLt,
+    required this.sidebarHover,
+    required this.sidebarActiveBg,
+    required this.sidebarActiveColor,
+    required this.sidebarActiveBar,
+    required this.sidebarBrandColor,
+    required this.sidebarLogoStart,
+    required this.sidebarLogoEnd,
+    required this.sidebarLogoColor,
+    required this.sidebarFootBorder,
+    required this.sidebarFootText,
+    required this.sidebarBadgeBg,
+    required this.sidebarBadgeColor,
   });
 
   final Color navy;
+  final Color navyDeep;
+  final Color navyMid;
   final Color royal;
   final Color royalLight;
+  final Color royalHover;
   final Color gold;
+  final Color goldLight;
+  final Color goldDark;
+  final Color goldGlow;
+
   final Color bg;
   final Color bg2;
+  final Color white;
   final Color surface;
+
   final Color text;
   final Color gray;
+  final Color grayLt;
+
   final Color border;
+  final Color border2;
+
   final Color green;
   final Color greenLt;
   final Color red;
   final Color redLt;
   final Color amber;
   final Color amberLt;
-  final Color sidebarBg;
-  final Color sidebarActiveBg;
-  final Color sidebarActiveColor;
+  final Color blueLt;
+
   final double radius;
   final double radiusSm;
   final double radiusLg;
+
+  final List<BoxShadow> shadow;
   final List<BoxShadow> shadowMd;
+  final List<BoxShadow> shadowLg;
+
+  final Color sidebarBg;
+  final Color sidebarBorder;
+  final Color sidebarText;
+  final Color sidebarTextLt;
+  final Color sidebarHover;
+  final Color sidebarActiveBg;
+  final Color sidebarActiveColor;
+  final Color sidebarActiveBar;
+  final Color sidebarBrandColor;
+  final Color sidebarLogoStart;
+  final Color sidebarLogoEnd;
+  final Color sidebarLogoColor;
+  final Color sidebarFootBorder;
+  final Color sidebarFootText;
+  final Color sidebarBadgeBg;
+  final Color sidebarBadgeColor;
 
   @override
   AppTokens copyWith({
-    Color? navy,
-    Color? royal,
-    Color? royalLight,
-    Color? gold,
-    Color? bg,
-    Color? bg2,
-    Color? surface,
-    Color? text,
-    Color? gray,
-    Color? border,
-    Color? green,
-    Color? greenLt,
-    Color? red,
-    Color? redLt,
-    Color? amber,
-    Color? amberLt,
-    Color? sidebarBg,
-    Color? sidebarActiveBg,
-    Color? sidebarActiveColor,
-    double? radius,
-    double? radiusSm,
-    double? radiusLg,
-    List<BoxShadow>? shadowMd,
+    Color? navy, Color? navyDeep, Color? navyMid,
+    Color? royal, Color? royalLight, Color? royalHover,
+    Color? gold, Color? goldLight, Color? goldDark, Color? goldGlow,
+    Color? bg, Color? bg2, Color? white, Color? surface,
+    Color? text, Color? gray, Color? grayLt,
+    Color? border, Color? border2,
+    Color? green, Color? greenLt, Color? red, Color? redLt,
+    Color? amber, Color? amberLt, Color? blueLt,
+    double? radius, double? radiusSm, double? radiusLg,
+    List<BoxShadow>? shadow, List<BoxShadow>? shadowMd, List<BoxShadow>? shadowLg,
+    Color? sidebarBg, Color? sidebarBorder, Color? sidebarText, Color? sidebarTextLt,
+    Color? sidebarHover, Color? sidebarActiveBg, Color? sidebarActiveColor,
+    Color? sidebarActiveBar, Color? sidebarBrandColor,
+    Color? sidebarLogoStart, Color? sidebarLogoEnd, Color? sidebarLogoColor,
+    Color? sidebarFootBorder, Color? sidebarFootText,
+    Color? sidebarBadgeBg, Color? sidebarBadgeColor,
   }) {
     return AppTokens(
       navy: navy ?? this.navy,
+      navyDeep: navyDeep ?? this.navyDeep,
+      navyMid: navyMid ?? this.navyMid,
       royal: royal ?? this.royal,
       royalLight: royalLight ?? this.royalLight,
+      royalHover: royalHover ?? this.royalHover,
       gold: gold ?? this.gold,
+      goldLight: goldLight ?? this.goldLight,
+      goldDark: goldDark ?? this.goldDark,
+      goldGlow: goldGlow ?? this.goldGlow,
       bg: bg ?? this.bg,
       bg2: bg2 ?? this.bg2,
+      white: white ?? this.white,
       surface: surface ?? this.surface,
       text: text ?? this.text,
       gray: gray ?? this.gray,
+      grayLt: grayLt ?? this.grayLt,
       border: border ?? this.border,
+      border2: border2 ?? this.border2,
       green: green ?? this.green,
       greenLt: greenLt ?? this.greenLt,
       red: red ?? this.red,
       redLt: redLt ?? this.redLt,
       amber: amber ?? this.amber,
       amberLt: amberLt ?? this.amberLt,
-      sidebarBg: sidebarBg ?? this.sidebarBg,
-      sidebarActiveBg: sidebarActiveBg ?? this.sidebarActiveBg,
-      sidebarActiveColor: sidebarActiveColor ?? this.sidebarActiveColor,
+      blueLt: blueLt ?? this.blueLt,
       radius: radius ?? this.radius,
       radiusSm: radiusSm ?? this.radiusSm,
       radiusLg: radiusLg ?? this.radiusLg,
+      shadow: shadow ?? this.shadow,
       shadowMd: shadowMd ?? this.shadowMd,
+      shadowLg: shadowLg ?? this.shadowLg,
+      sidebarBg: sidebarBg ?? this.sidebarBg,
+      sidebarBorder: sidebarBorder ?? this.sidebarBorder,
+      sidebarText: sidebarText ?? this.sidebarText,
+      sidebarTextLt: sidebarTextLt ?? this.sidebarTextLt,
+      sidebarHover: sidebarHover ?? this.sidebarHover,
+      sidebarActiveBg: sidebarActiveBg ?? this.sidebarActiveBg,
+      sidebarActiveColor: sidebarActiveColor ?? this.sidebarActiveColor,
+      sidebarActiveBar: sidebarActiveBar ?? this.sidebarActiveBar,
+      sidebarBrandColor: sidebarBrandColor ?? this.sidebarBrandColor,
+      sidebarLogoStart: sidebarLogoStart ?? this.sidebarLogoStart,
+      sidebarLogoEnd: sidebarLogoEnd ?? this.sidebarLogoEnd,
+      sidebarLogoColor: sidebarLogoColor ?? this.sidebarLogoColor,
+      sidebarFootBorder: sidebarFootBorder ?? this.sidebarFootBorder,
+      sidebarFootText: sidebarFootText ?? this.sidebarFootText,
+      sidebarBadgeBg: sidebarBadgeBg ?? this.sidebarBadgeBg,
+      sidebarBadgeColor: sidebarBadgeColor ?? this.sidebarBadgeColor,
     );
   }
 
   @override
   AppTokens lerp(ThemeExtension<AppTokens>? other, double t) {
     if (other is! AppTokens) return this;
+    Color c(Color a, Color b) => Color.lerp(a, b, t)!;
     return AppTokens(
-      navy: Color.lerp(navy, other.navy, t)!,
-      royal: Color.lerp(royal, other.royal, t)!,
-      royalLight: Color.lerp(royalLight, other.royalLight, t)!,
-      gold: Color.lerp(gold, other.gold, t)!,
-      bg: Color.lerp(bg, other.bg, t)!,
-      bg2: Color.lerp(bg2, other.bg2, t)!,
-      surface: Color.lerp(surface, other.surface, t)!,
-      text: Color.lerp(text, other.text, t)!,
-      gray: Color.lerp(gray, other.gray, t)!,
-      border: Color.lerp(border, other.border, t)!,
-      green: Color.lerp(green, other.green, t)!,
-      greenLt: Color.lerp(greenLt, other.greenLt, t)!,
-      red: Color.lerp(red, other.red, t)!,
-      redLt: Color.lerp(redLt, other.redLt, t)!,
-      amber: Color.lerp(amber, other.amber, t)!,
-      amberLt: Color.lerp(amberLt, other.amberLt, t)!,
-      sidebarBg: Color.lerp(sidebarBg, other.sidebarBg, t)!,
-      sidebarActiveBg: Color.lerp(sidebarActiveBg, other.sidebarActiveBg, t)!,
-      sidebarActiveColor:
-          Color.lerp(sidebarActiveColor, other.sidebarActiveColor, t)!,
-      radius: lerpDouble(radius, other.radius, t),
-      radiusSm: lerpDouble(radiusSm, other.radiusSm, t),
-      radiusLg: lerpDouble(radiusLg, other.radiusLg, t),
-      shadowMd: t < 0.5 ? shadowMd : other.shadowMd,
+      navy: c(navy, other.navy),
+      navyDeep: c(navyDeep, other.navyDeep),
+      navyMid: c(navyMid, other.navyMid),
+      royal: c(royal, other.royal),
+      royalLight: c(royalLight, other.royalLight),
+      royalHover: c(royalHover, other.royalHover),
+      gold: c(gold, other.gold),
+      goldLight: c(goldLight, other.goldLight),
+      goldDark: c(goldDark, other.goldDark),
+      goldGlow: c(goldGlow, other.goldGlow),
+      bg: c(bg, other.bg),
+      bg2: c(bg2, other.bg2),
+      white: c(white, other.white),
+      surface: c(surface, other.surface),
+      text: c(text, other.text),
+      gray: c(gray, other.gray),
+      grayLt: c(grayLt, other.grayLt),
+      border: c(border, other.border),
+      border2: c(border2, other.border2),
+      green: c(green, other.green),
+      greenLt: c(greenLt, other.greenLt),
+      red: c(red, other.red),
+      redLt: c(redLt, other.redLt),
+      amber: c(amber, other.amber),
+      amberLt: c(amberLt, other.amberLt),
+      blueLt: c(blueLt, other.blueLt),
+      radius: radius,
+      radiusSm: radiusSm,
+      radiusLg: radiusLg,
+      shadow: shadow,
+      shadowMd: shadowMd,
+      shadowLg: shadowLg,
+      sidebarBg: c(sidebarBg, other.sidebarBg),
+      sidebarBorder: c(sidebarBorder, other.sidebarBorder),
+      sidebarText: c(sidebarText, other.sidebarText),
+      sidebarTextLt: c(sidebarTextLt, other.sidebarTextLt),
+      sidebarHover: c(sidebarHover, other.sidebarHover),
+      sidebarActiveBg: c(sidebarActiveBg, other.sidebarActiveBg),
+      sidebarActiveColor: c(sidebarActiveColor, other.sidebarActiveColor),
+      sidebarActiveBar: c(sidebarActiveBar, other.sidebarActiveBar),
+      sidebarBrandColor: c(sidebarBrandColor, other.sidebarBrandColor),
+      sidebarLogoStart: c(sidebarLogoStart, other.sidebarLogoStart),
+      sidebarLogoEnd: c(sidebarLogoEnd, other.sidebarLogoEnd),
+      sidebarLogoColor: c(sidebarLogoColor, other.sidebarLogoColor),
+      sidebarFootBorder: c(sidebarFootBorder, other.sidebarFootBorder),
+      sidebarFootText: c(sidebarFootText, other.sidebarFootText),
+      sidebarBadgeBg: c(sidebarBadgeBg, other.sidebarBadgeBg),
+      sidebarBadgeColor: c(sidebarBadgeColor, other.sidebarBadgeColor),
     );
   }
-
-  static double lerpDouble(double a, double b, double t) => a + (b - a) * t;
 }

@@ -26,6 +26,12 @@ mixin _$SchoolClass {
   String get name => throw _privateConstructorUsedError;
   int get studentCount => throw _privateConstructorUsedError;
   String? get sectionName => throw _privateConstructorUsedError;
+  String? get classType => throw _privateConstructorUsedError;
+  String? get teacherId => throw _privateConstructorUsedError;
+  String? get teacherName => throw _privateConstructorUsedError;
+  int? get totalWeekDays => throw _privateConstructorUsedError;
+  int? get capacity => throw _privateConstructorUsedError;
+  String? get description => throw _privateConstructorUsedError;
   DateTime get createdAt => throw _privateConstructorUsedError;
   DateTime get updatedAt => throw _privateConstructorUsedError;
 
@@ -52,6 +58,12 @@ abstract class $SchoolClassCopyWith<$Res> {
     String name,
     int studentCount,
     String? sectionName,
+    String? classType,
+    String? teacherId,
+    String? teacherName,
+    int? totalWeekDays,
+    int? capacity,
+    String? description,
     DateTime createdAt,
     DateTime updatedAt,
   });
@@ -77,6 +89,12 @@ class _$SchoolClassCopyWithImpl<$Res, $Val extends SchoolClass>
     Object? name = null,
     Object? studentCount = null,
     Object? sectionName = freezed,
+    Object? classType = freezed,
+    Object? teacherId = freezed,
+    Object? teacherName = freezed,
+    Object? totalWeekDays = freezed,
+    Object? capacity = freezed,
+    Object? description = freezed,
     Object? createdAt = null,
     Object? updatedAt = null,
   }) {
@@ -101,6 +119,30 @@ class _$SchoolClassCopyWithImpl<$Res, $Val extends SchoolClass>
             sectionName: freezed == sectionName
                 ? _value.sectionName
                 : sectionName // ignore: cast_nullable_to_non_nullable
+                      as String?,
+            classType: freezed == classType
+                ? _value.classType
+                : classType // ignore: cast_nullable_to_non_nullable
+                      as String?,
+            teacherId: freezed == teacherId
+                ? _value.teacherId
+                : teacherId // ignore: cast_nullable_to_non_nullable
+                      as String?,
+            teacherName: freezed == teacherName
+                ? _value.teacherName
+                : teacherName // ignore: cast_nullable_to_non_nullable
+                      as String?,
+            totalWeekDays: freezed == totalWeekDays
+                ? _value.totalWeekDays
+                : totalWeekDays // ignore: cast_nullable_to_non_nullable
+                      as int?,
+            capacity: freezed == capacity
+                ? _value.capacity
+                : capacity // ignore: cast_nullable_to_non_nullable
+                      as int?,
+            description: freezed == description
+                ? _value.description
+                : description // ignore: cast_nullable_to_non_nullable
                       as String?,
             createdAt: null == createdAt
                 ? _value.createdAt
@@ -131,6 +173,12 @@ abstract class _$$SchoolClassImplCopyWith<$Res>
     String name,
     int studentCount,
     String? sectionName,
+    String? classType,
+    String? teacherId,
+    String? teacherName,
+    int? totalWeekDays,
+    int? capacity,
+    String? description,
     DateTime createdAt,
     DateTime updatedAt,
   });
@@ -155,6 +203,12 @@ class __$$SchoolClassImplCopyWithImpl<$Res>
     Object? name = null,
     Object? studentCount = null,
     Object? sectionName = freezed,
+    Object? classType = freezed,
+    Object? teacherId = freezed,
+    Object? teacherName = freezed,
+    Object? totalWeekDays = freezed,
+    Object? capacity = freezed,
+    Object? description = freezed,
     Object? createdAt = null,
     Object? updatedAt = null,
   }) {
@@ -180,6 +234,30 @@ class __$$SchoolClassImplCopyWithImpl<$Res>
             ? _value.sectionName
             : sectionName // ignore: cast_nullable_to_non_nullable
                   as String?,
+        classType: freezed == classType
+            ? _value.classType
+            : classType // ignore: cast_nullable_to_non_nullable
+                  as String?,
+        teacherId: freezed == teacherId
+            ? _value.teacherId
+            : teacherId // ignore: cast_nullable_to_non_nullable
+                  as String?,
+        teacherName: freezed == teacherName
+            ? _value.teacherName
+            : teacherName // ignore: cast_nullable_to_non_nullable
+                  as String?,
+        totalWeekDays: freezed == totalWeekDays
+            ? _value.totalWeekDays
+            : totalWeekDays // ignore: cast_nullable_to_non_nullable
+                  as int?,
+        capacity: freezed == capacity
+            ? _value.capacity
+            : capacity // ignore: cast_nullable_to_non_nullable
+                  as int?,
+        description: freezed == description
+            ? _value.description
+            : description // ignore: cast_nullable_to_non_nullable
+                  as String?,
         createdAt: null == createdAt
             ? _value.createdAt
             : createdAt // ignore: cast_nullable_to_non_nullable
@@ -202,6 +280,12 @@ class _$SchoolClassImpl implements _SchoolClass {
     required this.name,
     this.studentCount = 0,
     this.sectionName,
+    this.classType,
+    this.teacherId,
+    this.teacherName,
+    this.totalWeekDays,
+    this.capacity,
+    this.description,
     required this.createdAt,
     required this.updatedAt,
   });
@@ -221,13 +305,25 @@ class _$SchoolClassImpl implements _SchoolClass {
   @override
   final String? sectionName;
   @override
+  final String? classType;
+  @override
+  final String? teacherId;
+  @override
+  final String? teacherName;
+  @override
+  final int? totalWeekDays;
+  @override
+  final int? capacity;
+  @override
+  final String? description;
+  @override
   final DateTime createdAt;
   @override
   final DateTime updatedAt;
 
   @override
   String toString() {
-    return 'SchoolClass(id: $id, sectionId: $sectionId, name: $name, studentCount: $studentCount, sectionName: $sectionName, createdAt: $createdAt, updatedAt: $updatedAt)';
+    return 'SchoolClass(id: $id, sectionId: $sectionId, name: $name, studentCount: $studentCount, sectionName: $sectionName, classType: $classType, teacherId: $teacherId, teacherName: $teacherName, totalWeekDays: $totalWeekDays, capacity: $capacity, description: $description, createdAt: $createdAt, updatedAt: $updatedAt)';
   }
 
   @override
@@ -243,6 +339,18 @@ class _$SchoolClassImpl implements _SchoolClass {
                 other.studentCount == studentCount) &&
             (identical(other.sectionName, sectionName) ||
                 other.sectionName == sectionName) &&
+            (identical(other.classType, classType) ||
+                other.classType == classType) &&
+            (identical(other.teacherId, teacherId) ||
+                other.teacherId == teacherId) &&
+            (identical(other.teacherName, teacherName) ||
+                other.teacherName == teacherName) &&
+            (identical(other.totalWeekDays, totalWeekDays) ||
+                other.totalWeekDays == totalWeekDays) &&
+            (identical(other.capacity, capacity) ||
+                other.capacity == capacity) &&
+            (identical(other.description, description) ||
+                other.description == description) &&
             (identical(other.createdAt, createdAt) ||
                 other.createdAt == createdAt) &&
             (identical(other.updatedAt, updatedAt) ||
@@ -258,6 +366,12 @@ class _$SchoolClassImpl implements _SchoolClass {
     name,
     studentCount,
     sectionName,
+    classType,
+    teacherId,
+    teacherName,
+    totalWeekDays,
+    capacity,
+    description,
     createdAt,
     updatedAt,
   );
@@ -283,6 +397,12 @@ abstract class _SchoolClass implements SchoolClass {
     required final String name,
     final int studentCount,
     final String? sectionName,
+    final String? classType,
+    final String? teacherId,
+    final String? teacherName,
+    final int? totalWeekDays,
+    final int? capacity,
+    final String? description,
     required final DateTime createdAt,
     required final DateTime updatedAt,
   }) = _$SchoolClassImpl;
@@ -300,6 +420,18 @@ abstract class _SchoolClass implements SchoolClass {
   int get studentCount;
   @override
   String? get sectionName;
+  @override
+  String? get classType;
+  @override
+  String? get teacherId;
+  @override
+  String? get teacherName;
+  @override
+  int? get totalWeekDays;
+  @override
+  int? get capacity;
+  @override
+  String? get description;
   @override
   DateTime get createdAt;
   @override
