@@ -123,6 +123,19 @@ class AppThemes {
       useMaterial3: true,
       extensions: [t],
       scaffoldBackgroundColor: t.bg,
+      // Comfortable, platform-appropriate control density on every device.
+      visualDensity: VisualDensity.adaptivePlatformDensity,
+      // Smooth, consistent transitions for full-page routes (welcome/login)
+      // across every platform.
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: FadeUpwardsPageTransitionsBuilder(),
+          TargetPlatform.iOS: FadeUpwardsPageTransitionsBuilder(),
+          TargetPlatform.macOS: FadeUpwardsPageTransitionsBuilder(),
+          TargetPlatform.windows: FadeUpwardsPageTransitionsBuilder(),
+          TargetPlatform.linux: FadeUpwardsPageTransitionsBuilder(),
+        },
+      ),
       colorScheme: ColorScheme.fromSeed(
         seedColor: t.royal,
         primary: t.royal,

@@ -35,30 +35,12 @@ class MockStudentRepository implements StudentRepository {
   Future<List<Student>> getStudents() async => List.unmodifiable(_students);
 
   @override
-  Future<void> addStudent({
-    required String fullName,
-    String? rollNumber,
-    String? classId,
-    String? sectionId,
-    String? gender,
-    DateTime? dateOfBirth,
-    String? guardianName,
-    String? guardianPhone,
-  }) async {
+  Future<void> addStudent(StudentInput input) async {
     _students.add(
-      Student(
+      _fromInput(
         id: 'std-new-${++_seq}',
-        fullName: fullName,
-        rollNumber: rollNumber,
-        classId: classId,
-        className: _className(classId),
-        sectionId: sectionId,
-        sectionName: _sectionName(sectionId),
-        gender: gender,
-        dateOfBirth: dateOfBirth,
+        input: input,
         status: StudentStatus.active,
-        guardianName: guardianName,
-        guardianPhone: guardianPhone,
       ),
     );
   }
@@ -66,35 +48,110 @@ class MockStudentRepository implements StudentRepository {
   @override
   Future<void> updateStudent({
     required String id,
-    required String fullName,
-    String? rollNumber,
-    String? classId,
-    String? sectionId,
-    String? gender,
-    DateTime? dateOfBirth,
-    String? guardianName,
-    String? guardianPhone,
+    required StudentInput input,
     required String status,
   }) async {
     final i = _students.indexWhere((s) => s.id == id);
     if (i == -1) return;
-    _students[i] = _students[i].copyWith(
-      fullName: fullName,
-      rollNumber: rollNumber,
-      classId: classId,
-      className: _className(classId),
-      sectionId: sectionId,
-      sectionName: _sectionName(sectionId),
-      gender: gender,
-      dateOfBirth: dateOfBirth,
-      guardianName: guardianName,
-      guardianPhone: guardianPhone,
-      status: status,
+    final existing = _students[i];
+    _students[i] = _fromInput(id: id, input: input, status: status).copyWith(
+      // Preserve fields the core form doesn't edit.
+      admissionDate: input.admissionDate ?? existing.admissionDate,
+      username: existing.username,
+      credentialSet: existing.credentialSet,
+      expulsionReason: existing.expulsionReason,
+      freezeReason: existing.freezeReason,
+      freezeDate: existing.freezeDate,
+      graduationYear: existing.graduationYear,
+      legacyHistoryNote: existing.legacyHistoryNote,
     );
+  }
+
+  @override
+  Future<void> setStatus({
+    required String id,
+    required String status,
+    String? expulsionReason,
+    String? freezeReason,
+    int? graduationYear,
+  }) async {
+    final i = _students.indexWhere((s) => s.id == id);
+    if (i == -1) return;
+    _students[i] = _students[i].copyWith(
+      status: status,
+      // Set the metadata for the target status; clear it when returning active.
+      expulsionReason: status == StudentStatus.expelled
+          ? expulsionReason
+          : (status == StudentStatus.active ? null : _students[i].expulsionReason),
+      freezeReason: status == StudentStatus.frozen
+          ? freezeReason
+          : (status == StudentStatus.active ? null : _students[i].freezeReason),
+      freezeDate: status == StudentStatus.frozen ? DateTime.now() : null,
+      graduationYear: status == StudentStatus.graduated
+          ? (graduationYear ?? DateTime.now().year)
+          : _students[i].graduationYear,
+    );
+  }
+
+  @override
+  Future<void> setCredentials({required String id, String? username}) async {
+    final i = _students.indexWhere((s) => s.id == id);
+    if (i == -1) return;
+    _students[i] = _students[i].copyWith(
+      username: username ?? _students[i].username,
+      credentialSet: true,
+    );
+  }
+
+  @override
+  Future<void> setLegacyHistory({
+    required String id,
+    required String note,
+  }) async {
+    final i = _students.indexWhere((s) => s.id == id);
+    if (i == -1) return;
+    _students[i] = _students[i].copyWith(legacyHistoryNote: note);
   }
 
   @override
   Future<void> deleteStudent(String id) async {
     _students.removeWhere((s) => s.id == id);
   }
+
+  Student _fromInput({
+    required String id,
+    required StudentInput input,
+    required String status,
+  }) =>
+      Student(
+        id: id,
+        fullName: input.fullName,
+        firstName: input.firstName,
+        lastName: input.lastName,
+        bFormCnic: input.bFormCnic,
+        nationality: input.nationality,
+        email: input.email,
+        gender: input.gender,
+        dateOfBirth: input.dateOfBirth,
+        rollNumber: input.rollNumber,
+        registrationNumber: input.registrationNumber,
+        classId: input.classId,
+        className: _className(input.classId),
+        sectionId: input.sectionId,
+        sectionName: _sectionName(input.sectionId),
+        admissionDate: input.admissionDate,
+        entryTestDate: input.entryTestDate,
+        entryTestResult: input.entryTestResult,
+        marksPercent: input.marksPercent,
+        hasScholarship: input.hasScholarship,
+        isHostelStudent: input.isHostelStudent,
+        fatherName: input.fatherName,
+        fatherCnic: input.fatherCnic,
+        fatherJob: input.fatherJob,
+        motherName: input.motherName,
+        motherJob: input.motherJob,
+        guardianPhone: input.guardianPhone,
+        address: input.address,
+        status: status,
+      );
 }

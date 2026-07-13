@@ -66,19 +66,33 @@ List<Student> seedStudents() {
   roster.seedRosters().forEach((classId, rows) {
     final curriculum = classCurriculum[classId]!;
     for (final r in rows) {
+      final parts = r.studentName.split(' ');
       students.add(
         Student(
           id: r.studentId,
           fullName: r.studentName,
+          firstName: parts.first,
+          lastName: parts.length > 1 ? parts.sublist(1).join(' ') : null,
           rollNumber: r.rollNo,
+          registrationNumber: 'REG-${1000 + i}',
           classId: classId,
           className: classNames[classId],
           sectionId: _sectionIdForCurriculum(curriculum),
           sectionName: _sectionNameForCurriculum(curriculum),
           gender: i.isEven ? 'Male' : 'Female',
+          nationality: 'Pakistani',
+          dateOfBirth: DateTime(2012 - (i % 6), (i % 12) + 1, (i % 27) + 1),
+          admissionDate: DateTime(2023, (i % 12) + 1, (i % 27) + 1),
+          entryTestDate: DateTime(2023, (i % 12) + 1, (i % 20) + 1),
+          entryTestResult: 'PASS',
+          marksPercent: 60 + (i * 7) % 40,
           status: StudentStatus.active,
-          guardianName: 'Mr. ${_fathers[i % _fathers.length]}',
+          fatherName: 'Mr. ${_fathers[i % _fathers.length]}',
+          fatherJob: i.isEven ? 'Business' : 'Service',
+          motherName: 'Mrs. ${_fathers[(i + 3) % _fathers.length]}',
           guardianPhone: '0300-${(1000000 + i * 12345) % 9000000 + 1000000}',
+          username: 'std${r.studentId}',
+          credentialSet: true,
         ),
       );
       i++;
@@ -86,46 +100,57 @@ List<Student> seedStudents() {
   });
 
   // Exited students — not in any current class roster; drive the status views.
-  students.addAll(const [
+  students.addAll([
     Student(
       id: 'ex-grad-01',
       fullName: 'Kamran Javed',
+      firstName: 'Kamran',
+      lastName: 'Javed',
       rollNumber: 'G-2024-01',
       sectionId: 'sec-board',
       sectionName: 'Board (SSC)',
       gender: 'Male',
       status: StudentStatus.graduated,
-      guardianName: 'Mr. Javed',
+      graduationYear: 2024,
+      fatherName: 'Mr. Javed',
     ),
     Student(
       id: 'ex-left-01',
       fullName: 'Sana Riaz',
+      firstName: 'Sana',
+      lastName: 'Riaz',
       rollNumber: 'L-2025-03',
       sectionId: 'sec-middle',
       sectionName: 'Middle',
       gender: 'Female',
       status: StudentStatus.expelled,
-      guardianName: 'Mr. Riaz',
+      expulsionReason: 'JOINING ANOTHER INSTITUTE',
+      fatherName: 'Mr. Riaz',
     ),
     Student(
       id: 'ex-froz-01',
       fullName: 'Hina Aslam',
+      firstName: 'Hina',
+      lastName: 'Aslam',
       rollNumber: 'F-2025-02',
       sectionId: 'sec-junior',
       sectionName: 'Junior',
       gender: 'Female',
       status: StudentStatus.frozen,
-      guardianName: 'Mr. Aslam',
+      freezeReason: 'FEE MATTER — TEMPORARY HOLD',
+      fatherName: 'Mr. Aslam',
     ),
     Student(
       id: 'ex-rej-01',
       fullName: 'Owais Butt',
+      firstName: 'Owais',
+      lastName: 'Butt',
       rollNumber: 'R-2025-07',
       sectionId: 'sec-cambridge',
       sectionName: 'Cambridge',
       gender: 'Male',
       status: StudentStatus.rejected,
-      guardianName: 'Mr. Butt',
+      fatherName: 'Mr. Butt',
     ),
   ]);
 

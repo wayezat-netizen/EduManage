@@ -1,18 +1,24 @@
-/// Complete Fee Reports — the school-wide fee breakdown (audit §B.4 "Complete
-/// Finance Report" + "Detailed Finance Report"), switchable between a per-class
-/// and a per-student view. Reuses [FinanceSummary]'s aggregation via the report
-/// repository.
+/// Complete Fee Reports (audit §B.4) — the three sub-reports the reference site
+/// exposes under this menu:
+///   • Complete Finance Report — school-wide Paid/Remaining fees + installment
+///     counts + grand total.
+///   • Detailed Finance Report — the per-class / per-student breakdown.
+///   • Student Fee Plan — each student's plan (base total + installments).
+/// All derive from the live challans / plans so they track mark-paid + edits.
 library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/widgets.dart';
+import '../../domain/entities/fee_plan.dart';
 import '../../domain/entities/finance_report.dart';
+import '../controllers/fee_plan_controllers.dart';
 import '../controllers/finance_report_providers.dart';
 import '../finance_format.dart';
 
-enum _ReportView { byClass, byStudent }
+enum _Report { complete, detailed, studentPlan }
 
 class CompleteFeeReportsPage extends ConsumerStatefulWidget {
   const CompleteFeeReportsPage({super.key});
@@ -24,44 +30,157 @@ class CompleteFeeReportsPage extends ConsumerStatefulWidget {
 
 class _CompleteFeeReportsPageState
     extends ConsumerState<CompleteFeeReportsPage> {
-  _ReportView _view = _ReportView.byClass;
+  _Report _report = _Report.complete;
 
   @override
   Widget build(BuildContext context) {
-    final byClass = _view == _ReportView.byClass;
-    final data = ref.watch(byClass ? feeByClassProvider : feeByStudentProvider);
     return PageScaffold(
       title: 'Complete Fee Reports',
-      subtitle: 'Expected vs. collected, broken down across the school.',
+      subtitle: 'School-wide financial reporting.',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SegmentedButton<_ReportView>(
+          SegmentedButton<_Report>(
             segments: const [
               ButtonSegment(
-                value: _ReportView.byClass,
-                label: Text('By Class'),
-                icon: Icon(Icons.groups_rounded),
+                value: _Report.complete,
+                label: Text('Complete Finance Report'),
+                icon: Icon(Icons.summarize_rounded),
               ),
               ButtonSegment(
-                value: _ReportView.byStudent,
-                label: Text('By Student'),
+                value: _Report.detailed,
+                label: Text('Detailed Finance Report'),
+                icon: Icon(Icons.table_rows_rounded),
+              ),
+              ButtonSegment(
+                value: _Report.studentPlan,
+                label: Text('Student Fee Plan'),
                 icon: Icon(Icons.person_rounded),
               ),
             ],
-            selected: {_view},
-            onSelectionChanged: (s) => setState(() => _view = s.first),
+            selected: {_report},
+            onSelectionChanged: (s) => setState(() => _report = s.first),
           ),
           const SizedBox(height: 16),
-          AsyncView<List<NamedSummary>>(
-            value: data,
-            refresh: byClass ? feeByClassProvider : feeByStudentProvider,
-            emptyIcon: Icons.assessment_rounded,
-            emptyTitle: 'No fee data',
-            builder: (rows) => _ReportTable(rows: rows, byClass: byClass),
-          ),
+          switch (_report) {
+            _Report.complete => const _CompleteReport(),
+            _Report.detailed => const _DetailedReport(),
+            _Report.studentPlan => const _StudentPlanReport(),
+          },
         ],
       ),
+    );
+  }
+}
+
+// ── Complete Finance Report (grand totals + installments) ─────────────────────
+
+class _CompleteReport extends ConsumerWidget {
+  const _CompleteReport();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final report = ref.watch(completeFinanceReportProvider);
+    return AsyncView<CompleteFinanceReport>(
+      value: report,
+      refresh: completeFinanceReportProvider,
+      emptyIcon: Icons.assessment_rounded,
+      emptyTitle: 'No fee data',
+      builder: (r) {
+        final s = r.summary;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Wrap(
+              spacing: 16,
+              runSpacing: 16,
+              children: [
+                _Tile(label: 'Total Expected (Grand Total)', value: formatPkr(s.expected)),
+                _Tile(label: 'Paid Fee', value: formatPkr(s.collected)),
+                _Tile(label: 'Remaining Fee', value: formatPkr(s.pending)),
+                _Tile(label: 'Installments (Total)', value: '${r.totalChallans}'),
+                _Tile(label: 'Installments Paid', value: '${r.paidChallans}'),
+                _Tile(label: 'Installments Remaining', value: '${r.remainingChallans}'),
+                _Tile(
+                  label: 'Collection Rate',
+                  value: '${(s.collectionRate * 100).toStringAsFixed(0)}%',
+                ),
+                _Tile(label: 'Defaulters', value: '${s.defaulters}'),
+              ],
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _Tile extends StatelessWidget {
+  const _Tile({required this.label, required this.value});
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).extension<AppTokens>()!;
+    return SizedBox(
+      width: 220,
+      child: AppCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label, style: TextStyle(color: t.gray, fontSize: 12)),
+            const SizedBox(height: 6),
+            Text(
+              value,
+              style: TextStyle(
+                color: t.text,
+                fontSize: 22,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ── Detailed Finance Report (per-class / per-student) ─────────────────────────
+
+class _DetailedReport extends ConsumerStatefulWidget {
+  const _DetailedReport();
+
+  @override
+  ConsumerState<_DetailedReport> createState() => _DetailedReportState();
+}
+
+class _DetailedReportState extends ConsumerState<_DetailedReport> {
+  bool _byClass = true;
+
+  @override
+  Widget build(BuildContext context) {
+    final data = ref.watch(_byClass ? feeByClassProvider : feeByStudentProvider);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SegmentedButton<bool>(
+          segments: const [
+            ButtonSegment(value: true, label: Text('By Class')),
+            ButtonSegment(value: false, label: Text('By Student')),
+          ],
+          selected: {_byClass},
+          onSelectionChanged: (s) => setState(() => _byClass = s.first),
+        ),
+        const SizedBox(height: 16),
+        AsyncView<List<NamedSummary>>(
+          value: data,
+          refresh: _byClass ? feeByClassProvider : feeByStudentProvider,
+          emptyIcon: Icons.assessment_rounded,
+          emptyTitle: 'No fee data',
+          builder: (rows) => _ReportTable(rows: rows, byClass: _byClass),
+        ),
+      ],
     );
   }
 }
@@ -113,6 +232,50 @@ class _ReportTable extends StatelessWidget {
           sortBy: (r) => r.summary.collectionRate,
         ),
       ],
+    );
+  }
+}
+
+// ── Student Fee Plan report ───────────────────────────────────────────────────
+
+class _StudentPlanReport extends ConsumerWidget {
+  const _StudentPlanReport();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final plans = ref.watch(studentFeePlanControllerProvider);
+    return AsyncView<List<FeePlan>>(
+      value: plans,
+      refresh: studentFeePlanControllerProvider,
+      emptyIcon: Icons.person_rounded,
+      emptyTitle: 'No student plans',
+      builder: (list) => AppDataTable<FeePlan>(
+        rows: list,
+        initialSortColumn: 0,
+        columns: [
+          AppColumn(
+            label: 'Student',
+            cell: (p) => Text(p.studentName ?? '—'),
+            sortBy: (p) => p.studentName ?? '',
+          ),
+          AppColumn(label: 'Class', cell: (p) => Text(p.className)),
+          AppColumn(
+            label: 'Base Total',
+            numeric: true,
+            cell: (p) => Text(formatPkr(p.baseTotal)),
+            sortBy: (p) => p.baseTotal,
+          ),
+          AppColumn(
+            label: 'Late Fee',
+            numeric: true,
+            cell: (p) => Text(formatPkr(p.lateFee)),
+          ),
+          AppColumn(
+            label: 'Installments',
+            cell: (p) => Text(p.installments?.toString() ?? '—'),
+          ),
+        ],
+      ),
     );
   }
 }

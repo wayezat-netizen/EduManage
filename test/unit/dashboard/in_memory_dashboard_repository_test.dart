@@ -26,6 +26,9 @@ void main() {
       // Four seeded notices; the panel shows up to four.
       expect(s.activeNotices, 4);
       expect(s.recentNotices.length, 4);
+      // Pending admissions is derived from the real admission pipeline (two
+      // pending registrations seeded), not a hardcoded figure.
+      expect(s.pendingAdmissions, 2);
     });
 
     test('splits fees into collected vs outstanding with an overdue count',

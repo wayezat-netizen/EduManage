@@ -10,6 +10,7 @@ import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/widgets.dart';
 import '../../domain/entities/exam.dart';
 import '../controllers/exam_list_controller.dart';
+import '../controllers/exam_providers.dart';
 import '../exam_format.dart';
 
 class ExamListPage extends ConsumerWidget {
@@ -93,25 +94,24 @@ class ExamListPage extends ConsumerWidget {
   }
 }
 
-class _StartTermDialog extends StatefulWidget {
+class _StartTermDialog extends ConsumerStatefulWidget {
   const _StartTermDialog();
 
   @override
-  State<_StartTermDialog> createState() => _StartTermDialogState();
+  ConsumerState<_StartTermDialog> createState() => _StartTermDialogState();
 }
 
-class _StartTermDialogState extends State<_StartTermDialog> {
-  final _controller = TextEditingController();
-  String _term = 'Term 1';
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
+class _StartTermDialogState extends ConsumerState<_StartTermDialog> {
+  String? _term;
 
   @override
   Widget build(BuildContext context) {
+    // The term list is the real audit gate — it comes from the school-wide
+    // Terms defined under School Setup, not a hardcoded list.
+    final terms = ref.watch(termsProvider);
+    final names = terms.valueOrNull?.map((t) => t.name).toList() ??
+        const ['Term 1', 'Term 2', 'Final Term'];
+    _term ??= names.isEmpty ? null : names.first;
     return AlertDialog(
       title: const Text('Start Term Examination'),
       content: SizedBox(
@@ -127,12 +127,11 @@ class _StartTermDialogState extends State<_StartTermDialog> {
             DropdownButtonFormField<String>(
               initialValue: _term,
               decoration: const InputDecoration(labelText: 'Term', isDense: true),
-              items: const [
-                DropdownMenuItem(value: 'Term 1', child: Text('Term 1')),
-                DropdownMenuItem(value: 'Term 2', child: Text('Term 2')),
-                DropdownMenuItem(value: 'Final Term', child: Text('Final Term')),
+              items: [
+                for (final n in names)
+                  DropdownMenuItem(value: n, child: Text(n)),
               ],
-              onChanged: (v) => setState(() => _term = v ?? 'Term 1'),
+              onChanged: (v) => setState(() => _term = v),
             ),
           ],
         ),
@@ -143,7 +142,8 @@ class _StartTermDialogState extends State<_StartTermDialog> {
           child: const Text('Cancel'),
         ),
         FilledButton(
-          onPressed: () => Navigator.of(context).pop(_term),
+          onPressed:
+              _term == null ? null : () => Navigator.of(context).pop(_term),
           child: const Text('Start'),
         ),
       ],

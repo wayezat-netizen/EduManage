@@ -11,6 +11,8 @@ import '../../../../../core/error/failure.dart';
 import '../../../../attendance/data/repositories/mock/mock_attendance_data.dart';
 import '../../../../finance/data/repositories/mock/mock_finance_data.dart';
 import '../../../../notices/data/repositories/mock/in_memory_notice_repository.dart';
+import '../../../../students/data/repositories/mock/mock_registration_repository.dart';
+import '../../../../students/domain/entities/registration.dart';
 import '../../../../teachers/data/repositories/mock/mock_staff_data.dart';
 import '../../../domain/entities/admin_dashboard_summary.dart';
 import '../../../domain/repositories/dashboard_repository.dart';
@@ -43,6 +45,13 @@ class InMemoryDashboardRepository implements DashboardRepository {
     final noticesResult = await InMemoryNoticeRepository().fetchNotices();
     final notices = noticesResult.getOrElse((_) => const []);
 
+    // Pending admissions — derive from the real admission pipeline so the KPI
+    // matches the Admission queue.
+    final registrations = await MockRegistrationRepository().fetchRegistrations();
+    final pendingAdmissions = registrations
+        .where((r) => r.status == RegistrationStatus.pending)
+        .length;
+
     return Right(
       AdminDashboardSummary(
         totalStudents: totalStudents,
@@ -52,9 +61,7 @@ class InMemoryDashboardRepository implements DashboardRepository {
         feesCollected: collected,
         feesOutstanding: outstanding,
         overdueChallans: overdue,
-        // No admin-student pipeline data yet (Phase 2) — a representative
-        // admission-queue count so the KPI renders.
-        pendingAdmissions: 3,
+        pendingAdmissions: pendingAdmissions,
         activeNotices: notices.length,
         recentNotices: notices.take(4).toList(),
       ),

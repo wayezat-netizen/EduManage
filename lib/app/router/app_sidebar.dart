@@ -235,7 +235,14 @@ class _NavTile extends StatelessWidget {
         borderRadius: BorderRadius.circular(t.radiusSm),
         child: InkWell(
           borderRadius: BorderRadius.circular(t.radiusSm),
-          onTap: () => context.go(fullPath),
+          onTap: () {
+            context.go(fullPath);
+            // Close the drawer if we're in the narrow (drawer) layout.
+            final scaffold = Scaffold.maybeOf(context);
+            if (scaffold != null && scaffold.isDrawerOpen) {
+              scaffold.closeDrawer();
+            }
+          },
           child: Padding(
             padding: EdgeInsets.symmetric(
               horizontal: 12,

@@ -10,6 +10,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/widgets/feature_placeholder.dart';
 import '../../features/attendance/presentation/pages/mark_attendance_page.dart';
+import '../../features/attendance/presentation/pages/attendance_admin_pages.dart';
 import '../../features/auth/presentation/controllers/auth_controller.dart';
 import '../../features/auth/presentation/pages/login_screen.dart';
 import '../../features/auth/presentation/pages/welcome_screen.dart';
@@ -31,6 +32,12 @@ import '../../features/exams/presentation/pages/promotion_page.dart';
 import '../../features/exams/presentation/pages/report_card_page.dart';
 import '../../features/exams/presentation/pages/results_page.dart';
 import '../../features/exams/presentation/pages/student_marks_page.dart';
+import '../../features/exams/presentation/pages/academic_calendar_pages.dart';
+import '../../features/exams/presentation/pages/shared_exam_pages.dart';
+import '../../features/exams/presentation/pages/board_pages.dart';
+import '../../features/exams/presentation/pages/cambridge_pages.dart';
+import '../../features/exams/presentation/pages/junior_pages.dart';
+import '../../features/exams/presentation/pages/middle_pages.dart';
 import '../../features/student/presentation/controllers/student_providers.dart'
     show demoStudentId;
 import '../../features/notices/presentation/pages/notices_page.dart';
@@ -38,6 +45,12 @@ import '../../features/student/presentation/pages/student_dashboard_page.dart';
 import '../../features/student/presentation/pages/student_fee_status_page.dart';
 import '../../features/teacher/presentation/pages/teacher_dashboard_page.dart';
 import '../../features/teachers/presentation/pages/staff_list_page.dart';
+import '../../features/teachers/presentation/pages/staff_extra_pages.dart';
+import '../../features/notices/presentation/pages/notice_admin_pages.dart';
+import '../../features/notices/presentation/pages/simple_pages.dart';
+import '../../features/messaging/domain/entities/sms_message.dart';
+import '../../features/messaging/presentation/pages/sms_pages.dart';
+import '../../features/settings/presentation/pages/settings_page.dart';
 import '../../features/timetable/presentation/pages/timetable_page.dart';
 import '../../features/school_setup/presentation/pages/sections_page.dart';
 import '../../features/school_setup/presentation/pages/classes_page.dart';
@@ -45,6 +58,11 @@ import '../../features/school_setup/presentation/pages/school_profile_page.dart'
 import '../../features/students/data/repositories/mock/mock_student_data.dart'
     show StudentStatus;
 import '../../features/students/presentation/pages/students_overview_page.dart';
+import '../../features/students/presentation/pages/registration_page.dart';
+import '../../features/students/presentation/pages/admission_queue_page.dart';
+import '../../features/students/presentation/pages/change_password_page.dart';
+import '../../features/students/presentation/pages/old_student_registration_page.dart';
+import '../../features/students/presentation/pages/transferred_pages.dart';
 import '../../features/subjects/presentation/screens/subjects_list_screen.dart';
 import '../../features/subjects/presentation/screens/edit_subject_screen.dart';
 import '../../features/subjects/presentation/screens/add_subject_screen.dart';
@@ -139,6 +157,16 @@ Widget _pageFor(AppRole role, NavItem item) => switch ((role, item.path)) {
   (AppRole.admin, 'dashboard') => const DashboardPage(),
   (AppRole.admin, 'school-profile') => const SchoolProfilePage(),
   (AppRole.admin, 'students') => const StudentsOverviewPage(),
+  // Admission pipeline (audit §B.2): Registration (stage 1) → Admission queue
+  // (stage 2, approve/reject/reconsider).
+  (AppRole.admin, 'registration') => const RegistrationPage(),
+  (AppRole.admin, 'admission') => const AdmissionQueuePage(),
+  (AppRole.admin, 'add-student-fee') => const StudentFeePlanPage(),
+  (AppRole.admin, 'change-password') => const ChangePasswordPage(),
+  (AppRole.admin, 'old-student-registration') =>
+    const OldStudentRegistrationPage(),
+  (AppRole.admin, 'students-transferred-in') => const TransferredInPage(),
+  (AppRole.admin, 'students-transferred-out') => const TransferredOutPage(),
   // Student status views reuse the same table, filtered by lifecycle status.
   (AppRole.admin, 'rejected') =>
     const StudentsOverviewPage(statusFilter: StudentStatus.rejected),
@@ -151,18 +179,56 @@ Widget _pageFor(AppRole role, NavItem item) => switch ((role, item.path)) {
   (AppRole.admin, 'sections') => const SectionsPage(),
   (AppRole.admin, 'classes') => const ClassesPage(),
   (AppRole.admin, 'subjects') => const SubjectsListScreen(),
-  // Teachers/Staff management (Phase 1).
-  (AppRole.admin, 'teachers') => const StaffListPage(),
+  // Teachers/Staff management (audit §2). One entity + form, filtered views.
+  (AppRole.admin, 'teachers') => const StaffListPage(view: StaffView.teaching),
+  (AppRole.admin, 'staff-dashboard') => const StaffDashboardPage(),
+  (AppRole.admin, 'add-new-teacher') => const AddStaffPage(nonTeaching: false),
+  (AppRole.admin, 'staff-non-teaching') =>
+    const StaffListPage(view: StaffView.nonTeaching),
+  (AppRole.admin, 'add-new-staff') => const AddStaffPage(nonTeaching: true),
+  (AppRole.admin, 'staff-vacated') =>
+    const StaffListPage(view: StaffView.vacated),
+  (AppRole.admin, 'staff-transferred-in') =>
+    const StaffTransfersPage(inbound: true),
+  (AppRole.admin, 'staff-transferred-out') =>
+    const StaffTransfersPage(inbound: false),
+  // Administrator (privilege layer derived from Staff).
+  (AppRole.admin, 'administrator') => const AdministratorPage(),
+  (AppRole.admin, 'add-administrator') => const AddAdministratorPage(),
+  // Notice Board (audit §7) — shared notices module, admin faces.
+  (AppRole.admin, 'notice') => const NoticePage(),
+  (AppRole.admin, 'saved-notice') => const SavedNoticePage(),
+  (AppRole.admin, 'add-notice') => const AddNoticePage(),
+  (AppRole.admin, 'student-notice') => const StudentNoticePage(),
+  // SMS one-way broadcast (audit §B.6).
+  (AppRole.admin, 'sms-to-student') =>
+    const SendSmsPage(recipientGroup: SmsRecipient.student),
+  (AppRole.admin, 'sms-to-teacher') =>
+    const SendSmsPage(recipientGroup: SmsRecipient.teacher),
+  (AppRole.admin, 'sms-to-staff') =>
+    const SendSmsPage(recipientGroup: SmsRecipient.staff),
+  (AppRole.admin, 'view-sms') => const ViewSmsPage(),
+  // Settings (shared).
+  (AppRole.admin, 'settings') => const SettingsPage(),
+  // Attendance (audit §B.5). Edit reuses the shared Mark screen (date + roster
+  // + save); Reports + Holidays are admin-specific.
+  (AppRole.admin, 'attendance-marking') => const MarkAttendancePage(),
+  (AppRole.admin, 'edit-attendance') => const MarkAttendancePage(),
+  (AppRole.admin, 'attendance-reports') => const AttendanceReportsPage(),
+  (AppRole.admin, 'holidays') => const HolidaysPage(),
   // Teacher (Saba).
   (AppRole.teacher, 'dashboard') => const TeacherDashboardPage(),
   (AppRole.teacher, 'attendance') => const MarkAttendancePage(),
   // Teacher enters marks across their classes (curriculum chosen in-page).
   (AppRole.teacher, 'marks') => const MarksEntryPage(),
+  (AppRole.teacher, 'homework') => const HomeworkPage(),
   // Student (Ayesha).
   (AppRole.student, 'dashboard') => const StudentDashboardPage(),
   (AppRole.student, 'notices') => const NoticeBoardPage(),
   (AppRole.student, 'timetable') => const TimetablePage(),
   (AppRole.student, 'fees') => const StudentFeeStatusPage(),
+  (AppRole.student, 'homework') => const HomeworkPage(),
+  (AppRole.student, 'contact') => const ContactTeacherPage(),
   // Student read-only exam views (their own record).
   (AppRole.student, 'marks') => const StudentMarksPage(studentId: demoStudentId),
   (AppRole.student, 'reportcard') =>
@@ -196,6 +262,37 @@ Widget _pageFor(AppRole role, NavItem item) => switch ((role, item.path)) {
     const ResultsPage(curriculumType: CurriculumType.cambridge),
   (AppRole.admin, 'report-card') => const ReportCardPage(),
   (AppRole.admin, 'promotion') => const PromotionPage(),
+  // Academic calendar (audit §B.3) — the term gate lives under School Setup.
+  (AppRole.admin, 'academic-year') => const AcademicYearPage(),
+  (AppRole.admin, 'terms') => const TermsPage(),
+  // Junior enrichment (audit §B.8).
+  (AppRole.admin, 'junior-performance') => const MyPerformanceDurationPage(),
+  (AppRole.admin, 'junior-add-point') => const AddPointPage(),
+  (AppRole.admin, 'junior-point-system') => const PointSystemPage(),
+  (AppRole.admin, 'junior-extra-classes') => const ExtraClassesPage(),
+  (AppRole.admin, 'junior-syllabus') => const SyllabusPage(),
+  (AppRole.admin, 'junior-annual') =>
+    const AnnualResultsPage(curriculumType: CurriculumType.junior),
+  // Middle reports (audit §B.3).
+  (AppRole.admin, 'middle-success-table') => const ClassSuccessTablePage(),
+  (AppRole.admin, 'middle-fail-students') => const FailStudentsPage(),
+  (AppRole.admin, 'middle-annual') =>
+    const AnnualResultsPage(curriculumType: CurriculumType.middle),
+  // Board structures (audit §B.3).
+  (AppRole.admin, 'board-add-exam') => const AddBoardExamPage(),
+  (AppRole.admin, 'board-groups') => const BoardGroupsPage(),
+  (AppRole.admin, 'board-subjects') =>
+    const SubjectCatalogPage(curriculumType: CurriculumType.board),
+  (AppRole.admin, 'board-registry') => const StudentRegistryPage(),
+  (AppRole.admin, 'board-annual') =>
+    const AnnualResultsPage(curriculumType: CurriculumType.board),
+  // Cambridge structures (audit §B.3).
+  (AppRole.admin, 'cambridge-start') => const StartCambridgeExamPage(),
+  (AppRole.admin, 'cambridge-add-students') => const CambridgeAddStudentsPage(),
+  (AppRole.admin, 'cambridge-subjects') =>
+    const SubjectCatalogPage(curriculumType: CurriculumType.cambridge),
+  (AppRole.admin, 'cambridge-annual') =>
+    const AnnualResultsPage(curriculumType: CurriculumType.cambridge),
   // Finance (Wayez). The content pages are shared by the Finance role's own
   // shell AND the Admin "Fees & Finance" section — nav_config reuses the same
   // NavItems for both (build_plan §3.1: admin has full finance access), so they

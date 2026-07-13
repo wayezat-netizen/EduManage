@@ -22,6 +22,40 @@ class NoticesController extends AsyncNotifier<List<Notice>> {
     final result = await ref.watch(noticeRepositoryProvider).fetchNotices();
     return result.getOrElse((failure) => throw failure);
   }
+
+  Future<void> addNotice({
+    required String title,
+    required String body,
+    required String audience,
+    DateTime? scheduledFor,
+    String? targetClass,
+  }) async {
+    final result = await ref.read(noticeRepositoryProvider).addNotice(
+          title: title,
+          body: body,
+          audience: audience,
+          scheduledFor: scheduledFor,
+          targetClass: targetClass,
+        );
+    await result.match(
+      (f) async => state = AsyncError(f, StackTrace.current),
+      (_) async => _reload(),
+    );
+  }
+
+  Future<void> toggleSaved(String noticeId) async {
+    await ref.read(noticeRepositoryProvider).toggleSaved(noticeId);
+    await _reload();
+  }
+
+  Future<void> _reload() async {
+    state = const AsyncLoading();
+    final result = await ref.read(noticeRepositoryProvider).fetchNotices();
+    state = result.match(
+      (f) => AsyncError(f, StackTrace.current),
+      AsyncData.new,
+    );
+  }
 }
 
 final noticesControllerProvider =

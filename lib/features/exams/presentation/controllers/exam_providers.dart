@@ -7,11 +7,16 @@ library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../data/repositories/mock/in_memory_exam_extras.dart';
 import '../../data/repositories/mock/in_memory_exam_repository.dart';
 import '../../data/repositories/mock/in_memory_mark_repository.dart';
+import '../../domain/entities/academic_calendar.dart';
+import '../../domain/entities/board.dart';
+import '../../domain/entities/enrichment.dart';
 import '../../domain/entities/exam.dart';
 import '../../domain/entities/exam_result.dart';
 import '../../domain/entities/mark.dart';
+import '../../domain/repositories/exam_extras_repositories.dart';
 import '../../domain/repositories/exam_repository.dart';
 import '../../domain/repositories/mark_repository.dart';
 
@@ -23,6 +28,57 @@ final examRepositoryProvider = Provider<ExamRepository>(
 /// ⟵ PHASE-2 SWAP POINT.
 final markRepositoryProvider = Provider<MarkRepository>(
   (ref) => InMemoryMarkRepository(),
+);
+
+// ── Curriculum-specific extras (audit §B.3/§B.8) ─────────────────────────────
+
+final academicCalendarRepositoryProvider =
+    Provider<AcademicCalendarRepository>(
+  (ref) => InMemoryAcademicCalendarRepository(),
+);
+final subjectCatalogRepositoryProvider = Provider<SubjectCatalogRepository>(
+  (ref) => InMemorySubjectCatalogRepository(),
+);
+final boardRepositoryProvider = Provider<BoardRepository>(
+  (ref) => InMemoryBoardRepository(),
+);
+final cambridgeRepositoryProvider = Provider<CambridgeRepository>(
+  (ref) => InMemoryCambridgeRepository(),
+);
+final juniorEnrichmentRepositoryProvider =
+    Provider<JuniorEnrichmentRepository>(
+  (ref) => InMemoryJuniorEnrichmentRepository(),
+);
+
+final academicYearsProvider = FutureProvider<List<AcademicYear>>(
+  (ref) => ref.watch(academicCalendarRepositoryProvider).fetchYears(),
+);
+final termsProvider = FutureProvider<List<Term>>(
+  (ref) => ref.watch(academicCalendarRepositoryProvider).fetchTerms(),
+);
+final subjectCatalogProvider =
+    FutureProvider.family<List<ExamSubject>, String>(
+  (ref, curriculum) =>
+      ref.watch(subjectCatalogRepositoryProvider).fetchSubjects(curriculum),
+);
+final boardGroupsProvider = FutureProvider<List<BoardGroup>>(
+  (ref) => ref.watch(boardRepositoryProvider).fetchGroups(),
+);
+final boardRegistryProvider = FutureProvider<List<BoardRegistryEntry>>(
+  (ref) => ref.watch(boardRepositoryProvider).fetchRegistry(),
+);
+final cambridgeEnrollmentsProvider =
+    FutureProvider<List<CambridgeEnrollment>>(
+  (ref) => ref.watch(cambridgeRepositoryProvider).fetchEnrollments(),
+);
+final meritPointsProvider = FutureProvider<List<MeritPoint>>(
+  (ref) => ref.watch(juniorEnrichmentRepositoryProvider).fetchPoints(),
+);
+final extraClassesProvider = FutureProvider<List<ExtraClassSession>>(
+  (ref) => ref.watch(juniorEnrichmentRepositoryProvider).fetchExtraClasses(),
+);
+final syllabusProvider = FutureProvider<List<SyllabusDocument>>(
+  (ref) => ref.watch(juniorEnrichmentRepositoryProvider).fetchSyllabus(),
 );
 
 /// Computed results for an exam: one [StudentExamResult] per student, built from

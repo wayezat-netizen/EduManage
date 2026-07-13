@@ -33,5 +33,11 @@ class Exam with _$Exam {
     required List<ExamSubject> subjects,
     /// Locked exams are read-only (audit: classes/exams can be "Locked").
     @Default(false) bool locked,
+    /// Board only — the [BoardGroup] this exam is tied to (audit §B.3).
+    String? boardGroupId,
+    /// Board / Cambridge only — the exam-type vocabulary that differs per
+    /// curriculum (Assessment/Grand/Send Up… for Board; Quiz/Week/Mock/Final
+    /// Term Result/Monthly for Cambridge). Null for Junior/Middle term exams.
+    String? examType,
   }) = _Exam;
 }

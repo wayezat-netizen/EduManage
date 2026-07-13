@@ -82,26 +82,47 @@ class AppNav {
   // The four Examination systems (audit Part A.4). Each is a separate nav
   // section over the same three shared screens, distinguished by a path prefix
   // that maps to a `curriculum_type` in the router.
+  // Each curriculum section now carries its audit-specific leaves (§B.3/§B.8)
+  // on top of the shared Examination/Marks/Results spine. Annual Result reuses
+  // one shared page per curriculum.
   static const _examSections = <NavEntry>[
     NavSection(NavGroup('Junior', Icons.looks_one_rounded, [
       NavItem(path: 'junior-exams', label: 'Examination', icon: Icons.assignment_rounded),
       NavItem(path: 'junior-marks', label: 'Marks Entry', icon: Icons.edit_note_rounded),
       NavItem(path: 'junior-results', label: 'Results', icon: Icons.grade_rounded),
+      NavItem(path: 'junior-performance', label: 'My Performance Duration', icon: Icons.insights_rounded),
+      NavItem(path: 'junior-add-point', label: 'Add Point', icon: Icons.add_task_rounded),
+      NavItem(path: 'junior-point-system', label: 'Point System', icon: Icons.stars_rounded),
+      NavItem(path: 'junior-extra-classes', label: 'Extra Classes', icon: Icons.co_present_rounded),
+      NavItem(path: 'junior-syllabus', label: 'Syllabus', icon: Icons.menu_book_rounded),
+      NavItem(path: 'junior-annual', label: 'Annual Result', icon: Icons.emoji_events_rounded),
     ])),
     NavSection(NavGroup('Middle', Icons.looks_two_rounded, [
       NavItem(path: 'middle-exams', label: 'Examination', icon: Icons.assignment_rounded),
       NavItem(path: 'middle-marks', label: 'Marks Entry', icon: Icons.edit_note_rounded),
       NavItem(path: 'middle-results', label: 'Results', icon: Icons.grade_rounded),
+      NavItem(path: 'middle-success-table', label: 'Classes Success Table', icon: Icons.table_chart_rounded),
+      NavItem(path: 'middle-fail-students', label: 'Fail Students', icon: Icons.report_gmailerrorred_rounded),
+      NavItem(path: 'middle-annual', label: 'Annual Result', icon: Icons.emoji_events_rounded),
     ])),
     NavSection(NavGroup('Board', Icons.workspace_premium_rounded, [
       NavItem(path: 'board-exams', label: 'Examination', icon: Icons.assignment_rounded),
-      NavItem(path: 'board-marks', label: 'Marks Entry', icon: Icons.edit_note_rounded),
-      NavItem(path: 'board-results', label: 'Results', icon: Icons.grade_rounded),
+      NavItem(path: 'board-add-exam', label: 'Add Board Exam', icon: Icons.post_add_rounded),
+      NavItem(path: 'board-groups', label: 'Board Groups', icon: Icons.workspaces_rounded),
+      NavItem(path: 'board-subjects', label: 'Board Subjects', icon: Icons.menu_book_rounded),
+      NavItem(path: 'board-registry', label: 'Student Registry', icon: Icons.app_registration_rounded),
+      NavItem(path: 'board-marks', label: 'Student Result Entry', icon: Icons.edit_note_rounded),
+      NavItem(path: 'board-results', label: 'Student Results', icon: Icons.grade_rounded),
+      NavItem(path: 'board-annual', label: 'Annual Result', icon: Icons.emoji_events_rounded),
     ])),
     NavSection(NavGroup('Cambridge', Icons.public_rounded, [
       NavItem(path: 'cambridge-exams', label: 'Examination', icon: Icons.assignment_rounded),
+      NavItem(path: 'cambridge-start', label: 'Start Cambridge Exam', icon: Icons.play_circle_outline_rounded),
       NavItem(path: 'cambridge-marks', label: 'Marks Entry', icon: Icons.edit_note_rounded),
+      NavItem(path: 'cambridge-add-students', label: 'Add Students', icon: Icons.person_add_rounded),
+      NavItem(path: 'cambridge-subjects', label: 'Subjects', icon: Icons.menu_book_rounded),
       NavItem(path: 'cambridge-results', label: 'Results', icon: Icons.grade_rounded),
+      NavItem(path: 'cambridge-annual', label: 'Annual Results', icon: Icons.emoji_events_rounded),
     ])),
   ];
 

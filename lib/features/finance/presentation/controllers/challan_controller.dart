@@ -6,6 +6,7 @@ library;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../domain/entities/fee_challan.dart';
+import '../../domain/entities/fee_plan.dart';
 import 'finance_dashboard_controller.dart';
 import 'finance_providers.dart';
 
@@ -38,6 +39,25 @@ class ChallanController extends AsyncNotifier<List<FeeChallan>> {
       amount: amount,
       dueDate: dueDate,
     );
+    result.match(
+      (failure) => state = AsyncError(failure, StackTrace.current),
+      (_) => _refresh(),
+    );
+  }
+
+  /// Splits a student fee plan into per-installment challan rows.
+  Future<void> generateInstallmentChallans(FeePlan plan) async {
+    final repo = ref.read(challanRepositoryProvider);
+    final result = await repo.generateInstallmentChallans(plan);
+    result.match(
+      (failure) => state = AsyncError(failure, StackTrace.current),
+      (_) => _refresh(),
+    );
+  }
+
+  Future<void> editChallan(FeeChallan challan) async {
+    final repo = ref.read(challanRepositoryProvider);
+    final result = await repo.editChallan(challan);
     result.match(
       (failure) => state = AsyncError(failure, StackTrace.current),
       (_) => _refresh(),

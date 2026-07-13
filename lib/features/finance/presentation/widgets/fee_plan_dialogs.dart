@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/widgets/widgets.dart';
 import '../../domain/entities/fee_plan.dart';
 import '../../domain/entities/finance_refs.dart';
+import '../controllers/challan_controller.dart';
 import '../controllers/fee_plan_controllers.dart';
 
 const _schoolId = 'demo-school';
@@ -133,7 +134,7 @@ class _ClassPlanDialogState extends ConsumerState<_ClassPlanDialog> {
     return AlertDialog(
       title: Text(_isEdit ? 'Edit Class Fee Plan' : 'New Class Fee Plan'),
       content: SizedBox(
-        width: 520,
+        width: responsiveDialogWidth(context),
         child: SingleChildScrollView(
           child: Form(
             key: _formKey,
@@ -305,7 +306,15 @@ class _StudentPlanDialogState extends ConsumerState<_StudentPlanDialog> {
       lateFee: fees.lateFee,
       installments: int.tryParse(_installments.text.trim()),
     );
-    await ref.read(studentFeePlanControllerProvider.notifier).save(plan);
+    final saved =
+        await ref.read(studentFeePlanControllerProvider.notifier).save(plan);
+    // Saving a plan with an installment count auto-generates its challan rows
+    // (audit §B.4: "each installment auto-generates its own challan row").
+    if (saved != null && saved.installments != null) {
+      await ref
+          .read(challanControllerProvider.notifier)
+          .generateInstallmentChallans(saved);
+    }
     if (!mounted) return;
     Navigator.of(context).pop();
   }
@@ -315,7 +324,7 @@ class _StudentPlanDialogState extends ConsumerState<_StudentPlanDialog> {
     return AlertDialog(
       title: Text(_isEdit ? 'Edit Student Fee Plan' : 'New Student Fee Plan'),
       content: SizedBox(
-        width: 520,
+        width: responsiveDialogWidth(context),
         child: SingleChildScrollView(
           child: Form(
             key: _formKey,

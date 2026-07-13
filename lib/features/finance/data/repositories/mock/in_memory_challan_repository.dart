@@ -8,6 +8,7 @@ import 'package:fpdart/fpdart.dart';
 import '../../../../../core/constants/app_constants.dart';
 import '../../../../../core/error/failure.dart';
 import '../../../domain/entities/fee_challan.dart';
+import '../../../domain/entities/fee_plan.dart';
 import '../../../domain/repositories/challan_repository.dart';
 import 'mock_finance_data.dart';
 
@@ -33,6 +34,78 @@ class InMemoryChallanRepository implements ChallanRepository {
     );
     _challans[i] = updated;
     return Right(updated);
+  }
+
+  @override
+  Future<Either<Failure, FeeChallan>> editChallan(FeeChallan challan) async {
+    final i = _challans.indexWhere((c) => c.id == challan.id);
+    if (i == -1) {
+      return const Left(ServerFailure('Challan not found.'));
+    }
+    _challans[i] = challan;
+    return Right(challan);
+  }
+
+  @override
+  Future<Either<Failure, List<FeeChallan>>> generateInstallmentChallans(
+    FeePlan plan,
+  ) async {
+    final studentId = plan.studentId;
+    final studentName = plan.studentName;
+    if (studentId == null || studentName == null) {
+      return const Left(
+        ValidationFailure('Installment challans need a student fee plan.'),
+      );
+    }
+    final count = (plan.installments ?? 1).clamp(1, 60);
+    final total = plan.baseTotal;
+    if (total <= 0) {
+      return const Left(
+        ValidationFailure('Fee plan total must be greater than zero.'),
+      );
+    }
+    // Split evenly; the final installment absorbs any rounding remainder so the
+    // sum of the challans equals the plan total to the paisa.
+    final per = (total / count);
+    final title = 'Fee Plan — ${plan.className}';
+
+    // Idempotent re-issue: drop any prior installment challans for this student
+    // + plan title before re-creating them.
+    _challans.removeWhere(
+      (c) =>
+          c.studentId == studentId &&
+          c.title == title &&
+          c.installmentNumber != null,
+    );
+
+    final now = DateTime.now();
+    final created = <FeeChallan>[];
+    var running = 0.0;
+    for (var n = 1; n <= count; n++) {
+      _seq++;
+      final amount = n == count
+          ? double.parse((total - running).toStringAsFixed(2))
+          : double.parse(per.toStringAsFixed(2));
+      running += amount;
+      created.add(
+        FeeChallan(
+          id: 'chal-$_seq',
+          schoolId: plan.schoolId,
+          studentId: studentId,
+          studentName: studentName,
+          className: plan.className,
+          title: title,
+          amount: amount,
+          issueDate: now,
+          dueDate: DateTime(now.year, now.month + n, now.day),
+          status: FeeStatus.pending,
+          challanNo: 'CH-${plan.id}-I$n',
+          installmentNumber: n,
+        ),
+      );
+    }
+    _challans.addAll(created);
+    return Right(created);
   }
 
   @override

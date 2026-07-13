@@ -17,5 +17,11 @@ class Notice with _$Notice {
     required DateTime publishedAt,
     @Default(false) bool pinned,
     @Default('all') String audience, // all | students | teachers
+    /// Bookmarked for the "Saved Notice" view (audit §7).
+    @Default(false) bool saved,
+    /// Optional publish schedule (audit "Add Notice → Schedule").
+    DateTime? scheduledFor,
+    /// Targeted class label for Student Notice (audit §7); null = whole audience.
+    String? targetClass,
   }) = _Notice;
 }
