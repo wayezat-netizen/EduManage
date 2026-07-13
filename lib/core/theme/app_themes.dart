@@ -1,7 +1,21 @@
 import 'package:flutter/material.dart';
 import 'app_tokens.dart';
 
-enum AppThemeId { cleanBlue, warmSage, softLavender }
+/// Identifies each theme. `id` matches the prototype's `data-theme` value.
+enum AppThemeId {
+  cleanBlue('clean-blue', 'Clean Blue'),
+  warmSage('warm-sage', 'Warm Sage'),
+  softLavender('soft-lavender', 'Soft Lavender');
+
+  const AppThemeId(this.id, this.label);
+  final String id;
+  final String label;
+
+  static AppThemeId fromId(String? id) => AppThemeId.values.firstWhere(
+        (t) => t.id == id,
+        orElse: () => AppThemeId.cleanBlue,
+      );
+}
 
 class AppThemes {
   static const _shadow = [
@@ -101,9 +115,7 @@ class AppThemes {
     return ThemeData(
       useMaterial3: true,
       scaffoldBackgroundColor: t.bg,
-<<<<<<< HEAD
       fontFamily: 'Inter',
-=======
       // Comfortable, platform-appropriate control density on every device.
       visualDensity: VisualDensity.adaptivePlatformDensity,
       // Smooth, consistent transitions for full-page routes (welcome/login)
@@ -117,7 +129,6 @@ class AppThemes {
           TargetPlatform.linux: FadeUpwardsPageTransitionsBuilder(),
         },
       ),
->>>>>>> 6ac226518519a25dcf870ed3d413d73cc0c25f6b
       colorScheme: ColorScheme.fromSeed(
         seedColor: t.royal,
         primary: t.royal,

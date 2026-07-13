@@ -22,12 +22,6 @@ final studentRepositoryProvider = Provider<StudentRepository>(
   (ref) => MockStudentRepository(),
 );
 
-<<<<<<< HEAD
-final studentsProvider = FutureProvider.autoDispose<List<Student>>((ref) async {
-  return ref.watch(studentRepositoryProvider).getStudents();
-});
-
-=======
 /// Admission-pipeline repository (Stage-1 registrations + queue actions).
 final registrationRepositoryProvider = Provider<RegistrationRepository>(
   (ref) => MockRegistrationRepository(),
@@ -55,7 +49,6 @@ final transfersProvider = FutureProvider<List<StudentTransfer>>((ref) async {
 });
 
 /// Class options `{id, name}` for the form + filters (from the shared roster).
->>>>>>> 6ac226518519a25dcf870ed3d413d73cc0c25f6b
 final classesListProvider =
     FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {
   return [

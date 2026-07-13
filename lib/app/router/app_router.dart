@@ -32,7 +32,6 @@ import '../../features/exams/presentation/pages/promotion_page.dart';
 import '../../features/exams/presentation/pages/report_card_page.dart';
 import '../../features/exams/presentation/pages/results_page.dart';
 import '../../features/exams/presentation/pages/student_marks_page.dart';
-import '../../features/exams/presentation/pages/academic_calendar_pages.dart';
 import '../../features/exams/presentation/pages/shared_exam_pages.dart';
 import '../../features/exams/presentation/pages/board_pages.dart';
 import '../../features/exams/presentation/pages/cambridge_pages.dart';
@@ -266,9 +265,9 @@ Widget _pageFor(AppRole role, NavItem item) => switch ((role, item.path)) {
     const ResultsPage(curriculumType: CurriculumType.cambridge),
   (AppRole.admin, 'report-card') => const ReportCardPage(),
   (AppRole.admin, 'promotion') => const PromotionPage(),
-  // Academic calendar (audit §B.3) — the term gate lives under School Setup.
-  (AppRole.admin, 'academic-year') => const AcademicYearPage(),
-  (AppRole.admin, 'terms') => const TermsPage(),
+  // NOTE: 'academic-year' and 'terms' are routed to the School Setup pages
+  // (AcademicYearsPage / TermsPage) above, per nav_config §4.1 — they live under
+  // School Setup, not Examination.
   // Junior enrichment (audit §B.8).
   (AppRole.admin, 'junior-performance') => const MyPerformanceDurationPage(),
   (AppRole.admin, 'junior-add-point') => const AddPointPage(),
