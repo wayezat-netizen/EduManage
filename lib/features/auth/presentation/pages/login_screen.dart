@@ -83,6 +83,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     }
   }
 
+  /// Submit from a keyboard action (Enter) — ignored while a sign-in is already
+  /// in flight so Enter can't double-fire the login.
+  void _submit() {
+    if (!isLoading) _handleLogin();
+  }
+
   @override
   void dispose() {
     _emailController.dispose();
@@ -105,7 +111,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           if (isLargeScreen) {
             return Row(
               children: [
-                // Left Panel: Form Section (approx 42% width)
+                // Left Panel: Dashboard Teaser / Marketing Area (approx 58% width)
+                Expanded(
+                  flex: 7,
+                  child: _buildMarketingPanel(t, config),
+                ),
+                // Right Panel: Form Section — credentials live on the right.
                 Expanded(
                   flex: 5,
                   child: Container(
@@ -130,11 +141,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       ),
                     ),
                   ),
-                ),
-                // Right Panel: Dashboard Teaser / Marketing Area (approx 58% width)
-                Expanded(
-                  flex: 7,
-                  child: _buildMarketingPanel(t, config),
                 ),
               ],
             );
@@ -187,7 +193,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   /// App bar with back button & Logo
   Widget _buildTopBar(BuildContext context, AppTokens t, {required bool isDarkText}) {
     final textColor = isDarkText ? t.text : Colors.white70;
-    final logoColor = isDarkText ? t.navy : Colors.white;
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
@@ -311,6 +316,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         const SizedBox(height: 8),
         TextField(
           controller: _emailController,
+          textInputAction: TextInputAction.next,
+          onSubmitted: (_) => _submit(),
           decoration: _fieldDecoration(t, config, hint: config.hintEmail, icon: Icons.mail_outline_rounded),
         ),
         const SizedBox(height: 20),
@@ -319,6 +326,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         TextField(
           controller: _passwordController,
           obscureText: obscurePassword,
+          textInputAction: TextInputAction.done,
+          onSubmitted: (_) => _submit(),
           decoration: _fieldDecoration(
             t, config,
             hint: 'Enter your password',
@@ -462,86 +471,66 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const SizedBox(height: 20),
+                const Spacer(),
+                // Eyebrow badge — identical for every role, for one consistent portal.
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 7,
+                        height: 7,
+                        decoration: const BoxDecoration(
+                            shape: BoxShape.circle, color: Colors.white),
+                      ),
+                      const SizedBox(width: 9),
+                      const Text(
+                        'EduManage School Portal',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: 0.2,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 30),
                 const Text(
                   'Smarter Management.\nStronger Education.',
                   style: TextStyle(
                     color: Colors.white,
-                    fontSize: 40,
+                    fontSize: 56,
                     fontWeight: FontWeight.w800,
-                    height: 1.2,
+                    height: 1.08,
+                    letterSpacing: -1.2,
                   ),
                 ),
-                const SizedBox(height: 16),
-                Text(
-                  'All the tools you need to run your school efficiently & effectively.',
-                  style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.75),
-                    fontSize: 16,
-                    height: 1.5,
-                  ),
-                ),
-                const Spacer(),
-                
-                // Dashboard Teaser Card Preview Component (matches the central UI illustration in design)
-                Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 540),
-                    child: Container(
-                      padding: const EdgeInsets.all(20),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(16),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.12),
-                            blurRadius: 30,
-                            offset: const Offset(0, 15),
-                          )
-                        ],
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          // Mock Browser Header
-                          Row(
-                            children: List.generate(
-                              3,
-                              (i) => Container(
-                                margin: const EdgeInsets.only(right: 6),
-                                width: 8,
-                                height: 8,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: Colors.grey.shade300,
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 16),
-                          // Dashboard Grid mock-up structure
-                          Row(
-                            children: [
-                              _mockDashboardCard('Students', '1,245', Icons.people_outline, t.royal),
-                              const SizedBox(width: 12),
-                              _mockDashboardCard('Teachers', '63', Icons.person_outline, Colors.orange),
-                            ],
-                          ),
-                          const SizedBox(height: 12),
-                          Row(
-                            children: [
-                              _mockDashboardCard('Fee Collection', '85%', Icons.payment_outlined, Colors.teal),
-                              const SizedBox(width: 12),
-                              _mockDashboardCard('Attendance', '92%', Icons.done_all_outlined, Colors.green),
-                            ],
-                          ),
-                        ],
-                      ),
+                const SizedBox(height: 24),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 580),
+                  child: Text(
+                    'All the tools you need to run your school efficiently & '
+                    'effectively — admissions, attendance, fees, exams, and '
+                    'more, in one place.',
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: 0.8),
+                      fontSize: 20,
+                      height: 1.55,
                     ),
                   ),
                 ),
                 const Spacer(),
                 
+                const Spacer(flex: 2),
+
                 // Footer Pillars (Secure, Live Analytics, Connected Platform)
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -555,36 +544,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             ),
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _mockDashboardCard(String title, String val, IconData icon, Color color) {
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: Colors.grey.shade50,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: Colors.grey.shade200),
-        ),
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(color: color.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(8)),
-              child: Icon(icon, color: color, size: 20),
-            ),
-            const SizedBox(width: 12),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title, style: TextStyle(color: Colors.grey.shade600, fontSize: 11, fontWeight: FontWeight.w600)),
-                Text(val, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.black87)),
-              ],
-            )
-          ],
-        ),
       ),
     );
   }
