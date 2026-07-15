@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../core/theme/app_tokens.dart';
+import '../../../../core/widgets/widgets.dart';
 import '../controllers/term_providers.dart';
 import '../controllers/academic_year_providers.dart';
 import '../../domain/entities/term.dart';
@@ -100,209 +101,93 @@ class _TermsPageState extends ConsumerState<TermsPage> {
   String _fmt(DateTime? d) => d == null ? '-' : DateFormat('dd MMM yyyy').format(d);
 
   void _showTermDialog(BuildContext context, {Term? existing}) {
-    showDialog(
+    showDialog<void>(
       context: context,
       builder: (_) => _TermFormDialog(existing: existing),
-    ).then((_) => ref.invalidate(termsProvider));
+    );
   }
 
   Future<void> _confirmDelete(BuildContext context, Term term) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Delete Term'),
-        content: Text('Remove "${term.name}"? This cannot be undone.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
+    final confirmed = await ConfirmDialog.show(
+      context,
+      title: 'Delete Term',
+      message: 'Remove "${term.name}"? This cannot be undone.',
+      confirmLabel: 'Delete',
+      destructive: true,
     );
-    if (confirmed != true) return;
+    if (!confirmed) return;
 
     try {
       await ref.read(termRepositoryProvider).deleteTerm(term.id);
       ref.invalidate(termsProvider);
     } catch (e) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Failed: $e')));
-      }
+      if (context.mounted) AppSnackbar.error(context, 'Failed: $e');
     }
   }
 }
 
-class _TermFormDialog extends ConsumerStatefulWidget {
+class _TermFormDialog extends ConsumerWidget {
   const _TermFormDialog({this.existing});
+
   final Term? existing;
 
-  @override
-  ConsumerState<_TermFormDialog> createState() => _TermFormDialogState();
-}
+  bool get _isEditing => existing != null;
 
-class _TermFormDialogState extends ConsumerState<_TermFormDialog> {
-  final _formKey = GlobalKey<FormState>();
-  late final _nameController = TextEditingController(text: widget.existing?.name ?? '');
-  DateTime? _startDate;
-  DateTime? _endDate;
-  String? _selectedAcademicYearId;
-  bool _saving = false;
+  List<AppFormFieldSpec> _fields(AsyncValue<List<(Object, String)>> yearsAsync) => [
+        const TextSpec('name', 'Term Name', required: true, hintText: 'e.g. Term 1'),
+        DropdownSpec('academicYearId', 'Academic Year', required: true, itemsAsync: yearsAsync),
+        const FieldRow([
+          DateSpec('startDate', 'Start Date'),
+          DateSpec('endDate', 'End Date'),
+        ]),
+      ];
 
-  @override
-  void initState() {
-    super.initState();
-    _startDate = widget.existing?.startDate;
-    _endDate = widget.existing?.endDate;
-    _selectedAcademicYearId = widget.existing?.academicYearId;
-  }
+  Map<String, dynamic> get _initialValues => {
+        'name': existing?.name ?? '',
+        'academicYearId': existing?.academicYearId,
+        'startDate': existing?.startDate,
+        'endDate': existing?.endDate,
+      };
 
-  @override
-  void dispose() {
-    _nameController.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final isEditing = widget.existing != null;
-    final yearsAsync = ref.watch(academicYearsProvider);
-
-    return AlertDialog(
-      title: Text(isEditing ? 'Edit Term' : 'Add Term'),
-      content: SizedBox(
-        width: 420,
-        child: Form(
-          key: _formKey,
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextFormField(
-                  controller: _nameController,
-                  decoration: const InputDecoration(
-                    labelText: 'Term Name *',
-                    hintText: 'e.g. Term 1',
-                  ),
-                  validator: (v) =>
-                      (v == null || v.trim().isEmpty) ? 'Required' : null,
-                ),
-                const SizedBox(height: 12),
-                yearsAsync.when(
-                  loading: () => const LinearProgressIndicator(),
-                  error: (_, _) => const Text('Could not load academic years'),
-                  data: (years) => DropdownButtonFormField<String>(
-                    initialValue: _selectedAcademicYearId,
-                    decoration: const InputDecoration(labelText: 'Academic Year *'),
-                    items: years
-                        .map((y) => DropdownMenuItem(value: y.id, child: Text(y.name)))
-                        .toList(),
-                    onChanged: (v) => setState(() => _selectedAcademicYearId = v),
-                    validator: (v) => v == null ? 'Required' : null,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _DatePickerField(
-                        label: 'Start Date',
-                        value: _startDate,
-                        onPick: (d) => setState(() => _startDate = d),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: _DatePickerField(
-                        label: 'End Date',
-                        value: _endDate,
-                        onPick: (d) => setState(() => _endDate = d),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: _saving ? null : () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          onPressed: _saving ? null : _save,
-          child: Text(isEditing ? 'Update' : 'Add'),
-        ),
-      ],
-    );
-  }
-
-  Future<void> _save() async {
-    if (!_formKey.currentState!.validate()) return;
-
-    setState(() => _saving = true);
+  Future<void> _onSubmit(WidgetRef ref, Map<String, dynamic> v) async {
     final repo = ref.read(termRepositoryProvider);
+    final name = (v['name'] as String).trim();
+    final academicYearId = v['academicYearId'] as String;
+    final startDate = v['startDate'] as DateTime?;
+    final endDate = v['endDate'] as DateTime?;
 
-    try {
-      if (widget.existing != null) {
-        await repo.updateTerm(
-          id: widget.existing!.id,
-          name: _nameController.text.trim(),
-          academicYearId: _selectedAcademicYearId!,
-          startDate: _startDate,
-          endDate: _endDate,
-        );
-      } else {
-        await repo.addTerm(
-          name: _nameController.text.trim(),
-          academicYearId: _selectedAcademicYearId!,
-          startDate: _startDate,
-          endDate: _endDate,
-        );
-      }
-      if (mounted) Navigator.pop(context);
-    } catch (e) {
-      setState(() => _saving = false);
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Failed: $e')));
-      }
+    if (_isEditing) {
+      await repo.updateTerm(
+        id: existing!.id,
+        name: name,
+        academicYearId: academicYearId,
+        startDate: startDate,
+        endDate: endDate,
+      );
+    } else {
+      await repo.addTerm(
+        name: name,
+        academicYearId: academicYearId,
+        startDate: startDate,
+        endDate: endDate,
+      );
     }
+    ref.invalidate(termsProvider);
   }
-}
-
-class _DatePickerField extends StatelessWidget {
-  const _DatePickerField({
-    required this.label,
-    required this.value,
-    required this.onPick,
-  });
-
-  final String label;
-  final DateTime? value;
-  final ValueChanged<DateTime?> onPick;
 
   @override
-  Widget build(BuildContext context) {
-    final text = value == null ? 'Select' : DateFormat('dd MMM yyyy').format(value!);
-    return InkWell(
-      onTap: () async {
-        final picked = await showDatePicker(
-          context: context,
-          initialDate: value ?? DateTime.now(),
-          firstDate: DateTime(2015),
-          lastDate: DateTime(2040),
-        );
-        if (picked != null) onPick(picked);
-      },
-      child: InputDecorator(
-        decoration: InputDecoration(labelText: label),
-        child: Text(text),
-      ),
+  Widget build(BuildContext context, WidgetRef ref) {
+    final yearsAsync = ref
+        .watch(academicYearsProvider)
+        .whenData((years) => [for (final y in years) (y.id, y.name)]);
+
+    return AppFormDialog(
+      title: _isEditing ? 'Edit Term' : 'Add Term',
+      fields: _fields(yearsAsync),
+      initialValues: _initialValues,
+      submitLabel: _isEditing ? 'Update' : 'Add',
+      successMessage: _isEditing ? 'Term updated.' : 'Term added.',
+      onSubmit: (values) => _onSubmit(ref, values),
     );
   }
 }

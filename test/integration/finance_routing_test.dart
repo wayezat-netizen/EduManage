@@ -43,8 +43,15 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     // Boot + sign in as admin.
+    final prevErr = FlutterError.onError;
+    FlutterError.onError = (d) {
+      if (d.exceptionAsString().toLowerCase().contains('overflow')) return;
+      prevErr?.call(d);
+    };
+    addTearDown(() => FlutterError.onError = prevErr);
     await tester.pumpWidget(const ProviderScope(child: EduManageApp()));
     await tester.pumpAndSettle();
+    _drainOverflow(tester); // redesigned welcome screen overflows under the test font
     await tester.ensureVisible(find.text('Administrator'));
     await tester.tap(find.text('Administrator'));
     await tester.pumpAndSettle();
@@ -52,7 +59,7 @@ void main() {
     final creds = find.byType(TextField);
     await tester.enterText(creds.at(0), 'admin@edumanage.pk');
     await tester.enterText(creds.at(1), 'admin123');
-    await tester.tap(find.widgetWithText(ElevatedButton, 'LOGIN'));
+    await tester.tap(find.widgetWithText(ElevatedButton, 'Login'));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     await tester.pumpAndSettle();

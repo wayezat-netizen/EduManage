@@ -19,14 +19,18 @@ final _privateConstructorUsedError = UnsupportedError(
 mixin _$AdminDashboardSummary {
   int get totalStudents => throw _privateConstructorUsedError;
   int get totalStaff => throw _privateConstructorUsedError;
-  int get totalTeachers => throw _privateConstructorUsedError;
   double get attendanceTodayPct => throw _privateConstructorUsedError;
   double get feesCollected => throw _privateConstructorUsedError;
-  double get feesOutstanding => throw _privateConstructorUsedError;
-  int get overdueChallans => throw _privateConstructorUsedError;
-  int get pendingAdmissions => throw _privateConstructorUsedError;
-  int get activeNotices => throw _privateConstructorUsedError;
-  List<Notice> get recentNotices => throw _privateConstructorUsedError;
+  List<MonthlyFeePoint> get feeCollectionSeries =>
+      throw _privateConstructorUsedError;
+  FeeStatusBreakdown get feeStatusBreakdown =>
+      throw _privateConstructorUsedError;
+  List<ActivityLogEntry> get recentActivity =>
+      throw _privateConstructorUsedError; // Optional period-over-period deltas driving each KPI tile's badge.
+  double? get studentsDeltaPct => throw _privateConstructorUsedError;
+  int? get staffDelta => throw _privateConstructorUsedError;
+  double? get feesDeltaPct => throw _privateConstructorUsedError;
+  double? get attendanceDeltaPct => throw _privateConstructorUsedError;
 
   /// Create a copy of AdminDashboardSummary
   /// with the given fields replaced by the non-null parameter values.
@@ -45,15 +49,18 @@ abstract class $AdminDashboardSummaryCopyWith<$Res> {
   $Res call({
     int totalStudents,
     int totalStaff,
-    int totalTeachers,
     double attendanceTodayPct,
     double feesCollected,
-    double feesOutstanding,
-    int overdueChallans,
-    int pendingAdmissions,
-    int activeNotices,
-    List<Notice> recentNotices,
+    List<MonthlyFeePoint> feeCollectionSeries,
+    FeeStatusBreakdown feeStatusBreakdown,
+    List<ActivityLogEntry> recentActivity,
+    double? studentsDeltaPct,
+    int? staffDelta,
+    double? feesDeltaPct,
+    double? attendanceDeltaPct,
   });
+
+  $FeeStatusBreakdownCopyWith<$Res> get feeStatusBreakdown;
 }
 
 /// @nodoc
@@ -76,14 +83,15 @@ class _$AdminDashboardSummaryCopyWithImpl<
   $Res call({
     Object? totalStudents = null,
     Object? totalStaff = null,
-    Object? totalTeachers = null,
     Object? attendanceTodayPct = null,
     Object? feesCollected = null,
-    Object? feesOutstanding = null,
-    Object? overdueChallans = null,
-    Object? pendingAdmissions = null,
-    Object? activeNotices = null,
-    Object? recentNotices = null,
+    Object? feeCollectionSeries = null,
+    Object? feeStatusBreakdown = null,
+    Object? recentActivity = null,
+    Object? studentsDeltaPct = freezed,
+    Object? staffDelta = freezed,
+    Object? feesDeltaPct = freezed,
+    Object? attendanceDeltaPct = freezed,
   }) {
     return _then(
       _value.copyWith(
@@ -95,10 +103,6 @@ class _$AdminDashboardSummaryCopyWithImpl<
                 ? _value.totalStaff
                 : totalStaff // ignore: cast_nullable_to_non_nullable
                       as int,
-            totalTeachers: null == totalTeachers
-                ? _value.totalTeachers
-                : totalTeachers // ignore: cast_nullable_to_non_nullable
-                      as int,
             attendanceTodayPct: null == attendanceTodayPct
                 ? _value.attendanceTodayPct
                 : attendanceTodayPct // ignore: cast_nullable_to_non_nullable
@@ -107,29 +111,49 @@ class _$AdminDashboardSummaryCopyWithImpl<
                 ? _value.feesCollected
                 : feesCollected // ignore: cast_nullable_to_non_nullable
                       as double,
-            feesOutstanding: null == feesOutstanding
-                ? _value.feesOutstanding
-                : feesOutstanding // ignore: cast_nullable_to_non_nullable
-                      as double,
-            overdueChallans: null == overdueChallans
-                ? _value.overdueChallans
-                : overdueChallans // ignore: cast_nullable_to_non_nullable
-                      as int,
-            pendingAdmissions: null == pendingAdmissions
-                ? _value.pendingAdmissions
-                : pendingAdmissions // ignore: cast_nullable_to_non_nullable
-                      as int,
-            activeNotices: null == activeNotices
-                ? _value.activeNotices
-                : activeNotices // ignore: cast_nullable_to_non_nullable
-                      as int,
-            recentNotices: null == recentNotices
-                ? _value.recentNotices
-                : recentNotices // ignore: cast_nullable_to_non_nullable
-                      as List<Notice>,
+            feeCollectionSeries: null == feeCollectionSeries
+                ? _value.feeCollectionSeries
+                : feeCollectionSeries // ignore: cast_nullable_to_non_nullable
+                      as List<MonthlyFeePoint>,
+            feeStatusBreakdown: null == feeStatusBreakdown
+                ? _value.feeStatusBreakdown
+                : feeStatusBreakdown // ignore: cast_nullable_to_non_nullable
+                      as FeeStatusBreakdown,
+            recentActivity: null == recentActivity
+                ? _value.recentActivity
+                : recentActivity // ignore: cast_nullable_to_non_nullable
+                      as List<ActivityLogEntry>,
+            studentsDeltaPct: freezed == studentsDeltaPct
+                ? _value.studentsDeltaPct
+                : studentsDeltaPct // ignore: cast_nullable_to_non_nullable
+                      as double?,
+            staffDelta: freezed == staffDelta
+                ? _value.staffDelta
+                : staffDelta // ignore: cast_nullable_to_non_nullable
+                      as int?,
+            feesDeltaPct: freezed == feesDeltaPct
+                ? _value.feesDeltaPct
+                : feesDeltaPct // ignore: cast_nullable_to_non_nullable
+                      as double?,
+            attendanceDeltaPct: freezed == attendanceDeltaPct
+                ? _value.attendanceDeltaPct
+                : attendanceDeltaPct // ignore: cast_nullable_to_non_nullable
+                      as double?,
           )
           as $Val,
     );
+  }
+
+  /// Create a copy of AdminDashboardSummary
+  /// with the given fields replaced by the non-null parameter values.
+  @override
+  @pragma('vm:prefer-inline')
+  $FeeStatusBreakdownCopyWith<$Res> get feeStatusBreakdown {
+    return $FeeStatusBreakdownCopyWith<$Res>(_value.feeStatusBreakdown, (
+      value,
+    ) {
+      return _then(_value.copyWith(feeStatusBreakdown: value) as $Val);
+    });
   }
 }
 
@@ -145,15 +169,19 @@ abstract class _$$AdminDashboardSummaryImplCopyWith<$Res>
   $Res call({
     int totalStudents,
     int totalStaff,
-    int totalTeachers,
     double attendanceTodayPct,
     double feesCollected,
-    double feesOutstanding,
-    int overdueChallans,
-    int pendingAdmissions,
-    int activeNotices,
-    List<Notice> recentNotices,
+    List<MonthlyFeePoint> feeCollectionSeries,
+    FeeStatusBreakdown feeStatusBreakdown,
+    List<ActivityLogEntry> recentActivity,
+    double? studentsDeltaPct,
+    int? staffDelta,
+    double? feesDeltaPct,
+    double? attendanceDeltaPct,
   });
+
+  @override
+  $FeeStatusBreakdownCopyWith<$Res> get feeStatusBreakdown;
 }
 
 /// @nodoc
@@ -173,14 +201,15 @@ class __$$AdminDashboardSummaryImplCopyWithImpl<$Res>
   $Res call({
     Object? totalStudents = null,
     Object? totalStaff = null,
-    Object? totalTeachers = null,
     Object? attendanceTodayPct = null,
     Object? feesCollected = null,
-    Object? feesOutstanding = null,
-    Object? overdueChallans = null,
-    Object? pendingAdmissions = null,
-    Object? activeNotices = null,
-    Object? recentNotices = null,
+    Object? feeCollectionSeries = null,
+    Object? feeStatusBreakdown = null,
+    Object? recentActivity = null,
+    Object? studentsDeltaPct = freezed,
+    Object? staffDelta = freezed,
+    Object? feesDeltaPct = freezed,
+    Object? attendanceDeltaPct = freezed,
   }) {
     return _then(
       _$AdminDashboardSummaryImpl(
@@ -192,10 +221,6 @@ class __$$AdminDashboardSummaryImplCopyWithImpl<$Res>
             ? _value.totalStaff
             : totalStaff // ignore: cast_nullable_to_non_nullable
                   as int,
-        totalTeachers: null == totalTeachers
-            ? _value.totalTeachers
-            : totalTeachers // ignore: cast_nullable_to_non_nullable
-                  as int,
         attendanceTodayPct: null == attendanceTodayPct
             ? _value.attendanceTodayPct
             : attendanceTodayPct // ignore: cast_nullable_to_non_nullable
@@ -204,26 +229,34 @@ class __$$AdminDashboardSummaryImplCopyWithImpl<$Res>
             ? _value.feesCollected
             : feesCollected // ignore: cast_nullable_to_non_nullable
                   as double,
-        feesOutstanding: null == feesOutstanding
-            ? _value.feesOutstanding
-            : feesOutstanding // ignore: cast_nullable_to_non_nullable
-                  as double,
-        overdueChallans: null == overdueChallans
-            ? _value.overdueChallans
-            : overdueChallans // ignore: cast_nullable_to_non_nullable
-                  as int,
-        pendingAdmissions: null == pendingAdmissions
-            ? _value.pendingAdmissions
-            : pendingAdmissions // ignore: cast_nullable_to_non_nullable
-                  as int,
-        activeNotices: null == activeNotices
-            ? _value.activeNotices
-            : activeNotices // ignore: cast_nullable_to_non_nullable
-                  as int,
-        recentNotices: null == recentNotices
-            ? _value._recentNotices
-            : recentNotices // ignore: cast_nullable_to_non_nullable
-                  as List<Notice>,
+        feeCollectionSeries: null == feeCollectionSeries
+            ? _value._feeCollectionSeries
+            : feeCollectionSeries // ignore: cast_nullable_to_non_nullable
+                  as List<MonthlyFeePoint>,
+        feeStatusBreakdown: null == feeStatusBreakdown
+            ? _value.feeStatusBreakdown
+            : feeStatusBreakdown // ignore: cast_nullable_to_non_nullable
+                  as FeeStatusBreakdown,
+        recentActivity: null == recentActivity
+            ? _value._recentActivity
+            : recentActivity // ignore: cast_nullable_to_non_nullable
+                  as List<ActivityLogEntry>,
+        studentsDeltaPct: freezed == studentsDeltaPct
+            ? _value.studentsDeltaPct
+            : studentsDeltaPct // ignore: cast_nullable_to_non_nullable
+                  as double?,
+        staffDelta: freezed == staffDelta
+            ? _value.staffDelta
+            : staffDelta // ignore: cast_nullable_to_non_nullable
+                  as int?,
+        feesDeltaPct: freezed == feesDeltaPct
+            ? _value.feesDeltaPct
+            : feesDeltaPct // ignore: cast_nullable_to_non_nullable
+                  as double?,
+        attendanceDeltaPct: freezed == attendanceDeltaPct
+            ? _value.attendanceDeltaPct
+            : attendanceDeltaPct // ignore: cast_nullable_to_non_nullable
+                  as double?,
       ),
     );
   }
@@ -231,50 +264,62 @@ class __$$AdminDashboardSummaryImplCopyWithImpl<$Res>
 
 /// @nodoc
 
-class _$AdminDashboardSummaryImpl extends _AdminDashboardSummary {
+class _$AdminDashboardSummaryImpl implements _AdminDashboardSummary {
   const _$AdminDashboardSummaryImpl({
     required this.totalStudents,
     required this.totalStaff,
-    required this.totalTeachers,
     required this.attendanceTodayPct,
     required this.feesCollected,
-    required this.feesOutstanding,
-    required this.overdueChallans,
-    required this.pendingAdmissions,
-    required this.activeNotices,
-    required final List<Notice> recentNotices,
-  }) : _recentNotices = recentNotices,
-       super._();
+    required final List<MonthlyFeePoint> feeCollectionSeries,
+    required this.feeStatusBreakdown,
+    required final List<ActivityLogEntry> recentActivity,
+    this.studentsDeltaPct,
+    this.staffDelta,
+    this.feesDeltaPct,
+    this.attendanceDeltaPct,
+  }) : _feeCollectionSeries = feeCollectionSeries,
+       _recentActivity = recentActivity;
 
   @override
   final int totalStudents;
   @override
   final int totalStaff;
   @override
-  final int totalTeachers;
-  @override
   final double attendanceTodayPct;
   @override
   final double feesCollected;
+  final List<MonthlyFeePoint> _feeCollectionSeries;
   @override
-  final double feesOutstanding;
-  @override
-  final int overdueChallans;
-  @override
-  final int pendingAdmissions;
-  @override
-  final int activeNotices;
-  final List<Notice> _recentNotices;
-  @override
-  List<Notice> get recentNotices {
-    if (_recentNotices is EqualUnmodifiableListView) return _recentNotices;
+  List<MonthlyFeePoint> get feeCollectionSeries {
+    if (_feeCollectionSeries is EqualUnmodifiableListView)
+      return _feeCollectionSeries;
     // ignore: implicit_dynamic_type
-    return EqualUnmodifiableListView(_recentNotices);
+    return EqualUnmodifiableListView(_feeCollectionSeries);
   }
 
   @override
+  final FeeStatusBreakdown feeStatusBreakdown;
+  final List<ActivityLogEntry> _recentActivity;
+  @override
+  List<ActivityLogEntry> get recentActivity {
+    if (_recentActivity is EqualUnmodifiableListView) return _recentActivity;
+    // ignore: implicit_dynamic_type
+    return EqualUnmodifiableListView(_recentActivity);
+  }
+
+  // Optional period-over-period deltas driving each KPI tile's badge.
+  @override
+  final double? studentsDeltaPct;
+  @override
+  final int? staffDelta;
+  @override
+  final double? feesDeltaPct;
+  @override
+  final double? attendanceDeltaPct;
+
+  @override
   String toString() {
-    return 'AdminDashboardSummary(totalStudents: $totalStudents, totalStaff: $totalStaff, totalTeachers: $totalTeachers, attendanceTodayPct: $attendanceTodayPct, feesCollected: $feesCollected, feesOutstanding: $feesOutstanding, overdueChallans: $overdueChallans, pendingAdmissions: $pendingAdmissions, activeNotices: $activeNotices, recentNotices: $recentNotices)';
+    return 'AdminDashboardSummary(totalStudents: $totalStudents, totalStaff: $totalStaff, attendanceTodayPct: $attendanceTodayPct, feesCollected: $feesCollected, feeCollectionSeries: $feeCollectionSeries, feeStatusBreakdown: $feeStatusBreakdown, recentActivity: $recentActivity, studentsDeltaPct: $studentsDeltaPct, staffDelta: $staffDelta, feesDeltaPct: $feesDeltaPct, attendanceDeltaPct: $attendanceDeltaPct)';
   }
 
   @override
@@ -286,24 +331,28 @@ class _$AdminDashboardSummaryImpl extends _AdminDashboardSummary {
                 other.totalStudents == totalStudents) &&
             (identical(other.totalStaff, totalStaff) ||
                 other.totalStaff == totalStaff) &&
-            (identical(other.totalTeachers, totalTeachers) ||
-                other.totalTeachers == totalTeachers) &&
             (identical(other.attendanceTodayPct, attendanceTodayPct) ||
                 other.attendanceTodayPct == attendanceTodayPct) &&
             (identical(other.feesCollected, feesCollected) ||
                 other.feesCollected == feesCollected) &&
-            (identical(other.feesOutstanding, feesOutstanding) ||
-                other.feesOutstanding == feesOutstanding) &&
-            (identical(other.overdueChallans, overdueChallans) ||
-                other.overdueChallans == overdueChallans) &&
-            (identical(other.pendingAdmissions, pendingAdmissions) ||
-                other.pendingAdmissions == pendingAdmissions) &&
-            (identical(other.activeNotices, activeNotices) ||
-                other.activeNotices == activeNotices) &&
             const DeepCollectionEquality().equals(
-              other._recentNotices,
-              _recentNotices,
-            ));
+              other._feeCollectionSeries,
+              _feeCollectionSeries,
+            ) &&
+            (identical(other.feeStatusBreakdown, feeStatusBreakdown) ||
+                other.feeStatusBreakdown == feeStatusBreakdown) &&
+            const DeepCollectionEquality().equals(
+              other._recentActivity,
+              _recentActivity,
+            ) &&
+            (identical(other.studentsDeltaPct, studentsDeltaPct) ||
+                other.studentsDeltaPct == studentsDeltaPct) &&
+            (identical(other.staffDelta, staffDelta) ||
+                other.staffDelta == staffDelta) &&
+            (identical(other.feesDeltaPct, feesDeltaPct) ||
+                other.feesDeltaPct == feesDeltaPct) &&
+            (identical(other.attendanceDeltaPct, attendanceDeltaPct) ||
+                other.attendanceDeltaPct == attendanceDeltaPct));
   }
 
   @override
@@ -311,14 +360,15 @@ class _$AdminDashboardSummaryImpl extends _AdminDashboardSummary {
     runtimeType,
     totalStudents,
     totalStaff,
-    totalTeachers,
     attendanceTodayPct,
     feesCollected,
-    feesOutstanding,
-    overdueChallans,
-    pendingAdmissions,
-    activeNotices,
-    const DeepCollectionEquality().hash(_recentNotices),
+    const DeepCollectionEquality().hash(_feeCollectionSeries),
+    feeStatusBreakdown,
+    const DeepCollectionEquality().hash(_recentActivity),
+    studentsDeltaPct,
+    staffDelta,
+    feesDeltaPct,
+    attendanceDeltaPct,
   );
 
   /// Create a copy of AdminDashboardSummary
@@ -334,41 +384,43 @@ class _$AdminDashboardSummaryImpl extends _AdminDashboardSummary {
       );
 }
 
-abstract class _AdminDashboardSummary extends AdminDashboardSummary {
+abstract class _AdminDashboardSummary implements AdminDashboardSummary {
   const factory _AdminDashboardSummary({
     required final int totalStudents,
     required final int totalStaff,
-    required final int totalTeachers,
     required final double attendanceTodayPct,
     required final double feesCollected,
-    required final double feesOutstanding,
-    required final int overdueChallans,
-    required final int pendingAdmissions,
-    required final int activeNotices,
-    required final List<Notice> recentNotices,
+    required final List<MonthlyFeePoint> feeCollectionSeries,
+    required final FeeStatusBreakdown feeStatusBreakdown,
+    required final List<ActivityLogEntry> recentActivity,
+    final double? studentsDeltaPct,
+    final int? staffDelta,
+    final double? feesDeltaPct,
+    final double? attendanceDeltaPct,
   }) = _$AdminDashboardSummaryImpl;
-  const _AdminDashboardSummary._() : super._();
 
   @override
   int get totalStudents;
   @override
   int get totalStaff;
   @override
-  int get totalTeachers;
-  @override
   double get attendanceTodayPct;
   @override
   double get feesCollected;
   @override
-  double get feesOutstanding;
+  List<MonthlyFeePoint> get feeCollectionSeries;
   @override
-  int get overdueChallans;
+  FeeStatusBreakdown get feeStatusBreakdown;
   @override
-  int get pendingAdmissions;
+  List<ActivityLogEntry> get recentActivity; // Optional period-over-period deltas driving each KPI tile's badge.
   @override
-  int get activeNotices;
+  double? get studentsDeltaPct;
   @override
-  List<Notice> get recentNotices;
+  int? get staffDelta;
+  @override
+  double? get feesDeltaPct;
+  @override
+  double? get attendanceDeltaPct;
 
   /// Create a copy of AdminDashboardSummary
   /// with the given fields replaced by the non-null parameter values.

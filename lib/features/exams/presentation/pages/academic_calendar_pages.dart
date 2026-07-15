@@ -50,44 +50,33 @@ class AcademicYearPage extends ConsumerWidget {
   }
 
   Future<void> _add(BuildContext context, WidgetRef ref) async {
-    final label = TextEditingController();
-    var start = DateTime(DateTime.now().year, 8);
-    var end = DateTime(DateTime.now().year + 1, 6);
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setLocal) => AlertDialog(
-          title: const Text('Add Academic Year'),
-          content: SizedBox(
-            width: 340,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: label,
-                  decoration: const InputDecoration(
-                    labelText: 'Label',
-                    hintText: 'e.g. 2026–2027',
-                  ),
-                ),
-                const SizedBox(height: 8),
-                _DateRow(label: 'Start', value: start, onPick: (d) => setLocal(() => start = d)),
-                _DateRow(label: 'End', value: end, onPick: (d) => setLocal(() => end = d)),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Add')),
-          ],
-        ),
-      ),
+    final now = DateTime.now();
+    await AppFormDialog.show(
+      context,
+      title: 'Add Academic Year',
+      fields: const [
+        TextSpec('label', 'Label', required: true, hintText: 'e.g. 2026–2027'),
+        FieldRow([
+          DateSpec('start', 'Start'),
+          DateSpec('end', 'End'),
+        ]),
+      ],
+      initialValues: {
+        'label': '',
+        'start': DateTime(now.year, 8),
+        'end': DateTime(now.year + 1, 6),
+      },
+      submitLabel: 'Add',
+      successMessage: 'Academic year added.',
+      onSubmit: (values) async {
+        await ref.read(academicCalendarRepositoryProvider).addYear(
+              label: (values['label'] as String).trim(),
+              start: values['start'] as DateTime,
+              end: values['end'] as DateTime,
+            );
+        ref.invalidate(academicYearsProvider);
+      },
     );
-    if (ok != true || label.text.trim().isEmpty) return;
-    await ref
-        .read(academicCalendarRepositoryProvider)
-        .addYear(label: label.text.trim(), start: start, end: end);
-    ref.invalidate(academicYearsProvider);
   }
 }
 
@@ -138,83 +127,40 @@ class TermsPage extends ConsumerWidget {
     List<AcademicYear> years,
   ) async {
     if (years.isEmpty) return;
-    final name = TextEditingController();
-    String yearId = years.first.id;
-    var start = DateTime.now();
-    var end = DateTime.now().add(const Duration(days: 90));
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setLocal) => AlertDialog(
-          title: const Text('Add Term'),
-          content: SizedBox(
-            width: 340,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: name,
-                  decoration: const InputDecoration(labelText: 'Term Name'),
-                ),
-                const SizedBox(height: 8),
-                DropdownButtonFormField<String>(
-                  initialValue: yearId,
-                  isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Academic Year'),
-                  items: [
-                    for (final y in years)
-                      DropdownMenuItem(value: y.id, child: Text(y.label)),
-                  ],
-                  onChanged: (v) => setLocal(() => yearId = v ?? yearId),
-                ),
-                _DateRow(label: 'Start', value: start, onPick: (d) => setLocal(() => start = d)),
-                _DateRow(label: 'End', value: end, onPick: (d) => setLocal(() => end = d)),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Add')),
-          ],
+    final now = DateTime.now();
+    await AppFormDialog.show(
+      context,
+      title: 'Add Term',
+      fields: [
+        const TextSpec('name', 'Term Name', required: true),
+        DropdownSpec(
+          'academicYearId',
+          'Academic Year',
+          required: true,
+          items: [for (final y in years) (y.id, y.label)],
         ),
-      ),
-    );
-    if (ok != true || name.text.trim().isEmpty) return;
-    await ref.read(academicCalendarRepositoryProvider).addTerm(
-          academicYearId: yearId,
-          name: name.text.trim(),
-          start: start,
-          end: end,
-        );
-    ref.invalidate(termsProvider);
-  }
-}
-
-class _DateRow extends StatelessWidget {
-  const _DateRow({required this.label, required this.value, required this.onPick});
-
-  final String label;
-  final DateTime value;
-  final ValueChanged<DateTime> onPick;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(child: Text('$label: ${_d(value)}')),
-        TextButton(
-          onPressed: () async {
-            final picked = await showDatePicker(
-              context: context,
-              initialDate: value,
-              firstDate: DateTime(2020),
-              lastDate: DateTime(2030),
-            );
-            if (picked != null) onPick(picked);
-          },
-          child: const Text('Pick'),
-        ),
+        const FieldRow([
+          DateSpec('start', 'Start'),
+          DateSpec('end', 'End'),
+        ]),
       ],
+      initialValues: {
+        'name': '',
+        'academicYearId': years.first.id,
+        'start': now,
+        'end': now.add(const Duration(days: 90)),
+      },
+      submitLabel: 'Add',
+      successMessage: 'Term added.',
+      onSubmit: (values) async {
+        await ref.read(academicCalendarRepositoryProvider).addTerm(
+              academicYearId: values['academicYearId'] as String,
+              name: (values['name'] as String).trim(),
+              start: values['start'] as DateTime,
+              end: values['end'] as DateTime,
+            );
+        ref.invalidate(termsProvider);
+      },
     );
   }
 }

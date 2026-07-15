@@ -173,7 +173,6 @@ class _AddNoticePageState extends ConsumerState<AddNoticePage> {
 
   Future<void> _post() async {
     if (_title.text.trim().isEmpty || _body.text.trim().isEmpty) return;
-    final messenger = ScaffoldMessenger.of(context);
     await ref.read(noticesControllerProvider.notifier).addNotice(
           title: _title.text.trim(),
           body: _body.text.trim(),
@@ -188,7 +187,7 @@ class _AddNoticePageState extends ConsumerState<AddNoticePage> {
       _targetClass = null;
       _schedule = null;
     });
-    messenger.showSnackBar(const SnackBar(content: Text('Notice posted.')));
+    AppSnackbar.success(context, 'Notice posted.');
   }
 
   @override
@@ -268,10 +267,10 @@ class _AddNoticePageState extends ConsumerState<AddNoticePage> {
             const SizedBox(height: 12),
             Align(
               alignment: Alignment.centerRight,
-              child: FilledButton.icon(
+              child: AppButton(
+                label: 'Post Notice',
+                icon: Icons.campaign_rounded,
                 onPressed: _post,
-                icon: const Icon(Icons.campaign_rounded),
-                label: const Text('Post Notice'),
               ),
             ),
           ],

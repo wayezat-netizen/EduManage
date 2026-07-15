@@ -1,7 +1,9 @@
 /// The create/edit dialogs for fee plans, shared by the Class Fee Plan /
 /// Student Fee Plan screens AND the New Classes / New Admission work queues (a
 /// queue row opens the same dialog pre-targeted at that class/student). Built
-/// on the shared [FeeCategoryFields] so the fee grid is defined exactly once.
+/// on the shared [FeeCategoryFields]... no — built on [AppFormBuilder]'s
+/// schema so the fee grid, class/student picker, and submit/loading/feedback
+/// flow are all the one shared pattern instead of a hand-rolled dialog.
 library;
 
 import 'package:flutter/material.dart';
@@ -40,6 +42,40 @@ Future<void> showStudentPlanDialog(
           _StudentPlanDialog(existing: existing, forStudent: forStudent),
     );
 
+/// The fee-category schema shared by both dialogs — 3 fields per row so it
+/// reads as the same grid the old `FeeCategoryFields` `Wrap` gave, but
+/// expressed as [AppFormFieldSpec]s so [AppFormBuilder] owns the validation,
+/// controllers and submit flow.
+const _feeCategoryFields = [
+  FieldRow([
+    MoneySpec('admission', 'Admission Fee'),
+    MoneySpec('annual', 'Annual Fee'),
+    MoneySpec('security', 'Security Fee'),
+  ]),
+  FieldRow([
+    MoneySpec('tuition', 'Tuition Fee'),
+    MoneySpec('lab', 'Lab Fee'),
+    MoneySpec('sport', 'Sport Fee'),
+  ]),
+  FieldRow([
+    MoneySpec('exam', 'Exam Fee'),
+    MoneySpec('other', 'Other Fee'),
+    MoneySpec('lateFee', 'Late Fee / Fine'),
+  ]),
+];
+
+Map<String, dynamic> _feeCategoryInitialValues(FeePlan? e) => {
+      'admission': e?.admission ?? 0,
+      'annual': e?.annual ?? 0,
+      'security': e?.security ?? 0,
+      'tuition': e?.tuition ?? 0,
+      'lab': e?.lab ?? 0,
+      'sport': e?.sport ?? 0,
+      'exam': e?.exam ?? 0,
+      'other': e?.other ?? 0,
+      'lateFee': e?.lateFee ?? 0,
+    };
+
 // ── Class plan ───────────────────────────────────────────────────────────────
 
 class _ClassPlanDialog extends ConsumerStatefulWidget {
@@ -54,167 +90,115 @@ class _ClassPlanDialog extends ConsumerStatefulWidget {
 
 class _ClassPlanDialogState extends ConsumerState<_ClassPlanDialog> {
   final _formKey = GlobalKey<FormState>();
-  late final FeeCategoryControllers _fees;
-  late final TextEditingController _increase;
-  ClassRef? _selectedClass;
+  final _builderKey = GlobalKey<AppFormBuilderState>();
   var _submitting = false;
 
-  @override
-  void initState() {
-    super.initState();
-    final e = widget.existing;
-    _fees = FeeCategoryControllers(
-      e == null
-          ? const FeeCategoryData()
-          : FeeCategoryData(
-              admission: e.admission,
-              annual: e.annual,
-              security: e.security,
-              tuition: e.tuition,
-              lab: e.lab,
-              sport: e.sport,
-              exam: e.exam,
-              other: e.other,
-              lateFee: e.lateFee,
-            ),
-    );
-    _increase = TextEditingController(
-      text: e?.increaseFeePercent == null
-          ? ''
-          : e!.increaseFeePercent!.toStringAsFixed(0),
-    );
-    if (widget.forClass != null) {
-      _selectedClass = widget.forClass;
-    }
-  }
-
-  @override
-  void dispose() {
-    _fees.dispose();
-    _increase.dispose();
-    super.dispose();
-  }
-
   bool get _isEdit => widget.existing != null;
+  bool get _hasFixedTarget => _isEdit || widget.forClass != null;
+
+  List<AppFormFieldSpec> _fields(AsyncValue<List<(Object, String)>>? classesAsync) => [
+        if (!_hasFixedTarget) DropdownSpec('classId', 'Class', required: true, itemsAsync: classesAsync),
+        const SectionHeader('Fee Categories'),
+        ..._feeCategoryFields,
+        const TextSpec(
+          'increaseFeePercent',
+          'Increase in Fee (%)',
+          keyboardType: TextInputType.numberWithOptions(decimal: true),
+        ),
+      ];
+
+  Map<String, dynamic> get _initialValues => {
+        ..._feeCategoryInitialValues(widget.existing),
+        'increaseFeePercent': widget.existing?.increaseFeePercent?.toStringAsFixed(0) ?? '',
+      };
 
   Future<void> _submit() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+    final values = _builderKey.currentState!.values;
     final existing = widget.existing;
-    final className =
-        existing?.className ?? _selectedClass?.name ?? '';
-    final classId = existing?.classId ?? _selectedClass?.id;
+
+    ClassRef? picked;
+    if (!_hasFixedTarget) {
+      picked = values['classId'] as ClassRef?;
+      if (picked == null) return;
+    }
+    final className = existing?.className ?? widget.forClass?.name ?? picked?.name ?? '';
+    final classId = existing?.classId ?? widget.forClass?.id ?? picked?.id;
     if (className.isEmpty) return;
 
     setState(() => _submitting = true);
-    final fees = _fees.read();
     final plan = FeePlan(
       id: existing?.id ?? '',
       schoolId: _schoolId,
       scope: PlanScope.classPlan,
       classId: classId,
       className: className,
-      admission: fees.admission,
-      annual: fees.annual,
-      security: fees.security,
-      tuition: fees.tuition,
-      lab: fees.lab,
-      sport: fees.sport,
-      exam: fees.exam,
-      other: fees.other,
-      lateFee: fees.lateFee,
-      increaseFeePercent: double.tryParse(_increase.text.trim()),
+      admission: values['admission'] as double,
+      annual: values['annual'] as double,
+      security: values['security'] as double,
+      tuition: values['tuition'] as double,
+      lab: values['lab'] as double,
+      sport: values['sport'] as double,
+      exam: values['exam'] as double,
+      other: values['other'] as double,
+      lateFee: values['lateFee'] as double,
+      increaseFeePercent: double.tryParse(values['increaseFeePercent'] as String? ?? ''),
     );
-    await ref.read(classFeePlanControllerProvider.notifier).save(plan);
-    if (!mounted) return;
-    Navigator.of(context).pop();
+    try {
+      await ref.read(classFeePlanControllerProvider.notifier).save(plan);
+      if (!mounted) return;
+      AppSnackbar.success(context, 'Fee plan saved.');
+      Navigator.of(context).pop();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _submitting = false);
+      AppSnackbar.error(context, 'Could not save the fee plan: $e');
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: Text(_isEdit ? 'Edit Class Fee Plan' : 'New Class Fee Plan'),
-      content: SizedBox(
-        width: responsiveDialogWidth(context),
-        child: SingleChildScrollView(
-          child: Form(
-            key: _formKey,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (_isEdit || widget.forClass != null)
-                  _FixedTargetField(
-                    label: 'Class',
-                    value: widget.existing?.className ??
-                        widget.forClass?.name ??
-                        '',
-                  )
-                else
-                  _ClassPicker(
-                    selected: _selectedClass,
-                    onChanged: (c) => setState(() => _selectedClass = c),
-                  ),
-                const SizedBox(height: 16),
-                const _SectionLabel('Fee Categories'),
-                const SizedBox(height: 12),
-                FeeCategoryFields(controllers: _fees),
-                const SizedBox(height: 16),
-                SizedBox(
-                  width: 200,
-                  child: TextFormField(
-                    controller: _increase,
-                    decoration: const InputDecoration(
-                      labelText: 'Increase in Fee (%)',
-                      suffixText: '%',
-                      isDense: true,
-                    ),
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
-                  ),
-                ),
-              ],
+    final classesAsync = _hasFixedTarget
+        ? null
+        : ref.watch(classesWithoutPlanProvider).whenData(
+              (list) => [for (final c in list) (c, c.name)],
+            );
+
+    return AppDialog(
+      title: _isEdit ? 'Edit Class Fee Plan' : 'New Class Fee Plan',
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (_hasFixedTarget) ...[
+              _FixedTargetField(
+                label: 'Class',
+                value: widget.existing?.className ?? widget.forClass?.name ?? '',
+              ),
+              const SizedBox(height: 16),
+            ],
+            AppFormBuilder(
+              key: _builderKey,
+              formKey: _formKey,
+              fields: _fields(classesAsync),
+              initialValues: _initialValues,
             ),
-          ),
+          ],
         ),
       ),
       actions: [
-        TextButton(
+        AppButton(
+          label: 'Cancel',
+          variant: AppButtonVariant.text,
           onPressed: _submitting ? null : () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
         ),
-        FilledButton(
+        AppButton(
+          label: _isEdit ? 'Save' : 'Create',
+          loading: _submitting,
           onPressed: _submitting ? null : _submit,
-          child: _submitting
-              ? const _BtnSpinner()
-              : Text(_isEdit ? 'Save' : 'Create'),
         ),
       ],
-    );
-  }
-}
-
-class _ClassPicker extends ConsumerWidget {
-  const _ClassPicker({required this.selected, required this.onChanged});
-
-  final ClassRef? selected;
-  final ValueChanged<ClassRef?> onChanged;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final classes = ref.watch(classesWithoutPlanProvider);
-    return classes.when(
-      loading: () => const LinearProgressIndicator(),
-      error: (e, _) => Text('Could not load classes: $e'),
-      data: (list) => DropdownButtonFormField<ClassRef>(
-        initialValue: selected,
-        decoration: const InputDecoration(labelText: 'Class', isDense: true),
-        items: [
-          for (final c in list)
-            DropdownMenuItem(value: c, child: Text(c.name)),
-        ],
-        onChanged: onChanged,
-        validator: (v) => v == null ? 'Select a class' : null,
-      ),
     );
   }
 }
@@ -228,65 +212,49 @@ class _StudentPlanDialog extends ConsumerStatefulWidget {
   final StudentRef? forStudent;
 
   @override
-  ConsumerState<_StudentPlanDialog> createState() =>
-      _StudentPlanDialogState();
+  ConsumerState<_StudentPlanDialog> createState() => _StudentPlanDialogState();
 }
 
 class _StudentPlanDialogState extends ConsumerState<_StudentPlanDialog> {
   final _formKey = GlobalKey<FormState>();
-  late final FeeCategoryControllers _fees;
-  late final TextEditingController _installments;
-  StudentRef? _selectedStudent;
+  final _builderKey = GlobalKey<AppFormBuilderState>();
   var _submitting = false;
 
-  @override
-  void initState() {
-    super.initState();
-    final e = widget.existing;
-    _fees = FeeCategoryControllers(
-      e == null
-          ? const FeeCategoryData()
-          : FeeCategoryData(
-              admission: e.admission,
-              annual: e.annual,
-              security: e.security,
-              tuition: e.tuition,
-              lab: e.lab,
-              sport: e.sport,
-              exam: e.exam,
-              other: e.other,
-              lateFee: e.lateFee,
-            ),
-    );
-    _installments = TextEditingController(
-      text: e?.installments?.toString() ?? '',
-    );
-    if (widget.forStudent != null) {
-      _selectedStudent = widget.forStudent;
-    }
-  }
-
-  @override
-  void dispose() {
-    _fees.dispose();
-    _installments.dispose();
-    super.dispose();
-  }
-
   bool get _isEdit => widget.existing != null;
+  bool get _hasFixedTarget => _isEdit || widget.forStudent != null;
+
+  List<AppFormFieldSpec> _fields(AsyncValue<List<(Object, String)>>? studentsAsync) => [
+        if (!_hasFixedTarget) DropdownSpec('studentId', 'Student', required: true, itemsAsync: studentsAsync),
+        const SectionHeader('Fee Categories'),
+        ..._feeCategoryFields,
+        const TextSpec(
+          'installments',
+          'No. of Installments',
+          keyboardType: TextInputType.number,
+        ),
+      ];
+
+  Map<String, dynamic> get _initialValues => {
+        ..._feeCategoryInitialValues(widget.existing),
+        'installments': widget.existing?.installments?.toString() ?? '',
+      };
 
   Future<void> _submit() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+    final values = _builderKey.currentState!.values;
     final existing = widget.existing;
-    final studentName =
-        existing?.studentName ?? _selectedStudent?.name;
-    final studentId = existing?.studentId ?? _selectedStudent?.id;
-    final className =
-        existing?.className ?? _selectedStudent?.className ?? '';
+
+    StudentRef? picked;
+    if (!_hasFixedTarget) {
+      picked = values['studentId'] as StudentRef?;
+      if (picked == null) return;
+    }
+    final studentName = existing?.studentName ?? widget.forStudent?.name ?? picked?.name;
+    final studentId = existing?.studentId ?? widget.forStudent?.id ?? picked?.id;
+    final className = existing?.className ?? widget.forStudent?.className ?? picked?.className ?? '';
     if (studentId == null || studentName == null) return;
 
     setState(() => _submitting = true);
-    final fees = _fees.read();
     final plan = FeePlan(
       id: existing?.id ?? '',
       schoolId: _schoolId,
@@ -295,119 +263,78 @@ class _StudentPlanDialogState extends ConsumerState<_StudentPlanDialog> {
       className: className,
       studentId: studentId,
       studentName: studentName,
-      admission: fees.admission,
-      annual: fees.annual,
-      security: fees.security,
-      tuition: fees.tuition,
-      lab: fees.lab,
-      sport: fees.sport,
-      exam: fees.exam,
-      other: fees.other,
-      lateFee: fees.lateFee,
-      installments: int.tryParse(_installments.text.trim()),
+      admission: values['admission'] as double,
+      annual: values['annual'] as double,
+      security: values['security'] as double,
+      tuition: values['tuition'] as double,
+      lab: values['lab'] as double,
+      sport: values['sport'] as double,
+      exam: values['exam'] as double,
+      other: values['other'] as double,
+      lateFee: values['lateFee'] as double,
+      installments: int.tryParse(values['installments'] as String? ?? ''),
     );
-    final saved =
-        await ref.read(studentFeePlanControllerProvider.notifier).save(plan);
-    // Saving a plan with an installment count auto-generates its challan rows
-    // (audit §B.4: "each installment auto-generates its own challan row").
-    if (saved != null && saved.installments != null) {
-      await ref
-          .read(challanControllerProvider.notifier)
-          .generateInstallmentChallans(saved);
+    try {
+      final saved = await ref.read(studentFeePlanControllerProvider.notifier).save(plan);
+      // Saving a plan with an installment count auto-generates its challan
+      // rows (audit §B.4: "each installment auto-generates its own challan row").
+      if (saved != null && saved.installments != null) {
+        await ref.read(challanControllerProvider.notifier).generateInstallmentChallans(saved);
+      }
+      if (!mounted) return;
+      AppSnackbar.success(context, 'Fee plan saved.');
+      Navigator.of(context).pop();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _submitting = false);
+      AppSnackbar.error(context, 'Could not save the fee plan: $e');
     }
-    if (!mounted) return;
-    Navigator.of(context).pop();
   }
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: Text(_isEdit ? 'Edit Student Fee Plan' : 'New Student Fee Plan'),
-      content: SizedBox(
-        width: responsiveDialogWidth(context),
-        child: SingleChildScrollView(
-          child: Form(
-            key: _formKey,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (_isEdit || widget.forStudent != null)
-                  _FixedTargetField(
-                    label: 'Student',
-                    value: widget.existing?.studentName ??
-                        widget.forStudent?.name ??
-                        '',
-                    sub: widget.existing?.className ??
-                        widget.forStudent?.className,
-                  )
-                else
-                  _StudentPicker(
-                    selected: _selectedStudent,
-                    onChanged: (s) => setState(() => _selectedStudent = s),
-                  ),
-                const SizedBox(height: 16),
-                const _SectionLabel('Fee Categories'),
-                const SizedBox(height: 12),
-                FeeCategoryFields(controllers: _fees),
-                const SizedBox(height: 16),
-                SizedBox(
-                  width: 200,
-                  child: TextFormField(
-                    controller: _installments,
-                    decoration: const InputDecoration(
-                      labelText: 'No. of Installments',
-                      isDense: true,
-                    ),
-                    keyboardType: TextInputType.number,
-                  ),
-                ),
-              ],
+    final studentsAsync = _hasFixedTarget
+        ? null
+        : ref.watch(studentsWithoutPlanProvider).whenData(
+              (list) => [for (final s in list) (s, '${s.name} — ${s.className}')],
+            );
+
+    return AppDialog(
+      title: _isEdit ? 'Edit Student Fee Plan' : 'New Student Fee Plan',
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (_hasFixedTarget) ...[
+              _FixedTargetField(
+                label: 'Student',
+                value: widget.existing?.studentName ?? widget.forStudent?.name ?? '',
+                sub: widget.existing?.className ?? widget.forStudent?.className,
+              ),
+              const SizedBox(height: 16),
+            ],
+            AppFormBuilder(
+              key: _builderKey,
+              formKey: _formKey,
+              fields: _fields(studentsAsync),
+              initialValues: _initialValues,
             ),
-          ),
+          ],
         ),
       ),
       actions: [
-        TextButton(
+        AppButton(
+          label: 'Cancel',
+          variant: AppButtonVariant.text,
           onPressed: _submitting ? null : () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
         ),
-        FilledButton(
+        AppButton(
+          label: _isEdit ? 'Save' : 'Create',
+          loading: _submitting,
           onPressed: _submitting ? null : _submit,
-          child: _submitting
-              ? const _BtnSpinner()
-              : Text(_isEdit ? 'Save' : 'Create'),
         ),
       ],
-    );
-  }
-}
-
-class _StudentPicker extends ConsumerWidget {
-  const _StudentPicker({required this.selected, required this.onChanged});
-
-  final StudentRef? selected;
-  final ValueChanged<StudentRef?> onChanged;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final students = ref.watch(studentsWithoutPlanProvider);
-    return students.when(
-      loading: () => const LinearProgressIndicator(),
-      error: (e, _) => Text('Could not load students: $e'),
-      data: (list) => DropdownButtonFormField<StudentRef>(
-        initialValue: selected,
-        decoration: const InputDecoration(labelText: 'Student', isDense: true),
-        items: [
-          for (final s in list)
-            DropdownMenuItem(
-              value: s,
-              child: Text('${s.name} — ${s.className}'),
-            ),
-        ],
-        onChanged: onChanged,
-        validator: (v) => v == null ? 'Select a student' : null,
-      ),
     );
   }
 }
@@ -428,28 +355,4 @@ class _FixedTargetField extends StatelessWidget {
       child: Text(sub == null ? value : '$value — $sub'),
     );
   }
-}
-
-class _SectionLabel extends StatelessWidget {
-  const _SectionLabel(this.text);
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Text(
-      text,
-      style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
-    );
-  }
-}
-
-class _BtnSpinner extends StatelessWidget {
-  const _BtnSpinner();
-
-  @override
-  Widget build(BuildContext context) => const SizedBox(
-        width: 16,
-        height: 16,
-        child: CircularProgressIndicator(strokeWidth: 2),
-      );
 }

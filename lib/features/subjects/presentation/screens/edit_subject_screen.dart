@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../../core/theme/app_tokens.dart';
+import '../../../../core/widgets/widgets.dart';
 import '../../data/subject_model.dart';
 import '../../data/subjects_repository.dart';
 
@@ -55,17 +56,11 @@ class _EditSubjectScreenState extends State<EditSubjectScreen> {
         status: _status,
       );
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Subject updated successfully')),
-        );
+        AppSnackbar.success(context, 'Subject updated successfully');
         context.go('/subjects');
       }
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Update failed: $e')),
-        );
-      }
+      if (mounted) AppSnackbar.error(context, 'Update failed: $e');
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -109,13 +104,7 @@ class _EditSubjectScreenState extends State<EditSubjectScreen> {
                     color: t.surface,
                     borderRadius: BorderRadius.circular(20),
                     border: Border.all(color: t.border),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.06),
-                        blurRadius: 24,
-                        offset: const Offset(0, 12),
-                      ),
-                    ],
+                    boxShadow: t.shadowLg,
                   ),
                   child: Form(
                     key: _formKey,
@@ -164,28 +153,11 @@ class _EditSubjectScreenState extends State<EditSubjectScreen> {
                           onChanged: (v) => setState(() => _status = v ?? 'active'),
                         ),
                         const SizedBox(height: 28),
-                        SizedBox(
-                          width: double.infinity,
-                          child: ElevatedButton(
-                            onPressed: _saving ? null : _save,
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: t.royal,
-                              foregroundColor: Colors.white,
-                              padding: const EdgeInsets.symmetric(vertical: 14),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                            ),
-                            child: _saving
-                                ? const SizedBox(
-                                    height: 20,
-                                    width: 20,
-                                    child: CircularProgressIndicator(
-                                        strokeWidth: 2, color: Colors.white),
-                                  )
-                                : const Text('UPDATE',
-                                    style: TextStyle(fontWeight: FontWeight.w700)),
-                          ),
+                        AppButton(
+                          label: 'UPDATE',
+                          loading: _saving,
+                          expand: true,
+                          onPressed: _saving ? null : _save,
                         ),
                       ],
                     ),

@@ -6,7 +6,6 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/widgets.dart';
 import '../../domain/entities/exam.dart';
 import '../../domain/entities/exam_result.dart';
@@ -170,12 +169,6 @@ class _PromotionPanel extends ConsumerWidget {
       confirmLabel: 'Promote',
     );
     if (!ok || !context.mounted) return;
-    final t = Theme.of(context).extension<AppTokens>()!;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('${exam.className}: $passing student(s) promoted.'),
-        backgroundColor: t.green,
-      ),
-    );
+    AppSnackbar.success(context, '${exam.className}: $passing student(s) promoted.');
   }
 }

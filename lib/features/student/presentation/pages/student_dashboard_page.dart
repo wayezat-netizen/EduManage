@@ -17,139 +17,103 @@ class StudentDashboardPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final t = Theme.of(context).extension<AppTokens>()!;
     final user = ref.watch(authControllerProvider).valueOrNull;
     final summary = ref.watch(studentDashboardControllerProvider);
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Hello, ${user?.fullName ?? 'Student'}',
-            style: TextStyle(
-              fontSize: 24,
-              fontWeight: FontWeight.w700,
-              color: t.text,
-            ),
+    return summary.when(
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (error, _) => Padding(
+        padding: const EdgeInsets.all(24),
+        child: EmptyState(
+          icon: Icons.error_outline_rounded,
+          title: 'Could not load your dashboard',
+          message: error is Failure ? error.message : error.toString(),
+          action: FilledButton(
+            onPressed: () => ref.invalidate(studentDashboardControllerProvider),
+            child: const Text('Retry'),
           ),
-          const SizedBox(height: 4),
-          Text(
-            'Here is your day at a glance.',
-            style: TextStyle(color: t.gray),
-          ),
-          const SizedBox(height: 24),
-          summary.when(
-            loading: () => const Padding(
-              padding: EdgeInsets.only(top: 64),
-              child: Center(child: CircularProgressIndicator()),
-            ),
-            error: (error, _) => EmptyState(
-              icon: Icons.error_outline_rounded,
-              title: 'Could not load your dashboard',
-              message: error is Failure ? error.message : error.toString(),
-              action: FilledButton(
-                onPressed: () =>
-                    ref.invalidate(studentDashboardControllerProvider),
-                child: const Text('Retry'),
-              ),
-            ),
-            data: (s) => _SummaryView(summary: s),
-          ),
-        ],
+        ),
       ),
+      data: (s) => _SummaryView(summary: s, studentName: user?.fullName ?? 'Student'),
     );
   }
 }
 
 class _SummaryView extends StatelessWidget {
-  const _SummaryView({required this.summary});
+  const _SummaryView({required this.summary, required this.studentName});
 
   final StudentDashboardSummary summary;
+  final String studentName;
 
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).extension<AppTokens>()!;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Wrap(
-          spacing: 16,
-          runSpacing: 16,
-          children: [
-            SizedBox(
-              width: 240,
-              child: StatCard(
-                label: 'My Attendance',
-                value: '${(summary.attendancePct * 100).round()}%',
-                icon: Icons.event_available_rounded,
-                tint: t.green,
-              ),
-            ),
-            SizedBox(
-              width: 240,
-              child: StatCard(
-                label: 'Fees Due',
-                value: summary.hasDues
-                    ? 'Rs ${summary.feesDue.round()}'
-                    : 'Cleared',
-                icon: Icons.payments_rounded,
-                tint: summary.hasDues ? t.red : t.green,
-              ),
-            ),
-            SizedBox(
-              width: 240,
-              child: StatCard(
-                label: 'Unread Notices',
-                value: summary.unreadNotices.toString(),
-                icon: Icons.campaign_rounded,
-                tint: t.royal,
-              ),
-            ),
-            SizedBox(
-              width: 240,
-              child: StatCard(
-                label: 'Classes Today',
-                value: summary.classesToday.toString(),
-                icon: Icons.schedule_rounded,
-                tint: t.royal,
-              ),
-            ),
-          ],
+    return DashboardShell(
+      greeting: 'Hello, $studentName',
+      subtitle: 'Here is your day at a glance.',
+      kpis: [
+        StatCard(
+          label: 'My Attendance',
+          value: '${(summary.attendancePct * 100).round()}%',
+          icon: Icons.event_available_rounded,
+          tint: t.green,
         ),
-        if (summary.nextClass != null) ...[
-          const SizedBox(height: 24),
-          AppCard(
-            child: Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: t.royal.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(t.radiusSm),
-                  ),
-                  child: Icon(Icons.play_circle_rounded, color: t.royal),
-                ),
-                const SizedBox(width: 14),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Next class', style: TextStyle(color: t.gray, fontSize: 12)),
-                    Text(
-                      summary.nextClass!,
-                      style: TextStyle(
-                        color: t.text,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
+        StatCard(
+          label: 'Fees Due',
+          value: summary.hasDues ? 'Rs ${summary.feesDue.round()}' : 'Cleared',
+          icon: Icons.payments_rounded,
+          tint: summary.hasDues ? t.red : t.green,
+        ),
+        StatCard(
+          label: 'Unread Notices',
+          value: summary.unreadNotices.toString(),
+          icon: Icons.campaign_rounded,
+          tint: t.royal,
+        ),
+        StatCard(
+          label: 'Classes Today',
+          value: summary.classesToday.toString(),
+          icon: Icons.schedule_rounded,
+          tint: t.royal,
+        ),
+      ],
+      tableCard: summary.nextClass == null ? null : _NextClassCard(nextClass: summary.nextClass!),
+    );
+  }
+}
+
+class _NextClassCard extends StatelessWidget {
+  const _NextClassCard({required this.nextClass});
+
+  final String nextClass;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).extension<AppTokens>()!;
+    return AppCard(
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: t.royal.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(t.radiusSm),
             ),
+            child: Icon(Icons.play_circle_rounded, color: t.royal),
+          ),
+          const SizedBox(width: 14),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Next class', style: TextStyle(color: t.gray, fontSize: 12)),
+              Text(
+                nextClass,
+                style: TextStyle(color: t.text, fontWeight: FontWeight.w600),
+              ),
+            ],
           ),
         ],
-      ],
+      ),
     );
   }
 }

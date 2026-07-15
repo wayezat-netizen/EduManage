@@ -31,6 +31,8 @@ class AppTokens extends ThemeExtension<AppTokens> {
     required this.amber,
     required this.amberLt,
     required this.blueLt,
+    required this.violet,
+    required this.violetLt,
     required this.radius,
     required this.radiusSm,
     required this.radiusLg,
@@ -86,6 +88,37 @@ class AppTokens extends ThemeExtension<AppTokens> {
   final Color amber;
   final Color amberLt;
   final Color blueLt;
+  final Color violet;
+  final Color violetLt;
+
+  /// Deterministic backgrounds for [Avatar.forName] initials avatars.
+  List<Color> get avatarPalette => [royal, navy, green, amber, red];
+
+  /// Ordered categorical colors for multi-series charts (donut segments, etc).
+  List<Color> get chartSeries => [royal, green, amber, red, navyMid];
+
+  /// Light→brand accent gradient for bold surfaces (KPI cards, primary CTAs).
+  List<Color> get accentGradient => [royalLight, royalHover];
+
+  /// Deeper variant for colored feature cards / hero surfaces.
+  List<Color> get accentGradientDeep => [royal, royalHover];
+
+  // ---- Vivid KPI/stat-card gradients (top-left → bottom-right) ----
+  // Blue is the primary accent; the others give the "bold" dashboard its
+  // multi-color energy. `green` is used deliberately for money/fees surfaces.
+  static Color _lighten(Color c, [double amt = 0.14]) =>
+      Color.lerp(c, const Color(0xFFFFFFFF), amt)!;
+  static Color _darken(Color c, [double amt = 0.14]) =>
+      Color.lerp(c, const Color(0xFF000000), amt)!;
+
+  List<Color> get gradientBlue => [royalLight, royalHover];
+  List<Color> get gradientViolet => [_lighten(violet), _darken(violet)];
+  List<Color> get gradientGreen => [_lighten(green), _darken(green, 0.08)];
+  List<Color> get gradientAmber => [_lighten(amber, 0.16), amber];
+
+  /// Deep hero gradient for the dark "feature" cards (Transport strip, etc.):
+  /// navy → brand blue, matching the mockup's deep-corner treatment.
+  List<Color> get featureGradient => [navyDeep, royalHover];
 
   final double radius;
   final double radiusSm;
@@ -132,6 +165,7 @@ class AppTokens extends ThemeExtension<AppTokens> {
     Color? border, Color? border2,
     Color? green, Color? greenLt, Color? red, Color? redLt,
     Color? amber, Color? amberLt, Color? blueLt,
+    Color? violet, Color? violetLt,
     double? radius, double? radiusSm, double? radiusLg,
     List<BoxShadow>? shadow, List<BoxShadow>? shadowMd, List<BoxShadow>? shadowLg,
     Color? sidebarBg, List<Color>? sidebarGradient,
@@ -169,6 +203,8 @@ class AppTokens extends ThemeExtension<AppTokens> {
       amber: amber ?? this.amber,
       amberLt: amberLt ?? this.amberLt,
       blueLt: blueLt ?? this.blueLt,
+      violet: violet ?? this.violet,
+      violetLt: violetLt ?? this.violetLt,
       radius: radius ?? this.radius,
       radiusSm: radiusSm ?? this.radiusSm,
       radiusLg: radiusLg ?? this.radiusLg,
@@ -231,6 +267,8 @@ class AppTokens extends ThemeExtension<AppTokens> {
       amber: c(amber, other.amber),
       amberLt: c(amberLt, other.amberLt),
       blueLt: c(blueLt, other.blueLt),
+      violet: c(violet, other.violet),
+      violetLt: c(violetLt, other.violetLt),
       radius: radius,
       radiusSm: radiusSm,
       radiusLg: radiusLg,

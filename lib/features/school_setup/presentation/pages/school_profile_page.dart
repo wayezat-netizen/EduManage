@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theme/app_tokens.dart';
+import '../../../../core/widgets/widgets.dart';
 import '../controllers/school_profile_providers.dart';
 
 class SchoolProfilePage extends ConsumerStatefulWidget {
@@ -88,10 +89,42 @@ class _SchoolProfilePageState extends ConsumerState<SchoolProfilePage> {
                   spacing: 16,
                   runSpacing: 16,
                   children: [
-                    _StatCard(label: 'Students', value: profile.totalStudents, color: t.royal),
-                    _StatCard(label: 'Staff', value: profile.totalStaff, color: t.green),
-                    _StatCard(label: 'Classes', value: profile.totalClasses, color: t.amber),
-                    _StatCard(label: 'Subjects', value: profile.totalSubjects, color: t.red),
+                    SizedBox(
+                      width: 200,
+                      child: StatCard(
+                        label: 'Students',
+                        value: '${profile.totalStudents}',
+                        icon: Icons.people_rounded,
+                        tint: t.royal,
+                      ),
+                    ),
+                    SizedBox(
+                      width: 200,
+                      child: StatCard(
+                        label: 'Staff',
+                        value: '${profile.totalStaff}',
+                        icon: Icons.badge_rounded,
+                        tint: t.green,
+                      ),
+                    ),
+                    SizedBox(
+                      width: 200,
+                      child: StatCard(
+                        label: 'Classes',
+                        value: '${profile.totalClasses}',
+                        icon: Icons.meeting_room_rounded,
+                        tint: t.amber,
+                      ),
+                    ),
+                    SizedBox(
+                      width: 200,
+                      child: StatCard(
+                        label: 'Subjects',
+                        value: '${profile.totalSubjects}',
+                        icon: Icons.menu_book_rounded,
+                        tint: t.red,
+                      ),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 24),
@@ -161,37 +194,6 @@ class _SchoolProfilePageState extends ConsumerState<SchoolProfilePage> {
           ),
         ),
       ],
-    );
-  }
-}
-
-class _StatCard extends StatelessWidget {
-  const _StatCard({required this.label, required this.value, required this.color});
-  final String label;
-  final int value;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = Theme.of(context).extension<AppTokens>()!;
-    return Container(
-      width: 200,
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: t.surface,
-        borderRadius: BorderRadius.circular(t.radius),
-        border: Border.all(color: t.border),
-        boxShadow: t.shadowMd,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('$value',
-              style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: color)),
-          const SizedBox(height: 4),
-          Text(label, style: TextStyle(color: t.gray)),
-        ],
-      ),
     );
   }
 }

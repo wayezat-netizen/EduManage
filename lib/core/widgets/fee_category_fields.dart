@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'app_text_field.dart';
+
 /// The nine standard fee-category money values that appear on every fee plan
 /// (audit §B.4). Kept as a plain transport object so `core/` carries no
 /// finance-domain knowledge — the Finance feature maps its `FeePlan` entity to
@@ -120,36 +122,9 @@ class FeeCategoryFields extends StatelessWidget {
         for (final (label, controller) in fields)
           SizedBox(
             width: 150,
-            child: _MoneyField(label: label, controller: controller),
+            child: AppMoneyField(label: label, controller: controller),
           ),
       ],
-    );
-  }
-}
-
-class _MoneyField extends StatelessWidget {
-  const _MoneyField({required this.label, required this.controller});
-
-  final String label;
-  final TextEditingController controller;
-
-  @override
-  Widget build(BuildContext context) {
-    return TextFormField(
-      controller: controller,
-      decoration: InputDecoration(
-        labelText: label,
-        prefixText: 'Rs ',
-        isDense: true,
-      ),
-      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-      validator: (value) {
-        final text = (value ?? '').trim();
-        if (text.isEmpty) return null; // blank = 0, allowed
-        final n = double.tryParse(text);
-        if (n == null || n < 0) return 'Invalid';
-        return null;
-      },
     );
   }
 }

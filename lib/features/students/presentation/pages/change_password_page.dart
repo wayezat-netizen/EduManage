@@ -34,15 +34,13 @@ class _ChangePasswordPageState extends ConsumerState<ChangePasswordPage> {
 
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
-    final messenger = ScaffoldMessenger.of(context);
     final students = await ref.read(studentsProvider.future);
+    if (!mounted) return;
     final roll = _roll.text.trim();
     final match =
         students.where((s) => s.rollNumber == roll).toList();
     if (match.isEmpty) {
-      messenger.showSnackBar(
-        SnackBar(content: Text('No student found with roll number "$roll".')),
-      );
+      AppSnackbar.error(context, 'No student found with roll number "$roll".');
       return;
     }
     // Never store the password itself — just flag credentials as set.
@@ -51,15 +49,12 @@ class _ChangePasswordPageState extends ConsumerState<ChangePasswordPage> {
         .setCredentials(id: match.first.id, username: match.first.username);
     ref.invalidate(studentsProvider);
     if (!mounted) return;
+    final name = match.first.fullName;
     _formKey.currentState!.reset();
     _roll.clear();
     _pass.clear();
     _confirm.clear();
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text('Password reset for ${match.first.fullName}.'),
-      ),
-    );
+    AppSnackbar.success(context, 'Password reset for $name.');
   }
 
   @override
@@ -102,10 +97,10 @@ class _ChangePasswordPageState extends ConsumerState<ChangePasswordPage> {
                 const SizedBox(height: 16),
                 Align(
                   alignment: Alignment.centerRight,
-                  child: FilledButton.icon(
+                  child: AppButton(
+                    label: 'Reset Password',
+                    icon: Icons.lock_reset_rounded,
                     onPressed: _submit,
-                    icon: const Icon(Icons.lock_reset_rounded),
-                    label: const Text('Reset Password'),
                   ),
                 ),
               ],

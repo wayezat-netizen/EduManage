@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/constants/app_constants.dart';
+import '../../../../core/widgets/widgets.dart';
 import '../../domain/entities/finance_refs.dart';
 import '../../domain/entities/scholarship.dart';
 import '../controllers/fee_plan_controllers.dart';
@@ -66,19 +67,25 @@ class _AwardScholarshipDialogState
       status: ScholarshipStatus.pending,
       awardedDate: DateTime.now(),
     );
-    await ref.read(scholarshipControllerProvider.notifier).award(scholarship);
-    if (!mounted) return;
-    Navigator.of(context).pop();
+    try {
+      await ref.read(scholarshipControllerProvider.notifier).award(scholarship);
+      if (!mounted) return;
+      AppSnackbar.success(context, 'Scholarship awarded.');
+      Navigator.of(context).pop();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _submitting = false);
+      AppSnackbar.error(context, 'Could not award scholarship: $e');
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final students = ref.watch(studentsProvider);
-    return AlertDialog(
-      title: const Text('Award Scholarship'),
-      content: SizedBox(
-        width: 420,
-        child: Form(
+    return AppDialog(
+      title: 'Award Scholarship',
+      width: 420,
+      content: Form(
           key: _formKey,
           child: SingleChildScrollView(
             child: Column(
@@ -176,21 +183,16 @@ class _AwardScholarshipDialogState
             ),
           ),
         ),
-      ),
       actions: [
-        TextButton(
+        AppButton(
+          label: 'Cancel',
+          variant: AppButtonVariant.text,
           onPressed: _submitting ? null : () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
         ),
-        FilledButton(
+        AppButton(
+          label: 'Award',
+          loading: _submitting,
           onPressed: _submitting ? null : _submit,
-          child: _submitting
-              ? const SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : const Text('Award'),
         ),
       ],
     );

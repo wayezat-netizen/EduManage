@@ -219,59 +219,24 @@ class HolidaysPage extends ConsumerWidget {
   }
 
   Future<void> _add(BuildContext context, WidgetRef ref) async {
-    final title = TextEditingController();
-    var date = DateTime.now();
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setLocal) => AlertDialog(
-          title: const Text('Add Holiday'),
-          content: SizedBox(
-            width: 320,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: title,
-                  decoration: const InputDecoration(labelText: 'Occasion'),
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Expanded(
-                        child: Text(
-                            'Date: ${date.day}/${date.month}/${date.year}')),
-                    TextButton(
-                      onPressed: () async {
-                        final picked = await showDatePicker(
-                          context: ctx,
-                          initialDate: date,
-                          firstDate: DateTime(2024),
-                          lastDate: DateTime(2030),
-                        );
-                        if (picked != null) setLocal(() => date = picked);
-                      },
-                      child: const Text('Pick'),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-                onPressed: () => Navigator.pop(ctx, false),
-                child: const Text('Cancel')),
-            FilledButton(
-                onPressed: () => Navigator.pop(ctx, true),
-                child: const Text('Add')),
-          ],
-        ),
-      ),
+    await AppFormDialog.show(
+      context,
+      title: 'Add Holiday',
+      fields: [
+        const TextSpec('title', 'Occasion', required: true),
+        DateSpec('date', 'Date', firstDate: DateTime(2024), lastDate: DateTime(2030)),
+      ],
+      initialValues: {'title': '', 'date': DateTime.now()},
+      submitLabel: 'Add',
+      successMessage: 'Holiday added.',
+      onSubmit: (values) async {
+        ref.read(_holidaysProvider.notifier).add(
+              Holiday(
+                date: values['date'] as DateTime,
+                title: (values['title'] as String).trim(),
+              ),
+            );
+      },
     );
-    if (ok != true || title.text.trim().isEmpty) return;
-    ref.read(_holidaysProvider.notifier).add(
-          Holiday(date: date, title: title.text.trim()),
-        );
   }
 }

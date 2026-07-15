@@ -149,41 +149,83 @@ class _SidebarContent extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.fromLTRB(18, 20, 18, 18),
           child: Row(
             children: [
-              // sidebarActiveColor (not t.royal) so the logo icon pops against
-              // the dark sidebar the same way the active pill does.
-              Icon(Icons.school_rounded, color: t.sidebarActiveColor),
-              const SizedBox(width: 10),
-              Text(
-                'EduManage',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                  // FIX: was t.text (dark content-area color, invisible on
-                  // navy bg) — now uses the sidebar-specific light token.
-                  color: t.sidebarText,
+              // Rounded gradient logo chip — the one small, tasteful gradient in
+              // the chrome (a brand mark, not decoration).
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [t.sidebarLogoStart, t.sidebarLogoEnd],
+                  ),
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                child: Icon(Icons.school_rounded, color: t.sidebarLogoColor, size: 21),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'EduManage',
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -0.2,
+                        color: t.sidebarBrandColor,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'School Portal',
+                      style: TextStyle(fontSize: 11, color: t.sidebarTextLt),
+                    ),
+                  ],
                 ),
               ),
             ],
           ),
         ),
-        Divider(height: 1, color: t.sidebarHover),
+        Divider(height: 1, color: t.sidebarBorder),
         Expanded(
           child: AppSidebarNav(role: user.role, base: base, location: location),
         ),
-        Divider(height: 1, color: t.sidebarHover),
+        Divider(height: 1, color: t.sidebarBorder),
         // Transparent Material so the ListTile's ink/hover paints over the
         // sidebar's colored container instead of being swallowed.
-        Material(
-          type: MaterialType.transparency,
-          child: ListTile(
-            // FIX: was t.gray / t.text (dark content-area colors) — now uses
-            // the sidebar-specific light tokens so it matches the nav items.
-            leading: Icon(Icons.logout_rounded, color: t.sidebarText),
-            title: Text('Sign out', style: TextStyle(color: t.sidebarText)),
-            onTap: onSignOut,
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(10),
+              hoverColor: t.sidebarHover,
+              onTap: onSignOut,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                child: Row(
+                  children: [
+                    Icon(Icons.logout_rounded, color: t.sidebarText, size: 20),
+                    const SizedBox(width: 14),
+                    Text(
+                      'Sign out',
+                      style: TextStyle(
+                        color: t.sidebarText,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ),
         ),
       ],
@@ -199,10 +241,11 @@ class _TopBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).extension<AppTokens>()!;
+    final showIdentity = MediaQuery.sizeOf(context).width >= 420;
     return Container(
       height: 64,
       color: t.surface,
-      padding: EdgeInsets.only(left: showMenuButton ? 8 : 24, right: 24),
+      padding: EdgeInsets.only(left: showMenuButton ? 8 : 24, right: 16),
       child: Row(
         children: [
           if (showMenuButton)
@@ -214,38 +257,119 @@ class _TopBar extends StatelessWidget {
               ),
             ),
           const Spacer(),
-          Icon(Icons.notifications_none_rounded, color: t.gray),
-          const SizedBox(width: 16),
-          CircleAvatar(
-            radius: 16,
-            backgroundColor: t.royal,
-            child: Text(
-              user.fullName.isNotEmpty ? user.fullName[0].toUpperCase() : '?',
-              style: const TextStyle(color: Colors.white, fontSize: 14),
-            ),
+          // Bordered icon button with an unread dot — quiet, enterprise chrome.
+          _TopIconButton(
+            icon: Icons.notifications_none_rounded,
+            tooltip: 'Notifications',
+            showDot: true,
           ),
-          const SizedBox(width: 10),
-          // Hide the name/role text on very narrow screens to avoid overflow.
-          if (MediaQuery.sizeOf(context).width >= 420)
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.center,
+          const SizedBox(width: 12),
+          // User chip: avatar + (on roomy screens) name/role, pill-bordered.
+          Container(
+            padding: EdgeInsets.fromLTRB(5, 5, showIdentity ? 12 : 5, 5),
+            decoration: BoxDecoration(
+              border: Border.all(color: t.border),
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
-                  user.fullName,
-                  style: TextStyle(
-                    color: t.text,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
+                CircleAvatar(
+                  radius: 15,
+                  backgroundColor: t.royal,
+                  child: Text(
+                    user.fullName.isNotEmpty ? user.fullName[0].toUpperCase() : '?',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
-                Text(
-                  user.role.value,
-                  style: TextStyle(color: t.gray, fontSize: 11),
-                ),
+                if (showIdentity) ...[
+                  const SizedBox(width: 10),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        user.fullName,
+                        style: TextStyle(
+                          color: t.text,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          height: 1.2,
+                        ),
+                      ),
+                      Text(
+                        _titleCase(user.role.value),
+                        style: TextStyle(color: t.gray, fontSize: 11, height: 1.2),
+                      ),
+                    ],
+                  ),
+                ],
               ],
             ),
+          ),
         ],
+      ),
+    );
+  }
+
+  static String _titleCase(String s) =>
+      s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
+}
+
+/// A bordered square icon button for the top bar, with an optional unread dot.
+class _TopIconButton extends StatelessWidget {
+  const _TopIconButton({required this.icon, required this.tooltip, this.showDot = false});
+
+  final IconData icon;
+  final String tooltip;
+  final bool showDot;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).extension<AppTokens>()!;
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: t.surface,
+        borderRadius: BorderRadius.circular(t.radiusSm),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(t.radiusSm),
+          hoverColor: t.bg2,
+          onTap: () {},
+          child: Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              border: Border.all(color: t.border),
+              borderRadius: BorderRadius.circular(t.radiusSm),
+            ),
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Icon(icon, color: t.gray, size: 20),
+                if (showDot)
+                  Positioned(
+                    top: 9,
+                    right: 10,
+                    child: Container(
+                      width: 7,
+                      height: 7,
+                      decoration: BoxDecoration(
+                        color: t.red,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: t.surface, width: 1.5),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

@@ -33,7 +33,6 @@ class _OldStudentRegistrationPageState
   Future<void> _save() async {
     final id = _studentId;
     if (id == null || _note.text.trim().isEmpty) return;
-    final messenger = ScaffoldMessenger.of(context);
     await ref
         .read(studentRepositoryProvider)
         .setLegacyHistory(id: id, note: _note.text.trim());
@@ -41,9 +40,7 @@ class _OldStudentRegistrationPageState
     if (!mounted) return;
     _note.clear();
     setState(() => _studentId = null);
-    messenger.showSnackBar(
-      const SnackBar(content: Text('Legacy exam history saved.')),
-    );
+    AppSnackbar.success(context, 'Legacy exam history saved.');
   }
 
   @override
@@ -97,10 +94,10 @@ class _OldStudentRegistrationPageState
                 const SizedBox(height: 16),
                 Align(
                   alignment: Alignment.centerRight,
-                  child: FilledButton.icon(
+                  child: AppButton(
+                    label: 'Save History',
+                    icon: Icons.save_rounded,
                     onPressed: _studentId == null ? null : _save,
-                    icon: const Icon(Icons.save_rounded),
-                    label: const Text('Save History'),
                   ),
                 ),
               ],

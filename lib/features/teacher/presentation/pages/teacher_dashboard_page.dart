@@ -18,47 +18,23 @@ class TeacherDashboardPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final t = Theme.of(context).extension<AppTokens>()!;
     final summary = ref.watch(teacherDashboardControllerProvider);
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'My Dashboard',
-            style: TextStyle(
-              fontSize: 24,
-              fontWeight: FontWeight.w700,
-              color: t.text,
-            ),
+    return summary.when(
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (error, _) => Padding(
+        padding: const EdgeInsets.all(24),
+        child: EmptyState(
+          icon: Icons.error_outline_rounded,
+          title: 'Could not load your dashboard',
+          message: error is Failure ? error.message : error.toString(),
+          action: FilledButton(
+            onPressed: () => ref.invalidate(teacherDashboardControllerProvider),
+            child: const Text('Retry'),
           ),
-          const SizedBox(height: 4),
-          Text(
-            'Your classes and what needs attention today.',
-            style: TextStyle(color: t.gray),
-          ),
-          const SizedBox(height: 24),
-          summary.when(
-            loading: () => const Padding(
-              padding: EdgeInsets.only(top: 64),
-              child: Center(child: CircularProgressIndicator()),
-            ),
-            error: (error, _) => EmptyState(
-              icon: Icons.error_outline_rounded,
-              title: 'Could not load your dashboard',
-              message: error is Failure ? error.message : error.toString(),
-              action: FilledButton(
-                onPressed: () =>
-                    ref.invalidate(teacherDashboardControllerProvider),
-                child: const Text('Retry'),
-              ),
-            ),
-            data: (s) => _SummaryView(summary: s),
-          ),
-        ],
+        ),
       ),
+      data: (s) => _SummaryView(summary: s),
     );
   }
 }
@@ -71,61 +47,57 @@ class _SummaryView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).extension<AppTokens>()!;
+    return DashboardShell(
+      greeting: 'My Dashboard',
+      subtitle: 'Your classes and what needs attention today.',
+      kpis: [
+        StatCard(
+          label: 'My Classes',
+          value: summary.classesCount.toString(),
+          icon: Icons.class_rounded,
+          tint: t.royal,
+        ),
+        StatCard(
+          label: 'My Students',
+          value: summary.studentsCount.toString(),
+          icon: Icons.people_rounded,
+          tint: t.royal,
+        ),
+        StatCard(
+          label: "Today's Attendance",
+          value: '${(summary.todayAttendancePct * 100).round()}%',
+          icon: Icons.event_available_rounded,
+          tint: t.green,
+        ),
+        StatCard(
+          label: 'Pending Marks',
+          value: summary.pendingMarks.toString(),
+          icon: Icons.assignment_rounded,
+          tint: t.amber,
+        ),
+        StatCard(
+          label: 'Pending Homework',
+          value: summary.pendingHomework.toString(),
+          icon: Icons.assignment_turned_in_rounded,
+          tint: t.amber,
+        ),
+      ],
+      tableCard: _MyClassesCard(classes: summary.classes),
+    );
+  }
+}
+
+class _MyClassesCard extends StatelessWidget {
+  const _MyClassesCard({required this.classes});
+
+  final List<ClassInfo> classes;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).extension<AppTokens>()!;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Wrap(
-          spacing: 16,
-          runSpacing: 16,
-          children: [
-            SizedBox(
-              width: 240,
-              child: StatCard(
-                label: 'My Classes',
-                value: summary.classesCount.toString(),
-                icon: Icons.class_rounded,
-                tint: t.royal,
-              ),
-            ),
-            SizedBox(
-              width: 240,
-              child: StatCard(
-                label: 'My Students',
-                value: summary.studentsCount.toString(),
-                icon: Icons.people_rounded,
-                tint: t.royal,
-              ),
-            ),
-            SizedBox(
-              width: 240,
-              child: StatCard(
-                label: "Today's Attendance",
-                value: '${(summary.todayAttendancePct * 100).round()}%',
-                icon: Icons.event_available_rounded,
-                tint: t.green,
-              ),
-            ),
-            SizedBox(
-              width: 240,
-              child: StatCard(
-                label: 'Pending Marks',
-                value: summary.pendingMarks.toString(),
-                icon: Icons.assignment_rounded,
-                tint: t.amber,
-              ),
-            ),
-            SizedBox(
-              width: 240,
-              child: StatCard(
-                label: 'Pending Homework',
-                value: summary.pendingHomework.toString(),
-                icon: Icons.assignment_turned_in_rounded,
-                tint: t.amber,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 24),
         Text(
           'My Classes',
           style: TextStyle(
@@ -135,7 +107,7 @@ class _SummaryView extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 12),
-        if (summary.classes.isEmpty)
+        if (classes.isEmpty)
           const EmptyState(
             icon: Icons.class_outlined,
             title: 'No classes assigned',
@@ -143,7 +115,7 @@ class _SummaryView extends StatelessWidget {
         else
           Column(
             children: [
-              for (final c in summary.classes) _ClassRow(info: c),
+              for (final c in classes) _ClassRow(info: c),
             ],
           ),
       ],

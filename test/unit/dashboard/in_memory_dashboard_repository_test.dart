@@ -1,6 +1,6 @@
 // Unit test for the admin dashboard aggregate — proves it derives consistent
-// KPIs from the shared module seeds (attendance classes, staff, challans,
-// notices) rather than inventing numbers.
+// KPIs from the shared module seeds (attendance classes, staff, challans)
+// rather than inventing numbers.
 
 import 'package:edumanage/features/attendance/data/repositories/mock/mock_attendance_data.dart'
     as roster;
@@ -11,7 +11,7 @@ void main() {
   group('InMemoryDashboardRepository', () {
     final repo = InMemoryDashboardRepository();
 
-    test('aggregates students, staff and notices from the seeds', () async {
+    test('aggregates students and staff from the shared seeds', () async {
       final result = await repo.adminDashboard();
       final s = result.getOrElse((f) => throw f);
 
@@ -20,28 +20,36 @@ void main() {
       final expectedStudents =
           roster.seedClasses.fold<int>(0, (sum, c) => sum + c.studentCount);
       expect(s.totalStudents, expectedStudents);
-      // Four seeded staff, of which two have post "Teacher".
+      // Four seeded staff.
       expect(s.totalStaff, 4);
-      expect(s.totalTeachers, 2);
-      // Four seeded notices; the panel shows up to four.
-      expect(s.activeNotices, 4);
-      expect(s.recentNotices.length, 4);
-      // Pending admissions is derived from the real admission pipeline (two
-      // pending registrations seeded), not a hardcoded figure.
-      expect(s.pendingAdmissions, 2);
     });
 
-    test('splits fees into collected vs outstanding with an overdue count',
+    test('splits fees into collected vs billed with a status breakdown',
         () async {
       final s = (await repo.adminDashboard()).getOrElse((f) => throw f);
 
       // Paid challans: 8500 + 9200 + 2500.
       expect(s.feesCollected, 20200);
-      // Two challans are explicitly overdue in the seed.
-      expect(s.overdueChallans, 2);
-      // Collection rate is a 0–1 fraction of billed fees.
-      expect(s.collectionRate, greaterThan(0));
-      expect(s.collectionRate, lessThan(1));
+      // 3 paid, 3 pending (none past due), 2 explicitly overdue — 8 total.
+      expect(s.feeStatusBreakdown.paidCount, 3);
+      expect(s.feeStatusBreakdown.pendingCount, 3);
+      expect(s.feeStatusBreakdown.overdueCount, 2);
+      expect(s.feeStatusBreakdown.totalCount, 8);
+      expect(s.feeStatusBreakdown.paidPct, closeTo(3 / 8, 0.0001));
+    });
+
+    test('produces a 6-point fee collection series ending at the actual totals',
+        () async {
+      final s = (await repo.adminDashboard()).getOrElse((f) => throw f);
+
+      expect(s.feeCollectionSeries.length, 6);
+      expect(s.feeCollectionSeries.last.collectedAmount, s.feesCollected);
+      expect(s.feeCollectionSeries.first.collectedAmount, lessThan(s.feesCollected));
+    });
+
+    test('seeds a non-empty recent-activity feed', () async {
+      final s = (await repo.adminDashboard()).getOrElse((f) => throw f);
+      expect(s.recentActivity, isNotEmpty);
     });
   });
 }

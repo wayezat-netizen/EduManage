@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>EduManage — Emerald vs Clean Blue</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet" />
+<style>
+:root{
+  --ink:#0F1B16;--strong:#1D2A24;--body:#48544E;--muted:#6B7671;--faint:#9AA5A0;
+  --line:#E7ECEA;--line-2:#D6DDDA;--bg:#F5F8F6;--surface:#FFFFFF;--surface-2:#F8FAF9;
+  --green:#12A76A;--green-tint:#E4F6ED;--amber:#EE9A2B;--amber-tint:#FDF1DF;--red:#E5533C;--red-tint:#FCEBE7;--violet:#7A5AF8;--violet-tint:#EFEBFE;
+  --r:14px;--r-sm:10px;--pill:999px;
+  --sh-1:0 1px 2px rgba(16,32,25,.05);--sh-2:0 2px 8px -2px rgba(16,32,25,.08),0 6px 18px -6px rgba(16,32,25,.06);--sh-3:0 14px 34px -10px rgba(16,32,25,.14);
+  --sans:'Inter',system-ui,sans-serif;--display:'Outfit',var(--sans);
+}
+/* accent overrides */
+.emerald{--brand:#1E9E77;--brand-600:#17845F;--brand-700:#116548;--brand-tint:#E7F5EF;--brand-tint-2:#D2ECE0;}
+.blue{--brand:#4A7BF7;--brand-600:#3A6AE6;--brand-700:#2E56C4;--brand-tint:#EEF2FF;--brand-tint-2:#DCE6FF;}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{font-family:var(--sans);background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased;line-height:1.5;}
+h1,h3{font-family:var(--display);letter-spacing:-.02em;}
+.wrap{max-width:1280px;margin:0 auto;padding:44px 28px 80px;}
+.head{margin-bottom:32px;}
+.head h1{font-size:34px;font-weight:800;margin-bottom:10px;}
+.head p{font-size:15px;color:var(--body);max-width:70ch;}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:start;}
+@media(max-width:1080px){.cols{grid-template-columns:1fr;}}
+.col-label{display:flex;align-items:center;gap:10px;margin-bottom:14px;}
+.col-label .sw{width:16px;height:16px;border-radius:5px;background:var(--brand);box-shadow:0 0 0 3px var(--brand-tint);}
+.col-label b{font-family:var(--display);font-size:17px;font-weight:700;}
+.col-label span{font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums;}
+
+.frame{border:1px solid var(--line-2);border-radius:16px;overflow:hidden;box-shadow:var(--sh-3);background:var(--surface);}
+.frame-bar{display:flex;align-items:center;gap:7px;padding:10px 14px;background:var(--surface-2);border-bottom:1px solid var(--line);}
+.frame-bar .dot{width:10px;height:10px;border-radius:50%;background:var(--line-2);}
+.mini{background:var(--bg);}
+.mtop{display:flex;align-items:center;gap:12px;padding:12px 16px;background:var(--surface);border-bottom:1px solid var(--line);}
+.mlogo{width:32px;height:32px;border-radius:9px;background:linear-gradient(145deg,var(--brand),var(--brand-700));display:flex;align-items:center;justify-content:center;color:#fff;}
+.mlogo svg{width:17px;height:17px;}
+.mtop b{font-family:var(--display);font-weight:800;font-size:15px;}
+.mtop .grow{flex:1;}
+.msearch{display:flex;align-items:center;gap:7px;background:var(--surface-2);border:1px solid var(--line);border-radius:9px;padding:7px 11px;color:var(--faint);font-size:12px;}
+.msearch svg{width:14px;height:14px;}
+.mav{width:28px;height:28px;border-radius:50%;background:var(--brand);color:#fff;display:flex;align-items:center;justify-content:center;font-family:var(--display);font-weight:700;font-size:11px;}
+.mbody{padding:16px;}
+.mhi{font-family:var(--display);font-weight:800;font-size:18px;margin-bottom:2px;}
+.msub{font-size:12.5px;color:var(--muted);margin-bottom:16px;}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:14px;}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px;box-shadow:var(--sh-1);}
+.kpi-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;}
+.kpi-ic{width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;}
+.kpi-ic svg{width:18px;height:18px;}
+.ic-brand{background:var(--brand-tint);color:var(--brand-600);}
+.ic-green{background:var(--green-tint);color:var(--green);}
+.ic-amber{background:var(--amber-tint);color:var(--amber);}
+.delta{display:inline-flex;align-items:center;gap:2px;font-size:11px;font-weight:700;padding:2px 7px;border-radius:var(--pill);background:var(--green-tint);color:var(--brand-700);font-variant-numeric:tabular-nums;}
+.delta svg{width:11px;height:11px;}
+.kpi-num{font-family:var(--display);font-size:22px;font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums;}
+.kpi-cap{font-size:11.5px;color:var(--muted);margin-top:1px;}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--sh-1);margin-bottom:14px;}
+.card-h{display:flex;align-items:center;justify-content:space-between;padding:13px 15px;border-bottom:1px solid var(--line);}
+.card-h h3{font-size:14px;font-weight:700;}
+.legend{display:flex;gap:12px;}
+.legend span{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--muted);}
+.legend i{width:8px;height:8px;border-radius:3px;}
+.card-b{padding:14px 15px;}
+svg.chart{width:100%;height:auto;display:block;}
+.xl{display:flex;justify-content:space-between;margin-top:6px;}
+.xl span{font-size:10.5px;color:var(--faint);}
+.btn{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;border-radius:var(--r-sm);padding:8px 14px;border:none;cursor:pointer;background:var(--brand);color:#fff;box-shadow:var(--sh-1);}
+.btn svg{width:14px;height:14px;}
+.badge{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:600;padding:3px 9px;border-radius:var(--pill);background:var(--brand-tint);color:var(--brand-700);}
+.chips{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:4px;}
+.nav-pill{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;font-weight:600;color:#fff;background:var(--brand);padding:8px 13px;border-radius:var(--r-sm);box-shadow:var(--sh-1);}
+.nav-pill svg{width:16px;height:16px;}
+.foot{margin-top:36px;text-align:center;font-size:12.5px;color:var(--faint);}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <h1>Same language, two accents</h1>
+    <p>Identical composition, spacing, and components — only the brand token changes. Emerald matches your reference #1; Clean Blue is the app's current default. Pick the one that feels right and I'll lock the spec to it.</p>
+  </div>
+
+  <div class="cols">
+
+    <!-- EMERALD -->
+    <div>
+      <div class="emerald">
+        <div class="col-label"><span class="sw"></span><b>Emerald</b><span>#1E9E77 · matches ref #1</span></div>
+        <div class="frame">
+          <div class="frame-bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+          <div class="mini">
+            <div class="mtop"><div class="mlogo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg></div><b>EduManage</b><div class="grow"></div><div class="msearch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>Search…</div><div class="mav">WA</div></div>
+            <div class="mbody">
+              <div class="mhi">Good morning, Wayez 👋</div><div class="msub">Here's what's happening across your campus today.</div>
+              <div class="kpis">
+                <div class="kpi"><div class="kpi-top"><div class="kpi-ic ic-brand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg></div><span class="delta"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><polyline points="18 15 12 9 6 15"/></svg>3.2%</span></div><div class="kpi-num">2,458</div><div class="kpi-cap">Total students</div></div>
+                <div class="kpi"><div class="kpi-top"><div class="kpi-ic ic-green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></div><span class="delta"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><polyline points="18 15 12 9 6 15"/></svg>11%</span></div><div class="kpi-num">Rs 4.87M</div><div class="kpi-cap">Fees · July</div></div>
+                <div class="kpi"><div class="kpi-top"><div class="kpi-ic ic-amber"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg></div></div><div class="kpi-num">94.6%</div><div class="kpi-cap">Attendance</div></div>
+              </div>
+              <div class="card"><div class="card-h"><h3>Fees Revenue</h3><div class="legend"><span><i style="background:var(--brand)"></i>Collected</span></div></div>
+                <div class="card-b"><svg class="chart" viewBox="0 0 340 120" preserveAspectRatio="none"><g stroke="var(--line)" stroke-width="1"><line x1="0" y1="16" x2="340" y2="16"/><line x1="0" y1="54" x2="340" y2="54"/><line x1="0" y1="92" x2="340" y2="92"/></g><defs><linearGradient id="fe" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--brand)" stop-opacity=".2"/><stop offset="1" stop-color="var(--brand)" stop-opacity="0"/></linearGradient></defs><path d="M16,86 L82,74 L148,80 L214,50 L280,44 L326,26 L326,110 L16,110 Z" fill="url(#fe)"/><polyline fill="none" stroke="var(--brand)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" points="16,86 82,74 148,80 214,50 280,44 326,26"/><circle cx="326" cy="26" r="4.5" fill="var(--brand)"/><circle cx="326" cy="26" r="8" fill="var(--brand)" opacity=".16"/></svg><div class="xl"><span>Feb</span><span>Mar</span><span>Apr</span><span>May</span><span>Jun</span><span>Jul</span></div></div>
+              </div>
+              <div class="chips"><button class="btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>New Admission</button><span class="badge">6 pending</span><span class="nav-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></svg>Overview</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- BLUE -->
+    <div>
+      <div class="blue">
+        <div class="col-label"><span class="sw"></span><b>Clean Blue</b><span>#4A7BF7 · current default</span></div>
+        <div class="frame">
+          <div class="frame-bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+          <div class="mini">
+            <div class="mtop"><div class="mlogo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg></div><b>EduManage</b><div class="grow"></div><div class="msearch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>Search…</div><div class="mav">WA</div></div>
+            <div class="mbody">
+              <div class="mhi">Good morning, Wayez 👋</div><div class="msub">Here's what's happening across your campus today.</div>
+              <div class="kpis">
+                <div class="kpi"><div class="kpi-top"><div class="kpi-ic ic-brand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg></div><span class="delta"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><polyline points="18 15 12 9 6 15"/></svg>3.2%</span></div><div class="kpi-num">2,458</div><div class="kpi-cap">Total students</div></div>
+                <div class="kpi"><div class="kpi-top"><div class="kpi-ic ic-green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></div><span class="delta"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><polyline points="18 15 12 9 6 15"/></svg>11%</span></div><div class="kpi-num">Rs 4.87M</div><div class="kpi-cap">Fees · July</div></div>
+                <div class="kpi"><div class="kpi-top"><div class="kpi-ic ic-amber"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg></div></div><div class="kpi-num">94.6%</div><div class="kpi-cap">Attendance</div></div>
+              </div>
+              <div class="card"><div class="card-h"><h3>Fees Revenue</h3><div class="legend"><span><i style="background:var(--brand)"></i>Collected</span></div></div>
+                <div class="card-b"><svg class="chart" viewBox="0 0 340 120" preserveAspectRatio="none"><g stroke="var(--line)" stroke-width="1"><line x1="0" y1="16" x2="340" y2="16"/><line x1="0" y1="54" x2="340" y2="54"/><line x1="0" y1="92" x2="340" y2="92"/></g><defs><linearGradient id="fb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--brand)" stop-opacity=".2"/><stop offset="1" stop-color="var(--brand)" stop-opacity="0"/></linearGradient></defs><path d="M16,86 L82,74 L148,80 L214,50 L280,44 L326,26 L326,110 L16,110 Z" fill="url(#fb)"/><polyline fill="none" stroke="var(--brand)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" points="16,86 82,74 148,80 214,50 280,44 326,26"/><circle cx="326" cy="26" r="4.5" fill="var(--brand)"/><circle cx="326" cy="26" r="8" fill="var(--brand)" opacity=".16"/></svg><div class="xl"><span>Feb</span><span>Mar</span><span>Apr</span><span>May</span><span>Jun</span><span>Jul</span></div></div>
+              </div>
+              <div class="chips"><button class="btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>New Admission</button><span class="badge">6 pending</span><span class="nav-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></svg>Overview</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="foot">Same spacing, radius, type, and components in both — only the brand token differs. · <code>resources/accent_comparison.html</code></div>
+</div>
+</body>
+</html>

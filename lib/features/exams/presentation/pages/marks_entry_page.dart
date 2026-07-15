@@ -234,14 +234,9 @@ class _MarksGridState extends ConsumerState<_MarksGrid> {
     setState(() => _saving = false);
     // Recompute downstream results/report cards.
     ref.invalidate(examResultsProvider(widget.exam));
-    final t = Theme.of(context).extension<AppTokens>()!;
     result.match(
-      (failure) => ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(failure.message), backgroundColor: t.red),
-      ),
-      (_) => ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: const Text('Marks saved.'), backgroundColor: t.green),
-      ),
+      (failure) => AppSnackbar.error(context, failure.message),
+      (_) => AppSnackbar.success(context, 'Marks saved.'),
     );
   }
 

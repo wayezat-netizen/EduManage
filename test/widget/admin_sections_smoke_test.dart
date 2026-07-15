@@ -3,6 +3,7 @@
 // placeholder fallthrough, no runtime wiring errors.
 
 import 'package:edumanage/core/theme/app_themes.dart';
+import 'package:edumanage/core/widgets/app_button.dart';
 import 'package:edumanage/features/attendance/presentation/pages/attendance_admin_pages.dart';
 import 'package:edumanage/features/messaging/domain/entities/sms_message.dart';
 import 'package:edumanage/features/messaging/presentation/pages/sms_pages.dart';
@@ -64,7 +65,7 @@ void main() {
         find.widgetWithText(TextField, 'Subject'), 'Test Notice');
     await tester.enterText(
         find.widgetWithText(TextField, 'Description'), 'Body text here');
-    await tester.tap(find.widgetWithText(FilledButton, 'Post Notice'));
+    await tester.tap(find.widgetWithText(AppButton, 'Post Notice'));
     await tester.pumpAndSettle();
     // Field clears after a successful post.
     expect(find.text('Test Notice'), findsNothing);

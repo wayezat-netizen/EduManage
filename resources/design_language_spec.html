@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>EduManage — Design Language v1</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet" />
+<style>
+/* ============================================================
+   EduManage Design Language — token layer
+   Emerald-forward reinterpretation of the reference set,
+   mapping 1:1 onto the app's existing AppTokens architecture.
+   ============================================================ */
+:root{
+  /* Brand — emerald/teal (ref #1). Re-skinnable per theme. */
+  --brand:#1E9E77; --brand-600:#17845F; --brand-700:#116548;
+  --brand-tint:#E7F5EF; --brand-tint-2:#D2ECE0;
+
+  /* Neutrals — cool charcoal, faint green-grey grounds */
+  --ink:#0F1B16; --strong:#1D2A24; --body:#48544E; --muted:#6B7671; --faint:#9AA5A0;
+  --line:#E7ECEA; --line-2:#D6DDDA;
+  --bg:#F5F8F6; --surface:#FFFFFF; --surface-2:#F8FAF9;
+
+  /* Semantic */
+  --green:#12A76A; --green-tint:#E4F6ED;
+  --amber:#EE9A2B; --amber-tint:#FDF1DF;
+  --red:#E5533C;   --red-tint:#FCEBE7;
+  --blue:#3B82F6;  --blue-tint:#E9F1FE;
+  --violet:#7A5AF8;--violet-tint:#EFEBFE;
+
+  /* Radius */
+  --r-xs:8px; --r-sm:10px; --r:14px; --r-lg:18px; --r-xl:24px; --pill:999px;
+
+  /* Elevation */
+  --sh-1:0 1px 2px rgba(16,32,25,.05);
+  --sh-2:0 2px 8px -2px rgba(16,32,25,.07), 0 6px 18px -6px rgba(16,32,25,.06);
+  --sh-3:0 14px 34px -10px rgba(16,32,25,.14);
+
+  /* Spacing scale (4→48) */
+  --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:20px; --s6:24px; --s8:32px; --s10:40px; --s12:48px;
+
+  --sans:'Inter',system-ui,-apple-system,sans-serif;
+  --display:'Outfit',var(--sans);
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+html{scroll-behavior:smooth;}
+body{font-family:var(--sans);background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased;line-height:1.5;}
+h1,h2,h3,h4{font-family:var(--display);font-weight:700;letter-spacing:-.02em;line-height:1.15;text-wrap:balance;}
+::selection{background:var(--brand-tint-2);}
+::-webkit-scrollbar{width:8px;height:8px;}
+::-webkit-scrollbar-thumb{background:var(--line-2);border-radius:10px;}
+a{color:inherit;text-decoration:none;}
+
+/* ---------- doc shell ---------- */
+.wrap{max-width:1240px;margin:0 auto;padding:56px 32px 96px;}
+.doc-head{margin-bottom:48px;}
+.kicker{display:inline-flex;align-items:center;gap:8px;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--brand-600);background:var(--brand-tint);border:1px solid var(--brand-tint-2);padding:6px 12px;border-radius:var(--pill);}
+.doc-head h1{font-size:46px;font-weight:800;margin:20px 0 12px;}
+.doc-head p{font-size:17px;color:var(--body);max-width:64ch;}
+.doc-head .meta{margin-top:18px;display:flex;gap:10px;flex-wrap:wrap;}
+.meta-chip{font-size:12.5px;color:var(--muted);background:var(--surface);border:1px solid var(--line);border-radius:var(--pill);padding:6px 13px;}
+.meta-chip b{color:var(--strong);font-weight:600;}
+
+.section{margin-top:72px;}
+.sec-label{display:flex;align-items:baseline;gap:14px;margin-bottom:24px;}
+.sec-label .no{font-family:var(--display);font-weight:800;font-size:13px;color:var(--brand);letter-spacing:.05em;}
+.sec-label h2{font-size:26px;}
+.sec-label p{font-size:14px;color:var(--muted);margin-left:auto;max-width:44ch;text-align:right;}
+@media(max-width:720px){.sec-label p{display:none;}}
+
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:var(--sh-1);}
+.panel-pad{padding:28px;}
+.grid{display:grid;gap:16px;}
+.eyebrow{font-size:11px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--faint);margin-bottom:14px;}
+
+/* ---------- foundations: color ---------- */
+.swatches{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:12px;}
+.sw{border:1px solid var(--line);border-radius:var(--r-sm);overflow:hidden;background:var(--surface);}
+.sw .chip{height:60px;}
+.sw .info{padding:9px 11px;}
+.sw .info b{display:block;font-size:12.5px;font-weight:600;color:var(--strong);}
+.sw .info span{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums;}
+
+/* ---------- foundations: type ---------- */
+.type-row{display:flex;align-items:baseline;gap:20px;padding:14px 0;border-top:1px solid var(--line);}
+.type-row:first-child{border-top:none;}
+.type-row .tag{width:150px;flex-shrink:0;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;}
+.type-sample{color:var(--ink);}
+
+/* ---------- foundations: spacing / radius / elevation ---------- */
+.scale-row{display:flex;align-items:center;gap:16px;padding:10px 0;border-top:1px solid var(--line);}
+.scale-row:first-child{border-top:none;}
+.scale-row .lbl{width:64px;font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums;flex-shrink:0;}
+.scale-bar{height:16px;background:var(--brand);border-radius:4px;}
+.radii{display:flex;gap:18px;flex-wrap:wrap;}
+.radii .r{width:84px;height:84px;background:var(--brand-tint);border:1.5px solid var(--brand);display:flex;align-items:flex-end;justify-content:center;padding-bottom:8px;font-size:11px;color:var(--brand-700);font-weight:600;}
+.elev{display:flex;gap:22px;flex-wrap:wrap;}
+.elev .e{width:150px;height:96px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);display:flex;align-items:flex-end;justify-content:center;padding-bottom:10px;font-size:11.5px;color:var(--muted);font-weight:600;}
+
+/* ---------- components ---------- */
+.comp-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:20px;}
+@media(max-width:860px){.comp-grid{grid-template-columns:1fr;}}
+.comp{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);padding:24px;box-shadow:var(--sh-1);}
+.comp h4{font-size:14px;color:var(--strong);margin-bottom:18px;font-family:var(--sans);font-weight:700;}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center;}
+.row + .row{margin-top:14px;}
+
+.btn{display:inline-flex;align-items:center;gap:8px;font-family:var(--sans);font-size:13.5px;font-weight:600;border-radius:var(--r-sm);padding:10px 16px;border:1px solid transparent;cursor:pointer;transition:filter .15s,background .15s,box-shadow .15s,transform .05s;}
+.btn:active{transform:translateY(1px);}
+.btn svg{width:16px;height:16px;}
+.btn-primary{background:var(--brand);color:#fff;box-shadow:0 1px 2px rgba(17,101,72,.25);}
+.btn-primary:hover{background:var(--brand-600);}
+.btn-secondary{background:var(--surface);color:var(--strong);border-color:var(--line-2);}
+.btn-secondary:hover{background:var(--surface-2);border-color:var(--faint);}
+.btn-ghost{background:transparent;color:var(--brand-600);}
+.btn-ghost:hover{background:var(--brand-tint);}
+.btn-danger{background:var(--red);color:#fff;}
+.btn-danger:hover{filter:brightness(.94);}
+.btn-sm{padding:7px 12px;font-size:12.5px;}
+.spin{width:14px;height:14px;border:2px solid rgba(255,255,255,.5);border-top-color:#fff;border-radius:50%;animation:sp .7s linear infinite;}
+@keyframes sp{to{transform:rotate(360deg);}}
+
+/* inputs — the form-field treatment from refs 6/7 */
+.field{display:flex;flex-direction:column;gap:6px;}
+.field label{font-size:13px;font-weight:600;color:var(--strong);}
+.field label .req{color:var(--red);margin-left:2px;}
+.field .control{display:flex;align-items:center;gap:9px;background:var(--surface);border:1px solid var(--line-2);border-radius:var(--r-sm);padding:11px 13px;transition:border-color .15s,box-shadow .15s;}
+.field .control svg{width:16px;height:16px;color:var(--faint);flex-shrink:0;}
+.field .control input,.field .control select{border:none;outline:none;background:none;font-family:var(--sans);font-size:14px;color:var(--ink);width:100%;}
+.field .control::placeholder{color:var(--faint);}
+.field.focus .control{border-color:var(--brand);box-shadow:0 0 0 3px var(--brand-tint);}
+.field.err .control{border-color:var(--red);box-shadow:0 0 0 3px var(--red-tint);}
+.field .help{font-size:12px;color:var(--muted);}
+.field.err .help{color:var(--red);}
+
+.badge{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;padding:4px 11px;border-radius:var(--pill);}
+.badge::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;}
+.b-green{background:var(--green-tint);color:var(--brand-700);}
+.b-amber{background:var(--amber-tint);color:#b06f13;}
+.b-red{background:var(--red-tint);color:#b23a28;}
+.b-blue{background:var(--blue-tint);color:#1d64d8;}
+.b-grey{background:var(--surface-2);color:var(--muted);border:1px solid var(--line);}
+.delta{display:inline-flex;align-items:center;gap:3px;font-size:12px;font-weight:700;padding:3px 8px;border-radius:var(--pill);font-variant-numeric:tabular-nums;}
+.delta svg{width:12px;height:12px;}
+.up{background:var(--green-tint);color:var(--brand-700);}
+.down{background:var(--red-tint);color:#b23a28;}
+
+/* ---------- browser frame for screen mocks ---------- */
+.frame{border:1px solid var(--line-2);border-radius:var(--r-lg);overflow:hidden;box-shadow:var(--sh-3);background:var(--surface);}
+.frame-bar{display:flex;align-items:center;gap:8px;padding:11px 16px;background:var(--surface-2);border-bottom:1px solid var(--line);}
+.frame-bar .dot{width:11px;height:11px;border-radius:50%;background:var(--line-2);}
+.frame-bar .url{margin-left:14px;font-size:12px;color:var(--muted);background:var(--surface);border:1px solid var(--line);border-radius:var(--pill);padding:5px 14px;}
+.frame-body{overflow-x:auto;}
+.app{display:grid;grid-template-columns:230px 1fr;min-width:900px;background:var(--bg);}
+
+/* app sidebar */
+.side{background:var(--surface);border-right:1px solid var(--line);padding:18px 14px;display:flex;flex-direction:column;gap:6px;min-height:640px;}
+.side-brand{display:flex;align-items:center;gap:11px;padding:6px 8px 16px;}
+.side-logo{width:38px;height:38px;border-radius:11px;background:linear-gradient(145deg,var(--brand),var(--brand-700));display:flex;align-items:center;justify-content:center;color:#fff;box-shadow:var(--sh-2);}
+.side-logo svg{width:20px;height:20px;}
+.side-brand b{font-family:var(--display);font-weight:800;font-size:17px;color:var(--ink);letter-spacing:-.02em;line-height:1;}
+.side-brand span{display:block;font-size:11px;color:var(--faint);font-weight:500;margin-top:3px;}
+.nav-group{margin-top:12px;}
+.nav-label{font-size:10.5px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--faint);padding:0 10px 6px;}
+.nav-item{display:flex;align-items:center;gap:11px;padding:9px 12px;border-radius:var(--r-sm);font-size:13.5px;font-weight:500;color:var(--body);cursor:pointer;transition:background .15s,color .15s;}
+.nav-item svg{width:18px;height:18px;opacity:.8;}
+.nav-item:hover{background:var(--surface-2);color:var(--strong);}
+.nav-item.active{background:var(--brand);color:#fff;font-weight:600;box-shadow:0 1px 2px rgba(17,101,72,.28);}
+.nav-item.active svg{opacity:1;}
+.nav-item .tag{margin-left:auto;font-size:10.5px;font-weight:700;background:var(--brand-tint);color:var(--brand-700);border-radius:var(--pill);padding:2px 8px;}
+.nav-item.active .tag{background:rgba(255,255,255,.22);color:#fff;}
+
+/* app topbar */
+.main{display:flex;flex-direction:column;min-width:0;}
+.topbar{display:flex;align-items:center;gap:16px;padding:14px 26px;background:color-mix(in srgb,var(--surface) 85%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5;}
+.crumbs{font-size:12.5px;color:var(--faint);}
+.crumbs b{color:var(--strong);font-weight:600;}
+.tb-title{font-family:var(--display);font-size:19px;font-weight:700;letter-spacing:-.02em;}
+.tb-search{margin-left:auto;display:flex;align-items:center;gap:9px;background:var(--surface-2);border:1px solid var(--line);border-radius:var(--r-sm);padding:9px 13px;width:250px;color:var(--faint);}
+.tb-search svg{width:16px;height:16px;}
+.tb-search input{border:none;background:none;outline:none;font-family:var(--sans);font-size:13px;color:var(--ink);width:100%;}
+.tb-ic{width:38px;height:38px;border-radius:var(--r-sm);border:1px solid var(--line);background:var(--surface);display:flex;align-items:center;justify-content:center;color:var(--muted);position:relative;cursor:pointer;}
+.tb-ic svg{width:18px;height:18px;}
+.tb-ic .n{position:absolute;top:8px;right:9px;width:7px;height:7px;border-radius:50%;background:var(--red);border:2px solid var(--surface);}
+.tb-user{display:flex;align-items:center;gap:10px;padding:5px 6px 5px 5px;border:1px solid var(--line);border-radius:var(--pill);cursor:pointer;}
+.av{border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-family:var(--display);font-weight:700;flex-shrink:0;}
+.tb-user .av{width:30px;height:30px;font-size:12px;background:var(--brand);}
+.tb-user .who b{font-size:12.5px;color:var(--strong);display:block;line-height:1.2;}
+.tb-user .who span{font-size:11px;color:var(--muted);}
+
+.content{padding:24px 26px 40px;}
+.page-head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:20px;flex-wrap:wrap;}
+.page-head h2{font-size:23px;}
+.page-head .sub{font-size:13.5px;color:var(--muted);margin-top:4px;}
+
+/* dashboard layout */
+.dash{display:grid;grid-template-columns:1fr 316px;gap:20px;align-items:start;}
+@media(max-width:1180px){.dash{grid-template-columns:1fr;}}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;}
+@media(max-width:620px){.kpis{grid-template-columns:1fr 1fr;}}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:18px;box-shadow:var(--sh-1);transition:box-shadow .18s,transform .18s;}
+.kpi:hover{box-shadow:var(--sh-2);transform:translateY(-2px);}
+.kpi-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;}
+.kpi-ic{width:42px;height:42px;border-radius:12px;display:flex;align-items:center;justify-content:center;}
+.kpi-ic svg{width:20px;height:20px;}
+.ic-brand{background:var(--brand-tint);color:var(--brand-600);}
+.ic-green{background:var(--green-tint);color:var(--green);}
+.ic-amber{background:var(--amber-tint);color:var(--amber);}
+.ic-red{background:var(--red-tint);color:var(--red);}
+.ic-blue{background:var(--blue-tint);color:var(--blue);}
+.ic-violet{background:var(--violet-tint);color:var(--violet);}
+.kpi-num{font-family:var(--display);font-size:27px;font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums;}
+.kpi-cap{font-size:12.5px;color:var(--muted);margin-top:2px;}
+
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--sh-1);}
+.card-h{display:flex;align-items:center;justify-content:space-between;padding:16px 18px;border-bottom:1px solid var(--line);}
+.card-h h3{font-size:15px;font-family:var(--display);font-weight:700;}
+.card-h .sub{font-size:12px;color:var(--muted);margin-top:2px;}
+.card-b{padding:18px;}
+.link{font-size:12.5px;font-weight:600;color:var(--brand-600);cursor:pointer;}
+.legend{display:flex;gap:14px;}
+.legend span{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--muted);font-weight:500;}
+.legend i{width:9px;height:9px;border-radius:3px;}
+
+.charts2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px;}
+@media(max-width:760px){.charts2{grid-template-columns:1fr;}}
+svg.chart{width:100%;height:auto;display:block;}
+.xlabels{display:flex;justify-content:space-between;margin-top:8px;padding:0 4px;}
+.xlabels span{font-size:11px;color:var(--faint);font-variant-numeric:tabular-nums;}
+
+/* right rail */
+.rail{display:flex;flex-direction:column;gap:20px;}
+.cal{padding:16px 18px;}
+.cal-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;}
+.cal-h b{font-family:var(--display);font-weight:700;font-size:15px;}
+.cal-nav{display:flex;gap:6px;}
+.cal-nav span{width:26px;height:26px;border:1px solid var(--line);border-radius:8px;display:flex;align-items:center;justify-content:center;color:var(--muted);cursor:pointer;font-size:13px;}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center;}
+.cal-grid .dow{font-size:10.5px;color:var(--faint);font-weight:600;padding:4px 0;}
+.cal-grid .d{font-size:12px;color:var(--body);padding:7px 0;border-radius:8px;position:relative;font-variant-numeric:tabular-nums;cursor:pointer;}
+.cal-grid .d:hover{background:var(--surface-2);}
+.cal-grid .d.on{background:var(--brand);color:#fff;font-weight:700;}
+.cal-grid .d.dot::after{content:"";position:absolute;bottom:3px;left:50%;transform:translateX(-50%);width:4px;height:4px;border-radius:50%;background:var(--amber);}
+.agenda{padding:16px 18px;}
+.agenda .ag-item{display:flex;gap:12px;padding:11px 0;border-top:1px solid var(--line);}
+.agenda .ag-item:first-of-type{border-top:none;}
+.ag-accent{width:3px;border-radius:3px;flex-shrink:0;}
+.ag-item .av{width:34px;height:34px;border-radius:10px;font-size:12px;}
+.ag-body b{font-size:13px;color:var(--strong);font-weight:600;display:block;}
+.ag-body span{font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums;}
+
+/* enterprise table */
+.toolbar{display:flex;align-items:center;gap:12px;padding:14px 18px;border-bottom:1px solid var(--line);flex-wrap:wrap;}
+.toolbar .tb-search{margin-left:0;width:230px;}
+.seg{display:flex;background:var(--surface-2);border:1px solid var(--line);border-radius:var(--r-sm);padding:3px;gap:2px;}
+.seg span{font-size:12.5px;font-weight:600;color:var(--muted);padding:6px 12px;border-radius:7px;cursor:pointer;}
+.seg span.on{background:var(--surface);color:var(--strong);box-shadow:var(--sh-1);}
+.tb-spacer{margin-left:auto;}
+table{width:100%;border-collapse:collapse;}
+thead th{text-align:left;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--faint);padding:12px 18px;background:var(--surface-2);position:sticky;top:0;}
+thead th .sort{margin-left:4px;opacity:.6;}
+tbody td{padding:13px 18px;border-top:1px solid var(--line);font-size:13px;color:var(--body);vertical-align:middle;}
+tbody tr:hover{background:var(--surface-2);}
+.person{display:flex;align-items:center;gap:11px;}
+.person .av{width:34px;height:34px;border-radius:10px;font-size:12px;}
+.person b{font-size:13px;color:var(--strong);font-weight:600;display:block;}
+.person span{font-size:11.5px;color:var(--muted);}
+td.num{font-variant-numeric:tabular-nums;font-weight:600;color:var(--strong);}
+.rowact{display:flex;gap:4px;}
+.rowact span{width:30px;height:30px;border-radius:8px;display:flex;align-items:center;justify-content:center;color:var(--muted);cursor:pointer;}
+.rowact span:hover{background:var(--brand-tint);color:var(--brand-600);}
+.rowact svg{width:16px;height:16px;}
+.pager{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-top:1px solid var(--line);}
+.pager .info{font-size:12.5px;color:var(--muted);}
+.pager .pages{display:flex;gap:5px;}
+.pager .pages span{min-width:32px;height:32px;padding:0 8px;border:1px solid var(--line);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:12.5px;color:var(--body);cursor:pointer;font-variant-numeric:tabular-nums;}
+.pager .pages span.on{background:var(--brand);color:#fff;border-color:var(--brand);}
+
+/* form page */
+.form-wrap{max-width:820px;}
+.fsection{padding:22px 24px;border-top:1px solid var(--line);}
+.fsection:first-of-type{border-top:none;}
+.fsection-h{display:flex;align-items:baseline;gap:10px;margin-bottom:20px;}
+.fsection-h b{font-family:var(--display);font-size:15px;font-weight:700;color:var(--ink);}
+.fsection-h span{font-size:12px;color:var(--muted);}
+.fsection-h .line{flex:1;height:1px;background:var(--line);align-self:center;margin-left:6px;}
+.fgrid{display:grid;grid-template-columns:1fr 1fr;gap:16px 18px;}
+.fgrid .full{grid-column:1 / -1;}
+.fgrid .third{grid-column:span 1;}
+@media(max-width:640px){.fgrid{grid-template-columns:1fr;}.fgrid .full{grid-column:auto;}}
+.form-foot{display:flex;justify-content:flex-end;gap:12px;padding:20px 24px;border-top:1px solid var(--line);background:var(--surface-2);}
+
+.callout{margin-top:64px;background:linear-gradient(135deg,var(--brand-700),var(--brand));color:#fff;border-radius:var(--r-xl);padding:34px 36px;}
+.callout h3{color:#fff;font-size:22px;margin-bottom:10px;}
+.callout p{font-size:14.5px;color:rgba(255,255,255,.9);max-width:70ch;}
+.callout ul{margin-top:18px;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px 24px;}
+.callout li{font-size:13.5px;color:rgba(255,255,255,.92);display:flex;gap:9px;align-items:flex-start;list-style:none;}
+.callout li svg{width:17px;height:17px;flex-shrink:0;margin-top:2px;color:#B8ECD6;}
+
+footer.note{margin-top:40px;text-align:center;font-size:12.5px;color:var(--faint);}
+footer.note code{background:var(--surface);border:1px solid var(--line);padding:2px 7px;border-radius:5px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="doc-head">
+    <span class="kicker"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg> EduManage · Design Language v1</span>
+    <h1>One system, applied everywhere.</h1>
+    <p>A calm, emerald-forward enterprise language for the EduManage School Portal — reinterpreted from your reference set, not copied from it. Every token below maps onto the app's existing <code style="font-family:var(--display)">AppTokens</code> architecture, so this is directly implementable. This spec is the approval gate before any Flutter changes.</p>
+    <div class="meta">
+      <span class="meta-chip">Accent: <b>Emerald / Teal</b> (ref #1, re-skinnable per theme)</span>
+      <span class="meta-chip">Type: <b>Outfit</b> display · <b>Inter</b> body</span>
+      <span class="meta-chip">Grid: <b>8px</b> base · 260px sidebar · 24px gutters</span>
+    </div>
+  </header>
+
+  <!-- ============ FOUNDATIONS ============ -->
+  <section class="section">
+    <div class="sec-label"><span class="no">01</span><h2>Foundations</h2><p>The scales every component inherits from. Nothing invents its own value.</p></div>
+
+    <div class="panel panel-pad" style="margin-bottom:16px;">
+      <div class="eyebrow">Color — one accent, quiet neutrals, semantic status</div>
+      <div class="swatches">
+        <div class="sw"><div class="chip" style="background:var(--brand)"></div><div class="info"><b>Brand</b><span>#1E9E77</span></div></div>
+        <div class="sw"><div class="chip" style="background:var(--brand-700)"></div><div class="info"><b>Brand 700</b><span>#116548</span></div></div>
+        <div class="sw"><div class="chip" style="background:var(--brand-tint)"></div><div class="info"><b>Brand tint</b><span>#E7F5EF</span></div></div>
+        <div class="sw"><div class="chip" style="background:var(--ink)"></div><div class="info"><b>Ink</b><span>#0F1B16</span></div></div>
+        <div class="sw"><div class="chip" style="background:var(--body)"></div><div class="info"><b>Body</b><span>#48544E</span></div></div>
+        <div class="sw"><div class="chip" style="background:var(--muted)"></div><div class="info"><b>Muted</b><span>#6B7671</span></div></div>
+        <div class="sw"><div class="chip" style="background:var(--line);"></div><div class="info"><b>Line</b><span>#E7ECEA</span></div></div>
+        <div class="sw"><div class="chip" style="background:var(--bg);border-bottom:1px solid var(--line)"></div><div class="info"><b>Canvas</b><span>#F5F8F6</span></div></div>
+        <div class="sw"><div class="chip" style="background:var(--green)"></div><div class="info"><b>Success</b><span>#12A76A</span></div></div>
+        <div class="sw"><div class="chip" style="background:var(--amber)"></div><div class="info"><b>Warning</b><span>#EE9A2B</span></div></div>
+        <div class="sw"><div class="chip" style="background:var(--red)"></div><div class="info"><b>Danger</b><span>#E5533C</span></div></div>
+        <div class="sw"><div class="chip" style="background:var(--violet)"></div><div class="info"><b>Accent 2</b><span>#7A5AF8</span></div></div>
+      </div>
+    </div>
+
+    <div class="comp-grid">
+      <div class="panel panel-pad">
+        <div class="eyebrow">Typography — Outfit display · Inter body</div>
+        <div class="type-row"><span class="tag">Display / 30 · 800</span><span class="type-sample" style="font-family:var(--display);font-size:30px;font-weight:800;letter-spacing:-.03em">2,458 students</span></div>
+        <div class="type-row"><span class="tag">H2 / 23 · 700</span><span class="type-sample" style="font-family:var(--display);font-size:23px;font-weight:700;letter-spacing:-.02em">Section heading</span></div>
+        <div class="type-row"><span class="tag">Card title / 15 · 700</span><span class="type-sample" style="font-family:var(--display);font-size:15px;font-weight:700">Fee Collection</span></div>
+        <div class="type-row"><span class="tag">Label / 13 · 600</span><span class="type-sample" style="font-size:13px;font-weight:600;color:var(--strong)">Guardian phone</span></div>
+        <div class="type-row"><span class="tag">Body / 14 · 400</span><span class="type-sample" style="font-size:14px;color:var(--body)">Regular running text.</span></div>
+        <div class="type-row"><span class="tag">Caption / 12.5 · 400</span><span class="type-sample" style="font-size:12.5px;color:var(--muted)">Muted helper text</span></div>
+        <div class="type-row"><span class="tag">Micro / 11 · 700</span><span class="type-sample" style="font-size:11px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--faint)">Section label</span></div>
+      </div>
+
+      <div class="panel panel-pad">
+        <div class="eyebrow">Spacing scale — 8px base</div>
+        <div class="scale-row"><span class="lbl">4px</span><div class="scale-bar" style="width:4px"></div></div>
+        <div class="scale-row"><span class="lbl">8px</span><div class="scale-bar" style="width:8px"></div></div>
+        <div class="scale-row"><span class="lbl">12px</span><div class="scale-bar" style="width:12px"></div></div>
+        <div class="scale-row"><span class="lbl">16px</span><div class="scale-bar" style="width:16px"></div></div>
+        <div class="scale-row"><span class="lbl">20px</span><div class="scale-bar" style="width:20px"></div></div>
+        <div class="scale-row"><span class="lbl">24px</span><div class="scale-bar" style="width:24px"></div></div>
+        <div class="scale-row"><span class="lbl">32px</span><div class="scale-bar" style="width:32px"></div></div>
+        <div class="scale-row"><span class="lbl">40px</span><div class="scale-bar" style="width:40px"></div></div>
+      </div>
+    </div>
+
+    <div class="comp-grid" style="margin-top:20px;">
+      <div class="panel panel-pad">
+        <div class="eyebrow">Radius</div>
+        <div class="radii">
+          <div class="r" style="border-radius:8px">8</div>
+          <div class="r" style="border-radius:10px">10</div>
+          <div class="r" style="border-radius:14px">14</div>
+          <div class="r" style="border-radius:18px">18</div>
+          <div class="r" style="border-radius:24px">24</div>
+        </div>
+      </div>
+      <div class="panel panel-pad">
+        <div class="eyebrow">Elevation — restrained, three steps</div>
+        <div class="elev">
+          <div class="e" style="box-shadow:var(--sh-1)">sh-1 · cards</div>
+          <div class="e" style="box-shadow:var(--sh-2)">sh-2 · hover</div>
+          <div class="e" style="box-shadow:var(--sh-3)">sh-3 · overlays</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ COMPONENTS ============ -->
+  <section class="section">
+    <div class="sec-label"><span class="no">02</span><h2>Component kit</h2><p>Buttons, fields, badges — every screen is assembled from these, never bespoke.</p></div>
+    <div class="comp-grid">
+
+      <div class="comp">
+        <h4>Buttons — one hierarchy</h4>
+        <div class="row">
+          <button class="btn btn-primary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>New Admission</button>
+          <button class="btn btn-secondary">Secondary</button>
+          <button class="btn btn-ghost">Ghost</button>
+        </div>
+        <div class="row">
+          <button class="btn btn-danger">Delete</button>
+          <button class="btn btn-primary"><span class="spin"></span>Saving…</button>
+          <button class="btn btn-secondary btn-sm">Small</button>
+        </div>
+      </div>
+
+      <div class="comp">
+        <h4>Badges &amp; deltas — state at a glance</h4>
+        <div class="row">
+          <span class="badge b-green">Paid</span>
+          <span class="badge b-amber">Pending</span>
+          <span class="badge b-red">Overdue</span>
+          <span class="badge b-blue">Under review</span>
+          <span class="badge b-grey">Draft</span>
+        </div>
+        <div class="row">
+          <span class="delta up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg>3.2%</span>
+          <span class="delta down"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>1.4%</span>
+          <span style="font-size:12.5px;color:var(--muted)">delta chips for KPI trend</span>
+        </div>
+      </div>
+
+      <div class="comp">
+        <h4>Fields — label · required · state · help</h4>
+        <div class="field" style="margin-bottom:16px;">
+          <label>Full name <span class="req">*</span></label>
+          <div class="control"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg><input placeholder="e.g. Ayaan Khan" /></div>
+          <span class="help">As printed on the B-Form.</span>
+        </div>
+        <div class="field focus" style="margin-bottom:16px;">
+          <label>Roll number</label>
+          <div class="control"><input value="STD-2481" /></div>
+          <span class="help">Focused state — brand ring.</span>
+        </div>
+        <div class="field err">
+          <label>Guardian phone <span class="req">*</span></label>
+          <div class="control"><input value="0300" /></div>
+          <span class="help">Enter a valid 11-digit number.</span>
+        </div>
+      </div>
+
+      <div class="comp">
+        <h4>KPI / metric card — tinted chip · number · caption · trend</h4>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
+          <div class="kpi" style="box-shadow:none;">
+            <div class="kpi-top"><div class="kpi-ic ic-brand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/></svg></div><span class="delta up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg>3.2%</span></div>
+            <div class="kpi-num">2,458</div><div class="kpi-cap">Total students</div>
+          </div>
+          <div class="kpi" style="box-shadow:none;">
+            <div class="kpi-top"><div class="kpi-ic ic-green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></div><span class="delta up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg>11%</span></div>
+            <div class="kpi-num">Rs 4.87M</div><div class="kpi-cap">Fees collected · July</div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ============ SCREEN 1 — DASHBOARD ============ -->
+  <section class="section">
+    <div class="sec-label"><span class="no">03</span><h2>Admin dashboard</h2><p>The language applied: KPI grid, breathing charts, and a right-rail agenda (ref #1).</p></div>
+    <div class="frame">
+      <div class="frame-bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="url">app.edumanage.pk / admin / dashboard</span></div>
+      <div class="frame-body">
+        <div class="app">
+          <!-- sidebar -->
+          <aside class="side">
+            <div class="side-brand">
+              <div class="side-logo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg></div>
+              <div><b>EduManage</b><span>Beaconhouse · Model Campus</span></div>
+            </div>
+            <div class="nav-item active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></svg>Overview</div>
+            <div class="nav-group"><div class="nav-label">People</div>
+              <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>Students</div>
+              <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/></svg>Teachers &amp; Staff</div>
+              <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-3-3.87"/><circle cx="9" cy="7" r="4"/><path d="M17 11l2 2 4-4"/></svg>Admissions<span class="tag">6</span></div>
+            </div>
+            <div class="nav-group"><div class="nav-label">Operations</div>
+              <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>Attendance</div>
+              <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>Fees &amp; Finance<span class="tag">3</span></div>
+              <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>Examinations</div>
+              <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="6" width="18" height="12" rx="2"/><circle cx="6.5" cy="18.5" r="1.5"/><circle cx="13.5" cy="18.5" r="1.5"/></svg>Transport</div>
+            </div>
+          </aside>
+          <!-- main -->
+          <div class="main">
+            <div class="topbar">
+              <div><div class="crumbs">Admin / <b>Dashboard</b></div></div>
+              <div class="tb-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg><input placeholder="Search students, staff, fees…" /></div>
+              <div class="tb-ic"><span class="n"></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg></div>
+              <div class="tb-user"><span class="av">WA</span><div class="who"><b>Wayez Aamir</b><span>Administrator</span></div></div>
+            </div>
+            <div class="content">
+              <div class="page-head">
+                <div><h2>Good morning, Wayez 👋</h2><div class="sub">Here's what's happening across your campus today.</div></div>
+                <button class="btn btn-primary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>New Admission</button>
+              </div>
+
+              <div class="dash">
+                <div>
+                  <div class="kpis">
+                    <div class="kpi"><div class="kpi-top"><div class="kpi-ic ic-brand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/></svg></div><span class="delta up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg>3.2%</span></div><div class="kpi-num">2,458</div><div class="kpi-cap">Total students</div></div>
+                    <div class="kpi"><div class="kpi-top"><div class="kpi-ic ic-blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg></div><span class="delta down"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>1.4%</span></div><div class="kpi-num">94.6%</div><div class="kpi-cap">Attendance today</div></div>
+                    <div class="kpi"><div class="kpi-top"><div class="kpi-ic ic-green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></div><span class="delta up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg>11%</span></div><div class="kpi-num">Rs 4.87M</div><div class="kpi-cap">Fees collected · July</div></div>
+                    <div class="kpi"><div class="kpi-top"><div class="kpi-ic ic-violet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/></svg></div></div><div class="kpi-num">128</div><div class="kpi-cap">Teaching &amp; admin staff</div></div>
+                    <div class="kpi"><div class="kpi-top"><div class="kpi-ic ic-amber"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-3-3.87"/><circle cx="9" cy="7" r="4"/><path d="M17 11l2 2 4-4"/></svg></div><span class="badge b-amber" style="padding:3px 9px">6 new</span></div><div class="kpi-num">6</div><div class="kpi-cap">Pending admissions</div></div>
+                    <div class="kpi"><div class="kpi-top"><div class="kpi-ic ic-red"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></div></div><div class="kpi-num">292</div><div class="kpi-cap">Overdue challans</div></div>
+                  </div>
+
+                  <div class="charts2">
+                    <div class="card">
+                      <div class="card-h"><div><h3>Weekly Attendance</h3></div><div class="legend"><span><i style="background:var(--brand)"></i>Present</span><span><i style="background:var(--red)"></i>Absent</span></div></div>
+                      <div class="card-b">
+                        <svg class="chart" viewBox="0 0 360 180" preserveAspectRatio="none">
+                          <g stroke="var(--line)" stroke-width="1"><line x1="0" y1="20" x2="360" y2="20"/><line x1="0" y1="70" x2="360" y2="70"/><line x1="0" y1="120" x2="360" y2="120"/><line x1="0" y1="160" x2="360" y2="160"/></g>
+                          <g><rect x="22" y="46" width="26" height="114" rx="5" fill="var(--brand)"/><rect x="52" y="150" width="12" height="10" rx="3" fill="var(--red)"/>
+                             <rect x="94" y="58" width="26" height="102" rx="5" fill="var(--brand)"/><rect x="124" y="152" width="12" height="8" rx="3" fill="var(--red)"/>
+                             <rect x="166" y="40" width="26" height="120" rx="5" fill="var(--brand)"/><rect x="196" y="150" width="12" height="10" rx="3" fill="var(--red)"/>
+                             <rect x="238" y="34" width="26" height="126" rx="5" fill="var(--brand)"/><rect x="268" y="153" width="12" height="7" rx="3" fill="var(--red)"/>
+                             <rect x="310" y="40" width="26" height="120" rx="5" fill="var(--brand)"/><rect x="340" y="151" width="12" height="9" rx="3" fill="var(--red)"/></g>
+                        </svg>
+                        <div class="xlabels"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span></div>
+                      </div>
+                    </div>
+                    <div class="card">
+                      <div class="card-h"><div><h3>Fees Revenue</h3><div class="sub">Monthly · Rs (M)</div></div></div>
+                      <div class="card-b">
+                        <svg class="chart" viewBox="0 0 360 180" preserveAspectRatio="none">
+                          <g stroke="var(--line)" stroke-width="1"><line x1="0" y1="20" x2="360" y2="20"/><line x1="0" y1="70" x2="360" y2="70"/><line x1="0" y1="120" x2="360" y2="120"/><line x1="0" y1="160" x2="360" y2="160"/></g>
+                          <defs><linearGradient id="fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--brand)" stop-opacity=".2"/><stop offset="1" stop-color="var(--brand)" stop-opacity="0"/></linearGradient></defs>
+                          <path d="M20,120 L88,104 L156,112 L224,74 L292,64 L344,40 L344,160 L20,160 Z" fill="url(#fill)"/>
+                          <polyline fill="none" stroke="var(--brand)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" points="20,120 88,104 156,112 224,74 292,64 344,40"/>
+                          <g fill="#fff" stroke="var(--brand)" stroke-width="3"><circle cx="88" cy="104" r="3.5"/><circle cx="224" cy="74" r="3.5"/></g>
+                          <circle cx="344" cy="40" r="5.5" fill="var(--brand)"/><circle cx="344" cy="40" r="10" fill="var(--brand)" opacity=".16"/>
+                        </svg>
+                        <div class="xlabels"><span>Feb</span><span>Mar</span><span>Apr</span><span>May</span><span>Jun</span><span>Jul</span></div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- right rail -->
+                <div class="rail">
+                  <div class="card cal">
+                    <div class="cal-h"><b>July 2026</b><div class="cal-nav"><span>‹</span><span>›</span></div></div>
+                    <div class="cal-grid">
+                      <span class="dow">S</span><span class="dow">M</span><span class="dow">T</span><span class="dow">W</span><span class="dow">T</span><span class="dow">F</span><span class="dow">S</span>
+                      <span class="d">1</span><span class="d">2</span><span class="d">3</span><span class="d dot">4</span><span class="d">5</span><span class="d">6</span><span class="d">7</span>
+                      <span class="d">8</span><span class="d">9</span><span class="d">10</span><span class="d">11</span><span class="d">12</span><span class="d">13</span><span class="d dot">14</span>
+                      <span class="d">15</span><span class="d on">16</span><span class="d">17</span><span class="d">18</span><span class="d dot">19</span><span class="d">20</span><span class="d">21</span>
+                      <span class="d">22</span><span class="d">23</span><span class="d">24</span><span class="d">25</span><span class="d">26</span><span class="d dot">27</span><span class="d">28</span>
+                    </div>
+                  </div>
+                  <div class="card agenda">
+                    <div class="card-h" style="padding:0 0 12px;border:none;"><h3>Today's Schedule</h3></div>
+                    <div class="ag-item"><div class="ag-accent" style="background:var(--brand)"></div><span class="av" style="background:var(--brand)">SM</span><div class="ag-body"><b>Staff sync — Exams</b><span>09:00 – 10:00 AM</span></div></div>
+                    <div class="ag-item"><div class="ag-accent" style="background:var(--amber)"></div><span class="av" style="background:var(--amber)">AK</span><div class="ag-body"><b>Fee committee review</b><span>11:30 – 12:30 PM</span></div></div>
+                    <div class="ag-item"><div class="ag-accent" style="background:var(--violet)"></div><span class="av" style="background:var(--violet)">PB</span><div class="ag-body"><b>Parent–Teacher meeting</b><span>02:00 – 04:00 PM</span></div></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ SCREEN 2 — TABLE ============ -->
+  <section class="section">
+    <div class="sec-label"><span class="no">04</span><h2>Data table page</h2><p>Enterprise table: search + filters, sticky header, status chips, row actions, pagination.</p></div>
+    <div class="frame">
+      <div class="frame-bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="url">app.edumanage.pk / admin / students</span></div>
+      <div class="frame-body">
+        <div class="app">
+          <aside class="side">
+            <div class="side-brand"><div class="side-logo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg></div><div><b>EduManage</b><span>Beaconhouse · Model Campus</span></div></div>
+            <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></svg>Overview</div>
+            <div class="nav-group"><div class="nav-label">People</div>
+              <div class="nav-item active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/></svg>Students</div>
+              <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/></svg>Teachers &amp; Staff</div>
+              <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-3-3.87"/><circle cx="9" cy="7" r="4"/><path d="M17 11l2 2 4-4"/></svg>Admissions<span class="tag">6</span></div>
+            </div>
+            <div class="nav-group"><div class="nav-label">Operations</div>
+              <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>Attendance</div>
+              <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>Fees &amp; Finance<span class="tag">3</span></div>
+            </div>
+          </aside>
+          <div class="main">
+            <div class="topbar">
+              <div class="crumbs">People / <b>Students</b></div>
+              <div class="tb-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg><input placeholder="Search…" /></div>
+              <div class="tb-ic"><span class="n"></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg></div>
+              <div class="tb-user"><span class="av">WA</span><div class="who"><b>Wayez Aamir</b><span>Administrator</span></div></div>
+            </div>
+            <div class="content">
+              <div class="page-head"><div><h2>Students</h2><div class="sub">1,842 enrolled across 42 sections.</div></div><button class="btn btn-primary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>Add Student</button></div>
+              <div class="card">
+                <div class="toolbar">
+                  <div class="tb-search" style="width:230px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg><input placeholder="Name, roll #, or CNIC" /></div>
+                  <div class="seg"><span class="on">All</span><span>Grade 6</span><span>Grade 7</span><span>Grade 8</span></div>
+                  <div class="tb-spacer"></div>
+                  <button class="btn btn-secondary btn-sm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>Filters</button>
+                  <button class="btn btn-secondary btn-sm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>Export</button>
+                </div>
+                <div style="overflow-x:auto;">
+                  <table>
+                    <thead><tr><th>Student <span class="sort">↓</span></th><th>Class</th><th>Guardian</th><th>Fee status</th><th style="text-align:right">Balance</th><th></th></tr></thead>
+                    <tbody>
+                      <tr><td><div class="person"><span class="av" style="background:var(--brand)">AK</span><div><b>Ayaan Khan</b><span>STD-01 · O-Levels</span></div></div></td><td>Grade 6 - A</td><td>Imran Khan</td><td><span class="badge b-green">Paid</span></td><td class="num" style="text-align:right">Rs 0</td><td><div class="rowact" style="justify-content:flex-end"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></span><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4z"/></svg></span></div></td></tr>
+                      <tr><td><div class="person"><span class="av" style="background:var(--violet)">FN</span><div><b>Fatima Noor</b><span>STD-02 · Cambridge</span></div></div></td><td>Grade 6 - A</td><td>Noor Ahmed</td><td><span class="badge b-red">Overdue</span></td><td class="num" style="text-align:right">Rs 8,500</td><td><div class="rowact" style="justify-content:flex-end"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></span><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4z"/></svg></span></div></td></tr>
+                      <tr><td><div class="person"><span class="av" style="background:var(--amber)">HR</span><div><b>Hassan Raza</b><span>STD-03 · Matric</span></div></div></td><td>Grade 7 - B</td><td>Raza Ali</td><td><span class="badge b-amber">Pending</span></td><td class="num" style="text-align:right">Rs 9,200</td><td><div class="rowact" style="justify-content:flex-end"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></span><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4z"/></svg></span></div></td></tr>
+                      <tr><td><div class="person"><span class="av" style="background:var(--green)">ZA</span><div><b>Zainab Ali</b><span>STD-04 · O-Levels</span></div></div></td><td>Grade 7 - B</td><td>Ali Hamza</td><td><span class="badge b-green">Paid</span></td><td class="num" style="text-align:right">Rs 0</td><td><div class="rowact" style="justify-content:flex-end"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></span><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4z"/></svg></span></div></td></tr>
+                      <tr><td><div class="person"><span class="av" style="background:var(--red)">BA</span><div><b>Bilal Ahmed</b><span>STD-05 · Matric</span></div></div></td><td>Grade 8 - A</td><td>Ahmed Shah</td><td><span class="badge b-red">Overdue</span></td><td class="num" style="text-align:right">Rs 10,500</td><td><div class="rowact" style="justify-content:flex-end"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></span><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4z"/></svg></span></div></td></tr>
+                    </tbody>
+                  </table>
+                </div>
+                <div class="pager">
+                  <div class="info">Showing 1–5 of 1,842</div>
+                  <div class="pages"><span>‹</span><span class="on">1</span><span>2</span><span>3</span><span>…</span><span>369</span><span>›</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ SCREEN 3 — FORM ============ -->
+  <section class="section">
+    <div class="sec-label"><span class="no">05</span><h2>Form page</h2><p>The biggest fix: sectioned, sub-labelled, multi-column, validated (refs 6 &amp; 7).</p></div>
+    <div class="frame">
+      <div class="frame-bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="url">app.edumanage.pk / admin / students / new</span></div>
+      <div class="frame-body">
+        <div class="app">
+          <aside class="side">
+            <div class="side-brand"><div class="side-logo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg></div><div><b>EduManage</b><span>Beaconhouse · Model Campus</span></div></div>
+            <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></svg>Overview</div>
+            <div class="nav-group"><div class="nav-label">People</div>
+              <div class="nav-item active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/></svg>Students</div>
+              <div class="nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/></svg>Teachers &amp; Staff</div>
+            </div>
+          </aside>
+          <div class="main">
+            <div class="topbar">
+              <div class="crumbs">Students / <b>Add Student</b></div>
+              <div class="tb-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg><input placeholder="Search…" /></div>
+              <div class="tb-user"><span class="av">WA</span><div class="who"><b>Wayez Aamir</b><span>Administrator</span></div></div>
+            </div>
+            <div class="content">
+              <div class="page-head"><div><h2>Add Student</h2><div class="sub">Capture the applicant's record. Fields marked <span style="color:var(--red)">*</span> are required.</div></div></div>
+              <div class="card form-wrap">
+
+                <div class="fsection">
+                  <div class="fsection-h"><b>Identity</b><span>Basic information</span><span class="line"></span></div>
+                  <div class="fgrid">
+                    <div class="field"><label>First name <span class="req">*</span></label><div class="control"><input placeholder="Ayaan" /></div></div>
+                    <div class="field"><label>Last name</label><div class="control"><input placeholder="Khan" /></div></div>
+                    <div class="field"><label>B-Form / CNIC <span class="req">*</span></label><div class="control"><input placeholder="00000-0000000-0" /></div><span class="help">13 digits, no dashes needed.</span></div>
+                    <div class="field"><label>Nationality</label><div class="control"><input value="Pakistani" /></div></div>
+                    <div class="field"><label>Gender</label><div class="control"><select><option>Male</option><option>Female</option></select></div></div>
+                    <div class="field"><label>Date of birth</label><div class="control"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg><input placeholder="2015-04-12" /></div></div>
+                  </div>
+                </div>
+
+                <div class="fsection">
+                  <div class="fsection-h"><b>Academic &amp; Admission</b><span>Placement</span><span class="line"></span></div>
+                  <div class="fgrid">
+                    <div class="field"><label>Class <span class="req">*</span></label><div class="control"><select><option>Grade 6 - A</option><option>Grade 7 - B</option></select></div></div>
+                    <div class="field"><label>Section <span class="req">*</span></label><div class="control"><select><option>Section A</option><option>Section B</option></select></div></div>
+                    <div class="field err"><label>Entry test date <span class="req">*</span></label><div class="control"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg><input placeholder="Select date" /></div><span class="help">This field is required.</span></div>
+                    <div class="field"><label>Marks (%)</label><div class="control"><input placeholder="82" /></div></div>
+                  </div>
+                </div>
+
+                <div class="fsection">
+                  <div class="fsection-h"><b>Parent / Guardian</b><span>Contact</span><span class="line"></span></div>
+                  <div class="fgrid">
+                    <div class="field"><label>Father name <span class="req">*</span></label><div class="control"><input placeholder="Imran Khan" /></div></div>
+                    <div class="field"><label>Guardian phone <span class="req">*</span></label><div class="control"><input placeholder="03xx-xxxxxxx" /></div></div>
+                    <div class="field full"><label>Present address</label><div class="control"><input placeholder="House, street, area" /></div></div>
+                  </div>
+                </div>
+
+                <div class="form-foot">
+                  <button class="btn btn-secondary">Cancel</button>
+                  <button class="btn btn-primary">Save Student</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ CLOSING ============ -->
+  <div class="callout">
+    <h3>What this becomes in the app</h3>
+    <p>Approve this direction and it lands as a token upgrade to the existing design system, then rolls across all ~40 pages in phases — replacing the raw <code style="color:#DFF3EA">Scaffold</code>+<code style="color:#DFF3EA">AppBar</code> shells, the 63 ad-hoc buttons, the raw <code style="color:#DFF3EA">DataTable</code>s, and the 87 hardcoded paddings with one system.</p>
+    <ul>
+      <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>Spacing / radius / type / elevation scales in <b>AppTokens</b></li>
+      <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>One <b>PageShell</b> — sidebar + topbar + breadcrumb, everywhere</li>
+      <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>Restyled AppButton / AppTextField / AppDataTable / AppCard</li>
+      <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>Sectioned forms, LoadingSkeleton, SearchField, SectionHeader</li>
+    </ul>
+  </div>
+
+  <footer class="note">
+    EduManage Design Language v1 · emerald re-skin of the existing token system · <code>resources/design_language_spec.html</code>
+  </footer>
+
+</div>
+</body>
+</html>

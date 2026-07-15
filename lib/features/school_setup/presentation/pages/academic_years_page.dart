@@ -1,8 +1,9 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../core/theme/app_tokens.dart';
+import '../../../../core/widgets/widgets.dart';
 import '../controllers/academic_year_providers.dart';
 import '../../domain/entities/academic_year.dart';
 import '../widgets/pretty_card.dart';
@@ -107,10 +108,43 @@ class _AcademicYearsPageState extends ConsumerState<AcademicYearsPage> {
   String _fmt(DateTime? d) => d == null ? '-' : DateFormat('dd MMM yyyy').format(d);
 
   void _showYearDialog(BuildContext context, {AcademicYear? existing}) {
-    showDialog(
-      context: context,
-      builder: (_) => _YearFormDialog(existing: existing),
-    ).then((_) => ref.invalidate(academicYearsProvider));
+    final isEditing = existing != null;
+    AppFormDialog.show(
+      context,
+      title: isEditing ? 'Edit Academic Year' : 'Add Academic Year',
+      fields: const [
+        TextSpec('name', 'Name', required: true, hintText: 'e.g. 2026-2027'),
+        FieldRow([
+          DateSpec('startDate', 'Start Date'),
+          DateSpec('endDate', 'End Date'),
+        ]),
+      ],
+      initialValues: {
+        'name': existing?.name ?? '',
+        'startDate': existing?.startDate,
+        'endDate': existing?.endDate,
+      },
+      submitLabel: isEditing ? 'Update' : 'Add',
+      successMessage: isEditing ? 'Academic year updated.' : 'Academic year added.',
+      onSubmit: (values) async {
+        final repo = ref.read(academicYearRepositoryProvider);
+        if (isEditing) {
+          await repo.updateAcademicYear(
+            id: existing.id,
+            name: (values['name'] as String).trim(),
+            startDate: values['startDate'] as DateTime?,
+            endDate: values['endDate'] as DateTime?,
+          );
+        } else {
+          await repo.addAcademicYear(
+            name: (values['name'] as String).trim(),
+            startDate: values['startDate'] as DateTime?,
+            endDate: values['endDate'] as DateTime?,
+          );
+        }
+        ref.invalidate(academicYearsProvider);
+      },
+    );
   }
 
   Future<void> _setCurrent(BuildContext context, AcademicYear y) async {
@@ -118,38 +152,25 @@ class _AcademicYearsPageState extends ConsumerState<AcademicYearsPage> {
       await ref.read(academicYearRepositoryProvider).setCurrent(y.id);
       ref.invalidate(academicYearsProvider);
     } catch (e) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Failed: $e')));
-      }
+      if (context.mounted) AppSnackbar.error(context, 'Failed: $e');
     }
   }
 
   Future<void> _confirmDelete(BuildContext context, AcademicYear y) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Delete Academic Year'),
-        content: Text('Remove "${y.name}"? This cannot be undone.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
+    final confirmed = await ConfirmDialog.show(
+      context,
+      title: 'Delete Academic Year',
+      message: 'Remove "${y.name}"? This cannot be undone.',
+      confirmLabel: 'Delete',
+      destructive: true,
     );
-    if (confirmed != true) return;
+    if (!confirmed) return;
 
     try {
       await ref.read(academicYearRepositoryProvider).deleteAcademicYear(y.id);
       ref.invalidate(academicYearsProvider);
     } catch (e) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Failed: $e')));
-      }
+      if (context.mounted) AppSnackbar.error(context, 'Failed: $e');
     }
   }
 }
@@ -176,157 +197,6 @@ class _CurrentBadge extends StatelessWidget {
           fontWeight: FontWeight.w600,
           fontSize: 12,
         ),
-      ),
-    );
-  }
-}
-
-class _YearFormDialog extends ConsumerStatefulWidget {
-  const _YearFormDialog({this.existing});
-  final AcademicYear? existing;
-
-  @override
-  ConsumerState<_YearFormDialog> createState() => _YearFormDialogState();
-}
-
-class _YearFormDialogState extends ConsumerState<_YearFormDialog> {
-  final _formKey = GlobalKey<FormState>();
-  late final _nameController = TextEditingController(text: widget.existing?.name ?? '');
-  DateTime? _startDate;
-  DateTime? _endDate;
-  bool _saving = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _startDate = widget.existing?.startDate;
-    _endDate = widget.existing?.endDate;
-  }
-
-  @override
-  void dispose() {
-    _nameController.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final isEditing = widget.existing != null;
-
-    return AlertDialog(
-      title: Text(isEditing ? 'Edit Academic Year' : 'Add Academic Year'),
-      content: SizedBox(
-        width: 420,
-        child: Form(
-          key: _formKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextFormField(
-                controller: _nameController,
-                decoration: const InputDecoration(
-                  labelText: 'Name *',
-                  hintText: 'e.g. 2026-2027',
-                ),
-                validator: (v) =>
-                    (v == null || v.trim().isEmpty) ? 'Required' : null,
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: _DatePickerField(
-                      label: 'Start Date',
-                      value: _startDate,
-                      onPick: (d) => setState(() => _startDate = d),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: _DatePickerField(
-                      label: 'End Date',
-                      value: _endDate,
-                      onPick: (d) => setState(() => _endDate = d),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: _saving ? null : () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          onPressed: _saving ? null : _save,
-          child: Text(isEditing ? 'Update' : 'Add'),
-        ),
-      ],
-    );
-  }
-
-  Future<void> _save() async {
-    if (!_formKey.currentState!.validate()) return;
-
-    setState(() => _saving = true);
-    final repo = ref.read(academicYearRepositoryProvider);
-
-    try {
-      if (widget.existing != null) {
-        await repo.updateAcademicYear(
-          id: widget.existing!.id,
-          name: _nameController.text.trim(),
-          startDate: _startDate,
-          endDate: _endDate,
-        );
-      } else {
-        await repo.addAcademicYear(
-          name: _nameController.text.trim(),
-          startDate: _startDate,
-          endDate: _endDate,
-        );
-      }
-      if (mounted) Navigator.pop(context);
-    } catch (e) {
-      setState(() => _saving = false);
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Failed: $e')));
-      }
-    }
-  }
-}
-
-class _DatePickerField extends StatelessWidget {
-  const _DatePickerField({
-    required this.label,
-    required this.value,
-    required this.onPick,
-  });
-
-  final String label;
-  final DateTime? value;
-  final ValueChanged<DateTime?> onPick;
-
-  @override
-  Widget build(BuildContext context) {
-    final text = value == null ? 'Select' : DateFormat('dd MMM yyyy').format(value!);
-    return InkWell(
-      onTap: () async {
-        final picked = await showDatePicker(
-          context: context,
-          initialDate: value ?? DateTime.now(),
-          firstDate: DateTime(2015),
-          lastDate: DateTime(2040),
-        );
-        if (picked != null) onPick(picked);
-      },
-      child: InputDecorator(
-        decoration: InputDecoration(labelText: label),
-        child: Text(text),
       ),
     );
   }

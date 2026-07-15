@@ -44,15 +44,11 @@ class _MarkAttendancePageState extends ConsumerState<MarkAttendancePage> {
   }
 
   void _snack(String message, {bool error = false}) {
-    final t = Theme.of(context).extension<AppTokens>()!;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(message),
-          backgroundColor: error ? t.red : t.green,
-        ),
-      );
+    if (error) {
+      AppSnackbar.error(context, message);
+    } else {
+      AppSnackbar.success(context, message);
+    }
   }
 
   @override
@@ -266,16 +262,7 @@ class _RosterRow extends ConsumerWidget {
       children: [
         Padding(
           padding: const EdgeInsets.only(top: 4),
-          child: CircleAvatar(
-            radius: 18,
-            backgroundColor: t.royal.withValues(alpha: 0.12),
-            child: Text(
-              student.studentName.isNotEmpty
-                  ? student.studentName[0].toUpperCase()
-                  : '?',
-              style: TextStyle(color: t.royal, fontWeight: FontWeight.w600),
-            ),
-          ),
+          child: Avatar.forName(student.studentName, size: 36),
         ),
         const SizedBox(width: 14),
         Expanded(

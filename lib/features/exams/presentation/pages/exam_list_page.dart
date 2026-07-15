@@ -6,7 +6,6 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/widgets.dart';
 import '../../domain/entities/exam.dart';
 import '../controllers/exam_list_controller.dart';
@@ -79,17 +78,10 @@ class ExamListPage extends ConsumerWidget {
         .read(examListControllerProvider(curriculumType).notifier)
         .startTerm(termName);
     if (!context.mounted) return;
-    final t = Theme.of(context).extension<AppTokens>()!;
     result.match(
-      (failure) => ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(failure.message), backgroundColor: t.amber),
-      ),
-      (created) => ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Started $termName for ${created.length} class(es).'),
-          backgroundColor: t.green,
-        ),
-      ),
+      (failure) => AppSnackbar.error(context, failure.message),
+      (created) =>
+          AppSnackbar.success(context, 'Started $termName for ${created.length} class(es).'),
     );
   }
 }
@@ -112,39 +104,37 @@ class _StartTermDialogState extends ConsumerState<_StartTermDialog> {
     final names = terms.valueOrNull?.map((t) => t.name).toList() ??
         const ['Term 1', 'Term 2', 'Final Term'];
     _term ??= names.isEmpty ? null : names.first;
-    return AlertDialog(
-      title: const Text('Start Term Examination'),
-      content: SizedBox(
-        width: 360,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Generates one exam per class in this curriculum for the term.',
-            ),
-            const SizedBox(height: 16),
-            DropdownButtonFormField<String>(
-              initialValue: _term,
-              decoration: const InputDecoration(labelText: 'Term', isDense: true),
-              items: [
-                for (final n in names)
-                  DropdownMenuItem(value: n, child: Text(n)),
-              ],
-              onChanged: (v) => setState(() => _term = v),
-            ),
-          ],
-        ),
+    return AppDialog(
+      title: 'Start Term Examination',
+      width: 360,
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Generates one exam per class in this curriculum for the term.',
+          ),
+          const SizedBox(height: 16),
+          DropdownButtonFormField<String>(
+            initialValue: _term,
+            decoration: const InputDecoration(labelText: 'Term', isDense: true),
+            items: [
+              for (final n in names)
+                DropdownMenuItem(value: n, child: Text(n)),
+            ],
+            onChanged: (v) => setState(() => _term = v),
+          ),
+        ],
       ),
       actions: [
-        TextButton(
+        AppButton(
+          label: 'Cancel',
+          variant: AppButtonVariant.text,
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
         ),
-        FilledButton(
-          onPressed:
-              _term == null ? null : () => Navigator.of(context).pop(_term),
-          child: const Text('Start'),
+        AppButton(
+          label: 'Start',
+          onPressed: _term == null ? null : () => Navigator.of(context).pop(_term),
         ),
       ],
     );
