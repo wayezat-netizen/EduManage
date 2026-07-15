@@ -75,7 +75,6 @@ class TransferredInPage extends ConsumerWidget {
     WidgetRef ref,
     StudentTransfer t,
   ) async {
-    final messenger = ScaffoldMessenger.of(context);
     final ok = await ConfirmDialog.show(
       context,
       title: 'Finalise transfer?',
@@ -87,73 +86,34 @@ class TransferredInPage extends ConsumerWidget {
     await ref.read(transferRepositoryProvider).finalizeIncoming(t.id, students);
     ref.invalidate(transfersProvider);
     ref.invalidate(studentsProvider);
-    messenger.showSnackBar(SnackBar(content: Text('${t.studentName} enrolled.')));
+    if (context.mounted) AppSnackbar.success(context, '${t.studentName} enrolled.');
   }
 
   Future<void> _addIncoming(BuildContext context, WidgetRef ref) async {
-    final name = TextEditingController();
-    final branch = TextEditingController();
-    var date = DateTime.now();
-    final messenger = ScaffoldMessenger.of(context);
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setLocal) => AlertDialog(
-          title: const Text('New Incoming Transfer'),
-          content: SizedBox(
-            width: 360,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: name,
-                  decoration: const InputDecoration(labelText: 'Student Name'),
-                ),
-                TextField(
-                  controller: branch,
-                  decoration: const InputDecoration(labelText: 'From Branch'),
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Expanded(child: Text('Date: ${_fmt(date)}')),
-                    TextButton(
-                      onPressed: () async {
-                        final picked = await showDatePicker(
-                          context: ctx,
-                          initialDate: date,
-                          firstDate: DateTime(2020),
-                          lastDate: DateTime.now(),
-                        );
-                        if (picked != null) setLocal(() => date = picked);
-                      },
-                      child: const Text('Pick'),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-                onPressed: () => Navigator.pop(ctx, false),
-                child: const Text('Cancel')),
-            FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Add'),
-            ),
-          ],
-        ),
-      ),
+    await AppFormDialog.show(
+      context,
+      title: 'New Incoming Transfer',
+      fields: const [
+        TextSpec('name', 'Student Name', required: true),
+        TextSpec('branch', 'From Branch'),
+        DateSpec('date', 'Date'),
+      ],
+      initialValues: {
+        'name': '',
+        'branch': '',
+        'date': DateTime.now(),
+      },
+      submitLabel: 'Add',
+      successMessage: 'Incoming transfer added.',
+      onSubmit: (values) async {
+        await ref.read(transferRepositoryProvider).addIncoming(
+              studentName: (values['name'] as String).trim(),
+              branchName: (values['branch'] as String).trim(),
+              transferDate: values['date'] as DateTime,
+            );
+        ref.invalidate(transfersProvider);
+      },
     );
-    if (ok != true || name.text.trim().isEmpty) return;
-    await ref.read(transferRepositoryProvider).addIncoming(
-          studentName: name.text.trim(),
-          branchName: branch.text.trim(),
-          transferDate: date,
-        );
-    ref.invalidate(transfersProvider);
-    messenger.showSnackBar(const SnackBar(content: Text('Incoming transfer added.')));
   }
 }
 

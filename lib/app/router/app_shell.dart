@@ -149,34 +149,48 @@ class _SidebarContent extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.fromLTRB(18, 20, 18, 16),
           child: Row(
             children: [
-              Icon(Icons.school_rounded, color: t.royal),
-              const SizedBox(width: 10),
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [t.sidebarLogoStart, t.sidebarLogoEnd],
+                  ),
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                child: Icon(Icons.school_rounded, color: t.sidebarLogoColor, size: 21),
+              ),
+              const SizedBox(width: 11),
               Text(
                 'EduManage',
                 style: TextStyle(
+                  fontFamily: 'Outfit',
                   fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                  color: t.text,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.3,
+                  color: t.sidebarBrandColor,
                 ),
               ),
             ],
           ),
         ),
-        Divider(height: 1, color: t.border),
+        Divider(height: 1, color: t.sidebarBorder),
         Expanded(
           child: AppSidebarNav(role: user.role, base: base, location: location),
         ),
-        Divider(height: 1, color: t.border),
+        Divider(height: 1, color: t.sidebarFootBorder),
         // Transparent Material so the ListTile's ink/hover paints over the
         // sidebar's colored container instead of being swallowed.
         Material(
           type: MaterialType.transparency,
           child: ListTile(
-            leading: Icon(Icons.logout_rounded, color: t.gray),
-            title: Text('Sign out', style: TextStyle(color: t.text)),
+            leading: Icon(Icons.logout_rounded, color: t.sidebarTextLt),
+            title: Text('Sign out', style: TextStyle(color: t.sidebarText)),
             onTap: onSignOut,
           ),
         ),
@@ -207,9 +221,41 @@ class _TopBar extends StatelessWidget {
                 onPressed: () => Scaffold.of(context).openDrawer(),
               ),
             ),
+          // Search field (visual affordance; wired to real search in a later
+          // phase). Hidden on very narrow screens to avoid crowding.
+          if (MediaQuery.sizeOf(context).width >= 640)
+            Container(
+              width: 280,
+              height: 40,
+              padding: const EdgeInsets.symmetric(horizontal: 13),
+              decoration: BoxDecoration(
+                color: t.bg,
+                borderRadius: BorderRadius.circular(t.radiusSm),
+                border: Border.all(color: t.border),
+              ),
+              child: Row(
+                children: [
+                  Icon(Icons.search_rounded, size: 18, color: t.grayLt),
+                  const SizedBox(width: 9),
+                  Text(
+                    'Search students, staff, fees…',
+                    style: TextStyle(color: t.grayLt, fontSize: 13),
+                  ),
+                ],
+              ),
+            ),
           const Spacer(),
-          Icon(Icons.notifications_none_rounded, color: t.gray),
-          const SizedBox(width: 16),
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: t.surface,
+              borderRadius: BorderRadius.circular(t.radiusSm),
+              border: Border.all(color: t.border),
+            ),
+            child: Icon(Icons.notifications_none_rounded, color: t.gray, size: 20),
+          ),
+          const SizedBox(width: 14),
           CircleAvatar(
             radius: 16,
             backgroundColor: t.royal,

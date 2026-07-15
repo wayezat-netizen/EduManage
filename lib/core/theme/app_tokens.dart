@@ -86,6 +86,18 @@ class AppTokens extends ThemeExtension<AppTokens> {
   final Color amberLt;
   final Color blueLt;
 
+  /// Deterministic backgrounds for [Avatar.forName] initials avatars.
+  List<Color> get avatarPalette => [royal, navy, green, amber, red];
+
+  /// Ordered categorical colors for multi-series charts (donut segments, etc).
+  List<Color> get chartSeries => [royal, green, amber, red, navyMid];
+
+  /// Light→brand accent gradient for bold surfaces (KPI cards, primary CTAs).
+  List<Color> get accentGradient => [royalLight, royalHover];
+
+  /// Deeper variant for colored feature cards / hero surfaces.
+  List<Color> get accentGradientDeep => [royal, royalHover];
+
   final double radius;
   final double radiusSm;
   final double radiusLg;

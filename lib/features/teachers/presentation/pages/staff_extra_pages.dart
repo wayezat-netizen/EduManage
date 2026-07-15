@@ -315,45 +315,27 @@ class StaffTransfersPage extends ConsumerWidget {
   }
 
   Future<void> _add(BuildContext context, WidgetRef ref) async {
-    final name = TextEditingController();
-    final branch = TextEditingController();
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('New Incoming Transfer'),
-        content: SizedBox(
-          width: 320,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                  controller: name,
-                  decoration: const InputDecoration(labelText: 'Staff Name')),
-              TextField(
-                  controller: branch,
-                  decoration: const InputDecoration(labelText: 'From Branch')),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel')),
-          FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Add')),
-        ],
-      ),
+    await AppFormDialog.show(
+      context,
+      title: 'New Incoming Transfer',
+      fields: const [
+        TextSpec('staffName', 'Staff Name', required: true),
+        TextSpec('branch', 'From Branch'),
+      ],
+      initialValues: const {'staffName': '', 'branch': ''},
+      submitLabel: 'Add',
+      successMessage: 'Transfer added.',
+      onSubmit: (values) async {
+        ref.read(staffTransfersProvider.notifier).add(
+              StaffTransfer(
+                staffName: (values['staffName'] as String).trim(),
+                branch: (values['branch'] as String).trim(),
+                date: DateTime.now(),
+                inbound: true,
+              ),
+            );
+      },
     );
-    if (ok != true || name.text.trim().isEmpty) return;
-    ref.read(staffTransfersProvider.notifier).add(
-          StaffTransfer(
-            staffName: name.text.trim(),
-            branch: branch.text.trim(),
-            date: DateTime.now(),
-            inbound: true,
-          ),
-        );
   }
 }
 
@@ -419,14 +401,11 @@ class _AddAdministratorPageState extends ConsumerState<AddAdministratorPage> {
   }
 
   Future<void> _grant(Staff s) async {
-    final messenger = ScaffoldMessenger.of(context);
     await ref
         .read(staffListControllerProvider.notifier)
         .updateStaff(s.copyWith(privilege: StaffPrivilege.admin));
     if (!mounted) return;
     setState(() => _staffId = null);
-    messenger.showSnackBar(
-      SnackBar(content: Text('${s.fullName} granted admin access.')),
-    );
+    AppSnackbar.success(context, '${s.fullName} granted admin access.');
   }
 }

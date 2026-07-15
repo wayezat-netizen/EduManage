@@ -268,52 +268,30 @@ class _RowActions extends ConsumerWidget {
   /// Transfers the staff member to another branch: records an outbound transfer
   /// and marks them left from this branch (audit §2 "Transferred (Out)").
   Future<void> _transfer(BuildContext context, WidgetRef ref) async {
-    final branch = TextEditingController();
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('Transfer ${staff.fullName}'),
-        content: SizedBox(
-          width: responsiveDialogWidth(context, 360),
-          child: TextField(
-            controller: branch,
-            autofocus: true,
-            decoration: const InputDecoration(
-              labelText: 'To Branch *',
-              hintText: 'Destination branch / campus',
-            ),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Transfer'),
-          ),
-        ],
-      ),
-    );
-    if (ok != true || branch.text.trim().isEmpty) return;
-    ref.read(staffTransfersProvider.notifier).add(
-          StaffTransfer(
-            staffName: staff.fullName,
-            branch: branch.text.trim(),
-            date: DateTime.now(),
-            inbound: false,
-          ),
-        );
-    await ref.read(staffListControllerProvider.notifier).setStatus(
-          staffId: staff.id,
-          status: StaffStatus.left,
-        );
-    if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('${staff.fullName} transferred to ${branch.text.trim()}.'),
-      ),
+    await AppFormDialog.show(
+      context,
+      title: 'Transfer ${staff.fullName}',
+      fields: const [
+        TextSpec('branch', 'To Branch', required: true, hintText: 'Destination branch / campus'),
+      ],
+      initialValues: const {'branch': ''},
+      submitLabel: 'Transfer',
+      successMessage: '${staff.fullName} transferred.',
+      onSubmit: (values) async {
+        final branch = (values['branch'] as String).trim();
+        ref.read(staffTransfersProvider.notifier).add(
+              StaffTransfer(
+                staffName: staff.fullName,
+                branch: branch,
+                date: DateTime.now(),
+                inbound: false,
+              ),
+            );
+        await ref.read(staffListControllerProvider.notifier).setStatus(
+              staffId: staff.id,
+              status: StaffStatus.left,
+            );
+      },
     );
   }
 }
@@ -638,11 +616,7 @@ class _StaffFormDialogState extends ConsumerState<_StaffFormDialog> {
     Navigator.of(context).pop();
   }
 
-  void _snack(String message) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
-  }
+  void _snack(String message) => AppSnackbar.error(context, message);
 
   @override
   Widget build(BuildContext context) {
@@ -653,13 +627,12 @@ class _StaffFormDialogState extends ConsumerState<_StaffFormDialog> {
       _post,
     }.toList();
 
-    return AlertDialog(
-      title: Text(_isEdit ? 'Edit Staff' : 'Add Staff'),
+    return AppDialog(
+      title: _isEdit ? 'Edit Staff' : 'Add Staff',
+      width: responsiveDialogWidth(context, 560),
       content: Form(
         key: _formKey,
-        child: SizedBox(
-          width: responsiveDialogWidth(context, 560),
-          child: SingleChildScrollView(
+        child: SingleChildScrollView(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
@@ -925,22 +898,17 @@ class _StaffFormDialogState extends ConsumerState<_StaffFormDialog> {
               ],
             ),
           ),
-        ),
       ),
       actions: [
-        TextButton(
+        AppButton(
+          label: 'Cancel',
+          variant: AppButtonVariant.text,
           onPressed: _submitting ? null : () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
         ),
-        FilledButton(
+        AppButton(
+          label: _isEdit ? 'Save' : 'Add',
+          loading: _submitting,
           onPressed: _submitting ? null : _submit,
-          child: _submitting
-              ? const SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : Text(_isEdit ? 'Save' : 'Add'),
         ),
       ],
     );

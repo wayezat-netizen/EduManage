@@ -208,158 +208,70 @@ class _RouteDialog extends ConsumerStatefulWidget {
 }
 
 class _RouteDialogState extends ConsumerState<_RouteDialog> {
-  final _formKey = GlobalKey<FormState>();
-  late final TextEditingController _name;
-  late final TextEditingController _vehicle;
-  late final TextEditingController _driver;
-  late final TextEditingController _capacity;
-  late final TextEditingController _fee;
-  var _submitting = false;
+  bool get _isEdit => widget.existing != null;
 
-  @override
-  void initState() {
-    super.initState();
+  List<AppFormFieldSpec> get _fields => [
+        const TextSpec('name', 'Route name', required: true),
+        const TextSpec('vehicle', 'Vehicle', required: true, hintText: 'e.g. Van A (LEA-1234)'),
+        const TextSpec('driver', 'Driver name', required: true),
+        FieldRow([
+          TextSpec(
+            'capacity',
+            'Capacity',
+            keyboardType: TextInputType.number,
+            validator: (text) {
+              final n = int.tryParse(text);
+              return (n == null || n <= 0) ? 'Invalid' : null;
+            },
+          ),
+          TextSpec(
+            'fee',
+            'Monthly fee',
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            prefixText: 'Rs ',
+            validator: (text) {
+              final n = double.tryParse(text);
+              return (n == null || n < 0) ? 'Invalid' : null;
+            },
+          ),
+        ]),
+      ];
+
+  Map<String, dynamic> get _initialValues {
     final e = widget.existing;
-    _name = TextEditingController(text: e?.name ?? '');
-    _vehicle = TextEditingController(text: e?.vehicle ?? '');
-    _driver = TextEditingController(text: e?.driverName ?? '');
-    _capacity = TextEditingController(text: e?.capacity.toString() ?? '');
-    _fee = TextEditingController(
-      text: e?.monthlyFee == null ? '' : e!.monthlyFee.toStringAsFixed(0),
-    );
+    return {
+      'name': e?.name ?? '',
+      'vehicle': e?.vehicle ?? '',
+      'driver': e?.driverName ?? '',
+      'capacity': e?.capacity.toString() ?? '',
+      'fee': e?.monthlyFee == null ? '' : e!.monthlyFee.toStringAsFixed(0),
+    };
   }
 
-  @override
-  void dispose() {
-    _name.dispose();
-    _vehicle.dispose();
-    _driver.dispose();
-    _capacity.dispose();
-    _fee.dispose();
-    super.dispose();
-  }
-
-  Future<void> _submit() async {
-    if (!_formKey.currentState!.validate()) return;
-    setState(() => _submitting = true);
+  Future<void> _onSubmit(Map<String, dynamic> values) async {
     final route = TransportRoute(
       id: widget.existing?.id ?? '',
       schoolId: _schoolId,
-      name: _name.text.trim(),
-      vehicle: _vehicle.text.trim(),
-      driverName: _driver.text.trim(),
-      capacity: int.parse(_capacity.text.trim()),
-      monthlyFee: double.parse(_fee.text.trim()),
+      name: (values['name'] as String).trim(),
+      vehicle: (values['vehicle'] as String).trim(),
+      driverName: (values['driver'] as String).trim(),
+      capacity: int.parse(values['capacity'] as String),
+      monthlyFee: double.parse(values['fee'] as String),
     );
     await ref.read(transportControllerProvider.notifier).saveRoute(route);
-    if (!mounted) return;
-    Navigator.of(context).pop();
   }
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: Text(widget.existing == null ? 'Add Route' : 'Edit Route'),
-      content: SizedBox(
-        width: 380,
-        child: Form(
-          key: _formKey,
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextFormField(
-                  controller: _name,
-                  decoration: const InputDecoration(
-                    labelText: 'Route name',
-                    isDense: true,
-                  ),
-                  validator: _required,
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: _vehicle,
-                  decoration: const InputDecoration(
-                    labelText: 'Vehicle',
-                    hintText: 'e.g. Van A (LEA-1234)',
-                    isDense: true,
-                  ),
-                  validator: _required,
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: _driver,
-                  decoration: const InputDecoration(
-                    labelText: 'Driver name',
-                    isDense: true,
-                  ),
-                  validator: _required,
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextFormField(
-                        controller: _capacity,
-                        decoration: const InputDecoration(
-                          labelText: 'Capacity',
-                          isDense: true,
-                        ),
-                        keyboardType: TextInputType.number,
-                        validator: (v) {
-                          final n = int.tryParse((v ?? '').trim());
-                          if (n == null || n <= 0) return 'Invalid';
-                          return null;
-                        },
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: TextFormField(
-                        controller: _fee,
-                        decoration: const InputDecoration(
-                          labelText: 'Monthly fee',
-                          prefixText: 'Rs ',
-                          isDense: true,
-                        ),
-                        keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true,
-                        ),
-                        validator: (v) {
-                          final n = double.tryParse((v ?? '').trim());
-                          if (n == null || n < 0) return 'Invalid';
-                          return null;
-                        },
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: _submitting ? null : () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          onPressed: _submitting ? null : _submit,
-          child: _submitting
-              ? const SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : Text(widget.existing == null ? 'Add' : 'Save'),
-        ),
-      ],
+    return AppFormDialog(
+      title: _isEdit ? 'Edit Route' : 'Add Route',
+      fields: _fields,
+      initialValues: _initialValues,
+      submitLabel: _isEdit ? 'Save' : 'Add',
+      successMessage: _isEdit ? 'Route updated.' : 'Route added.',
+      onSubmit: _onSubmit,
     );
   }
-
-  static String? _required(String? v) =>
-      (v == null || v.trim().isEmpty) ? 'Required' : null;
 }
 
 // ── Assign-student dialog ────────────────────────────────────────────────────
@@ -374,91 +286,42 @@ Future<void> _showAssignDialog(
       builder: (_) => _AssignDialog(route: route, current: current),
     );
 
-class _AssignDialog extends ConsumerStatefulWidget {
+class _AssignDialog extends ConsumerWidget {
   const _AssignDialog({required this.route, required this.current});
 
   final TransportRoute route;
   final List<TransportAssignment> current;
 
   @override
-  ConsumerState<_AssignDialog> createState() => _AssignDialogState();
-}
-
-class _AssignDialogState extends ConsumerState<_AssignDialog> {
-  StudentRef? _student;
-  var _submitting = false;
-
-  Future<void> _submit() async {
-    final student = _student;
-    if (student == null) return;
-    setState(() => _submitting = true);
-    await ref.read(transportControllerProvider.notifier).assign(
-          TransportAssignment(
-            id: '',
-            routeId: widget.route.id,
-            studentId: student.id,
-            studentName: student.name,
-            className: student.className,
-          ),
+  Widget build(BuildContext context, WidgetRef ref) {
+    final assignedIds = current.map((a) => a.studentId).toSet();
+    final studentsAsync = ref.watch(studentsProvider).whenData(
+          (list) => [
+            for (final s in list)
+              if (!assignedIds.contains(s.id)) (s, '${s.name} — ${s.className}'),
+          ],
         );
-    if (!mounted) return;
-    Navigator.of(context).pop();
-  }
 
-  @override
-  Widget build(BuildContext context) {
-    final students = ref.watch(studentsProvider);
-    final assignedIds = widget.current.map((a) => a.studentId).toSet();
-    return AlertDialog(
-      title: Text('Assign to ${widget.route.name}'),
-      content: SizedBox(
-        width: 360,
-        child: students.when(
-          loading: () => const Padding(
-            padding: EdgeInsets.all(24),
-            child: Center(child: CircularProgressIndicator()),
-          ),
-          error: (e, _) => Text('Could not load students: $e'),
-          data: (list) {
-            final available =
-                list.where((s) => !assignedIds.contains(s.id)).toList();
-            if (available.isEmpty) {
-              return const Text('All students are already on this route.');
-            }
-            return DropdownButtonFormField<StudentRef>(
-              initialValue: _student,
-              decoration: const InputDecoration(
-                labelText: 'Student',
-                isDense: true,
-              ),
-              items: [
-                for (final s in available)
-                  DropdownMenuItem(
-                    value: s,
-                    child: Text('${s.name} — ${s.className}'),
-                  ),
-              ],
-              onChanged: (s) => setState(() => _student = s),
-            );
-          },
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: _submitting ? null : () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          onPressed: _submitting || _student == null ? null : _submit,
-          child: _submitting
-              ? const SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : const Text('Assign'),
-        ),
+    return AppFormDialog(
+      title: 'Assign to ${route.name}',
+      fields: [
+        DropdownSpec('studentId', 'Student', required: true, itemsAsync: studentsAsync),
       ],
+      initialValues: const {'studentId': null},
+      submitLabel: 'Assign',
+      successMessage: 'Student assigned.',
+      onSubmit: (values) async {
+        final student = values['studentId'] as StudentRef;
+        await ref.read(transportControllerProvider.notifier).assign(
+              TransportAssignment(
+                id: '',
+                routeId: route.id,
+                studentId: student.id,
+                studentName: student.name,
+                className: student.className,
+              ),
+            );
+      },
     );
   }
 }

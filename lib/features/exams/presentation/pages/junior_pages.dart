@@ -90,61 +90,46 @@ class AddPointPage extends ConsumerWidget {
   Future<void> _add(BuildContext context, WidgetRef ref) async {
     final students = _juniorStudents();
     if (students.isEmpty) return;
-    String studentId = students.first.id;
-    var entry = PointCatalog.entries.first;
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setLocal) => AlertDialog(
-          title: const Text('Award Point'),
-          content: SizedBox(
-            width: 340,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                DropdownButtonFormField<String>(
-                  initialValue: studentId,
-                  isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Student'),
-                  items: [
-                    for (final s in students)
-                      DropdownMenuItem(value: s.id, child: Text(s.name)),
-                  ],
-                  onChanged: (v) => setLocal(() => studentId = v ?? studentId),
-                ),
-                DropdownButtonFormField<String>(
-                  initialValue: entry.category,
-                  isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Category'),
-                  items: [
-                    for (final e in PointCatalog.entries)
-                      DropdownMenuItem(
-                        value: e.category,
-                        child: Text('${e.category} (${e.points > 0 ? '+' : ''}${e.points})'),
-                      ),
-                  ],
-                  onChanged: (v) => setLocal(() => entry =
-                      PointCatalog.entries.firstWhere((e) => e.category == v)),
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Award')),
+    await AppFormDialog.show(
+      context,
+      title: 'Award Point',
+      fields: [
+        DropdownSpec(
+          'studentId',
+          'Student',
+          required: true,
+          items: [for (final s in students) (s.id, s.name)],
+        ),
+        DropdownSpec(
+          'category',
+          'Category',
+          required: true,
+          items: [
+            for (final e in PointCatalog.entries)
+              (e.category, '${e.category} (${e.points > 0 ? '+' : ''}${e.points})'),
           ],
         ),
-      ),
+      ],
+      initialValues: {
+        'studentId': students.first.id,
+        'category': PointCatalog.entries.first.category,
+      },
+      submitLabel: 'Award',
+      successMessage: 'Point awarded.',
+      onSubmit: (values) async {
+        final studentId = values['studentId'] as String;
+        final category = values['category'] as String;
+        final student = students.firstWhere((s) => s.id == studentId);
+        final entry = PointCatalog.entries.firstWhere((e) => e.category == category);
+        await ref.read(juniorEnrichmentRepositoryProvider).addPoint(
+              studentId: studentId,
+              studentName: student.name,
+              category: entry.category,
+              points: entry.points,
+            );
+        ref.invalidate(meritPointsProvider);
+      },
     );
-    if (ok != true) return;
-    final student = students.firstWhere((s) => s.id == studentId);
-    await ref.read(juniorEnrichmentRepositoryProvider).addPoint(
-          studentId: studentId,
-          studentName: student.name,
-          category: entry.category,
-          points: entry.points,
-        );
-    ref.invalidate(meritPointsProvider);
   }
 }
 
@@ -226,58 +211,46 @@ class ExtraClassesPage extends ConsumerWidget {
   }
 
   Future<void> _add(BuildContext context, WidgetRef ref) async {
-    final teacher = TextEditingController();
-    final subject = TextEditingController();
-    final topic = TextEditingController();
     final juniorClasses = roster.seedClasses
         .where((c) => c.curriculumType == CurriculumType.junior)
         .toList();
     if (juniorClasses.isEmpty) return;
-    String classId = juniorClasses.first.id;
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setLocal) => AlertDialog(
-          title: const Text('Add Extra Class'),
-          content: SizedBox(
-            width: 340,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(controller: teacher, decoration: const InputDecoration(labelText: 'Teacher')),
-                TextField(controller: subject, decoration: const InputDecoration(labelText: 'Subject')),
-                DropdownButtonFormField<String>(
-                  initialValue: classId,
-                  isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Class'),
-                  items: [
-                    for (final c in juniorClasses)
-                      DropdownMenuItem(value: c.id, child: Text(c.name)),
-                  ],
-                  onChanged: (v) => setLocal(() => classId = v ?? classId),
-                ),
-                TextField(controller: topic, decoration: const InputDecoration(labelText: 'Topic')),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Add')),
-          ],
+    await AppFormDialog.show(
+      context,
+      title: 'Add Extra Class',
+      fields: [
+        const TextSpec('teacher', 'Teacher'),
+        const TextSpec('subject', 'Subject'),
+        DropdownSpec(
+          'classId',
+          'Class',
+          required: true,
+          items: [for (final c in juniorClasses) (c.id, c.name)],
         ),
-      ),
+        const TextSpec('topic', 'Topic'),
+      ],
+      initialValues: {
+        'teacher': '',
+        'subject': '',
+        'classId': juniorClasses.first.id,
+        'topic': '',
+      },
+      submitLabel: 'Add',
+      successMessage: 'Extra class added.',
+      onSubmit: (values) async {
+        final classId = values['classId'] as String;
+        final cls = juniorClasses.firstWhere((c) => c.id == classId);
+        await ref.read(juniorEnrichmentRepositoryProvider).addExtraClass(
+              teacherName: (values['teacher'] as String).trim(),
+              subject: (values['subject'] as String).trim(),
+              classId: classId,
+              className: cls.name,
+              date: DateTime.now(),
+              topic: (values['topic'] as String).trim(),
+            );
+        ref.invalidate(extraClassesProvider);
+      },
     );
-    if (ok != true) return;
-    final cls = juniorClasses.firstWhere((c) => c.id == classId);
-    await ref.read(juniorEnrichmentRepositoryProvider).addExtraClass(
-          teacherName: teacher.text.trim(),
-          subject: subject.text.trim(),
-          classId: classId,
-          className: cls.name,
-          date: DateTime.now(),
-          topic: topic.text.trim(),
-        );
-    ref.invalidate(extraClassesProvider);
   }
 }
 
@@ -317,53 +290,42 @@ class SyllabusPage extends ConsumerWidget {
   }
 
   Future<void> _add(BuildContext context, WidgetRef ref) async {
-    final title = TextEditingController();
-    final subject = TextEditingController();
     final juniorClasses = roster.seedClasses
         .where((c) => c.curriculumType == CurriculumType.junior)
         .toList();
     if (juniorClasses.isEmpty) return;
-    String classId = juniorClasses.first.id;
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setLocal) => AlertDialog(
-          title: const Text('Add Syllabus'),
-          content: SizedBox(
-            width: 340,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(controller: title, decoration: const InputDecoration(labelText: 'Title')),
-                DropdownButtonFormField<String>(
-                  initialValue: classId,
-                  isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Class'),
-                  items: [
-                    for (final c in juniorClasses)
-                      DropdownMenuItem(value: c.id, child: Text(c.name)),
-                  ],
-                  onChanged: (v) => setLocal(() => classId = v ?? classId),
-                ),
-                TextField(controller: subject, decoration: const InputDecoration(labelText: 'Subject')),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Add')),
-          ],
+    await AppFormDialog.show(
+      context,
+      title: 'Add Syllabus',
+      fields: [
+        const TextSpec('title', 'Title', required: true),
+        DropdownSpec(
+          'classId',
+          'Class',
+          required: true,
+          items: [for (final c in juniorClasses) (c.id, c.name)],
         ),
-      ),
+        const TextSpec('subject', 'Subject'),
+      ],
+      initialValues: {
+        'title': '',
+        'classId': juniorClasses.first.id,
+        'subject': '',
+      },
+      submitLabel: 'Add',
+      successMessage: 'Syllabus added.',
+      onSubmit: (values) async {
+        final classId = values['classId'] as String;
+        final cls = juniorClasses.firstWhere((c) => c.id == classId);
+        final subject = (values['subject'] as String).trim();
+        await ref.read(juniorEnrichmentRepositoryProvider).addSyllabus(
+              classId: classId,
+              className: cls.name,
+              title: (values['title'] as String).trim(),
+              subjectName: subject.isEmpty ? null : subject,
+            );
+        ref.invalidate(syllabusProvider);
+      },
     );
-    if (ok != true || title.text.trim().isEmpty) return;
-    final cls = juniorClasses.firstWhere((c) => c.id == classId);
-    await ref.read(juniorEnrichmentRepositoryProvider).addSyllabus(
-          classId: classId,
-          className: cls.name,
-          title: title.text.trim(),
-          subjectName: subject.text.trim().isEmpty ? null : subject.text.trim(),
-        );
-    ref.invalidate(syllabusProvider);
   }
 }

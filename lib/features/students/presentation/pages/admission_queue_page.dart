@@ -155,7 +155,6 @@ class _RowActions extends ConsumerWidget {
   String get _name => '${reg.firstName} ${reg.lastName}';
 
   Future<void> _approve(BuildContext context, WidgetRef ref) async {
-    final messenger = ScaffoldMessenger.of(context);
     final ok = await ConfirmDialog.show(
       context,
       title: 'Approve admission?',
@@ -167,40 +166,27 @@ class _RowActions extends ConsumerWidget {
     await ref.read(registrationRepositoryProvider).approve(reg.id, students);
     ref.invalidate(registrationsProvider);
     ref.invalidate(studentsProvider);
-    messenger.showSnackBar(SnackBar(content: Text('$_name admitted.')));
+    if (context.mounted) AppSnackbar.success(context, '$_name admitted.');
   }
 
   Future<void> _reject(BuildContext context, WidgetRef ref) async {
-    final messenger = ScaffoldMessenger.of(context);
-    final controller = TextEditingController();
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('Reject $_name?'),
-        content: TextField(
-          controller: controller,
-          decoration: const InputDecoration(labelText: 'Reason (optional)'),
-        ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel')),
-          FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Reject')),
-        ],
-      ),
+    await AppFormDialog.show(
+      context,
+      title: 'Reject $_name?',
+      fields: const [TextSpec('reason', 'Reason (optional)')],
+      initialValues: const {'reason': ''},
+      submitLabel: 'Reject',
+      successMessage: '$_name rejected.',
+      onSubmit: (values) async {
+        await ref
+            .read(registrationRepositoryProvider)
+            .reject(reg.id, reason: values['reason'] as String);
+        ref.invalidate(registrationsProvider);
+      },
     );
-    if (ok != true) return;
-    await ref
-        .read(registrationRepositoryProvider)
-        .reject(reg.id, reason: controller.text.trim());
-    ref.invalidate(registrationsProvider);
-    messenger.showSnackBar(SnackBar(content: Text('$_name rejected.')));
   }
 
   Future<void> _reconsider(BuildContext context, WidgetRef ref) async {
-    final messenger = ScaffoldMessenger.of(context);
     final ok = await ConfirmDialog.show(
       context,
       title: 'Reconsider?',
@@ -210,11 +196,10 @@ class _RowActions extends ConsumerWidget {
     if (!ok) return;
     await ref.read(registrationRepositoryProvider).reconsider(reg.id);
     ref.invalidate(registrationsProvider);
-    messenger.showSnackBar(SnackBar(content: Text('$_name moved to reconsider.')));
+    if (context.mounted) AppSnackbar.success(context, '$_name moved to reconsider.');
   }
 
   Future<void> _reopen(BuildContext context, WidgetRef ref) async {
-    final messenger = ScaffoldMessenger.of(context);
     final ok = await ConfirmDialog.show(
       context,
       title: 'Re-Open?',
@@ -224,50 +209,49 @@ class _RowActions extends ConsumerWidget {
     if (!ok) return;
     await ref.read(registrationRepositoryProvider).reopen(reg.id);
     ref.invalidate(registrationsProvider);
-    messenger.showSnackBar(SnackBar(content: Text('$_name re-opened.')));
+    if (context.mounted) AppSnackbar.success(context, '$_name re-opened.');
   }
 
   /// Registration Payment — a printable 3-copy challan preview (audit §B.2).
   /// Real print/PDF is Phase 2; this shows the functional slip.
   Future<void> _payment(BuildContext context) async {
     final t = Theme.of(context).extension<AppTokens>()!;
-    await showDialog<void>(
-      context: context,
-      builder: (_) => AlertDialog(
-        title: const Text('Registration Fee — Payment Challan'),
-        content: SizedBox(
-          width: 380,
-          child: Container(
-            decoration: BoxDecoration(
-              border: Border.all(color: t.border),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Applicant: $_name',
-                    style: const TextStyle(fontWeight: FontWeight.w700)),
-                const SizedBox(height: 6),
-                Text('Reg #: ${reg.id.toUpperCase()}'),
-                Text('Class: ${reg.className ?? '—'}'),
-                const Divider(height: 20),
-                const Text('Registration Fee'),
-                const SizedBox(height: 8),
-                Text('School Copy · Bank Copy · Student Copy',
-                    style: TextStyle(fontSize: 11, color: t.gray)),
-              ],
-            ),
+    await AppDialog.show<void>(
+      context,
+      title: 'Registration Fee — Payment Challan',
+      content: SizedBox(
+        width: 380,
+        child: Container(
+          decoration: BoxDecoration(
+            border: Border.all(color: t.border),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Applicant: $_name',
+                  style: const TextStyle(fontWeight: FontWeight.w700)),
+              const SizedBox(height: 6),
+              Text('Reg #: ${reg.id.toUpperCase()}'),
+              Text('Class: ${reg.className ?? '—'}'),
+              const Divider(height: 20),
+              const Text('Registration Fee'),
+              const SizedBox(height: 8),
+              Text('School Copy · Bank Copy · Student Copy',
+                  style: TextStyle(fontSize: 11, color: t.gray)),
+            ],
           ),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Close'),
-          ),
-        ],
       ),
+      actions: [
+        AppButton(
+          label: 'Close',
+          variant: AppButtonVariant.text,
+          onPressed: () => Navigator.pop(context),
+        ),
+      ],
     );
   }
 }

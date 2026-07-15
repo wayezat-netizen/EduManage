@@ -35,7 +35,6 @@ class _SendSmsPageState extends ConsumerState<SendSmsPage> {
 
   Future<void> _send() async {
     if (_message.text.trim().isEmpty) return;
-    final messenger = ScaffoldMessenger.of(context);
     await ref.read(smsControllerProvider.notifier).send(
           recipientGroup: widget.recipientGroup,
           category: _isStudent ? _category : null,
@@ -45,9 +44,7 @@ class _SendSmsPageState extends ConsumerState<SendSmsPage> {
     if (!mounted) return;
     _message.clear();
     setState(() => _category = null);
-    messenger.showSnackBar(
-      SnackBar(content: Text('SMS sent to ${widget.recipientGroup}s.')),
-    );
+    AppSnackbar.success(context, 'SMS sent to ${widget.recipientGroup}s.');
   }
 
   @override
@@ -90,10 +87,10 @@ class _SendSmsPageState extends ConsumerState<SendSmsPage> {
             const SizedBox(height: 12),
             Align(
               alignment: Alignment.centerRight,
-              child: FilledButton.icon(
+              child: AppButton(
+                label: 'Send SMS',
+                icon: Icons.send_rounded,
                 onPressed: _send,
-                icon: const Icon(Icons.send_rounded),
-                label: const Text('Send SMS'),
               ),
             ),
           ],

@@ -7,7 +7,6 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/widgets.dart';
 import '../../data/repositories/mock/mock_student_data.dart';
 import '../../domain/entities/student.dart';
@@ -376,61 +375,75 @@ class _RowActions extends ConsumerWidget {
 
   /// Expel / Left — captures a required free-text reason (audit §B.2).
   Future<void> _expel(BuildContext context, WidgetRef ref) async {
-    final snack = _snacker(context);
-    final reason = await _promptText(
+    await AppFormDialog.show(
       context,
       title: 'Expel / Left — ${student.fullName}',
-      label: 'Reason',
-      hint: 'e.g. FEE DEFAULTER, JOINING ANOTHER INSTITUTE',
+      fields: const [
+        TextSpec(
+          'reason',
+          'Reason',
+          required: true,
+          hintText: 'e.g. FEE DEFAULTER, JOINING ANOTHER INSTITUTE',
+        ),
+      ],
+      initialValues: const {'reason': ''},
+      submitLabel: 'Confirm',
+      successMessage: '${student.fullName} marked as expelled/left.',
+      onSubmit: (values) async {
+        await ref.read(studentRepositoryProvider).setStatus(
+              id: student.id,
+              status: StudentStatus.expelled,
+              expulsionReason: (values['reason'] as String).trim(),
+            );
+        ref.invalidate(studentsProvider);
+      },
     );
-    if (reason == null) return;
-    await ref.read(studentRepositoryProvider).setStatus(
-          id: student.id,
-          status: StudentStatus.expelled,
-          expulsionReason: reason,
-        );
-    ref.invalidate(studentsProvider);
-    snack('${student.fullName} marked as expelled/left.');
   }
 
   /// Graduate — captures the graduation year (audit §B.2).
   Future<void> _graduate(BuildContext context, WidgetRef ref) async {
-    final snack = _snacker(context);
-    final yearText = await _promptText(
+    await AppFormDialog.show(
       context,
       title: 'Graduate — ${student.fullName}',
-      label: 'Graduation Year',
-      initial: DateTime.now().year.toString(),
-      keyboardType: TextInputType.number,
+      fields: const [
+        TextSpec('year', 'Graduation Year', required: true, keyboardType: TextInputType.number),
+      ],
+      initialValues: {'year': DateTime.now().year.toString()},
+      submitLabel: 'Confirm',
+      successMessage: '${student.fullName} graduated.',
+      onSubmit: (values) async {
+        await ref.read(studentRepositoryProvider).setStatus(
+              id: student.id,
+              status: StudentStatus.graduated,
+              graduationYear:
+                  int.tryParse((values['year'] as String).trim()) ?? DateTime.now().year,
+            );
+        ref.invalidate(studentsProvider);
+      },
     );
-    if (yearText == null) return;
-    await ref.read(studentRepositoryProvider).setStatus(
-          id: student.id,
-          status: StudentStatus.graduated,
-          graduationYear:
-              int.tryParse(yearText.trim()) ?? DateTime.now().year,
-        );
-    ref.invalidate(studentsProvider);
-    snack('${student.fullName} graduated.');
   }
 
   /// Freeze — captures an optional hold reason.
   Future<void> _freeze(BuildContext context, WidgetRef ref) async {
-    final snack = _snacker(context);
-    final reason = await _promptText(
+    await AppFormDialog.show(
       context,
       title: 'Freeze — ${student.fullName}',
-      label: 'Hold Reason (optional)',
-      allowEmpty: true,
+      fields: const [
+        TextSpec('reason', 'Hold Reason (optional)'),
+      ],
+      initialValues: const {'reason': ''},
+      submitLabel: 'Confirm',
+      successMessage: '${student.fullName} frozen.',
+      onSubmit: (values) async {
+        final reason = (values['reason'] as String).trim();
+        await ref.read(studentRepositoryProvider).setStatus(
+              id: student.id,
+              status: StudentStatus.frozen,
+              freezeReason: reason.isEmpty ? null : reason,
+            );
+        ref.invalidate(studentsProvider);
+      },
     );
-    if (reason == null) return;
-    await ref.read(studentRepositoryProvider).setStatus(
-          id: student.id,
-          status: StudentStatus.frozen,
-          freezeReason: reason.isEmpty ? null : reason,
-        );
-    ref.invalidate(studentsProvider);
-    snack('${student.fullName} frozen.');
   }
 
   Future<void> _setStatus(
@@ -439,7 +452,6 @@ class _RowActions extends ConsumerWidget {
     String status, {
     required String verb,
   }) async {
-    final snack = _snacker(context);
     final ok = await ConfirmDialog.show(
       context,
       title: 'Confirm',
@@ -451,11 +463,10 @@ class _RowActions extends ConsumerWidget {
         .read(studentRepositoryProvider)
         .setStatus(id: student.id, status: status);
     ref.invalidate(studentsProvider);
-    snack('${student.fullName} updated.');
+    if (context.mounted) AppSnackbar.success(context, '${student.fullName} updated.');
   }
 
   Future<void> _delete(BuildContext context, WidgetRef ref) async {
-    final snack = _snacker(context);
     final ok = await ConfirmDialog.show(
       context,
       title: 'Delete student?',
@@ -466,99 +477,37 @@ class _RowActions extends ConsumerWidget {
     if (!ok) return;
     await ref.read(studentRepositoryProvider).deleteStudent(student.id);
     ref.invalidate(studentsProvider);
-    snack('${student.fullName} deleted.');
+    if (context.mounted) AppSnackbar.success(context, '${student.fullName} deleted.');
   }
 
   Future<void> _transfer(BuildContext context, WidgetRef ref) async {
-    final snack = _snacker(context);
     final classes = ref.read(classesListProvider).asData?.value ?? const [];
-    String? target;
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setLocal) => AlertDialog(
-          title: Text('Transfer ${student.fullName}'),
-          content: DropdownButtonFormField<String>(
-            initialValue: target,
-            decoration: const InputDecoration(labelText: 'New class'),
-            items: [
-              for (final c in classes.where((c) => c['id'] != student.classId))
-                DropdownMenuItem(
-                    value: c['id'] as String, child: Text(c['name'] as String)),
-            ],
-            onChanged: (v) => setLocal(() => target = v),
-          ),
-          actions: [
-            TextButton(
-                onPressed: () => Navigator.pop(ctx, false),
-                child: const Text('Cancel')),
-            FilledButton(
-              onPressed: target == null ? null : () => Navigator.pop(ctx, true),
-              child: const Text('Transfer'),
-            ),
-          ],
+    final options = classes.where((c) => c['id'] != student.classId).toList();
+    await AppFormDialog.show(
+      context,
+      title: 'Transfer ${student.fullName}',
+      fields: [
+        DropdownSpec(
+          'classId',
+          'New class',
+          required: true,
+          items: [for (final c in options) (c['id'] as String, c['name'] as String)],
         ),
-      ),
+      ],
+      initialValues: const {'classId': null},
+      submitLabel: 'Transfer',
+      successMessage: '${student.fullName} transferred.',
+      onSubmit: (values) async {
+        final target = values['classId'] as String;
+        // Move the student to the new class, preserving all other fields.
+        await ref.read(studentRepositoryProvider).updateStudent(
+              id: student.id,
+              input: _inputFrom(student, classId: target),
+              status: student.status,
+            );
+        ref.invalidate(studentsProvider);
+      },
     );
-    if (ok != true || target == null) return;
-    // Move the student to the new class, preserving all other fields.
-    await ref.read(studentRepositoryProvider).updateStudent(
-          id: student.id,
-          input: _inputFrom(student, classId: target),
-          status: student.status,
-        );
-    ref.invalidate(studentsProvider);
-    snack('${student.fullName} transferred.');
-  }
-
-  /// A small single-field text prompt; returns null on cancel.
-  Future<String?> _promptText(
-    BuildContext context, {
-    required String title,
-    required String label,
-    String? hint,
-    String? initial,
-    bool allowEmpty = false,
-    TextInputType? keyboardType,
-  }) {
-    final controller = TextEditingController(text: initial ?? '');
-    return showDialog<String>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setLocal) => AlertDialog(
-          title: Text(title),
-          content: TextField(
-            controller: controller,
-            autofocus: true,
-            keyboardType: keyboardType,
-            decoration: InputDecoration(labelText: label, hintText: hint),
-            onChanged: (_) => setLocal(() {}),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: (!allowEmpty && controller.text.trim().isEmpty)
-                  ? null
-                  : () => Navigator.pop(ctx, controller.text.trim()),
-              child: const Text('Confirm'),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  /// Captures the messenger + colour up front so it's safe to call after an
-  /// async gap (no BuildContext used across the await).
-  void Function(String) _snacker(BuildContext context) {
-    final messenger = ScaffoldMessenger.of(context);
-    final green = Theme.of(context).extension<AppTokens>()!.green;
-    return (message) => messenger.showSnackBar(
-          SnackBar(content: Text(message), backgroundColor: green),
-        );
   }
 }
 

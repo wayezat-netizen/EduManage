@@ -18,47 +18,23 @@ class FinanceDashboardPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final t = Theme.of(context).extension<AppTokens>()!;
     final summary = ref.watch(financeDashboardControllerProvider);
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Finance Overview',
-            style: TextStyle(
-              fontSize: 24,
-              fontWeight: FontWeight.w700,
-              color: t.text,
-            ),
+    return summary.when(
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (error, _) => Padding(
+        padding: const EdgeInsets.all(24),
+        child: EmptyState(
+          icon: Icons.error_outline_rounded,
+          title: 'Could not load finance data',
+          message: error is Failure ? error.message : error.toString(),
+          action: FilledButton(
+            onPressed: () => ref.invalidate(financeDashboardControllerProvider),
+            child: const Text('Retry'),
           ),
-          const SizedBox(height: 4),
-          Text(
-            'Fee collection at a glance for the current term.',
-            style: TextStyle(color: t.gray),
-          ),
-          const SizedBox(height: 24),
-          summary.when(
-            loading: () => const Padding(
-              padding: EdgeInsets.only(top: 64),
-              child: Center(child: CircularProgressIndicator()),
-            ),
-            error: (error, _) => EmptyState(
-              icon: Icons.error_outline_rounded,
-              title: 'Could not load finance data',
-              message: error is Failure ? error.message : error.toString(),
-              action: FilledButton(
-                onPressed: () =>
-                    ref.invalidate(financeDashboardControllerProvider),
-                child: const Text('Retry'),
-              ),
-            ),
-            data: (s) => _SummaryView(summary: s),
-          ),
-        ],
+        ),
       ),
+      data: (s) => _SummaryView(summary: s),
     );
   }
 }
@@ -71,54 +47,36 @@ class _SummaryView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).extension<AppTokens>()!;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Wrap(
-          spacing: 16,
-          runSpacing: 16,
-          children: [
-            SizedBox(
-              width: 240,
-              child: StatCard(
-                label: 'Expected',
-                value: formatPkr(summary.expected),
-                icon: Icons.request_quote_rounded,
-                tint: t.royal,
-              ),
-            ),
-            SizedBox(
-              width: 240,
-              child: StatCard(
-                label: 'Collected',
-                value: formatPkr(summary.collected),
-                icon: Icons.check_circle_rounded,
-                tint: t.green,
-              ),
-            ),
-            SizedBox(
-              width: 240,
-              child: StatCard(
-                label: 'Pending',
-                value: formatPkr(summary.pending),
-                icon: Icons.hourglass_bottom_rounded,
-                tint: t.amber,
-              ),
-            ),
-            SizedBox(
-              width: 240,
-              child: StatCard(
-                label: 'Defaulters',
-                value: summary.defaulters.toString(),
-                icon: Icons.report_problem_rounded,
-                tint: t.red,
-              ),
-            ),
-          ],
+    return DashboardShell(
+      greeting: 'Finance Overview',
+      subtitle: 'Fee collection at a glance for the current term.',
+      kpis: [
+        StatCard(
+          label: 'Expected',
+          value: formatPkr(summary.expected),
+          icon: Icons.request_quote_rounded,
+          tint: t.royal,
         ),
-        const SizedBox(height: 24),
-        _CollectionRateCard(rate: summary.collectionRate),
+        StatCard(
+          label: 'Collected',
+          value: formatPkr(summary.collected),
+          icon: Icons.check_circle_rounded,
+          tint: t.green,
+        ),
+        StatCard(
+          label: 'Pending',
+          value: formatPkr(summary.pending),
+          icon: Icons.hourglass_bottom_rounded,
+          tint: t.amber,
+        ),
+        StatCard(
+          label: 'Defaulters',
+          value: summary.defaulters.toString(),
+          icon: Icons.report_problem_rounded,
+          tint: t.red,
+        ),
       ],
+      primaryChart: _CollectionRateCard(rate: summary.collectionRate),
     );
   }
 }

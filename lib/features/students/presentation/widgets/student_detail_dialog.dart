@@ -26,11 +26,9 @@ class _StudentDetailDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = student;
-    return AlertDialog(
-      title: Text(s.fullName),
-      content: SizedBox(
-        width: responsiveDialogWidth(context),
-        child: SingleChildScrollView(
+    return AppDialog(
+      title: s.fullName,
+      content: SingleChildScrollView(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
@@ -75,16 +73,16 @@ class _StudentDetailDialog extends StatelessWidget {
             ],
           ),
         ),
-      ),
       actions: [
-        TextButton(
+        AppButton(
+          label: 'Close',
+          variant: AppButtonVariant.text,
           onPressed: () => Navigator.pop(context),
-          child: const Text('Close'),
         ),
-        FilledButton.icon(
+        AppButton(
+          label: 'Get Admission Slip Here',
+          icon: Icons.receipt_long_rounded,
           onPressed: () => _admissionSlip(context, s),
-          icon: const Icon(Icons.receipt_long_rounded),
-          label: const Text('Get Admission Slip Here'),
         ),
       ],
     );
@@ -92,45 +90,42 @@ class _StudentDetailDialog extends StatelessWidget {
 
   Future<void> _admissionSlip(BuildContext context, Student s) async {
     final t = Theme.of(context).extension<AppTokens>()!;
-    await showDialog<void>(
-      context: context,
-      builder: (_) => AlertDialog(
-        title: const Text('Admission Slip'),
-        content: SizedBox(
-          width: 380,
-          child: Container(
-            decoration: BoxDecoration(
-              border: Border.all(color: t.border),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text('EduManage — Admission Slip',
-                    style: TextStyle(fontWeight: FontWeight.w700, color: t.text)),
-                const Divider(height: 20),
-                _row('Name', s.fullName),
-                _row('Registration #', s.registrationNumber),
-                _row('Class', s.className),
-                _row('Section', s.sectionName),
-                _row('Roll #', s.rollNumber),
-                _row('Admission Date', _date(s.admissionDate)),
-                const SizedBox(height: 8),
-                Text('This slip confirms the student\'s admission.',
-                    style: TextStyle(fontSize: 11, color: t.gray)),
-              ],
-            ),
-          ),
+    await AppDialog.show<void>(
+      context,
+      title: 'Admission Slip',
+      width: 380,
+      content: Container(
+        decoration: BoxDecoration(
+          border: Border.all(color: t.border),
+          borderRadius: BorderRadius.circular(8),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Close'),
-          ),
-        ],
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text('EduManage — Admission Slip',
+                style: TextStyle(fontWeight: FontWeight.w700, color: t.text)),
+            const Divider(height: 20),
+            _row('Name', s.fullName),
+            _row('Registration #', s.registrationNumber),
+            _row('Class', s.className),
+            _row('Section', s.sectionName),
+            _row('Roll #', s.rollNumber),
+            _row('Admission Date', _date(s.admissionDate)),
+            const SizedBox(height: 8),
+            Text('This slip confirms the student\'s admission.',
+                style: TextStyle(fontSize: 11, color: t.gray)),
+          ],
+        ),
       ),
+      actions: [
+        AppButton(
+          label: 'Close',
+          variant: AppButtonVariant.text,
+          onPressed: () => Navigator.pop(context),
+        ),
+      ],
     );
   }
 

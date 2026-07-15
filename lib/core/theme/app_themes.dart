@@ -43,15 +43,16 @@ class AppThemes {
     blueLt: Color(0xFFEEF2FF),
     radius: 14, radiusSm: 10, radiusLg: 20,
     shadow: _shadow, shadowMd: _shadowMd, shadowLg: _shadowLg,
-    sidebarBg: Color(0xFFFFFFFF), sidebarBorder: Color(0xFFECEEF2),
-    sidebarText: Color(0xFF4A4E5A), sidebarTextLt: Color(0xFF9CA3B5),
-    sidebarHover: Color(0xFFF5F6F8), sidebarActiveBg: Color(0xFFEEF2FF),
-    sidebarActiveColor: Color(0xFF4A7BF7), sidebarActiveBar: Color(0xFF4A7BF7),
-    sidebarBrandColor: Color(0xFF1A1F36),
-    sidebarLogoStart: Color(0xFF4A7BF7), sidebarLogoEnd: Color(0xFF6B93FA),
+    // EPIC 8 — deep-blue sidebar (bold, blue-led direction).
+    sidebarBg: Color(0xFF17245E), sidebarBorder: Color(0xFF2A3A6B),
+    sidebarText: Color(0xFFC9D2EA), sidebarTextLt: Color(0xFF8A96BC),
+    sidebarHover: Color(0xFF223066), sidebarActiveBg: Color(0xFF3D6EF5),
+    sidebarActiveColor: Color(0xFFFFFFFF), sidebarActiveBar: Color(0xFF5A8DFF),
+    sidebarBrandColor: Color(0xFFFFFFFF),
+    sidebarLogoStart: Color(0xFF5A8DFF), sidebarLogoEnd: Color(0xFF2E56D8),
     sidebarLogoColor: Color(0xFFFFFFFF),
-    sidebarFootBorder: Color(0xFFECEEF2), sidebarFootText: Color(0xFF6E7487),
-    sidebarBadgeBg: Color(0xFF4A7BF7), sidebarBadgeColor: Color(0xFFFFFFFF),
+    sidebarFootBorder: Color(0xFF2A3A6B), sidebarFootText: Color(0xFF9AA5C8),
+    sidebarBadgeBg: Color(0xFF5A8DFF), sidebarBadgeColor: Color(0xFFFFFFFF),
   );
 
   static const AppTokens warmSage = AppTokens(

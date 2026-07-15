@@ -4,6 +4,7 @@
 // Smoke tests prove pages render; these prove the write paths work.
 
 import 'package:edumanage/core/theme/app_themes.dart';
+import 'package:edumanage/core/widgets/app_button.dart';
 import 'package:edumanage/core/widgets/confirm_dialog.dart';
 import 'package:edumanage/features/finance/presentation/pages/challan_page.dart';
 import 'package:edumanage/features/finance/presentation/pages/class_fee_plan_page.dart';
@@ -41,14 +42,14 @@ void main() {
     expect(tableApprove, findsNWidgets(2));
 
     // Open the confirm gate for the first, then confirm on the dialog's
-    // FilledButton (ConfirmDialog uses a FilledButton for confirm). The action
+    // AppButton (ConfirmDialog uses an AppButton for confirm). The action
     // column is the last of a wide table, so scroll it into view before tapping.
     await tester.ensureVisible(tableApprove.first);
     await tester.pumpAndSettle();
     await tester.tap(tableApprove.first);
     await tester.pumpAndSettle();
     expect(find.byType(ConfirmDialog), findsOneWidget);
-    await tester.tap(find.widgetWithText(FilledButton, 'Approve'));
+    await tester.tap(find.widgetWithText(AppButton, 'Approve'));
     await tester.pumpAndSettle();
 
     // One pending award remains actionable.
@@ -65,7 +66,7 @@ void main() {
     await tester.tap(deleteIcons.first);
     await tester.pumpAndSettle();
     expect(find.byType(ConfirmDialog), findsOneWidget);
-    await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+    await tester.tap(find.widgetWithText(AppButton, 'Delete'));
     await tester.pumpAndSettle();
 
     expect(find.byIcon(Icons.delete_outline_rounded), findsNWidgets(1));
@@ -91,7 +92,7 @@ void main() {
     await tester.enterText(fields.at(3), '25');
     await tester.enterText(fields.at(4), '3000');
 
-    await tester.tap(find.widgetWithText(FilledButton, 'Add'));
+    await tester.tap(find.widgetWithText(AppButton, 'Add'));
     await tester.pumpAndSettle();
 
     // New route card appears alongside the seeded ones.
@@ -113,7 +114,7 @@ void main() {
     final titleField = find.widgetWithText(TextFormField, 'Title');
     expect(titleField, findsOneWidget);
     await tester.enterText(find.byType(TextFormField).first, 'Reissued Tuition');
-    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await tester.tap(find.widgetWithText(AppButton, 'Save'));
     await tester.pumpAndSettle();
 
     expect(find.text('Reissued Tuition'), findsOneWidget);
@@ -153,7 +154,7 @@ void main() {
     await tester.ensureVisible(find.text('Create Plan').first);
     await tester.tap(find.text('Create Plan').first);
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, 'Create'));
+    await tester.tap(find.widgetWithText(AppButton, 'Create'));
     await tester.pumpAndSettle();
 
     // The derived queue recomputes: it shrank by exactly one row.

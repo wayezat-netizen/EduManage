@@ -31,9 +31,12 @@ void main() {
     await pump(tester, const DashboardPage());
     expect(find.text('Total Students'), findsOneWidget);
     expect(find.text('Total Staff'), findsOneWidget);
-    expect(find.text('Pending Admissions'), findsOneWidget);
+    expect(find.text('Fees Collected'), findsOneWidget);
+    expect(find.text('Attendance Today'), findsOneWidget);
     expect(find.text('Fee Collection'), findsOneWidget);
-    expect(find.text('Recent Notices'), findsOneWidget);
+    expect(find.text('Fee Status'), findsOneWidget);
+    expect(find.text('Recent Admissions'), findsOneWidget);
+    expect(find.text('Activity'), findsOneWidget);
   });
 
   testWidgets('Teacher dashboard renders class KPIs', (tester) async {

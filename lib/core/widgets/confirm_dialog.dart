@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_tokens.dart';
+import 'app_button.dart';
+import 'app_dialog.dart';
 
 /// The single confirmation gate for state-changing actions (approve, reject,
 /// transfer, mark-left, delete…). Every destructive/irreversible action routes
@@ -49,20 +51,19 @@ class ConfirmDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).extension<AppTokens>()!;
-    return AlertDialog(
-      title: Text(title),
-      content: Text(message),
+    return AppDialog(
+      title: title,
+      content: Text(message, style: TextStyle(color: t.gray)),
       actions: [
-        TextButton(
+        AppButton(
+          label: cancelLabel,
+          variant: AppButtonVariant.text,
           onPressed: () => Navigator.of(context).pop(false),
-          child: Text(cancelLabel),
         ),
-        FilledButton(
-          style: destructive
-              ? FilledButton.styleFrom(backgroundColor: t.red)
-              : null,
+        AppButton(
+          label: confirmLabel,
+          variant: destructive ? AppButtonVariant.destructive : AppButtonVariant.primary,
           onPressed: () => Navigator.of(context).pop(true),
-          child: Text(confirmLabel),
         ),
       ],
     );

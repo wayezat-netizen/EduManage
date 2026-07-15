@@ -52,42 +52,25 @@ class SubjectCatalogPage extends ConsumerWidget {
   }
 
   Future<void> _add(BuildContext context, WidgetRef ref) async {
-    final name = TextEditingController();
-    final max = TextEditingController(text: '100');
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Add Subject'),
-        content: SizedBox(
-          width: 320,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: name,
-                decoration: const InputDecoration(labelText: 'Subject Name'),
-              ),
-              TextField(
-                controller: max,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: 'Max Marks'),
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Add')),
-        ],
-      ),
+    await AppFormDialog.show(
+      context,
+      title: 'Add Subject',
+      fields: const [
+        TextSpec('name', 'Subject Name', required: true),
+        TextSpec('maxMarks', 'Max Marks', keyboardType: TextInputType.number),
+      ],
+      initialValues: const {'name': '', 'maxMarks': '100'},
+      submitLabel: 'Add',
+      successMessage: 'Subject added.',
+      onSubmit: (values) async {
+        await ref.read(subjectCatalogRepositoryProvider).addSubject(
+              curriculumType: curriculumType,
+              name: (values['name'] as String).trim(),
+              maxMarks: double.tryParse(values['maxMarks'] as String? ?? '') ?? 100,
+            );
+        ref.invalidate(subjectCatalogProvider(curriculumType));
+      },
     );
-    if (ok != true || name.text.trim().isEmpty) return;
-    await ref.read(subjectCatalogRepositoryProvider).addSubject(
-          curriculumType: curriculumType,
-          name: name.text.trim(),
-          maxMarks: double.tryParse(max.text.trim()) ?? 100,
-        );
-    ref.invalidate(subjectCatalogProvider(curriculumType));
   }
 }
 

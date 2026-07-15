@@ -149,7 +149,7 @@ class _ExpandableSection extends StatelessWidget {
                       size: 20,
                       color: (highlight || expanded)
                           ? t.sidebarActiveColor
-                          : t.gray,
+                          : t.sidebarTextLt,
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -160,7 +160,7 @@ class _ExpandableSection extends StatelessWidget {
                         style: TextStyle(
                           color: (highlight || expanded)
                               ? t.sidebarActiveColor
-                              : t.text,
+                              : t.sidebarText,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -171,7 +171,7 @@ class _ExpandableSection extends StatelessWidget {
                       child: Icon(
                         Icons.chevron_right_rounded,
                         size: 20,
-                        color: t.gray,
+                        color: t.sidebarTextLt,
                       ),
                     ),
                   ],
@@ -253,7 +253,7 @@ class _NavTile extends StatelessWidget {
                 Icon(
                   item.icon,
                   size: dense ? 18 : 20,
-                  color: active ? t.sidebarActiveColor : t.gray,
+                  color: active ? t.sidebarActiveColor : t.sidebarTextLt,
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -263,7 +263,7 @@ class _NavTile extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: dense ? 13 : null,
-                      color: active ? t.sidebarActiveColor : t.text,
+                      color: active ? t.sidebarActiveColor : t.sidebarText,
                       fontWeight: active ? FontWeight.w600 : FontWeight.w500,
                     ),
                   ),

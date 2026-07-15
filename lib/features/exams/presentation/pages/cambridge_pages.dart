@@ -96,7 +96,6 @@ class _StartCambridgeExamPageState
 
   Future<void> _create() async {
     final cls = roster.seedClasses.firstWhere((c) => c.id == _classId);
-    final messenger = ScaffoldMessenger.of(context);
     final subjects = await ref
         .read(subjectCatalogRepositoryProvider)
         .fetchSubjects(CurriculumType.cambridge);
@@ -111,9 +110,7 @@ class _StartCambridgeExamPageState
         );
     if (!mounted) return;
     _name.clear();
-    messenger.showSnackBar(
-      const SnackBar(content: Text('Cambridge exam created.')),
-    );
+    AppSnackbar.success(context, 'Cambridge exam created.');
   }
 }
 
@@ -176,64 +173,48 @@ class CambridgeAddStudentsPage extends ConsumerWidget {
     ];
     if (students.isEmpty) return;
 
-    String studentId = students.first.studentId;
-    String subjectId = subjects.first.subjectId;
     final yearId =
         years.firstWhere((y) => y.current, orElse: () => years.first).id;
 
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setLocal) => AlertDialog(
-          title: const Text('Enrol Student'),
-          content: SizedBox(
-            width: 360,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                DropdownButtonFormField<String>(
-                  initialValue: studentId,
-                  isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Student'),
-                  items: [
-                    for (final s in students)
-                      DropdownMenuItem(
-                          value: s.studentId, child: Text(s.studentName)),
-                  ],
-                  onChanged: (v) => setLocal(() => studentId = v ?? studentId),
-                ),
-                DropdownButtonFormField<String>(
-                  initialValue: subjectId,
-                  isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Subject'),
-                  items: [
-                    for (final s in subjects)
-                      DropdownMenuItem(
-                          value: s.subjectId, child: Text(s.subjectName)),
-                  ],
-                  onChanged: (v) => setLocal(() => subjectId = v ?? subjectId),
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Enrol')),
-          ],
+    if (!context.mounted) return;
+    await AppFormDialog.show(
+      context,
+      title: 'Enrol Student',
+      fields: [
+        DropdownSpec(
+          'studentId',
+          'Student',
+          required: true,
+          items: [for (final s in students) (s.studentId, s.studentName)],
         ),
-      ),
+        DropdownSpec(
+          'subjectId',
+          'Subject',
+          required: true,
+          items: [for (final s in subjects) (s.subjectId, s.subjectName)],
+        ),
+      ],
+      initialValues: {
+        'studentId': students.first.studentId,
+        'subjectId': subjects.first.subjectId,
+      },
+      submitLabel: 'Enrol',
+      successMessage: 'Student enrolled.',
+      onSubmit: (values) async {
+        final studentId = values['studentId'] as String;
+        final subjectId = values['subjectId'] as String;
+        final student = students.firstWhere((s) => s.studentId == studentId);
+        final subject = subjects.firstWhere((s) => s.subjectId == subjectId);
+        await ref.read(cambridgeRepositoryProvider).enroll(
+              studentId: studentId,
+              studentName: student.studentName,
+              subjectId: subjectId,
+              subjectName: subject.subjectName,
+              classType: 'O/A Level',
+              academicYearId: yearId,
+            );
+        ref.invalidate(cambridgeEnrollmentsProvider);
+      },
     );
-    if (ok != true) return;
-    final student = students.firstWhere((s) => s.studentId == studentId);
-    final subject = subjects.firstWhere((s) => s.subjectId == subjectId);
-    await ref.read(cambridgeRepositoryProvider).enroll(
-          studentId: studentId,
-          studentName: student.studentName,
-          subjectId: subjectId,
-          subjectName: subject.subjectName,
-          classType: 'O/A Level',
-          academicYearId: yearId,
-        );
-    ref.invalidate(cambridgeEnrollmentsProvider);
   }
 }

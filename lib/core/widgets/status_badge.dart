@@ -31,7 +31,7 @@ class StatusBadge extends StatelessWidget {
       BadgeTone.success => (t.green, t.greenLt),
       BadgeTone.danger => (t.red, t.redLt),
       BadgeTone.warning => (t.amber, t.amberLt),
-      BadgeTone.info => (t.royal, t.sidebarActiveBg),
+      BadgeTone.info => (t.royal, t.blueLt),
       BadgeTone.neutral => (t.gray, t.bg2),
     };
     return Container(

@@ -61,44 +61,40 @@ class BoardGroupsPage extends ConsumerWidget {
   }
 
   Future<void> _add(BuildContext context, WidgetRef ref) async {
-    final name = TextEditingController();
-    String groupType = BoardGroupType.values.first;
-    String classType = BoardClassType.values.first;
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setLocal) => AlertDialog(
-          title: const Text('Add Board Group'),
-          content: SizedBox(
-            width: 340,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: name,
-                  decoration: const InputDecoration(labelText: 'Group Name'),
-                ),
-                _dd('Group Type', groupType, BoardGroupType.values,
-                    (v) => setLocal(() => groupType = v)),
-                _dd('Class Type', classType, BoardClassType.values,
-                    (v) => setLocal(() => classType = v)),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Add')),
-          ],
+    await AppFormDialog.show(
+      context,
+      title: 'Add Board Group',
+      fields: [
+        const TextSpec('name', 'Group Name', required: true),
+        DropdownSpec(
+          'groupType',
+          'Group Type',
+          required: true,
+          items: [for (final v in BoardGroupType.values) (v, v)],
         ),
-      ),
+        DropdownSpec(
+          'classType',
+          'Class Type',
+          required: true,
+          items: [for (final v in BoardClassType.values) (v, v)],
+        ),
+      ],
+      initialValues: {
+        'name': '',
+        'groupType': BoardGroupType.values.first,
+        'classType': BoardClassType.values.first,
+      },
+      submitLabel: 'Add',
+      successMessage: 'Board group added.',
+      onSubmit: (values) async {
+        await ref.read(boardRepositoryProvider).addGroup(
+              name: (values['name'] as String).trim(),
+              groupType: values['groupType'] as String,
+              classType: values['classType'] as String,
+            );
+        ref.invalidate(boardGroupsProvider);
+      },
     );
-    if (ok != true || name.text.trim().isEmpty) return;
-    await ref.read(boardRepositoryProvider).addGroup(
-          name: name.text.trim(),
-          groupType: groupType,
-          classType: classType,
-        );
-    ref.invalidate(boardGroupsProvider);
   }
 }
 
@@ -176,7 +172,6 @@ class _AddBoardExamPageState extends ConsumerState<AddBoardExamPage> {
 
   Future<void> _create(List<BoardGroup> groups) async {
     final group = groups.firstWhere((g) => g.id == _groupId);
-    final messenger = ScaffoldMessenger.of(context);
     final subjects =
         await ref.read(subjectCatalogRepositoryProvider).fetchSubjects(CurriculumType.board);
     await ref.read(examRepositoryProvider).createExam(
@@ -192,9 +187,7 @@ class _AddBoardExamPageState extends ConsumerState<AddBoardExamPage> {
     if (!mounted) return;
     _name.clear();
     _desc.clear();
-    messenger.showSnackBar(
-      const SnackBar(content: Text('Board exam created.')),
-    );
+    AppSnackbar.success(context, 'Board exam created.');
   }
 }
 
@@ -260,46 +253,48 @@ class StudentRegistryPage extends ConsumerWidget {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setLocal) => AlertDialog(
-          title: const Text('Register Student'),
-          content: SizedBox(
-            width: 360,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                DropdownButtonFormField<String>(
-                  initialValue: studentId,
-                  isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Student'),
-                  items: [
-                    for (final s in students)
-                      DropdownMenuItem(
-                          value: s.studentId, child: Text(s.studentName)),
-                  ],
-                  onChanged: (v) => setLocal(() => studentId = v ?? studentId),
-                ),
-                DropdownButtonFormField<String>(
-                  initialValue: groupId,
-                  isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Board Group'),
-                  items: [
-                    for (final g in groups)
-                      DropdownMenuItem(value: g.id, child: Text(g.name)),
-                  ],
-                  onChanged: (v) => setLocal(() => groupId = v ?? groupId),
-                ),
-                const SizedBox(height: 8),
-                const Text(
-                  'Note: changing a student\'s group deletes their entered '
-                  'marks for the selected academic year.',
-                  style: TextStyle(fontSize: 12),
-                ),
-              ],
-            ),
+        builder: (ctx, setLocal) => AppDialog(
+          title: 'Register Student',
+          width: 360,
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              DropdownButtonFormField<String>(
+                initialValue: studentId,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'Student'),
+                items: [
+                  for (final s in students)
+                    DropdownMenuItem(
+                        value: s.studentId, child: Text(s.studentName)),
+                ],
+                onChanged: (v) => setLocal(() => studentId = v ?? studentId),
+              ),
+              DropdownButtonFormField<String>(
+                initialValue: groupId,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'Board Group'),
+                items: [
+                  for (final g in groups)
+                    DropdownMenuItem(value: g.id, child: Text(g.name)),
+                ],
+                onChanged: (v) => setLocal(() => groupId = v ?? groupId),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'Note: changing a student\'s group deletes their entered '
+                'marks for the selected academic year.',
+                style: TextStyle(fontSize: 12),
+              ),
+            ],
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Register')),
+            AppButton(
+              label: 'Cancel',
+              variant: AppButtonVariant.text,
+              onPressed: () => Navigator.pop(ctx, false),
+            ),
+            AppButton(label: 'Register', onPressed: () => Navigator.pop(ctx, true)),
           ],
         ),
       ),
@@ -307,18 +302,14 @@ class StudentRegistryPage extends ConsumerWidget {
     if (ok != true) return;
     final student = students.firstWhere((s) => s.studentId == studentId);
     if (!context.mounted) return;
-    final messenger = ScaffoldMessenger.of(context);
     await ref.read(boardRepositoryProvider).registerStudent(
           studentId: studentId,
           studentName: student.studentName,
           boardGroupId: groupId,
           academicYearId: yearId,
-          onGroupChanged: () => messenger.showSnackBar(
-            const SnackBar(
-              content: Text(
-                'Group changed — previously entered marks for this year were deleted.',
-              ),
-            ),
+          onGroupChanged: () => AppSnackbar.warning(
+            context,
+            'Group changed — previously entered marks for this year were deleted.',
           ),
         );
     ref.invalidate(boardRegistryProvider);

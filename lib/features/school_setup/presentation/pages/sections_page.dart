@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theme/app_tokens.dart';
+import '../../../../core/widgets/widgets.dart';
 import '../controllers/section_providers.dart';
 
 class SectionsPage extends ConsumerWidget {
@@ -99,45 +100,24 @@ class SectionsPage extends ConsumerWidget {
   }
 
   void _showAddSectionDialog(BuildContext context, WidgetRef ref) {
-    final nameController = TextEditingController();
-    final descController = TextEditingController();
-
-    showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Add Section'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: nameController,
-              decoration: const InputDecoration(labelText: 'Section name'),
-            ),
-            TextField(
-              controller: descController,
-              decoration: const InputDecoration(labelText: 'Description'),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () async {
-              final repo = ref.read(sectionRepositoryProvider);
-              await repo.addSection(
-                name: nameController.text.trim(),
-                description: descController.text.trim(),
-              );
-              ref.invalidate(sectionsProvider);
-              if (dialogContext.mounted) Navigator.pop(dialogContext);
-            },
-            child: const Text('Save'),
-          ),
-        ],
-      ),
+    AppFormDialog.show(
+      context,
+      title: 'Add Section',
+      fields: const [
+        TextSpec('name', 'Section name'),
+        TextSpec('description', 'Description'),
+      ],
+      initialValues: const {'name': '', 'description': ''},
+      submitLabel: 'Save',
+      successMessage: 'Section added.',
+      onSubmit: (values) async {
+        final repo = ref.read(sectionRepositoryProvider);
+        await repo.addSection(
+          name: (values['name'] as String).trim(),
+          description: (values['description'] as String).trim(),
+        );
+        ref.invalidate(sectionsProvider);
+      },
     );
   }
 }
