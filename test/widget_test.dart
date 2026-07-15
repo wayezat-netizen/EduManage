@@ -49,13 +49,14 @@ void main() {
     // layout exceptions so they don't fail this render smoke test.
     while (tester.takeException() != null) {}
 
-    // Role-specific title proves the selected role themed the screen.
-    expect(find.text('Administrator Login'), findsOneWidget);
+    // The login card rendered (its title is a RichText, so key off stable
+    // plain-text elements of the form instead).
     expect(find.text('EduManage'), findsOneWidget);
+    expect(find.text('Remember Me'), findsOneWidget);
     // Ayesha's screen uses two TextFields with standalone label Text widgets.
     expect(find.byType(TextField), findsNWidgets(2));
     expect(find.text('Email Address'), findsOneWidget);
     expect(find.text('Password'), findsOneWidget);
-    expect(find.widgetWithText(ElevatedButton, 'LOGIN'), findsOneWidget);
+    expect(find.widgetWithText(ElevatedButton, 'Login'), findsOneWidget);
   });
 }
