@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_tokens.dart';
+import '../theme/app_typography.dart';
 
 /// Bold gradient KPI tile — a full-color card with a glassy icon badge, a
 /// delta pill, a big white number, a caption, and a soft sparkline bleeding
@@ -37,11 +38,12 @@ class GradientStatCard extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(t.radiusLg),
+        // Restrained tint-shadow — a calm lift, not a neon glow.
         boxShadow: [
           BoxShadow(
-            color: colors.last.withValues(alpha: 0.42),
-            blurRadius: 28,
-            offset: const Offset(0, 14),
+            color: colors.last.withValues(alpha: 0.22),
+            blurRadius: 18,
+            offset: const Offset(0, 10),
             spreadRadius: -8,
           ),
         ],
@@ -132,13 +134,12 @@ class GradientStatCard extends StatelessWidget {
                       value,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontFamily: 'Outfit',
+                      style: AppFont.display(const TextStyle(
                         color: Colors.white,
-                        fontSize: 27,
+                        fontSize: 26,
                         fontWeight: FontWeight.w800,
-                        letterSpacing: -0.6,
-                      ),
+                        letterSpacing: -0.5,
+                      )),
                     ),
                     const SizedBox(height: 3),
                     Text(

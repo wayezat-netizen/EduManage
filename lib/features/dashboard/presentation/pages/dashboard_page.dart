@@ -73,13 +73,15 @@ class _AdminDashboardView extends ConsumerWidget {
           onPressed: () => context.go('/admin/registration'),
         ),
       ],
-      // Bold blue-family gradient KPI cards (EPIC 8 direction). All cards stay
-      // in the blue family for cohesion — no orange/purple leads.
+      // Bold, vivid gradient KPI cards (mirrors design_bold_dashboard.html).
+      // Blue leads; violet + amber add energy; the money card is deliberately
+      // green — the one place green stays a primary accent.
       kpis: [
         GradientStatCard(
           label: 'Total Students',
           value: summary.totalStudents.toString(),
           icon: Icons.people_rounded,
+          gradient: t.gradientBlue,
           delta: _pctDelta(summary.studentsDeltaPct),
           deltaPositive: (summary.studentsDeltaPct ?? 0) >= 0,
           sparkline: const [.30, .42, .36, .55, .5, .68, .62, .85],
@@ -88,6 +90,7 @@ class _AdminDashboardView extends ConsumerWidget {
           label: 'Total Staff',
           value: summary.totalStaff.toString(),
           icon: Icons.badge_rounded,
+          gradient: t.gradientViolet,
           delta: _signedInt(summary.staffDelta),
           deltaPositive: (summary.staffDelta ?? 0) >= 0,
           sparkline: const [.4, .36, .5, .46, .58, .5, .66, .64],
@@ -96,6 +99,7 @@ class _AdminDashboardView extends ConsumerWidget {
           label: 'Fees Collected',
           value: _pkr(summary.feesCollected),
           icon: Icons.payments_rounded,
+          gradient: t.gradientGreen,
           delta: _pctDelta(summary.feesDeltaPct),
           deltaPositive: (summary.feesDeltaPct ?? 0) >= 0,
           sparkline: const [.24, .4, .36, .6, .54, .74, .68, .92],
@@ -104,6 +108,7 @@ class _AdminDashboardView extends ConsumerWidget {
           label: 'Attendance Today',
           value: '${(summary.attendanceTodayPct * 100).round()}%',
           icon: Icons.event_available_rounded,
+          gradient: t.gradientAmber,
           delta: _pctDelta(summary.attendanceDeltaPct),
           deltaPositive: (summary.attendanceDeltaPct ?? 0) >= 0,
           sparkline: const [.6, .66, .56, .72, .62, .74, .68, .78],
@@ -111,21 +116,40 @@ class _AdminDashboardView extends ConsumerWidget {
       ],
       primaryChart: _FeeCollectionCard(series: summary.feeCollectionSeries),
       secondaryChart: _FeeStatusCard(breakdown: summary.feeStatusBreakdown),
-      tableCard: _RecentAdmissionsCard(admissions: admissions),
-      feedCard: ActivityFeedCard(
-        title: 'Activity',
-        subtitle: 'Latest across modules',
-        items: [
-          for (final e in summary.recentActivity)
-            ActivityItem(
-              icon: _activityIcon(e.iconKey),
-              tint: _activityTint(e.iconKey, t),
-              boldPrefix: e.boldPrefix,
-              text: e.text,
-              timestamp: e.timestamp,
-            ),
+      // Dark hero strip — the mockup's "Transport — live monitoring".
+      feature: FeatureCard(
+        title: 'Transport — live monitoring',
+        subtitle: '7 routes active · 312 students on board · Route 7 running 15 min late.',
+        leadingIcon: Icons.directions_bus_rounded,
+        actions: [
+          FeatureAction(
+            icon: Icons.place_rounded,
+            label: 'Live buses',
+            onTap: () => context.go('/admin/transport'),
+          ),
+          FeatureAction(
+            icon: Icons.event_seat_rounded,
+            label: 'Bookings',
+            onTap: () => context.go('/admin/transport'),
+          ),
         ],
       ),
+      tableCard: _RecentAdmissionsCard(admissions: admissions),
+      // Right rail — calendar + today's schedule (mockup layout).
+      rail: [
+        const MiniCalendarCard(
+          markers: {4: Color(0xFF6D4EF0), 12: Color(0xFFEE9A2B), 14: Color(0xFFEF5340), 19: Color(0xFF6D4EF0), 27: Color(0xFFEE9A2B)},
+        ),
+        ScheduleCard(
+          title: "Today's Schedule",
+          entries: [
+            ScheduleEntry(initials: 'SM', title: 'Staff sync — Exams', time: '09:00 – 10:00 AM', color: t.green),
+            ScheduleEntry(initials: 'AK', title: 'Fee committee review', time: '11:30 – 12:30 PM', color: t.violet),
+            ScheduleEntry(initials: 'PB', title: 'Parent–Teacher meeting', time: '02:00 – 04:00 PM', color: t.amber),
+            ScheduleEntry(initials: 'RT', title: 'Transport route audit', time: '04:30 – 05:00 PM', color: t.royal),
+          ],
+        ),
+      ],
       banner: summary.feeStatusBreakdown.overdueCount > 0
           ? AlertBanner(
               title: '${summary.feeStatusBreakdown.overdueCount} fee challans are overdue.',
@@ -312,24 +336,6 @@ class _RecentAdmissionsCard extends StatelessWidget {
     );
   }
 }
-
-IconData _activityIcon(String key) => switch (key) {
-      'payment' => Icons.payments_rounded,
-      'admission' => Icons.how_to_reg_rounded,
-      'exam' => Icons.assignment_rounded,
-      'attendance' => Icons.event_available_rounded,
-      'notice' => Icons.campaign_rounded,
-      _ => Icons.notifications_rounded,
-    };
-
-Color _activityTint(String key, AppTokens t) => switch (key) {
-      'payment' => t.green,
-      'admission' => t.royal,
-      'exam' => t.amber,
-      'attendance' => t.navy,
-      'notice' => t.royal,
-      _ => t.gray,
-    };
 
 String? _pctDelta(double? v) => v == null ? null : '${v >= 0 ? '+' : ''}${v.toStringAsFixed(1)}%';
 

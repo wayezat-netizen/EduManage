@@ -99,41 +99,52 @@ class _AppDataTableState<T> extends State<AppDataTable<T>> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SizedBox(
-            width: double.infinity,
-            child: SingleChildScrollView(
+          // The table is stretched to at least the container width so the
+          // heading band (and every row's hover/divider) fills the whole card
+          // instead of stopping at the intrinsic text width and leaving a dead
+          // white gap on the right. It still scrolls horizontally when the
+          // columns genuinely need more room than the viewport.
+          LayoutBuilder(
+            builder: (context, constraints) => SingleChildScrollView(
               scrollDirection: Axis.horizontal,
-              child: DataTable(
-                sortColumnIndex: _sortColumn,
-                sortAscending: _ascending,
-                headingTextStyle: TextStyle(
-                  color: t.gray,
-                  fontWeight: FontWeight.w600,
-                  fontSize: 12,
-                ),
-                dataTextStyle: TextStyle(color: t.text, fontSize: 13),
-                columns: [
-                  for (var i = 0; i < widget.columns.length; i++)
-                    DataColumn(
-                      label: Text(widget.columns[i].label.toUpperCase()),
-                      numeric: widget.columns[i].numeric,
-                      onSort: widget.columns[i].sortBy == null
-                          ? null
-                          : (index, ascending) => setState(() {
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minWidth: constraints.maxWidth),
+                child: DataTable(
+                  sortColumnIndex: _sortColumn,
+                  sortAscending: _ascending,
+                  // Styling (heading band, row heights, spacing, text styles) is
+                  // inherited from the app-wide `dataTableTheme`.
+                  showBottomBorder: false,
+                  dividerThickness: 1,
+                  columns: [
+                    for (var i = 0; i < widget.columns.length; i++)
+                      DataColumn(
+                        label: Text(widget.columns[i].label.toUpperCase()),
+                        numeric: widget.columns[i].numeric,
+                        onSort: widget.columns[i].sortBy == null
+                            ? null
+                            : (index, ascending) => setState(() {
                                 _sortColumn = index;
                                 _ascending = ascending;
                               }),
-                    ),
-                ],
-                rows: [
-                  for (final row in pageRows)
-                    DataRow(
-                      cells: [
-                        for (final col in widget.columns)
-                          DataCell(col.cell(row)),
-                      ],
-                    ),
-                ],
+                      ),
+                  ],
+                  rows: [
+                    for (final row in pageRows)
+                      DataRow(
+                        // Subtle row hover — the enterprise "this row is live" cue.
+                        color: WidgetStateProperty.resolveWith(
+                          (states) => states.contains(WidgetState.hovered)
+                              ? t.bg2
+                              : null,
+                        ),
+                        cells: [
+                          for (final col in widget.columns)
+                            DataCell(col.cell(row)),
+                        ],
+                      ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -144,8 +155,7 @@ class _AppDataTableState<T> extends State<AppDataTable<T>> {
               total: widget.rows.length,
               rowsPerPage: widget.rowsPerPage,
               onPrev: _page == 0 ? null : () => setState(() => _page--),
-              onNext:
-                  _page >= _maxPage ? null : () => setState(() => _page++),
+              onNext: _page >= _maxPage ? null : () => setState(() => _page++),
             ),
         ],
       ),

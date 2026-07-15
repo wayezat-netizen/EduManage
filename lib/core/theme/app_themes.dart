@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'app_tokens.dart';
+import 'app_typography.dart';
 
 /// Identifies each theme. `id` matches the prototype's `data-theme` value.
 enum AppThemeId {
@@ -18,44 +19,55 @@ enum AppThemeId {
 }
 
 class AppThemes {
+  // Premium/enterprise shadow ramp — restrained, slate-tinted (Stripe/Linear
+  // feel). Shadows are cast in slate-900 (#0F172A) at low alpha so cards read
+  // as *lifted paper*, never as heavy floating panels.
   static const _shadow = [
-    BoxShadow(color: Color(0x0A000000), blurRadius: 3, offset: Offset(0, 1)),
-    BoxShadow(color: Color(0x08000000), blurRadius: 2, offset: Offset(0, 1)),
+    BoxShadow(color: Color(0x0A0F172A), blurRadius: 2, offset: Offset(0, 1)),
   ];
+  // Resting elevation for cards (AppCard uses this): a soft, believable lift.
   static const _shadowMd = [
-    BoxShadow(color: Color(0x0F000000), blurRadius: 16, offset: Offset(0, 4)),
+    BoxShadow(color: Color(0x140F172A), blurRadius: 8, offset: Offset(0, 2), spreadRadius: -2),
+    BoxShadow(color: Color(0x0D0F172A), blurRadius: 2, offset: Offset(0, 1)),
   ];
+  // Overlays / dialogs / popovers only.
   static const _shadowLg = [
-    BoxShadow(color: Color(0x1A000000), blurRadius: 40, offset: Offset(0, 12)),
+    BoxShadow(color: Color(0x1F0F172A), blurRadius: 28, offset: Offset(0, 18), spreadRadius: -12),
+    BoxShadow(color: Color(0x140F172A), blurRadius: 8, offset: Offset(0, 4), spreadRadius: -4),
   ];
 
+  // Premium enterprise blue (Stripe/Linear/Vercel register): a single
+  // sophisticated blue accent (#2563EB) on a calm slate neutral system, with a
+  // restrained shadow ramp and moderate radii. The sidebar is a refined
+  // slate-900 chrome with a blue active state. This is the flagship skin.
   static const AppTokens cleanBlue = AppTokens(
-    navy: Color(0xFF1A1F36), navyDeep: Color(0xFF12152B), navyMid: Color(0xFF2A3050),
-    royal: Color(0xFF4A7BF7), royalLight: Color(0xFF6B93FA), royalHover: Color(0xFF3A6AE6),
-    gold: Color(0xFF4A7BF7), goldLight: Color(0xFF6B93FA), goldDark: Color(0xFF3A6AE6),
-    goldGlow: Color(0x2E4A7BF7),
-    bg: Color(0xFFF7F8FA), bg2: Color(0xFFEFF1F5), white: Color(0xFFFFFFFF), surface: Color(0xFFFFFFFF),
-    text: Color(0xFF1A1F36), gray: Color(0xFF6E7487), grayLt: Color(0xFF9CA3B5),
-    border: Color(0xFFE5E7EC), border2: Color(0xFFD1D5DE),
-    green: Color(0xFF22A06B), greenLt: Color(0xFFDFFCF0),
-    red: Color(0xFFE34850), redLt: Color(0xFFFFEDEE),
-    amber: Color(0xFFE58E26), amberLt: Color(0xFFFFF4E5),
-    blueLt: Color(0xFFEEF2FF),
-    radius: 14, radiusSm: 10, radiusLg: 20,
+    navy: Color(0xFF0F172A), navyDeep: Color(0xFF0B1220), navyMid: Color(0xFF1E293B),
+    royal: Color(0xFF2563EB), royalLight: Color(0xFF3B82F6), royalHover: Color(0xFF1D4ED8),
+    gold: Color(0xFF2563EB), goldLight: Color(0xFF3B82F6), goldDark: Color(0xFF1D4ED8),
+    goldGlow: Color(0x1F2563EB),
+    bg: Color(0xFFF8FAFC), bg2: Color(0xFFF1F5F9), white: Color(0xFFFFFFFF), surface: Color(0xFFFFFFFF),
+    text: Color(0xFF0F172A), gray: Color(0xFF64748B), grayLt: Color(0xFF94A3B8),
+    border: Color(0xFFE2E8F0), border2: Color(0xFFCBD5E1),
+    green: Color(0xFF16A34A), greenLt: Color(0xFFDCFCE7),
+    red: Color(0xFFEF4444), redLt: Color(0xFFFEF2F2),
+    amber: Color(0xFFF59E0B), amberLt: Color(0xFFFFFBEB),
+    blueLt: Color(0xFFEFF6FF),
+    violet: Color(0xFF6366F1), violetLt: Color(0xFFEEF2FF),
+    radius: 12, radiusSm: 8, radiusLg: 16,
     shadow: _shadow, shadowMd: _shadowMd, shadowLg: _shadowLg,
 
-    // --- Sidebar: deep navy #002855, subtle top-to-bottom depth only ---
-    sidebarBg: Color(0xFF002855),
-    sidebarGradient: [Color(0xFF001A38), Color(0xFF002855)],
-    sidebarBorder: Color(0x334A90D9),
-    sidebarText: Color(0xFFE3EBF5), sidebarTextLt: Color(0xFF93A9C4),
-    sidebarHover: Color(0x14FFFFFF), sidebarActiveBg: Color(0x334A90D9),
-    sidebarActiveColor: Color(0xFFFFFFFF), sidebarActiveBar: Color(0xFF4A90D9),
+    // --- Sidebar: refined slate-900 chrome, near-flat, blue active pill ---
+    sidebarBg: Color(0xFF0F172A),
+    sidebarGradient: [Color(0xFF111C31), Color(0xFF0B1220)],
+    sidebarBorder: Color(0x14FFFFFF),
+    sidebarText: Color(0xFFCBD5E1), sidebarTextLt: Color(0xFF94A3B8),
+    sidebarHover: Color(0x0FFFFFFF), sidebarActiveBg: Color(0x332563EB),
+    sidebarActiveColor: Color(0xFFFFFFFF), sidebarActiveBar: Color(0xFF3B82F6),
     sidebarBrandColor: Color(0xFFFFFFFF),
-    sidebarLogoStart: Color(0xFF002855), sidebarLogoEnd: Color(0xFF4A90D9),
+    sidebarLogoStart: Color(0xFF2563EB), sidebarLogoEnd: Color(0xFF3B82F6),
     sidebarLogoColor: Color(0xFFFFFFFF),
-    sidebarFootBorder: Color(0x334A90D9), sidebarFootText: Color(0xFF93A9C4),
-    sidebarBadgeBg: Color(0xFF4A90D9), sidebarBadgeColor: Color(0xFFFFFFFF),
+    sidebarFootBorder: Color(0x14FFFFFF), sidebarFootText: Color(0xFF94A3B8),
+    sidebarBadgeBg: Color(0xFF2563EB), sidebarBadgeColor: Color(0xFFFFFFFF),
   );
 
   static const AppTokens warmSage = AppTokens(
@@ -70,7 +82,8 @@ class AppThemes {
     red: Color(0xFFC9434E), redLt: Color(0xFFFCEAEC),
     amber: Color(0xFFC68B2C), amberLt: Color(0xFFFEF3E2),
     blueLt: Color(0xFFEFF5EA),
-    radius: 14, radiusSm: 10, radiusLg: 20,
+    violet: Color(0xFF6D4EF0), violetLt: Color(0xFFECE7FE),
+    radius: 12, radiusSm: 8, radiusLg: 16,
     shadow: _shadow, shadowMd: _shadowMd, shadowLg: _shadowLg,
     sidebarBg: Color(0xFFFDFCF8),
     sidebarGradient: [Color(0xFFFDFCF8), Color(0xFFFDFCF8)],
@@ -97,7 +110,8 @@ class AppThemes {
     red: Color(0xFFE34850), redLt: Color(0xFFFFEDEE),
     amber: Color(0xFFD4892E), amberLt: Color(0xFFFEF3E2),
     blueLt: Color(0xFFEEECFF),
-    radius: 14, radiusSm: 10, radiusLg: 20,
+    violet: Color(0xFF6C63FF), violetLt: Color(0xFFEEECFF),
+    radius: 12, radiusSm: 8, radiusLg: 16,
     shadow: _shadow, shadowMd: _shadowMd, shadowLg: _shadowLg,
     sidebarBg: Color(0xFFFFFFFF),
     sidebarGradient: [Color(0xFFFFFFFF), Color(0xFFFFFFFF)],
@@ -123,9 +137,9 @@ class AppThemes {
     return ThemeData(
       useMaterial3: true,
       scaffoldBackgroundColor: t.bg,
-      fontFamily: 'Inter',
       // Comfortable, platform-appropriate control density on every device.
       visualDensity: VisualDensity.adaptivePlatformDensity,
+      splashFactory: InkSparkle.splashFactory,
       // Smooth, consistent transitions for full-page routes (welcome/login)
       // across every platform.
       pageTransitionsTheme: const PageTransitionsTheme(
@@ -140,27 +154,131 @@ class AppThemes {
       colorScheme: ColorScheme.fromSeed(
         seedColor: t.royal,
         primary: t.royal,
+        onPrimary: Colors.white,
         surface: t.white, // 'background' deprecated — surface replaces it
+        onSurface: t.text,
         error: t.red,
+        outline: t.border,
+        outlineVariant: t.border2,
       ),
-      textTheme: const TextTheme(
-        headlineLarge: TextStyle(fontFamily: 'Outfit', fontWeight: FontWeight.w800),
-        headlineMedium: TextStyle(fontFamily: 'Outfit', fontWeight: FontWeight.w700),
-        titleLarge: TextStyle(fontFamily: 'Outfit', fontWeight: FontWeight.w700),
-      ),
+      // Real Inter (body) + Outfit (display) via google_fonts — previously the
+      // theme referenced bare family strings that fell back to the default sans.
+      textTheme: AppFont.textTheme(t.text, t.gray),
+      iconTheme: IconThemeData(color: t.gray, size: 20),
+      dividerTheme: DividerThemeData(color: t.border, thickness: 1, space: 1),
       appBarTheme: AppBarTheme(
         backgroundColor: t.white,
         foregroundColor: t.text,
         elevation: 0,
+        scrolledUnderElevation: 0,
         surfaceTintColor: Colors.transparent,
+        titleTextStyle: AppFont.display(
+          TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: t.text, letterSpacing: -0.2),
+        ),
       ),
       cardTheme: CardThemeData(
         color: t.white,
         elevation: 0,
+        surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(t.radius),
           side: BorderSide(color: t.border),
         ),
+      ),
+      // Premium form fields: filled white, soft slate border, a calm blue focus
+      // ring, tidy label/hint/helper/error. This single block modernizes every
+      // TextFormField / dropdown / date field across the whole app.
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: t.white,
+        isDense: true,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+        hintStyle: TextStyle(color: t.grayLt, fontSize: 14),
+        labelStyle: TextStyle(color: t.gray, fontSize: 14),
+        floatingLabelStyle: TextStyle(color: t.royal, fontSize: 13.5, fontWeight: FontWeight.w600),
+        helperStyle: TextStyle(color: t.gray, fontSize: 12),
+        errorStyle: TextStyle(color: t.red, fontSize: 12, fontWeight: FontWeight.w500),
+        prefixStyle: TextStyle(color: t.text, fontSize: 14),
+        suffixStyle: TextStyle(color: t.gray, fontSize: 14),
+        prefixIconColor: t.grayLt,
+        suffixIconColor: t.grayLt,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(t.radiusSm),
+          borderSide: BorderSide(color: t.border2),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(t.radiusSm),
+          borderSide: BorderSide(color: t.border2),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(t.radiusSm),
+          borderSide: BorderSide(color: t.royal, width: 1.6),
+        ),
+        errorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(t.radiusSm),
+          borderSide: BorderSide(color: t.red),
+        ),
+        focusedErrorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(t.radiusSm),
+          borderSide: BorderSide(color: t.red, width: 1.6),
+        ),
+        disabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(t.radiusSm),
+          borderSide: BorderSide(color: t.border),
+        ),
+      ),
+      // Enterprise data tables: quiet header band, generous rhythm, hairline
+      // dividers. AppDataTable adds per-row hover + pagination on top.
+      dataTableTheme: DataTableThemeData(
+        headingRowColor: WidgetStatePropertyAll(t.bg2),
+        headingRowHeight: 46,
+        dataRowMinHeight: 52,
+        dataRowMaxHeight: 60,
+        columnSpacing: 28,
+        horizontalMargin: 20,
+        dividerThickness: 1,
+        headingTextStyle: TextStyle(
+          color: t.gray, fontWeight: FontWeight.w600, fontSize: 11.5, letterSpacing: 0.4,
+        ),
+        dataTextStyle: TextStyle(color: t.text, fontSize: 13),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: t.royal,
+          foregroundColor: Colors.white,
+          elevation: 0,
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(t.radiusSm)),
+          textStyle: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: t.royal,
+          textStyle: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+        ),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: t.white,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(t.radiusLg)),
+      ),
+      snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(t.radiusSm)),
+      ),
+      progressIndicatorTheme: ProgressIndicatorThemeData(
+        color: t.royal,
+        linearTrackColor: t.bg2,
+        circularTrackColor: t.bg2,
+      ),
+      tooltipTheme: TooltipThemeData(
+        decoration: BoxDecoration(
+          color: t.navy,
+          borderRadius: BorderRadius.circular(t.radiusSm),
+        ),
+        textStyle: const TextStyle(color: Colors.white, fontSize: 12),
       ),
       extensions: [t],
     );

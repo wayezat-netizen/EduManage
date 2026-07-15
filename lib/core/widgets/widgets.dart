@@ -16,6 +16,7 @@ export 'app_snackbar.dart';
 export 'app_text_field.dart';
 export 'avatar.dart';
 export 'confirm_dialog.dart';
+export 'dashboard_rail.dart';
 export 'dashboard_shell.dart';
 export 'empty_state.dart';
 export 'fee_category_fields.dart';

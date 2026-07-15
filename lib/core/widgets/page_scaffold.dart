@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../error/error_boundary.dart';
 import '../error/failure.dart';
 import '../theme/app_tokens.dart';
 import 'empty_state.dart';
@@ -114,15 +115,14 @@ class AsyncView<T> extends StatelessWidget {
         padding: EdgeInsets.only(top: 64),
         child: Center(child: CircularProgressIndicator()),
       ),
-      error: (error, _) => Consumer(
-        builder: (context, ref, _) => EmptyState(
-          icon: Icons.error_outline_rounded,
+      error: (error, stack) => Consumer(
+        builder: (context, ref, _) => ErrorState(
           title: 'Could not load',
-          message: error is Failure ? error.message : error.toString(),
-          action: FilledButton(
-            onPressed: () => ref.invalidate(refresh),
-            child: const Text('Retry'),
-          ),
+          message: error is Failure
+              ? error.message
+              : "We couldn't load this content. Please try again.",
+          details: '$error\n\n$stack',
+          onRetry: () => ref.invalidate(refresh),
         ),
       ),
       data: (data) {

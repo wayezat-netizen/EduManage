@@ -48,11 +48,18 @@ class AppSidebarNav extends StatefulWidget {
 class _AppSidebarNavState extends State<AppSidebarNav> {
   /// Label of the currently-open section, or null if all collapsed.
   String? _openSection;
+  final ScrollController _scrollController = ScrollController();
 
   @override
   void initState() {
     super.initState();
     _openSection = _sectionForLocation(widget.location);
+  }
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
   }
 
   @override
@@ -89,25 +96,37 @@ class _AppSidebarNavState extends State<AppSidebarNav> {
 
   @override
   Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 2),
-      children: [
-        for (final entry in AppNav.forRole(widget.role))
-          switch (entry) {
-            NavLeaf(:final item) => _NavTile(
+    final t = Theme.of(context).extension<AppTokens>()!;
+    // A visible (but quiet) scroll affordance so a long nav that overflows the
+    // viewport reads as scrollable instead of "cut off". Thumb tinted to the
+    // sidebar's own light token so it shows on the dark chrome.
+    return RawScrollbar(
+      controller: _scrollController,
+      thumbColor: t.sidebarTextLt.withValues(alpha: 0.45),
+      radius: const Radius.circular(8),
+      thickness: 5,
+      thumbVisibility: false,
+      child: ListView(
+        controller: _scrollController,
+        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 2),
+        children: [
+          for (final entry in AppNav.forRole(widget.role))
+            switch (entry) {
+              NavLeaf(:final item) => _NavTile(
                 base: widget.base,
                 location: widget.location,
                 item: item,
               ),
-            NavSection(:final group) => _ExpandableSection(
+              NavSection(:final group) => _ExpandableSection(
                 group: group,
                 base: widget.base,
                 location: widget.location,
                 expanded: _openSection == group.label,
                 onToggle: () => _toggle(group.label),
               ),
-          },
-      ],
+            },
+        ],
+      ),
     );
   }
 }
@@ -132,8 +151,9 @@ class _ExpandableSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).extension<AppTokens>()!;
-    final hasActiveChild =
-        group.items.any((i) => location == '$base/${i.path}');
+    final hasActiveChild = group.items.any(
+      (i) => location == '$base/${i.path}',
+    );
     // A collapsed section whose active child is hidden still signals "you are
     // here" by tinting its header — same pill treatment as an active leaf.
     final highlight = hasActiveChild && !expanded;
@@ -154,8 +174,10 @@ class _ExpandableSection extends StatelessWidget {
               highlightColor: t.sidebarHover,
               onTap: onToggle,
               child: Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 13,
+                ),
                 child: Row(
                   children: [
                     Icon(

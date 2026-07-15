@@ -12,9 +12,15 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app/app.dart';
 import 'core/config/app_config.dart';
+import 'core/error/error_boundary.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Global error boundary: a widget that throws during build renders a calm
+  // fallback panel instead of Flutter's raw red screen. Data-fetch failures
+  // still surface through the designed ErrorState in AsyncView.
+  ErrorWidget.builder = appErrorWidget;
 
   if (AppConfig.isConfigured) {
     await Supabase.initialize(

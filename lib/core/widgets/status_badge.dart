@@ -41,9 +41,17 @@ class StatusBadge extends StatelessWidget {
         borderRadius: BorderRadius.circular(999),
       ),
       child: Text(
-        label,
+        _titleCase(label),
         style: TextStyle(color: fg, fontSize: 12, fontWeight: FontWeight.w600),
       ),
     );
   }
+
+  /// Normalizes chip casing so statuses read consistently across every screen
+  /// ("active" → "Active", "under review" → "Under Review"), instead of some
+  /// tables showing lower-case and others title-case for the same concept.
+  static String _titleCase(String s) => s
+      .split(' ')
+      .map((w) => w.isEmpty ? w : '${w[0].toUpperCase()}${w.substring(1)}')
+      .join(' ');
 }

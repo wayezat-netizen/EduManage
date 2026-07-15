@@ -31,11 +31,13 @@ class AppButton extends StatelessWidget {
     final t = Theme.of(context).extension<AppTokens>()!;
     final disabled = onPressed == null || loading;
 
-    final (bg, fg, border) = switch (variant) {
-      AppButtonVariant.primary => (t.navy, Colors.white, null),
-      AppButtonVariant.destructive => (t.red, Colors.white, null),
-      AppButtonVariant.ghost => (t.surface, t.text, t.border),
-      AppButtonVariant.text => (Colors.transparent, t.royal, null),
+    // (resting bg, hover/pressed bg, fg, border) per variant. Primary now leads
+    // with the blue accent — enterprise primary action.
+    final (bg, bgActive, fg, border) = switch (variant) {
+      AppButtonVariant.primary => (t.royal, t.royalHover, Colors.white, null),
+      AppButtonVariant.destructive => (t.red, _darken(t.red), Colors.white, null),
+      AppButtonVariant.ghost => (t.surface, t.bg2, t.text, t.border2),
+      AppButtonVariant.text => (Colors.transparent, t.blueLt, t.royal, null),
     };
 
     final spinnerColor = variant == AppButtonVariant.ghost || variant == AppButtonVariant.text
@@ -59,19 +61,38 @@ class AppButton extends StatelessWidget {
             ],
           );
 
+    Color? resolveBg(Set<WidgetState> states) {
+      if (states.contains(WidgetState.disabled)) return bg.withValues(alpha: 0.5);
+      if (states.contains(WidgetState.pressed) ||
+          states.contains(WidgetState.hovered) ||
+          states.contains(WidgetState.focused)) {
+        return bgActive;
+      }
+      return bg;
+    }
+
     final button = ElevatedButton(
       onPressed: disabled ? null : onPressed,
-      style: ElevatedButton.styleFrom(
-        backgroundColor: bg,
-        disabledBackgroundColor: bg.withValues(alpha: 0.55),
-        foregroundColor: fg,
-        disabledForegroundColor: fg.withValues(alpha: 0.8),
-        elevation: 0,
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-        textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(t.radiusSm),
-          side: border != null ? BorderSide(color: border) : BorderSide.none,
+      style: ButtonStyle(
+        backgroundColor: WidgetStateProperty.resolveWith(resolveBg),
+        foregroundColor: WidgetStateProperty.resolveWith(
+          (s) => s.contains(WidgetState.disabled) ? fg.withValues(alpha: 0.7) : fg,
+        ),
+        overlayColor: const WidgetStatePropertyAll(Colors.transparent),
+        elevation: const WidgetStatePropertyAll(0),
+        shadowColor: const WidgetStatePropertyAll(Colors.transparent),
+        surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+        padding: const WidgetStatePropertyAll(
+          EdgeInsets.symmetric(horizontal: 18, vertical: 13),
+        ),
+        textStyle: const WidgetStatePropertyAll(
+          TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+        ),
+        shape: WidgetStatePropertyAll(
+          RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(t.radiusSm),
+            side: border != null ? BorderSide(color: border) : BorderSide.none,
+          ),
         ),
       ),
       child: content,
@@ -79,4 +100,7 @@ class AppButton extends StatelessWidget {
 
     return expand ? SizedBox(width: double.infinity, child: button) : button;
   }
+
+  static Color _darken(Color c, [double amt = 0.1]) =>
+      Color.lerp(c, const Color(0xFF000000), amt)!;
 }
