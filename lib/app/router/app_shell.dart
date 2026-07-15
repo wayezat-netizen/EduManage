@@ -149,47 +149,39 @@ class _SidebarContent extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(18, 20, 18, 16),
+          padding: const EdgeInsets.all(20),
           child: Row(
             children: [
-              Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [t.sidebarLogoStart, t.sidebarLogoEnd],
-                  ),
-                  borderRadius: BorderRadius.circular(11),
-                ),
-                child: Icon(Icons.school_rounded, color: t.sidebarLogoColor, size: 21),
-              ),
-              const SizedBox(width: 11),
+              // sidebarActiveColor (not t.royal) so the logo icon pops against
+              // the dark sidebar the same way the active pill does.
+              Icon(Icons.school_rounded, color: t.sidebarActiveColor),
+              const SizedBox(width: 10),
               Text(
                 'EduManage',
                 style: TextStyle(
-                  fontFamily: 'Outfit',
                   fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -0.3,
-                  color: t.sidebarBrandColor,
+                  fontWeight: FontWeight.w700,
+                  // FIX: was t.text (dark content-area color, invisible on
+                  // navy bg) — now uses the sidebar-specific light token.
+                  color: t.sidebarText,
                 ),
               ),
             ],
           ),
         ),
-        Divider(height: 1, color: t.sidebarBorder),
+        Divider(height: 1, color: t.sidebarHover),
         Expanded(
           child: AppSidebarNav(role: user.role, base: base, location: location),
         ),
-        Divider(height: 1, color: t.sidebarFootBorder),
+        Divider(height: 1, color: t.sidebarHover),
         // Transparent Material so the ListTile's ink/hover paints over the
         // sidebar's colored container instead of being swallowed.
         Material(
           type: MaterialType.transparency,
           child: ListTile(
-            leading: Icon(Icons.logout_rounded, color: t.sidebarTextLt),
+            // FIX: was t.gray / t.text (dark content-area colors) — now uses
+            // the sidebar-specific light tokens so it matches the nav items.
+            leading: Icon(Icons.logout_rounded, color: t.sidebarText),
             title: Text('Sign out', style: TextStyle(color: t.sidebarText)),
             onTap: onSignOut,
           ),
@@ -221,41 +213,9 @@ class _TopBar extends StatelessWidget {
                 onPressed: () => Scaffold.of(context).openDrawer(),
               ),
             ),
-          // Search field (visual affordance; wired to real search in a later
-          // phase). Hidden on very narrow screens to avoid crowding.
-          if (MediaQuery.sizeOf(context).width >= 640)
-            Container(
-              width: 280,
-              height: 40,
-              padding: const EdgeInsets.symmetric(horizontal: 13),
-              decoration: BoxDecoration(
-                color: t.bg,
-                borderRadius: BorderRadius.circular(t.radiusSm),
-                border: Border.all(color: t.border),
-              ),
-              child: Row(
-                children: [
-                  Icon(Icons.search_rounded, size: 18, color: t.grayLt),
-                  const SizedBox(width: 9),
-                  Text(
-                    'Search students, staff, fees…',
-                    style: TextStyle(color: t.grayLt, fontSize: 13),
-                  ),
-                ],
-              ),
-            ),
           const Spacer(),
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: t.surface,
-              borderRadius: BorderRadius.circular(t.radiusSm),
-              border: Border.all(color: t.border),
-            ),
-            child: Icon(Icons.notifications_none_rounded, color: t.gray, size: 20),
-          ),
-          const SizedBox(width: 14),
+          Icon(Icons.notifications_none_rounded, color: t.gray),
+          const SizedBox(width: 16),
           CircleAvatar(
             radius: 16,
             backgroundColor: t.royal,

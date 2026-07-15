@@ -38,6 +38,7 @@ class AppTokens extends ThemeExtension<AppTokens> {
     required this.shadowMd,
     required this.shadowLg,
     required this.sidebarBg,
+    required this.sidebarGradient,
     required this.sidebarBorder,
     required this.sidebarText,
     required this.sidebarTextLt,
@@ -106,7 +107,17 @@ class AppTokens extends ThemeExtension<AppTokens> {
   final List<BoxShadow> shadowMd;
   final List<BoxShadow> shadowLg;
 
+  /// Flat fallback color (used anywhere a single `Color` is required, e.g.
+  /// status bar tinting). For the actual sidebar panel background, prefer
+  /// [sidebarGradient] — apply it as
+  /// `LinearGradient(colors: t.sidebarGradient, begin: Alignment.topCenter, end: Alignment.bottomCenter)`
+  /// on the sidebar shell's `BoxDecoration`.
   final Color sidebarBg;
+
+  /// Top → bottom gradient stops for the sidebar panel (dark at the top,
+  /// lighter toward the bottom). Always at least 2 colors.
+  final List<Color> sidebarGradient;
+
   final Color sidebarBorder;
   final Color sidebarText;
   final Color sidebarTextLt;
@@ -135,7 +146,8 @@ class AppTokens extends ThemeExtension<AppTokens> {
     Color? amber, Color? amberLt, Color? blueLt,
     double? radius, double? radiusSm, double? radiusLg,
     List<BoxShadow>? shadow, List<BoxShadow>? shadowMd, List<BoxShadow>? shadowLg,
-    Color? sidebarBg, Color? sidebarBorder, Color? sidebarText, Color? sidebarTextLt,
+    Color? sidebarBg, List<Color>? sidebarGradient,
+    Color? sidebarBorder, Color? sidebarText, Color? sidebarTextLt,
     Color? sidebarHover, Color? sidebarActiveBg, Color? sidebarActiveColor,
     Color? sidebarActiveBar, Color? sidebarBrandColor,
     Color? sidebarLogoStart, Color? sidebarLogoEnd, Color? sidebarLogoColor,
@@ -176,6 +188,7 @@ class AppTokens extends ThemeExtension<AppTokens> {
       shadowMd: shadowMd ?? this.shadowMd,
       shadowLg: shadowLg ?? this.shadowLg,
       sidebarBg: sidebarBg ?? this.sidebarBg,
+      sidebarGradient: sidebarGradient ?? this.sidebarGradient,
       sidebarBorder: sidebarBorder ?? this.sidebarBorder,
       sidebarText: sidebarText ?? this.sidebarText,
       sidebarTextLt: sidebarTextLt ?? this.sidebarTextLt,
@@ -198,6 +211,11 @@ class AppTokens extends ThemeExtension<AppTokens> {
   AppTokens lerp(ThemeExtension<AppTokens>? other, double t) {
     if (other is! AppTokens) return this;
     Color c(Color a, Color b) => Color.lerp(a, b, t)!;
+    List<Color> cList(List<Color> a, List<Color> b) {
+      final len = a.length < b.length ? a.length : b.length;
+      return [for (var i = 0; i < len; i++) c(a[i], b[i])];
+    }
+
     return AppTokens(
       navy: c(navy, other.navy),
       navyDeep: c(navyDeep, other.navyDeep),
@@ -232,6 +250,7 @@ class AppTokens extends ThemeExtension<AppTokens> {
       shadowMd: shadowMd,
       shadowLg: shadowLg,
       sidebarBg: c(sidebarBg, other.sidebarBg),
+      sidebarGradient: cList(sidebarGradient, other.sidebarGradient),
       sidebarBorder: c(sidebarBorder, other.sidebarBorder),
       sidebarText: c(sidebarText, other.sidebarText),
       sidebarTextLt: c(sidebarTextLt, other.sidebarTextLt),
