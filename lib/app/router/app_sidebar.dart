@@ -7,6 +7,16 @@
 /// multi-open because the Admin menu is long — keeping one section open at a
 /// time keeps the list scannable for a first-time user. The section containing
 /// the active route is auto-expanded, and manual toggles are respected.
+///
+/// NOTE: all colors here come from the `sidebar*` tokens on [AppTokens] —
+/// never from `t.text`/`t.gray` (those are for the light content area and
+/// are unreadable against a dark sidebar background).
+///
+/// COLOR RULE (important): every inactive icon and every inactive label uses
+/// the SAME token — `t.sidebarText` — so nothing looks "dimmer" than
+/// anything else. The only visual distinction for the active route is the
+/// pill-shaped `t.sidebarActiveBg` background + `t.sidebarActiveColor` text —
+/// never a different brightness for inactive items.
 library;
 
 import 'package:flutter/material.dart';
@@ -80,7 +90,7 @@ class _AppSidebarNavState extends State<AppSidebarNav> {
   @override
   Widget build(BuildContext context) {
     return ListView(
-      padding: const EdgeInsets.symmetric(vertical: 8),
+      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 2),
       children: [
         for (final entry in AppNav.forRole(widget.role))
           switch (entry) {
@@ -125,42 +135,45 @@ class _ExpandableSection extends StatelessWidget {
     final hasActiveChild =
         group.items.any((i) => location == '$base/${i.path}');
     // A collapsed section whose active child is hidden still signals "you are
-    // here" by tinting its header.
+    // here" by tinting its header — same pill treatment as an active leaf.
     final highlight = hasActiveChild && !expanded;
+    final isOn = highlight || expanded;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
           child: Material(
-            color: highlight ? t.sidebarActiveBg : Colors.transparent,
-            borderRadius: BorderRadius.circular(t.radiusSm),
+            color: isOn ? t.sidebarActiveBg : Colors.transparent,
+            borderRadius: BorderRadius.circular(12),
             child: InkWell(
-              borderRadius: BorderRadius.circular(t.radiusSm),
+              borderRadius: BorderRadius.circular(12),
+              hoverColor: t.sidebarHover,
+              splashColor: t.sidebarHover,
+              highlightColor: t.sidebarHover,
               onTap: onToggle,
               child: Padding(
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
                 child: Row(
                   children: [
                     Icon(
                       group.icon,
-                      size: 20,
-                      color: (highlight || expanded)
-                          ? t.sidebarActiveColor
-                          : t.gray,
+                      size: 22,
+                      // Same token as the label below — icon and text always
+                      // match in brightness.
+                      color: isOn ? t.sidebarActiveColor : t.sidebarText,
                     ),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: 14),
                     Expanded(
                       child: Text(
                         group.label,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          color: (highlight || expanded)
-                              ? t.sidebarActiveColor
-                              : t.text,
+                          fontSize: 15,
+                          color: isOn ? t.sidebarActiveColor : t.sidebarText,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -171,7 +184,7 @@ class _ExpandableSection extends StatelessWidget {
                       child: Icon(
                         Icons.chevron_right_rounded,
                         size: 20,
-                        color: t.gray,
+                        color: isOn ? t.sidebarActiveColor : t.sidebarText,
                       ),
                     ),
                   ],
@@ -187,7 +200,7 @@ class _ExpandableSection extends StatelessWidget {
           alignment: Alignment.topCenter,
           child: expanded
               ? Padding(
-                  padding: const EdgeInsets.only(left: 16),
+                  padding: const EdgeInsets.only(left: 18),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -229,12 +242,15 @@ class _NavTile extends StatelessWidget {
     final fullPath = '$base/${item.path}';
     final active = location == fullPath;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
       child: Material(
         color: active ? t.sidebarActiveBg : Colors.transparent,
-        borderRadius: BorderRadius.circular(t.radiusSm),
+        borderRadius: BorderRadius.circular(12),
         child: InkWell(
-          borderRadius: BorderRadius.circular(t.radiusSm),
+          borderRadius: BorderRadius.circular(12),
+          hoverColor: t.sidebarHover,
+          splashColor: t.sidebarHover,
+          highlightColor: t.sidebarHover,
           onTap: () {
             context.go(fullPath);
             // Close the drawer if we're in the narrow (drawer) layout.
@@ -245,25 +261,26 @@ class _NavTile extends StatelessWidget {
           },
           child: Padding(
             padding: EdgeInsets.symmetric(
-              horizontal: 12,
-              vertical: dense ? 8 : 10,
+              horizontal: 14,
+              vertical: dense ? 10 : 13,
             ),
             child: Row(
               children: [
                 Icon(
                   item.icon,
-                  size: dense ? 18 : 20,
-                  color: active ? t.sidebarActiveColor : t.gray,
+                  size: dense ? 19 : 22,
+                  // Same token as the label — no separate "dim" icon color.
+                  color: active ? t.sidebarActiveColor : t.sidebarText,
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: 14),
                 Expanded(
                   child: Text(
                     item.label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: dense ? 13 : null,
-                      color: active ? t.sidebarActiveColor : t.text,
+                      fontSize: dense ? 13.5 : 15,
+                      color: active ? t.sidebarActiveColor : t.sidebarText,
                       fontWeight: active ? FontWeight.w600 : FontWeight.w500,
                     ),
                   ),

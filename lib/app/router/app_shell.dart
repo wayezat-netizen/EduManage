@@ -152,31 +152,37 @@ class _SidebarContent extends StatelessWidget {
           padding: const EdgeInsets.all(20),
           child: Row(
             children: [
-              Icon(Icons.school_rounded, color: t.royal),
+              // sidebarActiveColor (not t.royal) so the logo icon pops against
+              // the dark sidebar the same way the active pill does.
+              Icon(Icons.school_rounded, color: t.sidebarActiveColor),
               const SizedBox(width: 10),
               Text(
                 'EduManage',
                 style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w700,
-                  color: t.text,
+                  // FIX: was t.text (dark content-area color, invisible on
+                  // navy bg) — now uses the sidebar-specific light token.
+                  color: t.sidebarText,
                 ),
               ),
             ],
           ),
         ),
-        Divider(height: 1, color: t.border),
+        Divider(height: 1, color: t.sidebarHover),
         Expanded(
           child: AppSidebarNav(role: user.role, base: base, location: location),
         ),
-        Divider(height: 1, color: t.border),
+        Divider(height: 1, color: t.sidebarHover),
         // Transparent Material so the ListTile's ink/hover paints over the
         // sidebar's colored container instead of being swallowed.
         Material(
           type: MaterialType.transparency,
           child: ListTile(
-            leading: Icon(Icons.logout_rounded, color: t.gray),
-            title: Text('Sign out', style: TextStyle(color: t.text)),
+            // FIX: was t.gray / t.text (dark content-area colors) — now uses
+            // the sidebar-specific light tokens so it matches the nav items.
+            leading: Icon(Icons.logout_rounded, color: t.sidebarText),
+            title: Text('Sign out', style: TextStyle(color: t.sidebarText)),
             onTap: onSignOut,
           ),
         ),
