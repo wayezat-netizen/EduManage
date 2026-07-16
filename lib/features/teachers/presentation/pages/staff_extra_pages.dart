@@ -315,7 +315,7 @@ class StaffTransfersPage extends ConsumerWidget {
   }
 
   Future<void> _add(BuildContext context, WidgetRef ref) async {
-    await AppFormDialog.show(
+    await AppFormPage.push(
       context,
       title: 'New Incoming Transfer',
       fields: const [

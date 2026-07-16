@@ -52,7 +52,7 @@ class SubjectCatalogPage extends ConsumerWidget {
   }
 
   Future<void> _add(BuildContext context, WidgetRef ref) async {
-    await AppFormDialog.show(
+    await AppFormPage.push(
       context,
       title: 'Add Subject',
       fields: const [

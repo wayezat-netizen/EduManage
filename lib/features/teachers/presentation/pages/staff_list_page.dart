@@ -25,17 +25,19 @@ import 'staff_extra_pages.dart';
 /// "left" status view).
 enum StaffView { all, teaching, nonTeaching, vacated }
 
-/// Opens the Add/Edit staff dialog. Public so the "Add New Teacher / Staff"
-/// nav leaves can reuse the exact same form.
+/// Opens the Add/Edit staff form as a full page (not a pop-up). Public so the
+/// "Add New Teacher / Staff" nav leaves and the list's Add/Edit actions all
+/// reuse the exact same form.
 Future<void> showStaffForm(
   BuildContext context, {
   Staff? existing,
   String? defaultPost,
 }) =>
-    showDialog<void>(
-      context: context,
-      builder: (_) =>
-          _StaffFormDialog(existing: existing, defaultPost: defaultPost),
+    Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) =>
+            _StaffFormPage(existing: existing, defaultPost: defaultPost),
+      ),
     );
 
 class StaffListPage extends ConsumerWidget {
@@ -323,14 +325,14 @@ String _joiningLine(Staff s) => s.joiningDate == null
 /// Edit-omits-Qualification/Experience/Reference asymmetry was deliberately not
 /// copied — see plan §Phase 1). Login username/password are intentionally absent
 /// (hashed credentials via Edge Function, plan §1/§2).
-class _StaffFormDialog extends ConsumerStatefulWidget {
-  const _StaffFormDialog({this.existing, this.defaultPost});
+class _StaffFormPage extends ConsumerStatefulWidget {
+  const _StaffFormPage({this.existing, this.defaultPost});
 
   final Staff? existing;
   final String? defaultPost;
 
   @override
-  ConsumerState<_StaffFormDialog> createState() => _StaffFormDialogState();
+  ConsumerState<_StaffFormPage> createState() => _StaffFormPageState();
 }
 
 /// The 8 sub-fields of one Present/Permanent Address block (audit §2).
@@ -407,7 +409,7 @@ class _RepeatableRow {
   }
 }
 
-class _StaffFormDialogState extends ConsumerState<_StaffFormDialog> {
+class _StaffFormPageState extends ConsumerState<_StaffFormPage> {
   final _formKey = GlobalKey<FormState>();
 
   // Basic info.
@@ -627,34 +629,41 @@ class _StaffFormDialogState extends ConsumerState<_StaffFormDialog> {
       _post,
     }.toList();
 
-    return AppDialog(
-      title: _isEdit ? 'Edit Staff' : 'Add Staff',
-      width: responsiveDialogWidth(context, 560),
-      content: Form(
+    final t = Theme.of(context).extension<AppTokens>()!;
+    return Scaffold(
+      backgroundColor: t.bg,
+      appBar: AppBar(title: Text(_isEdit ? 'Edit Staff' : 'Add Staff')),
+      body: Form(
         key: _formKey,
         child: SingleChildScrollView(
-            child: Column(
+            padding: const EdgeInsets.fromLTRB(24, 24, 24, 32),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 900),
+                child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
                 // ---- Basic info -------------------------------------------
                 const _FormSection('Basic Information'),
-                DropdownButtonFormField<String>(
-                  initialValue: _post,
-                  decoration: const InputDecoration(labelText: 'Post *'),
-                  items: [
-                    for (final p in postOptions)
-                      DropdownMenuItem(value: p, child: Text(p)),
-                  ],
-                  onChanged: (v) =>
-                      setState(() => _post = v ?? postOptions.first),
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: _idCardNumber,
-                  keyboardType: TextInputType.number,
-                  decoration:
-                      const InputDecoration(labelText: 'ID Card Number *'),
+                _TwoUp(
+                  left: DropdownButtonFormField<String>(
+                    initialValue: _post,
+                    isExpanded: true,
+                    decoration: const InputDecoration(labelText: 'Post *'),
+                    items: [
+                      for (final p in postOptions)
+                        DropdownMenuItem(value: p, child: Text(p)),
+                    ],
+                    onChanged: (v) =>
+                        setState(() => _post = v ?? postOptions.first),
+                  ),
+                  right: TextFormField(
+                    controller: _idCardNumber,
+                    keyboardType: TextInputType.number,
+                    decoration:
+                        const InputDecoration(labelText: 'ID Card Number *'),
+                  ),
                 ),
                 const SizedBox(height: 12),
                 _TwoUp(
@@ -670,39 +679,41 @@ class _StaffFormDialogState extends ConsumerState<_StaffFormDialog> {
                   ),
                 ),
                 const SizedBox(height: 12),
-                TextFormField(
-                  controller: _fullName,
-                  decoration: const InputDecoration(
-                    labelText: 'Full name (display) *',
+                _TwoUp(
+                  left: TextFormField(
+                    controller: _fullName,
+                    decoration: const InputDecoration(
+                      labelText: 'Full name (display) *',
+                    ),
+                    validator: _required,
                   ),
-                  validator: _required,
-                ),
-                const SizedBox(height: 12),
-                DropdownButtonFormField<String>(
-                  initialValue: _teacherSubject,
-                  isExpanded: true,
-                  decoration:
-                      const InputDecoration(labelText: 'Teacher Subject'),
-                  items: [
-                    for (final s in TeacherSubjectOptions.values)
-                      DropdownMenuItem(value: s, child: Text(s)),
-                  ],
-                  onChanged: (v) => setState(() => _teacherSubject = v),
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: _nationality,
-                  decoration: const InputDecoration(
-                    labelText: 'Nationality',
-                    hintText: 'Country (reference site uses a full country list)',
+                  right: DropdownButtonFormField<String>(
+                    initialValue: _teacherSubject,
+                    isExpanded: true,
+                    decoration:
+                        const InputDecoration(labelText: 'Teacher Subject'),
+                    items: [
+                      for (final s in TeacherSubjectOptions.values)
+                        DropdownMenuItem(value: s, child: Text(s)),
+                    ],
+                    onChanged: (v) => setState(() => _teacherSubject = v),
                   ),
                 ),
                 const SizedBox(height: 12),
-                TextFormField(
-                  controller: _username,
-                  decoration: const InputDecoration(
-                    labelText: 'User Name',
-                    hintText: 'Min. 6 characters',
+                _TwoUp(
+                  left: TextFormField(
+                    controller: _nationality,
+                    decoration: const InputDecoration(
+                      labelText: 'Nationality',
+                      hintText: 'Country',
+                    ),
+                  ),
+                  right: TextFormField(
+                    controller: _username,
+                    decoration: const InputDecoration(
+                      labelText: 'User Name',
+                      hintText: 'Min. 6 characters',
+                    ),
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -755,29 +766,31 @@ class _StaffFormDialogState extends ConsumerState<_StaffFormDialog> {
                   onChanged: (d) => setState(() => _dateOfBirth = d),
                 ),
                 const SizedBox(height: 12),
-                TextFormField(
-                  controller: _pictureUrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Picture (URL / path)',
-                    hintText: 'Upload wired later — path placeholder for now',
+                _TwoUp(
+                  left: TextFormField(
+                    controller: _pictureUrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Picture (URL / path)',
+                      hintText: 'Upload wired later',
+                    ),
                   ),
-                ),
-                const SizedBox(height: 12),
-                DropdownButtonFormField<String>(
-                  initialValue: _privilege,
-                  decoration: const InputDecoration(labelText: 'Privilege'),
-                  items: const [
-                    DropdownMenuItem(
-                      value: StaffPrivilege.none,
-                      child: Text('None'),
-                    ),
-                    DropdownMenuItem(
-                      value: StaffPrivilege.admin,
-                      child: Text('Admin access'),
-                    ),
-                  ],
-                  onChanged: (v) =>
-                      setState(() => _privilege = v ?? StaffPrivilege.none),
+                  right: DropdownButtonFormField<String>(
+                    initialValue: _privilege,
+                    isExpanded: true,
+                    decoration: const InputDecoration(labelText: 'Privilege'),
+                    items: const [
+                      DropdownMenuItem(
+                        value: StaffPrivilege.none,
+                        child: Text('None'),
+                      ),
+                      DropdownMenuItem(
+                        value: StaffPrivilege.admin,
+                        child: Text('Admin access'),
+                      ),
+                    ],
+                    onChanged: (v) =>
+                        setState(() => _privilege = v ?? StaffPrivilege.none),
+                  ),
                 ),
                 const SizedBox(height: 12),
                 _TwoUp(
@@ -896,21 +909,37 @@ class _StaffFormDialogState extends ConsumerState<_StaffFormDialog> {
                   decoration: const InputDecoration(labelText: 'Remarks'),
                 ),
               ],
+                ),
+              ),
             ),
           ),
       ),
-      actions: [
-        AppButton(
-          label: 'Cancel',
-          variant: AppButtonVariant.text,
-          onPressed: _submitting ? null : () => Navigator.of(context).pop(),
+      bottomNavigationBar: Container(
+        decoration: BoxDecoration(
+          color: t.surface,
+          border: Border(top: BorderSide(color: t.border)),
         ),
-        AppButton(
-          label: _isEdit ? 'Save' : 'Add',
-          loading: _submitting,
-          onPressed: _submitting ? null : _submit,
+        child: SafeArea(
+          minimum: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              AppButton(
+                label: 'Cancel',
+                variant: AppButtonVariant.text,
+                onPressed:
+                    _submitting ? null : () => Navigator.of(context).maybePop(),
+              ),
+              const SizedBox(width: 12),
+              AppButton(
+                label: _isEdit ? 'Save' : 'Add',
+                loading: _submitting,
+                onPressed: _submitting ? null : _submit,
+              ),
+            ],
+          ),
         ),
-      ],
+      ),
     );
   }
 
@@ -933,11 +962,12 @@ class _FormSection extends StatelessWidget {
       padding: const EdgeInsets.only(top: 20, bottom: 8),
       child: Text(
         title,
+        // Match the shared schema forms' section label (see _SectionLabel in
+        // core/widgets/app_form_builder.dart) so all forms read consistently.
         style: TextStyle(
           fontSize: 13,
           fontWeight: FontWeight.w700,
-          color: t.royal,
-          letterSpacing: 0.3,
+          color: t.navy,
         ),
       ),
     );
@@ -1135,13 +1165,22 @@ class _RepeatableFields extends StatelessWidget {
           style: TextStyle(fontSize: 12, color: t.gray),
         ),
         const SizedBox(height: 6),
-        for (var i = 0; i < labels.length; i++) ...[
-          if (i > 0) const SizedBox(height: 8),
-          TextFormField(
-            controller: row.fields[i],
-            decoration: InputDecoration(labelText: labels[i]),
-          ),
-        ],
+        // Lay the row's short fields side by side so each repeatable block is a
+        // single line instead of a tall stack (keeps the form low-scroll).
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (var i = 0; i < labels.length; i++) ...[
+              if (i > 0) const SizedBox(width: 12),
+              Expanded(
+                child: TextFormField(
+                  controller: row.fields[i],
+                  decoration: InputDecoration(labelText: labels[i]),
+                ),
+              ),
+            ],
+          ],
+        ),
       ],
     );
   }

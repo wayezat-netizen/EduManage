@@ -17,45 +17,80 @@ class SectionsPage extends ConsumerWidget {
     return ListView(
       padding: const EdgeInsets.all(24),
       children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Sections', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: t.text)),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Sections',
+                  style: TextStyle(
+                    fontSize: 24,
+                    fontWeight: FontWeight.bold,
+                    color: t.text,
+                  ),
+                ),
                 const SizedBox(height: 4),
-                Text('Manage sections, review classes and student counts', style: TextStyle(color: t.gray)),
-              ]),
-              FilledButton.icon(
-                onPressed: () => context.push('/admin/sections/add'),
-                icon: const Icon(Icons.add, size: 18),
-                label: const Text('Add Section'),
+                Text(
+                  'Manage sections, review classes and student counts',
+                  style: TextStyle(color: t.gray),
+                ),
+              ],
+            ),
+            FilledButton.icon(
+              onPressed: () => context.push('/admin/sections/add'),
+              icon: const Icon(Icons.add, size: 18),
+              label: const Text('Add Section'),
+            ),
+          ],
+        ),
+        const SizedBox(height: 20),
+        sectionsAsync.when(
+          loading: () => const SizedBox(
+            height: 246,
+            child: Center(child: CircularProgressIndicator()),
+          ),
+          error: (error, _) => SizedBox(
+            height: 246,
+            child: Center(
+              child: Text(
+                'Failed to load sections: $error',
+                style: TextStyle(color: t.red),
               ),
-            ],
+            ),
           ),
-          const SizedBox(height: 20),
-          sectionsAsync.when(
-            loading: () => const SizedBox(height: 246, child: Center(child: CircularProgressIndicator())),
-            error: (error, _) => SizedBox(height: 246, child: Center(child: Text('Failed to load sections: $error', style: TextStyle(color: t.red)))),
-            data: (sections) => _SummaryCards(sections: sections, t: t),
+          data: (sections) => _SummaryCards(sections: sections, t: t),
+        ),
+        const SizedBox(height: 24),
+        sectionsAsync.when(
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (error, _) => Center(
+            child: Text(
+              'Failed to load sections: $error',
+              style: TextStyle(color: t.red),
+            ),
           ),
-          const SizedBox(height: 24),
-          sectionsAsync.when(
-            loading: () => const Center(child: CircularProgressIndicator()),
-            error: (error, _) => Center(child: Text('Failed to load sections: $error', style: TextStyle(color: t.red))),
-            data: (sections) {
-              if (sections.isEmpty) return Center(child: Text('No sections yet. Tap "Add Section" to create one.', style: TextStyle(color: t.gray)));
-
-              // No nested ListView: section rows remain on the main page.
-              return Column(
-                children: [
-                  for (final section in sections) ...[
-                    _SectionCard(section: section),
-                    if (section != sections.last) const SizedBox(height: 12),
-                  ],
-                ],
+          data: (sections) {
+            if (sections.isEmpty)
+              return Center(
+                child: Text(
+                  'No sections yet. Tap "Add Section" to create one.',
+                  style: TextStyle(color: t.gray),
+                ),
               );
-            },
-          ),
+
+            // No nested ListView: section rows remain on the main page.
+            return Column(
+              children: [
+                for (final section in sections) ...[
+                  _SectionCard(section: section),
+                  if (section != sections.last) const SizedBox(height: 12),
+                ],
+              ],
+            );
+          },
+        ),
       ],
     );
   }
@@ -70,18 +105,58 @@ class _SummaryCards extends StatelessWidget {
   Widget build(BuildContext context) {
     final active = sections.where((section) => !section.isLocked).length;
     final locked = sections.where((section) => section.isLocked).length;
-    return Row(children: [
-      Expanded(child: _StatCard(icon: Icons.layers_outlined, value: sections.length, label: 'Total Sections', detail: 'All registered sections', color: t.royal, background: t.blueLt, t: t)),
-      const SizedBox(width: 16),
-      Expanded(child: _StatCard(icon: Icons.check_circle_outline, value: active, label: 'Active', detail: 'Sections currently open', color: t.green, background: t.greenLt, t: t)),
-      const SizedBox(width: 16),
-      Expanded(child: _StatCard(icon: Icons.lock_outline, value: locked, label: 'Locked', detail: 'Sections currently locked', color: t.red, background: t.redLt, t: t)),
-    ]);
+    return Row(
+      children: [
+        Expanded(
+          child: _StatCard(
+            icon: Icons.layers_outlined,
+            value: sections.length,
+            label: 'Total Sections',
+            detail: 'All registered sections',
+            color: t.royal,
+            background: t.blueLt,
+            t: t,
+          ),
+        ),
+        const SizedBox(width: 16),
+        Expanded(
+          child: _StatCard(
+            icon: Icons.check_circle_outline,
+            value: active,
+            label: 'Active',
+            detail: 'Sections currently open',
+            color: t.green,
+            background: t.greenLt,
+            t: t,
+          ),
+        ),
+        const SizedBox(width: 16),
+        Expanded(
+          child: _StatCard(
+            icon: Icons.lock_outline,
+            value: locked,
+            label: 'Locked',
+            detail: 'Sections currently locked',
+            color: t.red,
+            background: t.redLt,
+            t: t,
+          ),
+        ),
+      ],
+    );
   }
 }
 
 class _StatCard extends StatefulWidget {
-  const _StatCard({required this.icon, required this.value, required this.label, required this.detail, required this.color, required this.background, required this.t});
+  const _StatCard({
+    required this.icon,
+    required this.value,
+    required this.label,
+    required this.detail,
+    required this.color,
+    required this.background,
+    required this.t,
+  });
   final IconData icon;
   final int value;
   final String label;
@@ -99,7 +174,9 @@ class _StatCardState extends State<_StatCard> {
 
   Color _darken(Color color, [double amount = .22]) {
     final hsl = HSLColor.fromColor(color);
-    return hsl.withLightness((hsl.lightness - amount).clamp(0.0, 1.0)).toColor();
+    return hsl
+        .withLightness((hsl.lightness - amount).clamp(0.0, 1.0))
+        .toColor();
   }
 
   @override
@@ -121,43 +198,83 @@ class _StatCardState extends State<_StatCard> {
           decoration: BoxDecoration(
             color: card.t.surface,
             borderRadius: BorderRadius.circular(card.t.radiusLg),
-            border: Border.all(color: _hovered ? card.color.withOpacity(.35) : card.t.border),
+            border: Border.all(
+              color: _hovered
+                  ? card.color.withValues(alpha: .35)
+                  : card.t.border,
+            ),
             boxShadow: _hovered
-                ? [BoxShadow(color: card.color.withOpacity(.22), blurRadius: 22, spreadRadius: 2, offset: const Offset(0, 8))]
+                ? [
+                    BoxShadow(
+                      color: card.color.withValues(alpha: .22),
+                      blurRadius: 22,
+                      spreadRadius: 2,
+                      offset: const Offset(0, 8),
+                    ),
+                  ]
                 : card.t.shadow,
           ),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(card.t.radiusLg - 1),
-            child: Column(children: [
-              // The accent is inside the card, so it is never clipped.
-              Container(
-                height: 4,
-                width: double.infinity,
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.centerLeft,
-                    end: Alignment.centerRight,
-                    colors: [_darken(card.color), card.color.withOpacity(.55)],
+            child: Column(
+              children: [
+                // The accent is inside the card, so it is never clipped.
+                Container(
+                  height: 4,
+                  width: double.infinity,
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.centerLeft,
+                      end: Alignment.centerRight,
+                      colors: [
+                        _darken(card.color),
+                        card.color.withValues(alpha: .55),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-              Padding(
+                Padding(
                   padding: const EdgeInsets.all(18),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(color: card.background, borderRadius: BorderRadius.circular(13)),
-                      child: Icon(card.icon, color: card.color, size: 22),
-                    ),
-                    const SizedBox(height: 10),
-                    Text('${card.value}', style: TextStyle(fontSize: 32, height: 1, fontWeight: FontWeight.w700, color: card.t.text)),
-                    const SizedBox(height: 4),
-                    Text(card.label, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: card.t.text)),
-                    const SizedBox(height: 2),
-                    Text(card.detail, style: TextStyle(fontSize: 12, color: card.t.gray)),
-                  ]),
-              ),
-            ]),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: card.background,
+                          borderRadius: BorderRadius.circular(13),
+                        ),
+                        child: Icon(card.icon, color: card.color, size: 22),
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        '${card.value}',
+                        style: TextStyle(
+                          fontSize: 32,
+                          height: 1,
+                          fontWeight: FontWeight.w700,
+                          color: card.t.text,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        card.label,
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                          color: card.t.text,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        card.detail,
+                        style: TextStyle(fontSize: 12, color: card.t.gray),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -192,26 +309,76 @@ class _SectionCardState extends State<_SectionCard> {
         decoration: BoxDecoration(
           color: t.surface,
           borderRadius: BorderRadius.circular(t.radius),
-          border: Border.all(color: _hovered ? t.royal.withOpacity(.65) : t.border, width: _hovered ? 1.5 : 1),
-          boxShadow: _hovered ? [BoxShadow(color: t.royal.withOpacity(.16), blurRadius: 18, spreadRadius: 1, offset: const Offset(0, 6))] : t.shadow,
+          border: Border.all(
+            color: _hovered ? t.royal.withValues(alpha: .65) : t.border,
+            width: _hovered ? 1.5 : 1,
+          ),
+          boxShadow: _hovered
+              ? [
+                  BoxShadow(
+                    color: t.royal.withValues(alpha: .16),
+                    blurRadius: 18,
+                    spreadRadius: 1,
+                    offset: const Offset(0, 6),
+                  ),
+                ]
+              : t.shadow,
         ),
-        child: Row(children: [
-          Expanded(flex: 3, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(section.name, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: t.text)),
-            if ((section.description ?? '').isNotEmpty) ...[
-              const SizedBox(height: 4),
-              Text(section.description!, style: TextStyle(fontSize: 12, color: t.gray)),
-            ],
-          ])),
-          Expanded(child: _MiniStat(label: 'Students', value: '${section.students}', t: t)),
-          Expanded(child: _MiniStat(label: 'Classes', value: '${section.classes}', t: t)),
-          Expanded(child: _StatusPill(status: section.status)),
-          Expanded(child: Align(alignment: Alignment.centerRight, child: FilledButton.icon(
-            onPressed: () => context.push('/admin/sections/edit/${section.id}', extra: section),
-            icon: const Icon(Icons.edit_outlined, size: 16),
-            label: const Text('Edit'),
-          ))),
-        ]),
+        child: Row(
+          children: [
+            Expanded(
+              flex: 3,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    section.name,
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                      color: t.text,
+                    ),
+                  ),
+                  if ((section.description ?? '').isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      section.description!,
+                      style: TextStyle(fontSize: 12, color: t.gray),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            Expanded(
+              child: _MiniStat(
+                label: 'Students',
+                value: '${section.students}',
+                t: t,
+              ),
+            ),
+            Expanded(
+              child: _MiniStat(
+                label: 'Classes',
+                value: '${section.classes}',
+                t: t,
+              ),
+            ),
+            Expanded(child: _StatusPill(status: section.status)),
+            Expanded(
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: FilledButton.icon(
+                  onPressed: () => context.push(
+                    '/admin/sections/edit/${section.id}',
+                    extra: section,
+                  ),
+                  icon: const Icon(Icons.edit_outlined, size: 16),
+                  label: const Text('Edit'),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -223,10 +390,15 @@ class _MiniStat extends StatelessWidget {
   final String value;
   final AppTokens t;
   @override
-  Widget build(BuildContext context) => Column(children: [
-    Text(value, style: TextStyle(fontWeight: FontWeight.w600, color: t.text)),
-    Text(label, style: TextStyle(fontSize: 11, color: t.gray)),
-  ]);
+  Widget build(BuildContext context) => Column(
+    children: [
+      Text(
+        value,
+        style: TextStyle(fontWeight: FontWeight.w600, color: t.text),
+      ),
+      Text(label, style: TextStyle(fontSize: 11, color: t.gray)),
+    ],
+  );
 }
 
 class _StatusPill extends StatelessWidget {
@@ -238,8 +410,17 @@ class _StatusPill extends StatelessWidget {
     final active = status == 'active';
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(color: active ? t.greenLt : t.redLt, borderRadius: BorderRadius.circular(999)),
-      child: Text(active ? 'Active' : 'Locked', style: TextStyle(color: active ? t.green : t.red, fontWeight: FontWeight.w600)),
+      decoration: BoxDecoration(
+        color: active ? t.greenLt : t.redLt,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        active ? 'Active' : 'Locked',
+        style: TextStyle(
+          color: active ? t.green : t.red,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
     );
   }
 }

@@ -172,16 +172,63 @@ class AppFormBuilderState extends State<AppFormBuilder> {
   Widget build(BuildContext context) {
     return Form(
       key: widget.formKey,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          for (final spec in widget.fields) ...[
-            _buildSpec(spec),
-            const SizedBox(height: 14),
-          ],
-        ],
+      // Fields flow into two equal columns when there's room (a page), and fall
+      // back to one column when narrow (a dialog) — so every form fills the
+      // width with little scroll, consistently, without per-form layout code.
+      child: LayoutBuilder(
+        builder: (context, constraints) =>
+            _buildLayout(twoColumn: constraints.maxWidth >= 620),
       ),
     );
+  }
+
+  /// Lays the schema out as a grid: [SectionHeader] and [FieldRow] span the full
+  /// width (a row break); every other field is a half-width cell that pairs with
+  /// its neighbour. Keeps all inputs the same width for a tidy, dense form.
+  Widget _buildLayout({required bool twoColumn}) {
+    const gapV = 14.0;
+    const gapH = 14.0;
+    final rows = <Widget>[];
+    final pending = <Widget>[];
+
+    void push(Widget w) {
+      if (rows.isNotEmpty) rows.add(const SizedBox(height: gapV));
+      rows.add(w);
+    }
+
+    void flush() {
+      if (pending.isEmpty) return;
+      if (!twoColumn) {
+        for (final cell in pending) {
+          push(cell);
+        }
+      } else {
+        push(Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(child: pending[0]),
+            const SizedBox(width: gapH),
+            Expanded(
+              child: pending.length > 1 ? pending[1] : const SizedBox(),
+            ),
+          ],
+        ));
+      }
+      pending.clear();
+    }
+
+    for (final spec in widget.fields) {
+      if (spec is SectionHeader || spec is FieldRow) {
+        flush();
+        push(_buildSpec(spec));
+      } else {
+        pending.add(_buildSpec(spec));
+        if (!twoColumn || pending.length == 2) flush();
+      }
+    }
+    flush();
+
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: rows);
   }
 
   Widget _buildSpec(AppFormFieldSpec spec) {
@@ -251,12 +298,15 @@ class _SectionLabel extends StatelessWidget {
   }
 }
 
-/// The standard "form in a dialog" flow: shows an [AppFormBuilder] inside an
-/// [AppDialog], owns the submitting/disabled state, and wraps [onSubmit] in a
-/// try/catch that surfaces success/failure via [AppSnackbar] — the exact
-/// loading-state + feedback handling every hand-rolled form dialog in the app
-/// used to skip. Resolves `true` if the save succeeded, `false` otherwise.
-class AppFormDialog extends StatefulWidget {
+/// The standard schema-driven "form" flow — an [AppFormBuilder] with owned
+/// submitting/disabled state and success/failure [AppSnackbar] feedback (the
+/// handling every hand-rolled form used to skip). Present it two ways:
+///  * [AppFormDialog] / [AppFormDialog.show] — as a modal dialog (quick edits);
+///  * [AppFormPage]   / [AppFormPage.push]   — as a full page (add/edit records,
+///    so admin CRUD forms are pages, never pop-ups).
+/// Both resolve `true` if the save succeeded, `false` otherwise, and share the
+/// one [_FormFlow] engine — the only difference is the surrounding chrome.
+class AppFormDialog extends StatelessWidget {
   const AppFormDialog({
     super.key,
     required this.title,
@@ -298,10 +348,102 @@ class AppFormDialog extends StatefulWidget {
   }
 
   @override
-  State<AppFormDialog> createState() => _AppFormDialogState();
+  Widget build(BuildContext context) => _FormFlow(
+        title: title,
+        fields: fields,
+        initialValues: initialValues,
+        onSubmit: onSubmit,
+        submitLabel: submitLabel,
+        successMessage: successMessage,
+        asPage: false,
+      );
 }
 
-class _AppFormDialogState extends State<AppFormDialog> {
+/// Full-page presentation of the shared form flow (see [AppFormDialog]). Use
+/// [AppFormPage.push] as a drop-in replacement for [AppFormDialog.show] to
+/// render an add/edit form as a page instead of a pop-up.
+class AppFormPage extends StatelessWidget {
+  const AppFormPage({
+    super.key,
+    required this.title,
+    required this.fields,
+    required this.initialValues,
+    required this.onSubmit,
+    this.submitLabel = 'Save',
+    this.successMessage = 'Saved.',
+  });
+
+  final String title;
+  final List<AppFormFieldSpec> fields;
+  final Map<String, dynamic> initialValues;
+  final Future<void> Function(Map<String, dynamic> values) onSubmit;
+  final String submitLabel;
+  final String successMessage;
+
+  static Future<bool> push(
+    BuildContext context, {
+    required String title,
+    required List<AppFormFieldSpec> fields,
+    required Map<String, dynamic> initialValues,
+    required Future<void> Function(Map<String, dynamic> values) onSubmit,
+    String submitLabel = 'Save',
+    String successMessage = 'Saved.',
+  }) async {
+    final result = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => AppFormPage(
+          title: title,
+          fields: fields,
+          initialValues: initialValues,
+          onSubmit: onSubmit,
+          submitLabel: submitLabel,
+          successMessage: successMessage,
+        ),
+      ),
+    );
+    return result ?? false;
+  }
+
+  @override
+  Widget build(BuildContext context) => _FormFlow(
+        title: title,
+        fields: fields,
+        initialValues: initialValues,
+        onSubmit: onSubmit,
+        submitLabel: submitLabel,
+        successMessage: successMessage,
+        asPage: true,
+      );
+}
+
+/// Shared engine for [AppFormDialog] and [AppFormPage]: renders the
+/// [AppFormBuilder], owns submitting state, wraps [onSubmit] with success /
+/// failure feedback, and pops with the result. [asPage] switches the chrome
+/// between an [AppDialog] and a full [Scaffold] with a footer action bar.
+class _FormFlow extends StatefulWidget {
+  const _FormFlow({
+    required this.title,
+    required this.fields,
+    required this.initialValues,
+    required this.onSubmit,
+    required this.submitLabel,
+    required this.successMessage,
+    required this.asPage,
+  });
+
+  final String title;
+  final List<AppFormFieldSpec> fields;
+  final Map<String, dynamic> initialValues;
+  final Future<void> Function(Map<String, dynamic> values) onSubmit;
+  final String submitLabel;
+  final String successMessage;
+  final bool asPage;
+
+  @override
+  State<_FormFlow> createState() => _FormFlowState();
+}
+
+class _FormFlowState extends State<_FormFlow> {
   final _formKey = GlobalKey<FormState>();
   final _builderKey = GlobalKey<AppFormBuilderState>();
   var _submitting = false;
@@ -323,28 +465,57 @@ class _AppFormDialogState extends State<AppFormDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AppDialog(
-      title: widget.title,
-      content: SingleChildScrollView(
-        child: AppFormBuilder(
-          key: _builderKey,
-          formKey: _formKey,
-          fields: widget.fields,
-          initialValues: widget.initialValues,
+    final form = AppFormBuilder(
+      key: _builderKey,
+      formKey: _formKey,
+      fields: widget.fields,
+      initialValues: widget.initialValues,
+    );
+    final cancel = AppButton(
+      label: 'Cancel',
+      variant: AppButtonVariant.text,
+      onPressed: _submitting ? null : () => Navigator.of(context).pop(false),
+    );
+    final submit = AppButton(
+      label: widget.submitLabel,
+      loading: _submitting,
+      onPressed: _submitting ? null : _submit,
+    );
+
+    if (!widget.asPage) {
+      return AppDialog(
+        title: widget.title,
+        content: SingleChildScrollView(child: form),
+        actions: [cancel, submit],
+      );
+    }
+
+    final t = Theme.of(context).extension<AppTokens>()!;
+    return Scaffold(
+      backgroundColor: t.bg,
+      appBar: AppBar(title: Text(widget.title)),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(24, 24, 24, 32),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 900),
+            child: form,
+          ),
         ),
       ),
-      actions: [
-        AppButton(
-          label: 'Cancel',
-          variant: AppButtonVariant.text,
-          onPressed: _submitting ? null : () => Navigator.of(context).pop(false),
+      bottomNavigationBar: Container(
+        decoration: BoxDecoration(
+          color: t.surface,
+          border: Border(top: BorderSide(color: t.border)),
         ),
-        AppButton(
-          label: widget.submitLabel,
-          loading: _submitting,
-          onPressed: _submitting ? null : _submit,
+        child: SafeArea(
+          minimum: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [cancel, const SizedBox(width: 12), submit],
+          ),
         ),
-      ],
+      ),
     );
   }
 }

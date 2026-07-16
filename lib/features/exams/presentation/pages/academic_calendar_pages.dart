@@ -51,7 +51,7 @@ class AcademicYearPage extends ConsumerWidget {
 
   Future<void> _add(BuildContext context, WidgetRef ref) async {
     final now = DateTime.now();
-    await AppFormDialog.show(
+    await AppFormPage.push(
       context,
       title: 'Add Academic Year',
       fields: const [
@@ -128,7 +128,7 @@ class TermsPage extends ConsumerWidget {
   ) async {
     if (years.isEmpty) return;
     final now = DateTime.now();
-    await AppFormDialog.show(
+    await AppFormPage.push(
       context,
       title: 'Add Term',
       fields: [

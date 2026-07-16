@@ -109,7 +109,7 @@ class _AcademicYearsPageState extends ConsumerState<AcademicYearsPage> {
 
   void _showYearDialog(BuildContext context, {AcademicYear? existing}) {
     final isEditing = existing != null;
-    AppFormDialog.show(
+    AppFormPage.push(
       context,
       title: isEditing ? 'Edit Academic Year' : 'Add Academic Year',
       fields: const [

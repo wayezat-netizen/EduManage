@@ -46,7 +46,8 @@ class DashboardPage extends ConsumerWidget {
           ),
         ),
       ),
-      data: (s) => _AdminDashboardView(summary: s, adminName: user?.fullName ?? 'Admin'),
+      data: (s) =>
+          _AdminDashboardView(summary: s, adminName: user?.fullName ?? 'Admin'),
     );
   }
 }
@@ -69,7 +70,8 @@ class _AdminDashboardView extends ConsumerWidget {
           label: 'Export',
           icon: Icons.download_rounded,
           variant: AppButtonVariant.ghost,
-          onPressed: () => AppSnackbar.info(context, 'Export is coming in a later phase.'),
+          onPressed: () =>
+              AppSnackbar.info(context, 'Export is coming in a later phase.'),
         ),
         AppButton(
           label: 'New Admission',
@@ -155,7 +157,8 @@ class _AdminDashboardView extends ConsumerWidget {
       // Dark hero strip — the mockup's "Transport — live monitoring".
       feature: FeatureCard(
         title: 'Transport — live monitoring',
-        subtitle: '7 routes active · 312 students on board · Route 7 running 15 min late.',
+        subtitle:
+            '7 routes active · 312 students on board · Route 7 running 15 min late.',
         leadingIcon: Icons.directions_bus_rounded,
         actions: [
           FeatureAction(
@@ -182,10 +185,30 @@ class _AdminDashboardView extends ConsumerWidget {
             return ScheduleCard(
               title: "Today's Schedule",
               entries: [
-                ScheduleEntry(initials: 'SM', title: 'Staff sync — Exams', time: '09:00 – 10:00 AM', color: t.green),
-                ScheduleEntry(initials: 'AK', title: 'Fee committee review', time: '11:30 – 12:30 PM', color: t.violet),
-                ScheduleEntry(initials: 'PB', title: 'Parent–Teacher meeting', time: '02:00 – 04:00 PM', color: t.amber),
-                ScheduleEntry(initials: 'RT', title: 'Transport route audit', time: '04:30 – 05:00 PM', color: t.royal),
+                ScheduleEntry(
+                  initials: 'SM',
+                  title: 'Staff sync — Exams',
+                  time: '09:00 – 10:00 AM',
+                  color: t.green,
+                ),
+                ScheduleEntry(
+                  initials: 'AK',
+                  title: 'Fee committee review',
+                  time: '11:30 – 12:30 PM',
+                  color: t.violet,
+                ),
+                ScheduleEntry(
+                  initials: 'PB',
+                  title: 'Parent–Teacher meeting',
+                  time: '02:00 – 04:00 PM',
+                  color: t.amber,
+                ),
+                ScheduleEntry(
+                  initials: 'RT',
+                  title: 'Transport route audit',
+                  time: '04:30 – 05:00 PM',
+                  color: t.royal,
+                ),
               ],
             );
           },
@@ -193,8 +216,10 @@ class _AdminDashboardView extends ConsumerWidget {
       ],
       banner: summary.feeStatusBreakdown.overdueCount > 0
           ? AlertBanner(
-              title: '${summary.feeStatusBreakdown.overdueCount} fee challans are overdue.',
-              message: 'Send a batch reminder to guardians before the next late-fee cutoff.',
+              title:
+                  '${summary.feeStatusBreakdown.overdueCount} fee challans are overdue.',
+              message:
+                  'Send a batch reminder to guardians before the next late-fee cutoff.',
               ctaLabel: 'Send reminders',
               onCta: () => AppSnackbar.info(
                 context,
@@ -273,12 +298,21 @@ class SolidStatCard extends StatelessWidget {
           // blends into the card the same way regardless of its original
           // colors.
           colorFilter: const ColorFilter.mode(Colors.white, BlendMode.srcIn),
-          child: Image.asset(watermarkAsset!, width: 92, height: 92, fit: BoxFit.contain),
+          child: Image.asset(
+            watermarkAsset!,
+            width: 92,
+            height: 92,
+            fit: BoxFit.contain,
+          ),
         ),
       );
     }
     if (fallbackIcon != null) {
-      return Icon(fallbackIcon, size: 92, color: Colors.white.withOpacity(0.14));
+      return Icon(
+        fallbackIcon,
+        size: 92,
+        color: Colors.white.withValues(alpha: 0.14),
+      );
     }
     return const SizedBox.shrink();
   }
@@ -297,7 +331,7 @@ class SolidStatCard extends StatelessWidget {
           ),
           boxShadow: [
             BoxShadow(
-              color: color.withOpacity(0.32),
+              color: color.withValues(alpha: 0.32),
               blurRadius: 16,
               offset: const Offset(0, 8),
               spreadRadius: -4,
@@ -335,28 +369,41 @@ class SolidStatCard extends StatelessWidget {
                       const SizedBox(height: 4),
                       Text(
                         label,
-                        style: TextStyle(color: Colors.white.withOpacity(0.85), fontSize: 12.5, fontWeight: FontWeight.w500),
+                        style: TextStyle(
+                          color: Colors.white.withValues(alpha: 0.85),
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w500,
+                        ),
                       ),
                       const SizedBox(height: 8),
                       // Glassmorphic trend pill.
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
                         decoration: BoxDecoration(
-                          color: Colors.white.withOpacity(0.15),
+                          color: Colors.white.withValues(alpha: 0.15),
                           borderRadius: BorderRadius.circular(999),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Icon(
-                              trendUp ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded,
+                              trendUp
+                                  ? Icons.arrow_upward_rounded
+                                  : Icons.arrow_downward_rounded,
                               color: Colors.white,
                               size: 11,
                             ),
                             const SizedBox(width: 3),
                             Text(
                               trendText,
-                              style: const TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w600),
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
                           ],
                         ),
@@ -364,15 +411,30 @@ class SolidStatCard extends StatelessWidget {
                       const SizedBox(height: 8),
                       Container(
                         decoration: BoxDecoration(
-                          border: Border(top: BorderSide(color: Colors.white.withOpacity(0.22))),
+                          border: Border(
+                            top: BorderSide(
+                              color: Colors.white.withValues(alpha: 0.22),
+                            ),
+                          ),
                         ),
                         padding: const EdgeInsets.symmetric(vertical: 7),
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Text(footerLabel, style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w600)),
+                            Text(
+                              footerLabel,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
                             const SizedBox(width: 4),
-                            const Icon(Icons.arrow_forward_rounded, color: Colors.white, size: 13),
+                            const Icon(
+                              Icons.arrow_forward_rounded,
+                              color: Colors.white,
+                              size: 13,
+                            ),
                           ],
                         ),
                       ),
@@ -415,7 +477,11 @@ class _FeeCollectionCard extends StatelessWidget {
                   children: [
                     Text(
                       'Fee Collection',
-                      style: TextStyle(color: t.text, fontSize: 14, fontWeight: FontWeight.w700),
+                      style: TextStyle(
+                        color: t.text,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                     const SizedBox(height: 2),
                     Text(
@@ -434,8 +500,12 @@ class _FeeCollectionCard extends StatelessWidget {
           SizedBox(
             height: _chartHeight,
             child: AppAreaLineChart(
-              primary: [for (final p in series) ChartPoint(p.label, p.collectedAmount)],
-              secondary: [for (final p in series) ChartPoint(p.label, p.billedAmount)],
+              primary: [
+                for (final p in series) ChartPoint(p.label, p.collectedAmount),
+              ],
+              secondary: [
+                for (final p in series) ChartPoint(p.label, p.billedAmount),
+              ],
               valueFormatter: _pkr,
             ),
           ),
@@ -460,10 +530,20 @@ class _LegendDot extends StatelessWidget {
         Container(
           width: 9,
           height: 9,
-          decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(3)),
+          decoration: BoxDecoration(
+            color: color,
+            borderRadius: BorderRadius.circular(3),
+          ),
         ),
         const SizedBox(width: 6),
-        Text(label, style: TextStyle(color: t.gray, fontSize: 11.5, fontWeight: FontWeight.w500)),
+        Text(
+          label,
+          style: TextStyle(
+            color: t.gray,
+            fontSize: 11.5,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
       ],
     );
   }
@@ -485,9 +565,19 @@ class _FeeStatusCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text('Fee Status', style: TextStyle(color: t.text, fontSize: 14, fontWeight: FontWeight.w700)),
+          Text(
+            'Fee Status',
+            style: TextStyle(
+              color: t.text,
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
           const SizedBox(height: 2),
-          Text('Challans issued · this term', style: TextStyle(color: t.gray, fontSize: 11)),
+          Text(
+            'Challans issued · this term',
+            style: TextStyle(color: t.gray, fontSize: 11),
+          ),
           const SizedBox(height: 14),
           Row(
             crossAxisAlignment: CrossAxisAlignment.center,
@@ -511,11 +601,23 @@ class _FeeStatusCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    _FeeStatusLegendRow(color: t.royal, label: 'Paid', count: breakdown.paidCount),
+                    _FeeStatusLegendRow(
+                      color: t.royal,
+                      label: 'Paid',
+                      count: breakdown.paidCount,
+                    ),
                     const SizedBox(height: 10),
-                    _FeeStatusLegendRow(color: t.amber, label: 'Pending', count: breakdown.pendingCount),
+                    _FeeStatusLegendRow(
+                      color: t.amber,
+                      label: 'Pending',
+                      count: breakdown.pendingCount,
+                    ),
                     const SizedBox(height: 10),
-                    _FeeStatusLegendRow(color: t.red, label: 'Overdue', count: breakdown.overdueCount),
+                    _FeeStatusLegendRow(
+                      color: t.red,
+                      label: 'Overdue',
+                      count: breakdown.overdueCount,
+                    ),
                   ],
                 ),
               ),
@@ -528,7 +630,11 @@ class _FeeStatusCard extends StatelessWidget {
 }
 
 class _FeeStatusLegendRow extends StatelessWidget {
-  const _FeeStatusLegendRow({required this.color, required this.label, required this.count});
+  const _FeeStatusLegendRow({
+    required this.color,
+    required this.label,
+    required this.count,
+  });
 
   final Color color;
   final String label;
@@ -539,14 +645,29 @@ class _FeeStatusLegendRow extends StatelessWidget {
     final t = Theme.of(context).extension<AppTokens>()!;
     return Row(
       children: [
-        Container(width: 9, height: 9, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+        Container(
+          width: 9,
+          height: 9,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
         const SizedBox(width: 8),
         Expanded(
-          child: Text(label, style: TextStyle(color: t.gray, fontSize: 12.5, fontWeight: FontWeight.w500)),
+          child: Text(
+            label,
+            style: TextStyle(
+              color: t.gray,
+              fontSize: 12.5,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
         ),
         Text(
           _thousands(count),
-          style: TextStyle(color: t.text, fontSize: 13, fontWeight: FontWeight.w700),
+          style: TextStyle(
+            color: t.text,
+            fontSize: 13,
+            fontWeight: FontWeight.w700,
+          ),
         ),
       ],
     );
@@ -561,8 +682,7 @@ class _DonutChart extends StatelessWidget {
     required this.values,
     required this.colors,
     this.strokeWidth = 16,
-    this.backgroundColor,
-  });
+  }) : backgroundColor = null;
 
   final List<double> values;
   final List<Color> colors;
@@ -626,7 +746,13 @@ class _DonutChartPainter extends CustomPainter {
         ..strokeCap = StrokeCap.butt;
       // Tiny gap between segments for separation.
       const gap = 0.02;
-      canvas.drawArc(rect, startAngle + gap / 2, (sweep - gap).clamp(0, sweep), false, segmentPaint);
+      canvas.drawArc(
+        rect,
+        startAngle + gap / 2,
+        (sweep - gap).clamp(0, sweep),
+        false,
+        segmentPaint,
+      );
       startAngle += sweep;
     }
   }
@@ -666,10 +792,17 @@ class _RecentAdmissionsCard extends StatelessWidget {
       children: [
         Text(
           'Recent Admissions',
-          style: TextStyle(color: t.text, fontSize: 15, fontWeight: FontWeight.w700),
+          style: TextStyle(
+            color: t.text,
+            fontSize: 15,
+            fontWeight: FontWeight.w700,
+          ),
         ),
         const SizedBox(height: 2),
-        Text('Applications awaiting review', style: TextStyle(color: t.gray, fontSize: 12)),
+        Text(
+          'Applications awaiting review',
+          style: TextStyle(color: t.gray, fontSize: 12),
+        ),
         const SizedBox(height: 12),
         AsyncView<List<Registration>>(
           value: admissions,
@@ -691,7 +824,11 @@ class _RecentAdmissionsCard extends StatelessWidget {
                       children: [
                         Text(
                           '${r.firstName} ${r.lastName}',
-                          style: TextStyle(color: t.text, fontWeight: FontWeight.w600, fontSize: 13),
+                          style: TextStyle(
+                            color: t.text,
+                            fontWeight: FontWeight.w600,
+                            fontSize: 13,
+                          ),
                         ),
                         Text(
                           r.className ?? '—',
@@ -711,7 +848,10 @@ class _RecentAdmissionsCard extends StatelessWidget {
                   return Text(fee == null ? '—' : _pkr(fee));
                 },
               ),
-              AppColumn(label: 'Status', cell: (r) => StatusBadge.forStatus(r.status)),
+              AppColumn(
+                label: 'Status',
+                cell: (r) => StatusBadge.forStatus(r.status),
+              ),
             ],
           ),
         ),
@@ -743,11 +883,23 @@ class _CalendarEvent {
 const Map<String, _CalendarEvent> _calendarEvents = {
   '2026-07-20': _CalendarEvent('Mid-Term Exams Begin', _CalendarEventType.exam),
   '2026-07-28': _CalendarEvent('Sports Day Trials', _CalendarEventType.sports),
-  '2026-08-14': _CalendarEvent('Independence Day Holiday', _CalendarEventType.holiday),
+  '2026-08-14': _CalendarEvent(
+    'Independence Day Holiday',
+    _CalendarEventType.holiday,
+  ),
   '2026-09-10': _CalendarEvent('Annual Sports Day', _CalendarEventType.sports),
-  '2026-09-25': _CalendarEvent('Parent-Teacher Meeting', _CalendarEventType.meeting),
-  '2026-10-05': _CalendarEvent('Final Term Exams Begin', _CalendarEventType.exam),
-  '2026-12-20': _CalendarEvent('Winter Break Begins', _CalendarEventType.holiday),
+  '2026-09-25': _CalendarEvent(
+    'Parent-Teacher Meeting',
+    _CalendarEventType.meeting,
+  ),
+  '2026-10-05': _CalendarEvent(
+    'Final Term Exams Begin',
+    _CalendarEventType.exam,
+  ),
+  '2026-12-20': _CalendarEvent(
+    'Winter Break Begins',
+    _CalendarEventType.holiday,
+  ),
 };
 
 class CalendarCard extends StatefulWidget {
@@ -759,8 +911,18 @@ class CalendarCard extends StatefulWidget {
 
 class _CalendarCardState extends State<CalendarCard> {
   static const _monthNames = [
-    'January', 'February', 'March', 'April', 'May', 'June',
-    'July', 'August', 'September', 'October', 'November', 'December',
+    'January',
+    'February',
+    'March',
+    'April',
+    'May',
+    'June',
+    'July',
+    'August',
+    'September',
+    'October',
+    'November',
+    'December',
   ];
   static const _dow = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 
@@ -781,7 +943,8 @@ class _CalendarCardState extends State<CalendarCard> {
     });
   }
 
-  String _keyFor(int day) => _keyForDate(DateTime(_visibleMonth.year, _visibleMonth.month, day));
+  String _keyFor(int day) =>
+      _keyForDate(DateTime(_visibleMonth.year, _visibleMonth.month, day));
 
   String _keyForDate(DateTime d) {
     final m = d.month.toString().padLeft(2, '0');
@@ -807,13 +970,24 @@ class _CalendarCardState extends State<CalendarCard> {
     final t = Theme.of(context).extension<AppTokens>()!;
     final now = DateTime.now();
     final firstOfMonth = DateTime(_visibleMonth.year, _visibleMonth.month, 1);
-    final daysInMonth = DateTime(_visibleMonth.year, _visibleMonth.month + 1, 0).day;
+    final daysInMonth = DateTime(
+      _visibleMonth.year,
+      _visibleMonth.month + 1,
+      0,
+    ).day;
     final leadingBlanks = firstOfMonth.weekday % 7;
 
     final cells = <Widget>[
       for (final label in _dow)
         Center(
-          child: Text(label, style: TextStyle(color: t.gray, fontSize: 8.5, fontWeight: FontWeight.w700)),
+          child: Text(
+            label,
+            style: TextStyle(
+              color: t.gray,
+              fontSize: 8.5,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
         ),
       for (var i = 0; i < leadingBlanks; i++) const SizedBox.shrink(),
       for (var day = 1; day <= daysInMonth; day++)
@@ -821,7 +995,8 @@ class _CalendarCardState extends State<CalendarCard> {
           builder: (_) {
             final key = _keyFor(day);
             final event = _calendarEvents[key];
-            final isToday = now.year == _visibleMonth.year &&
+            final isToday =
+                now.year == _visibleMonth.year &&
                 now.month == _visibleMonth.month &&
                 now.day == day;
             final isSelected = key == _selectedKey;
@@ -850,75 +1025,89 @@ class _CalendarCardState extends State<CalendarCard> {
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 300),
       child: AppCard(
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                '${_monthNames[_visibleMonth.month - 1]} ${_visibleMonth.year}',
-                style: TextStyle(color: t.text, fontSize: 12, fontWeight: FontWeight.w700),
-              ),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  _CalNavButton(icon: Icons.chevron_left_rounded, onTap: () => _shift(-1)),
-                  const SizedBox(width: 4),
-                  _CalNavButton(icon: Icons.chevron_right_rounded, onTap: () => _shift(1)),
-                ],
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          // Fixed cell size (not width-relative aspect ratio) — each day
-          // cell is always ~34x26px regardless of how wide the parent slot
-          // is, so there's no scenario where this grid can stretch out.
-          GridView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 7,
-              mainAxisExtent: 26,
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  '${_monthNames[_visibleMonth.month - 1]} ${_visibleMonth.year}',
+                  style: TextStyle(
+                    color: t.text,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _CalNavButton(
+                      icon: Icons.chevron_left_rounded,
+                      onTap: () => _shift(-1),
+                    ),
+                    const SizedBox(width: 4),
+                    _CalNavButton(
+                      icon: Icons.chevron_right_rounded,
+                      onTap: () => _shift(1),
+                    ),
+                  ],
+                ),
+              ],
             ),
-            itemCount: cells.length,
-            itemBuilder: (_, i) => cells[i],
-          ),
-          const SizedBox(height: 6),
-          Wrap(
-            spacing: 8,
-            runSpacing: 3,
-            children: [
-              _CalLegendDot(color: t.red, label: 'Exam'),
-              _CalLegendDot(color: t.amber, label: 'Sports'),
-              _CalLegendDot(color: t.green, label: 'Holiday'),
-              _CalLegendDot(color: t.royal, label: 'Meeting'),
-            ],
-          ),
-          const SizedBox(height: 6),
-          // Always-visible info strip for the selected day — updates as the
-          // admin taps through different dates, whether or not that date has
-          // an event.
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-            decoration: BoxDecoration(
-              color: selectedEvent != null ? t.royal.withOpacity(0.08) : t.border2.withOpacity(0.4),
-              borderRadius: BorderRadius.circular(7),
+            const SizedBox(height: 6),
+            // Fixed cell size (not width-relative aspect ratio) — each day
+            // cell is always ~34x26px regardless of how wide the parent slot
+            // is, so there's no scenario where this grid can stretch out.
+            GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 7,
+                mainAxisExtent: 26,
+              ),
+              itemCount: cells.length,
+              itemBuilder: (_, i) => cells[i],
             ),
-            child: Text(
-              selectedEvent != null ? '$selectedLabel — ${selectedEvent.title}' : '$selectedLabel — No events',
-              style: TextStyle(
-                color: selectedEvent != null ? t.royal : t.gray,
-                fontSize: 10.5,
-                fontWeight: FontWeight.w600,
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 8,
+              runSpacing: 3,
+              children: [
+                _CalLegendDot(color: t.red, label: 'Exam'),
+                _CalLegendDot(color: t.amber, label: 'Sports'),
+                _CalLegendDot(color: t.green, label: 'Holiday'),
+                _CalLegendDot(color: t.royal, label: 'Meeting'),
+              ],
+            ),
+            const SizedBox(height: 6),
+            // Always-visible info strip for the selected day — updates as the
+            // admin taps through different dates, whether or not that date has
+            // an event.
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+              decoration: BoxDecoration(
+                color: selectedEvent != null
+                    ? t.royal.withValues(alpha: 0.08)
+                    : t.border2.withValues(alpha: 0.4),
+                borderRadius: BorderRadius.circular(7),
+              ),
+              child: Text(
+                selectedEvent != null
+                    ? '$selectedLabel — ${selectedEvent.title}'
+                    : '$selectedLabel — No events',
+                style: TextStyle(
+                  color: selectedEvent != null ? t.royal : t.gray,
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
-          ),
-        ],
-      ),
+          ],
+        ),
       ),
     );
   }
@@ -963,7 +1152,9 @@ class _CalendarDayCell extends StatelessWidget {
               style: TextStyle(
                 color: filled ? Colors.white : (outlined ? t.royal : t.text),
                 fontSize: 10,
-                fontWeight: (filled || outlined || dotColor != null) ? FontWeight.w700 : FontWeight.w400,
+                fontWeight: (filled || outlined || dotColor != null)
+                    ? FontWeight.w700
+                    : FontWeight.w400,
               ),
             ),
             if (dotColor != null)
@@ -972,7 +1163,10 @@ class _CalendarDayCell extends StatelessWidget {
                 child: Container(
                   width: 3.5,
                   height: 3.5,
-                  decoration: BoxDecoration(color: dotColor, shape: BoxShape.circle),
+                  decoration: BoxDecoration(
+                    color: dotColor,
+                    shape: BoxShape.circle,
+                  ),
                 ),
               ),
           ],
@@ -1000,7 +1194,10 @@ class _CalNavButton extends StatelessWidget {
         width: 20,
         height: 20,
         alignment: Alignment.center,
-        decoration: BoxDecoration(color: t.royal.withOpacity(0.10), borderRadius: BorderRadius.circular(6)),
+        decoration: BoxDecoration(
+          color: t.royal.withValues(alpha: 0.10),
+          borderRadius: BorderRadius.circular(6),
+        ),
         child: Icon(icon, size: 12, color: t.royal),
       ),
     );
@@ -1019,7 +1216,11 @@ class _CalLegendDot extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Container(width: 5.5, height: 5.5, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+        Container(
+          width: 5.5,
+          height: 5.5,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
         const SizedBox(width: 3.5),
         Text(label, style: TextStyle(color: t.gray, fontSize: 9)),
       ],

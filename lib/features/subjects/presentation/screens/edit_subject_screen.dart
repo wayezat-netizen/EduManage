@@ -18,7 +18,9 @@ class EditSubjectScreen extends StatefulWidget {
 }
 
 class _EditSubjectScreenState extends State<EditSubjectScreen> {
-  late final SubjectsRepository _repo = SubjectsRepository(Supabase.instance.client);
+  late final SubjectsRepository _repo = SubjectsRepository(
+    Supabase.instance.client,
+  );
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
 
@@ -32,7 +34,9 @@ class _EditSubjectScreenState extends State<EditSubjectScreen> {
   @override
   void initState() {
     super.initState();
-    _subjectFuture = widget.initial != null ? Future.value(widget.initial) : _repo.fetchSubjectById(widget.subjectId);
+    _subjectFuture = widget.initial != null
+        ? Future.value(widget.initial)
+        : _repo.fetchSubjectById(widget.subjectId);
     _loadTeachers();
   }
 
@@ -84,8 +88,15 @@ class _EditSubjectScreenState extends State<EditSubjectScreen> {
       body: FutureBuilder<SubjectModel>(
         future: _subjectFuture,
         builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
-          if (snapshot.hasError || !snapshot.hasData) return Center(child: Text('Failed to load subject: ${snapshot.error}', style: TextStyle(color: t.text)));
+          if (snapshot.connectionState == ConnectionState.waiting)
+            return const Center(child: CircularProgressIndicator());
+          if (snapshot.hasError || !snapshot.hasData)
+            return Center(
+              child: Text(
+                'Failed to load subject: ${snapshot.error}',
+                style: TextStyle(color: t.text),
+              ),
+            );
 
           final subject = snapshot.data!;
           _hydrate(subject);
@@ -108,24 +119,44 @@ class _EditSubjectScreenState extends State<EditSubjectScreen> {
                       selectedTeacherId: _selectedTeacherId,
                       status: _status,
                       t: t,
-                      onTeacherChanged: (value) => setState(() => _selectedTeacherId = value),
-                      onStatusChanged: (value) => setState(() => _status = value ?? 'active'),
+                      onTeacherChanged: (value) =>
+                          setState(() => _selectedTeacherId = value),
+                      onStatusChanged: (value) =>
+                          setState(() => _status = value ?? 'active'),
                     ),
                     const SizedBox(height: 20),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.end,
                       children: [
-                        TextButton(onPressed: _saving ? null : () => context.go('/subjects'), child: const Text('Cancel')),
+                        TextButton(
+                          onPressed: _saving
+                              ? null
+                              : () => context.go('/subjects'),
+                          child: const Text('Cancel'),
+                        ),
                         const SizedBox(width: 12),
                         FilledButton.icon(
                           onPressed: _saving ? null : _save,
-                          icon: _saving ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Icon(Icons.save_outlined, size: 18),
+                          icon: _saving
+                              ? const SizedBox.square(
+                                  dimension: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
+                                )
+                              : const Icon(Icons.save_outlined, size: 18),
                           label: Text(_saving ? 'Saving...' : 'Save Changes'),
                           style: FilledButton.styleFrom(
                             backgroundColor: t.royal,
                             foregroundColor: t.white,
-                            padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 16),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 22,
+                              vertical: 16,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
                           ),
                         ),
                       ],
@@ -147,15 +178,37 @@ class _PageHeader extends StatelessWidget {
   final VoidCallback onBack;
 
   @override
-  Widget build(BuildContext context) => Row(children: [
-    IconButton.outlined(onPressed: onBack, icon: const Icon(Icons.arrow_back_rounded), style: IconButton.styleFrom(foregroundColor: t.text, side: BorderSide(color: t.border))),
-    const SizedBox(width: 14),
-    Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text('Edit Subject', style: TextStyle(color: t.text, fontWeight: FontWeight.w700, fontSize: 28)),
-      const SizedBox(height: 4),
-      Text('Update the subject details, teacher assignment and availability.', style: TextStyle(color: t.gray, fontSize: 14)),
-    ]),
-  ]);
+  Widget build(BuildContext context) => Row(
+    children: [
+      IconButton.outlined(
+        onPressed: onBack,
+        icon: const Icon(Icons.arrow_back_rounded),
+        style: IconButton.styleFrom(
+          foregroundColor: t.text,
+          side: BorderSide(color: t.border),
+        ),
+      ),
+      const SizedBox(width: 14),
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Edit Subject',
+            style: TextStyle(
+              color: t.text,
+              fontWeight: FontWeight.w700,
+              fontSize: 28,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Update the subject details, teacher assignment and availability.',
+            style: TextStyle(color: t.gray, fontSize: 14),
+          ),
+        ],
+      ),
+    ],
+  );
 }
 
 class _SubjectContext extends StatelessWidget {
@@ -167,28 +220,70 @@ class _SubjectContext extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     width: double.infinity,
     padding: const EdgeInsets.all(18),
-    decoration: BoxDecoration(color: t.surface, borderRadius: BorderRadius.circular(t.radius), border: Border.all(color: t.border), boxShadow: t.shadow),
-    child: Row(children: [
-      Container(padding: const EdgeInsets.all(11), decoration: BoxDecoration(color: t.blueLt, borderRadius: BorderRadius.circular(12)), child: Icon(Icons.menu_book_outlined, color: t.royal)),
-      const SizedBox(width: 14),
-      _ContextItem(label: 'Class', value: subject.className, t: t),
-      Container(height: 38, width: 1, color: t.border, margin: const EdgeInsets.symmetric(horizontal: 32)),
-      _ContextItem(label: 'Section', value: subject.sectionName, t: t),
-    ]),
+    decoration: BoxDecoration(
+      color: t.surface,
+      borderRadius: BorderRadius.circular(t.radius),
+      border: Border.all(color: t.border),
+      boxShadow: t.shadow,
+    ),
+    child: Row(
+      children: [
+        Container(
+          padding: const EdgeInsets.all(11),
+          decoration: BoxDecoration(
+            color: t.blueLt,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Icon(Icons.menu_book_outlined, color: t.royal),
+        ),
+        const SizedBox(width: 14),
+        _ContextItem(label: 'Class', value: subject.className, t: t),
+        Container(
+          height: 38,
+          width: 1,
+          color: t.border,
+          margin: const EdgeInsets.symmetric(horizontal: 32),
+        ),
+        _ContextItem(label: 'Section', value: subject.sectionName, t: t),
+      ],
+    ),
   );
 }
 
 class _ContextItem extends StatelessWidget {
-  const _ContextItem({required this.label, required this.value, required this.t});
+  const _ContextItem({
+    required this.label,
+    required this.value,
+    required this.t,
+  });
   final String label;
   final String value;
   final AppTokens t;
   @override
-  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(label, style: TextStyle(color: t.gray, fontSize: 12)), const SizedBox(height: 3), Text(value, style: TextStyle(color: t.text, fontWeight: FontWeight.w600))]);
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(label, style: TextStyle(color: t.gray, fontSize: 12)),
+      const SizedBox(height: 3),
+      Text(
+        value,
+        style: TextStyle(color: t.text, fontWeight: FontWeight.w600),
+      ),
+    ],
+  );
 }
 
 class _FormCard extends StatelessWidget {
-  const _FormCard({required this.formKey, required this.nameController, required this.teachers, required this.selectedTeacherId, required this.status, required this.t, required this.onTeacherChanged, required this.onStatusChanged});
+  const _FormCard({
+    required this.formKey,
+    required this.nameController,
+    required this.teachers,
+    required this.selectedTeacherId,
+    required this.status,
+    required this.t,
+    required this.onTeacherChanged,
+    required this.onStatusChanged,
+  });
   final GlobalKey<FormState> formKey;
   final TextEditingController nameController;
   final List<Map<String, dynamic>> teachers;
@@ -202,26 +297,106 @@ class _FormCard extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     width: double.infinity,
     padding: const EdgeInsets.all(28),
-    decoration: BoxDecoration(color: t.surface, borderRadius: BorderRadius.circular(t.radiusLg), border: Border.all(color: t.border), boxShadow: t.shadowMd),
+    decoration: BoxDecoration(
+      color: t.surface,
+      borderRadius: BorderRadius.circular(t.radiusLg),
+      border: Border.all(color: t.border),
+      boxShadow: t.shadowMd,
+    ),
     child: Form(
       key: formKey,
-      child: LayoutBuilder(builder: (context, constraints) {
-        final wide = constraints.maxWidth >= 720;
-        final fields = [
-          _FormField(label: 'Subject Name', child: TextFormField(controller: nameController, validator: (value) => value == null || value.trim().isEmpty ? 'Subject name is required' : null, decoration: _decoration(t, 'e.g. Mathematics', Icons.menu_book_outlined))),
-          _FormField(label: 'Teacher', child: DropdownButtonFormField<String>(value: selectedTeacherId, isExpanded: true, decoration: _decoration(t, 'Assign a teacher', Icons.person_outline), items: teachers.map((teacher) => DropdownMenuItem(value: teacher['id'] as String, child: Text((teacher['full_name'] as String?) ?? '—'))).toList(), onChanged: onTeacherChanged)),
-          _FormField(label: 'Status', child: DropdownButtonFormField<String>(value: status, decoration: _decoration(t, null, Icons.toggle_on_outlined), items: const [DropdownMenuItem(value: 'active', child: Text('Active')), DropdownMenuItem(value: 'inactive', child: Text('Inactive'))], onChanged: onStatusChanged)),
-        ];
-        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Subject details', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700, color: t.text)),
-          const SizedBox(height: 4),
-          Text('Keep the information below accurate for teachers and students.', style: TextStyle(fontSize: 13, color: t.gray)),
-          const SizedBox(height: 24),
-          if (wide) Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: fields[0]), const SizedBox(width: 20), Expanded(child: fields[1])]) else ...[fields[0], const SizedBox(height: 20), fields[1]],
-          const SizedBox(height: 20),
-          SizedBox(width: wide ? (constraints.maxWidth - 20) / 2 : double.infinity, child: fields[2]),
-        ]);
-      }),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final wide = constraints.maxWidth >= 720;
+          final fields = [
+            _FormField(
+              label: 'Subject Name',
+              child: TextFormField(
+                controller: nameController,
+                validator: (value) => value == null || value.trim().isEmpty
+                    ? 'Subject name is required'
+                    : null,
+                decoration: _decoration(
+                  t,
+                  'e.g. Mathematics',
+                  Icons.menu_book_outlined,
+                ),
+              ),
+            ),
+            _FormField(
+              label: 'Teacher',
+              child: DropdownButtonFormField<String>(
+                initialValue: selectedTeacherId,
+                isExpanded: true,
+                decoration: _decoration(
+                  t,
+                  'Assign a teacher',
+                  Icons.person_outline,
+                ),
+                items: teachers
+                    .map(
+                      (teacher) => DropdownMenuItem(
+                        value: teacher['id'] as String,
+                        child: Text((teacher['full_name'] as String?) ?? '—'),
+                      ),
+                    )
+                    .toList(),
+                onChanged: onTeacherChanged,
+              ),
+            ),
+            _FormField(
+              label: 'Status',
+              child: DropdownButtonFormField<String>(
+                initialValue: status,
+                decoration: _decoration(t, null, Icons.toggle_on_outlined),
+                items: const [
+                  DropdownMenuItem(value: 'active', child: Text('Active')),
+                  DropdownMenuItem(value: 'inactive', child: Text('Inactive')),
+                ],
+                onChanged: onStatusChanged,
+              ),
+            ),
+          ];
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Subject details',
+                style: TextStyle(
+                  fontSize: 19,
+                  fontWeight: FontWeight.w700,
+                  color: t.text,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Keep the information below accurate for teachers and students.',
+                style: TextStyle(fontSize: 13, color: t.gray),
+              ),
+              const SizedBox(height: 24),
+              if (wide)
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: fields[0]),
+                    const SizedBox(width: 20),
+                    Expanded(child: fields[1]),
+                  ],
+                )
+              else ...[
+                fields[0],
+                const SizedBox(height: 20),
+                fields[1],
+              ],
+              const SizedBox(height: 20),
+              SizedBox(
+                width: wide ? (constraints.maxWidth - 20) / 2 : double.infinity,
+                child: fields[2],
+              ),
+            ],
+          );
+        },
+      ),
     ),
   );
 }
@@ -231,17 +406,37 @@ class _FormField extends StatelessWidget {
   final String label;
   final Widget child;
   @override
-  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(label, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)), const SizedBox(height: 8), child]);
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(
+        label,
+        style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+      ),
+      const SizedBox(height: 8),
+      child,
+    ],
+  );
 }
 
-InputDecoration _decoration(AppTokens t, String? hint, IconData icon) => InputDecoration(
-  hintText: hint,
-  hintStyle: TextStyle(color: t.gray),
-  prefixIcon: Icon(icon, color: t.gray, size: 19),
-  filled: true,
-  fillColor: t.bg2,
-  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
-  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: t.border)),
-  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: t.border)),
-  focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: t.royal, width: 1.5)),
-);
+InputDecoration _decoration(AppTokens t, String? hint, IconData icon) =>
+    InputDecoration(
+      hintText: hint,
+      hintStyle: TextStyle(color: t.gray),
+      prefixIcon: Icon(icon, color: t.gray, size: 19),
+      filled: true,
+      fillColor: t.bg2,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: BorderSide(color: t.border),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: BorderSide(color: t.border),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: BorderSide(color: t.royal, width: 1.5),
+      ),
+    );

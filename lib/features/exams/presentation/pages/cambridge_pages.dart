@@ -177,7 +177,7 @@ class CambridgeAddStudentsPage extends ConsumerWidget {
         years.firstWhere((y) => y.current, orElse: () => years.first).id;
 
     if (!context.mounted) return;
-    await AppFormDialog.show(
+    await AppFormPage.push(
       context,
       title: 'Enrol Student',
       fields: [
