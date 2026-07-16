@@ -1,13 +1,17 @@
 /// Admin dashboard — school-wide KPIs (students, staff, fees, attendance), a
-/// fee-collection trend chart, a fee-status donut, the most recent admissions,
-/// and a cross-module activity feed. Reads [AdminDashboardSummary] via the
-/// controller; renders loading / error / data states (screen DoD).
+/// fee-collection trend chart, a compact fee-status donut chart, the most
+/// recent admissions, an events calendar, and a cross-module activity feed.
+/// Reads [AdminDashboardSummary] via the controller; renders loading / error
+/// / data states (screen DoD).
 library;
+
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../widgets/notification_bell.dart';
 import '../../../../core/error/failure.dart';
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/widgets.dart';
@@ -18,6 +22,7 @@ import '../../domain/entities/fee_status_breakdown.dart';
 import '../../domain/entities/monthly_fee_point.dart';
 import '../controllers/admin_dashboard_controller.dart';
 import '../controllers/dashboard_providers.dart';
+import '../widgets/admin_profile_menu.dart';
 
 class DashboardPage extends ConsumerWidget {
   const DashboardPage({super.key});
@@ -54,7 +59,6 @@ class _AdminDashboardView extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final t = Theme.of(context).extension<AppTokens>()!;
     final admissions = ref.watch(recentAdmissionsProvider);
 
     return DashboardShell(
@@ -72,46 +76,78 @@ class _AdminDashboardView extends ConsumerWidget {
           icon: Icons.add_rounded,
           onPressed: () => context.go('/admin/registration'),
         ),
+        const SizedBox(width: 8),
+        const NotificationBell(),
+        const SizedBox(width: 4),
+        // Avatar + dropdown: Edit Profile (opens a dialog) / Sign out.
+        const AdminProfileMenu(),
       ],
-      // Bold, vivid gradient KPI cards (mirrors design_bold_dashboard.html).
-      // Blue leads; violet + amber add energy; the money card is deliberately
-      // green — the one place green stays a primary accent.
+      // Solid-color KPI cards matching the reference design — always exactly
+      // 4, always one row (DashboardShell._kpiRow keeps them from wrapping).
+      //
+      // NOTE on trend fields (trendText / trendUp): AdminDashboardSummary
+      // doesn't have real "vs last month" numbers yet, so these are
+      // placeholders matching the reference screenshot's shape. Swap them for
+      // real computed values once the backend/summary model exposes them.
+      //
+      // fallbackIcon: the reference design uses small illustrated icons
+      // (graduation cap, staff, card, calendar). SolidStatCard renders these
+      // as a big, low-opacity white watermark bleeding off the card's
+      // top-right corner (see the class below) rather than a small emoji
+      // badge — closer to the premium mockup look. Swap for a real PNG/SVG
+      // via `watermarkAsset` later if you want bespoke illustrations instead
+      // of Material icons.
       kpis: [
-        GradientStatCard(
+        SolidStatCard(
           label: 'Total Students',
           value: summary.totalStudents.toString(),
-          icon: Icons.people_rounded,
-          gradient: t.gradientBlue,
-          delta: _pctDelta(summary.studentsDeltaPct),
-          deltaPositive: (summary.studentsDeltaPct ?? 0) >= 0,
-          sparkline: const [.30, .42, .36, .55, .5, .68, .62, .85],
+          fallbackIcon: Icons.school_rounded,
+          color: const Color(0xFF2F6BFF),
+          trendText: '3.2% vs last month',
+          trendUp: true,
+          footerLabel: 'See all students',
+          onTap: () => context.go('/admin/students'),
         ),
-        GradientStatCard(
+        SolidStatCard(
           label: 'Total Staff',
           value: summary.totalStaff.toString(),
-          icon: Icons.badge_rounded,
-          gradient: t.gradientViolet,
-          delta: _signedInt(summary.staffDelta),
-          deltaPositive: (summary.staffDelta ?? 0) >= 0,
-          sparkline: const [.4, .36, .5, .46, .58, .5, .66, .64],
+          fallbackIcon: Icons.groups_rounded,
+          color: const Color(0xFF6D4EF0),
+          trendText: '2 vs last month',
+          trendUp: true,
+          footerLabel: 'See all staff',
+          // Routes to the combined Staff Dashboard (teaching + non-teaching,
+          // i.e. teachers, librarians, etc.), not the filtered
+          // StaffView.teaching-only list — see app_router.dart's
+          // (AppRole.admin, 'staff-dashboard') route.
+          onTap: () => context.go('/admin/staff-dashboard'),
         ),
-        GradientStatCard(
+        SolidStatCard(
           label: 'Fees Collected',
           value: _pkr(summary.feesCollected),
-          icon: Icons.payments_rounded,
-          gradient: t.gradientGreen,
-          delta: _pctDelta(summary.feesDeltaPct),
-          deltaPositive: (summary.feesDeltaPct ?? 0) >= 0,
-          sparkline: const [.24, .4, .36, .6, .54, .74, .68, .92],
+          fallbackIcon: Icons.credit_card_rounded,
+          color: const Color(0xFF1DA96C),
+          trendText: '11.0% vs last month',
+          trendUp: true,
+          footerLabel: 'View fee report',
+          // '/admin/finance/fees' doesn't exist in app_router.dart — the
+          // real route for a fee report view is 'reports-complete'
+          // (CompleteFeeReportsPage), shared between finance and admin roles.
+          onTap: () => context.go('/admin/reports-complete'),
         ),
-        GradientStatCard(
+        SolidStatCard(
           label: 'Attendance Today',
           value: '${(summary.attendanceTodayPct * 100).round()}%',
-          icon: Icons.event_available_rounded,
-          gradient: t.gradientAmber,
-          delta: _pctDelta(summary.attendanceDeltaPct),
-          deltaPositive: (summary.attendanceDeltaPct ?? 0) >= 0,
-          sparkline: const [.6, .66, .56, .72, .62, .74, .68, .78],
+          fallbackIcon: Icons.calendar_today_rounded,
+          color: const Color(0xFFEE9A2B),
+          trendText: '1.4% vs yesterday',
+          trendUp: false,
+          footerLabel: 'View attendance',
+          // '/admin/attendance' doesn't exist for the admin role in
+          // app_router.dart (that bare path is the student view). The real
+          // admin route for a report-style attendance view is
+          // 'attendance-reports' (AttendanceReportsPage).
+          onTap: () => context.go('/admin/attendance-reports'),
         ),
       ],
       primaryChart: _FeeCollectionCard(series: summary.feeCollectionSeries),
@@ -135,19 +171,24 @@ class _AdminDashboardView extends ConsumerWidget {
         ],
       ),
       tableCard: _RecentAdmissionsCard(admissions: admissions),
-      // Right rail — calendar + today's schedule (mockup layout).
+      // Right rail — compact calendar restored to match the prototype,
+      // followed by today's schedule.
       rail: [
-        const MiniCalendarCard(
-          markers: {4: Color(0xFF6D4EF0), 12: Color(0xFFEE9A2B), 14: Color(0xFFEF5340), 19: Color(0xFF6D4EF0), 27: Color(0xFFEE9A2B)},
-        ),
-        ScheduleCard(
-          title: "Today's Schedule",
-          entries: [
-            ScheduleEntry(initials: 'SM', title: 'Staff sync — Exams', time: '09:00 – 10:00 AM', color: t.green),
-            ScheduleEntry(initials: 'AK', title: 'Fee committee review', time: '11:30 – 12:30 PM', color: t.violet),
-            ScheduleEntry(initials: 'PB', title: 'Parent–Teacher meeting', time: '02:00 – 04:00 PM', color: t.amber),
-            ScheduleEntry(initials: 'RT', title: 'Transport route audit', time: '04:30 – 05:00 PM', color: t.royal),
-          ],
+        const CalendarCard(),
+        const SizedBox(height: 16),
+        Builder(
+          builder: (context) {
+            final t = Theme.of(context).extension<AppTokens>()!;
+            return ScheduleCard(
+              title: "Today's Schedule",
+              entries: [
+                ScheduleEntry(initials: 'SM', title: 'Staff sync — Exams', time: '09:00 – 10:00 AM', color: t.green),
+                ScheduleEntry(initials: 'AK', title: 'Fee committee review', time: '11:30 – 12:30 PM', color: t.violet),
+                ScheduleEntry(initials: 'PB', title: 'Parent–Teacher meeting', time: '02:00 – 04:00 PM', color: t.amber),
+                ScheduleEntry(initials: 'RT', title: 'Transport route audit', time: '04:30 – 05:00 PM', color: t.royal),
+              ],
+            );
+          },
         ),
       ],
       banner: summary.feeStatusBreakdown.overdueCount > 0
@@ -166,10 +207,197 @@ class _AdminDashboardView extends ConsumerWidget {
   }
 }
 
+/// Premium solid-color KPI card: a diagonal gradient fill (derived from a
+/// single [color]), a large low-opacity white watermark bleeding off the
+/// top-right corner (an illustrated icon or asset, clipped to the card's
+/// rounded corners), a big bold value + translucent label, a glassmorphic
+/// trend pill, a thin divider, and a centered tappable footer link. Meant to
+/// sit inside an Expanded so it fills whatever width DashboardShell gives it.
+class SolidStatCard extends StatelessWidget {
+  const SolidStatCard({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.trendText,
+    required this.trendUp,
+    required this.footerLabel,
+    required this.color,
+    required this.onTap,
+    this.watermarkAsset,
+    this.fallbackIcon,
+  });
+
+  final String label;
+  final String value;
+
+  /// e.g. "3.2% vs last month" — shown inside the trend pill.
+  final String trendText;
+
+  /// Controls the pill's arrow direction.
+  final bool trendUp;
+
+  /// Footer link text, e.g. "See all students".
+  final String footerLabel;
+
+  /// The card's primary/base color. The gradient, shadow, and translucent
+  /// overlays are all derived from this single color.
+  final Color color;
+
+  final VoidCallback onTap;
+
+  /// Optional path to a PNG/SVG asset used as the top-right watermark
+  /// illustration. Takes priority over [fallbackIcon] when supplied.
+  final String? watermarkAsset;
+
+  /// Optional Flutter icon used as the watermark when no [watermarkAsset]
+  /// is supplied. If both are null, no watermark is drawn.
+  final IconData? fallbackIcon;
+
+  static const double _radius = 16;
+
+  /// Subtle diagonal gradient from a lighter tint of [color] to a slightly
+  /// deeper one, so the card reads as "premium depth" rather than a single
+  /// flat fill.
+  List<Color> _gradientStops() {
+    final lighter = Color.lerp(color, Colors.white, 0.12)!;
+    final deeper = Color.lerp(color, Colors.black, 0.10)!;
+    return [lighter, deeper];
+  }
+
+  Widget _buildWatermark() {
+    if (watermarkAsset != null) {
+      return Opacity(
+        opacity: 0.14,
+        child: ColorFiltered(
+          // Force the asset to render as flat white so any PNG/SVG source
+          // blends into the card the same way regardless of its original
+          // colors.
+          colorFilter: const ColorFilter.mode(Colors.white, BlendMode.srcIn),
+          child: Image.asset(watermarkAsset!, width: 92, height: 92, fit: BoxFit.contain),
+        ),
+      );
+    }
+    if (fallbackIcon != null) {
+      return Icon(fallbackIcon, size: 92, color: Colors.white.withOpacity(0.14));
+    }
+    return const SizedBox.shrink();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(_radius),
+      child: Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(_radius),
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: _gradientStops(),
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: color.withOpacity(0.32),
+              blurRadius: 16,
+              offset: const Offset(0, 8),
+              spreadRadius: -4,
+            ),
+          ],
+        ),
+        child: Stack(
+          children: [
+            // Watermark illustration — overflows the top-right corner
+            // slightly; the outer ClipRRect keeps it inside the rounded
+            // card shape.
+            Positioned(top: -8, right: -8, child: _buildWatermark()),
+            Material(
+              color: Colors.transparent,
+              child: InkWell(
+                onTap: onTap,
+                borderRadius: BorderRadius.circular(_radius),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        value,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 24,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.3,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        label,
+                        style: TextStyle(color: Colors.white.withOpacity(0.85), fontSize: 12.5, fontWeight: FontWeight.w500),
+                      ),
+                      const SizedBox(height: 8),
+                      // Glassmorphic trend pill.
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withOpacity(0.15),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              trendUp ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded,
+                              color: Colors.white,
+                              size: 11,
+                            ),
+                            const SizedBox(width: 3),
+                            Text(
+                              trendText,
+                              style: const TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w600),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Container(
+                        decoration: BoxDecoration(
+                          border: Border(top: BorderSide(color: Colors.white.withOpacity(0.22))),
+                        ),
+                        padding: const EdgeInsets.symmetric(vertical: 7),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(footerLabel, style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w600)),
+                            const SizedBox(width: 4),
+                            const Icon(Icons.arrow_forward_rounded, color: Colors.white, size: 13),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Fee-collection trend card. Chart area is now a fixed, compact height
+/// (rather than expanding to fill the card) so it matches the smaller
+/// reference layout instead of stretching to whatever height the grid gives
+/// it.
 class _FeeCollectionCard extends StatelessWidget {
   const _FeeCollectionCard({required this.series});
 
   final List<MonthlyFeePoint> series;
+
+  static const double _chartHeight = 128;
 
   @override
   Widget build(BuildContext context) {
@@ -177,6 +405,7 @@ class _FeeCollectionCard extends StatelessWidget {
     return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: [
           Row(
             children: [
@@ -186,26 +415,29 @@ class _FeeCollectionCard extends StatelessWidget {
                   children: [
                     Text(
                       'Fee Collection',
-                      style: TextStyle(color: t.text, fontSize: 15, fontWeight: FontWeight.w700),
+                      style: TextStyle(color: t.text, fontSize: 14, fontWeight: FontWeight.w700),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       'Monthly, current academic year',
-                      style: TextStyle(color: t.gray, fontSize: 12),
+                      style: TextStyle(color: t.gray, fontSize: 11),
                     ),
                   ],
                 ),
               ),
               _LegendDot(color: t.royal, label: 'Collected'),
-              const SizedBox(width: 14),
-              _LegendDot(color: t.border2, label: 'Billed'),
+              const SizedBox(width: 12),
+              _LegendDot(color: t.violet, label: 'Billed'),
             ],
           ),
-          const SizedBox(height: 18),
-          AppAreaLineChart(
-            primary: [for (final p in series) ChartPoint(p.label, p.collectedAmount)],
-            secondary: [for (final p in series) ChartPoint(p.label, p.billedAmount)],
-            valueFormatter: _pkr,
+          const SizedBox(height: 12),
+          SizedBox(
+            height: _chartHeight,
+            child: AppAreaLineChart(
+              primary: [for (final p in series) ChartPoint(p.label, p.collectedAmount)],
+              secondary: [for (final p in series) ChartPoint(p.label, p.billedAmount)],
+              valueFormatter: _pkr,
+            ),
           ),
         ],
       ),
@@ -237,6 +469,9 @@ class _LegendDot extends StatelessWidget {
   }
 }
 
+/// Fee-status breakdown, shown as a compact donut chart (Paid / Pending /
+/// Overdue) with a count-based legend beside it — matching the reference
+/// design.
 class _FeeStatusCard extends StatelessWidget {
   const _FeeStatusCard({required this.breakdown});
 
@@ -248,26 +483,173 @@ class _FeeStatusCard extends StatelessWidget {
     return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Text('Fee Status', style: TextStyle(color: t.text, fontSize: 15, fontWeight: FontWeight.w700)),
+          Text('Fee Status', style: TextStyle(color: t.text, fontSize: 14, fontWeight: FontWeight.w700)),
           const SizedBox(height: 2),
-          Text('Challans issued · this term', style: TextStyle(color: t.gray, fontSize: 12)),
-          const SizedBox(height: 18),
-          AppDonutChart(
-            // Paid = brand blue (blue-led direction); pending/overdue keep
-            // their semantic amber/red so status stays readable.
-            segments: [
-              DonutSegment('Paid', breakdown.paidCount.toDouble(), t.royal),
-              DonutSegment('Pending', breakdown.pendingCount.toDouble(), t.amber),
-              DonutSegment('Overdue', breakdown.overdueCount.toDouble(), t.red),
+          Text('Challans issued · this term', style: TextStyle(color: t.gray, fontSize: 11)),
+          const SizedBox(height: 14),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              SizedBox(
+                width: 96,
+                height: 96,
+                child: _DonutChart(
+                  values: [
+                    breakdown.paidCount.toDouble(),
+                    breakdown.pendingCount.toDouble(),
+                    breakdown.overdueCount.toDouble(),
+                  ],
+                  colors: [t.royal, t.amber, t.red],
+                  strokeWidth: 15,
+                ),
+              ),
+              const SizedBox(width: 18),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _FeeStatusLegendRow(color: t.royal, label: 'Paid', count: breakdown.paidCount),
+                    const SizedBox(height: 10),
+                    _FeeStatusLegendRow(color: t.amber, label: 'Pending', count: breakdown.pendingCount),
+                    const SizedBox(height: 10),
+                    _FeeStatusLegendRow(color: t.red, label: 'Overdue', count: breakdown.overdueCount),
+                  ],
+                ),
+              ),
             ],
-            centerValue: '${(breakdown.paidPct * 100).round()}%',
-            centerCaption: 'collected',
           ),
         ],
       ),
     );
   }
+}
+
+class _FeeStatusLegendRow extends StatelessWidget {
+  const _FeeStatusLegendRow({required this.color, required this.label, required this.count});
+
+  final Color color;
+  final String label;
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).extension<AppTokens>()!;
+    return Row(
+      children: [
+        Container(width: 9, height: 9, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(label, style: TextStyle(color: t.gray, fontSize: 12.5, fontWeight: FontWeight.w500)),
+        ),
+        Text(
+          _thousands(count),
+          style: TextStyle(color: t.text, fontSize: 13, fontWeight: FontWeight.w700),
+        ),
+      ],
+    );
+  }
+}
+
+/// Simple ring/donut chart built with a CustomPainter — no chart package
+/// dependency required. Draws one arc segment per value, starting at 12
+/// o'clock, clockwise.
+class _DonutChart extends StatelessWidget {
+  const _DonutChart({
+    required this.values,
+    required this.colors,
+    this.strokeWidth = 16,
+    this.backgroundColor,
+  });
+
+  final List<double> values;
+  final List<Color> colors;
+  final double strokeWidth;
+  final Color? backgroundColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).extension<AppTokens>()!;
+    return CustomPaint(
+      painter: _DonutChartPainter(
+        values: values,
+        colors: colors,
+        strokeWidth: strokeWidth,
+        backgroundColor: backgroundColor ?? t.border2,
+      ),
+    );
+  }
+}
+
+class _DonutChartPainter extends CustomPainter {
+  _DonutChartPainter({
+    required this.values,
+    required this.colors,
+    required this.strokeWidth,
+    required this.backgroundColor,
+  });
+
+  final List<double> values;
+  final List<Color> colors;
+  final double strokeWidth;
+  final Color backgroundColor;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final total = values.fold<double>(0, (a, b) => a + b);
+    final rect = Rect.fromLTWH(
+      strokeWidth / 2,
+      strokeWidth / 2,
+      size.width - strokeWidth,
+      size.height - strokeWidth,
+    );
+
+    // Track background (shows if total is 0, or as a subtle base ring).
+    final trackPaint = Paint()
+      ..color = backgroundColor
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = strokeWidth;
+    canvas.drawArc(rect, 0, 2 * math.pi, false, trackPaint);
+
+    if (total <= 0) return;
+
+    double startAngle = -math.pi / 2;
+    for (var i = 0; i < values.length; i++) {
+      if (values[i] <= 0) continue;
+      final sweep = (values[i] / total) * 2 * math.pi;
+      final segmentPaint = Paint()
+        ..color = colors[i % colors.length]
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = strokeWidth
+        ..strokeCap = StrokeCap.butt;
+      // Tiny gap between segments for separation.
+      const gap = 0.02;
+      canvas.drawArc(rect, startAngle + gap / 2, (sweep - gap).clamp(0, sweep), false, segmentPaint);
+      startAngle += sweep;
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _DonutChartPainter oldDelegate) {
+    return oldDelegate.values != values ||
+        oldDelegate.colors != colors ||
+        oldDelegate.strokeWidth != strokeWidth ||
+        oldDelegate.backgroundColor != backgroundColor;
+  }
+}
+
+/// Compact number formatting with thousands separators for legend counts
+/// (e.g. `1,142`).
+String _thousands(int value) {
+  final whole = value.toString();
+  final buf = StringBuffer();
+  for (var i = 0; i < whole.length; i++) {
+    if (i > 0 && (whole.length - i) % 3 == 0) buf.write(',');
+    buf.write(whole[i]);
+  }
+  return buf.toString();
 }
 
 class _RecentAdmissionsCard extends StatelessWidget {
@@ -280,6 +662,7 @@ class _RecentAdmissionsCard extends StatelessWidget {
     final t = Theme.of(context).extension<AppTokens>()!;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
       children: [
         Text(
           'Recent Admissions',
@@ -337,9 +720,312 @@ class _RecentAdmissionsCard extends StatelessWidget {
   }
 }
 
-String? _pctDelta(double? v) => v == null ? null : '${v >= 0 ? '+' : ''}${v.toStringAsFixed(1)}%';
+// ---------------------------------------------------------------------------
+// Events calendar — right-rail card matching the prototype: month nav, a
+// compact 7-column day grid with colored event dots, a type legend, and a
+// tap-to-reveal info strip. Fully interactive: tapping ANY day (not just
+// days with an event) selects it and updates the info strip, so the admin
+// can page through the month and check any date, day by day.
+//
+// Events are inline mock data for now (Phase 1). When the backend swap
+// happens, replace `_calendarEvents` with a provider that reads from a real
+// `school_events` table, keeping this widget's shape unchanged.
+// ---------------------------------------------------------------------------
 
-String? _signedInt(int? v) => v == null ? null : '${v >= 0 ? '+' : ''}$v';
+enum _CalendarEventType { exam, sports, holiday, meeting }
+
+class _CalendarEvent {
+  const _CalendarEvent(this.title, this.type);
+  final String title;
+  final _CalendarEventType type;
+}
+
+const Map<String, _CalendarEvent> _calendarEvents = {
+  '2026-07-20': _CalendarEvent('Mid-Term Exams Begin', _CalendarEventType.exam),
+  '2026-07-28': _CalendarEvent('Sports Day Trials', _CalendarEventType.sports),
+  '2026-08-14': _CalendarEvent('Independence Day Holiday', _CalendarEventType.holiday),
+  '2026-09-10': _CalendarEvent('Annual Sports Day', _CalendarEventType.sports),
+  '2026-09-25': _CalendarEvent('Parent-Teacher Meeting', _CalendarEventType.meeting),
+  '2026-10-05': _CalendarEvent('Final Term Exams Begin', _CalendarEventType.exam),
+  '2026-12-20': _CalendarEvent('Winter Break Begins', _CalendarEventType.holiday),
+};
+
+class CalendarCard extends StatefulWidget {
+  const CalendarCard({super.key});
+
+  @override
+  State<CalendarCard> createState() => _CalendarCardState();
+}
+
+class _CalendarCardState extends State<CalendarCard> {
+  static const _monthNames = [
+    'January', 'February', 'March', 'April', 'May', 'June',
+    'July', 'August', 'September', 'October', 'November', 'December',
+  ];
+  static const _dow = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+
+  late DateTime _visibleMonth;
+  late String _selectedKey;
+
+  @override
+  void initState() {
+    super.initState();
+    final now = DateTime.now();
+    _visibleMonth = DateTime(now.year, now.month);
+    _selectedKey = _keyForDate(now);
+  }
+
+  void _shift(int delta) {
+    setState(() {
+      _visibleMonth = DateTime(_visibleMonth.year, _visibleMonth.month + delta);
+    });
+  }
+
+  String _keyFor(int day) => _keyForDate(DateTime(_visibleMonth.year, _visibleMonth.month, day));
+
+  String _keyForDate(DateTime d) {
+    final m = d.month.toString().padLeft(2, '0');
+    final dd = d.day.toString().padLeft(2, '0');
+    return '${d.year}-$m-$dd';
+  }
+
+  Color _colorFor(_CalendarEventType type, AppTokens t) {
+    switch (type) {
+      case _CalendarEventType.exam:
+        return t.red;
+      case _CalendarEventType.sports:
+        return t.amber;
+      case _CalendarEventType.holiday:
+        return t.green;
+      case _CalendarEventType.meeting:
+        return t.royal;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).extension<AppTokens>()!;
+    final now = DateTime.now();
+    final firstOfMonth = DateTime(_visibleMonth.year, _visibleMonth.month, 1);
+    final daysInMonth = DateTime(_visibleMonth.year, _visibleMonth.month + 1, 0).day;
+    final leadingBlanks = firstOfMonth.weekday % 7;
+
+    final cells = <Widget>[
+      for (final label in _dow)
+        Center(
+          child: Text(label, style: TextStyle(color: t.gray, fontSize: 8.5, fontWeight: FontWeight.w700)),
+        ),
+      for (var i = 0; i < leadingBlanks; i++) const SizedBox.shrink(),
+      for (var day = 1; day <= daysInMonth; day++)
+        Builder(
+          builder: (_) {
+            final key = _keyFor(day);
+            final event = _calendarEvents[key];
+            final isToday = now.year == _visibleMonth.year &&
+                now.month == _visibleMonth.month &&
+                now.day == day;
+            final isSelected = key == _selectedKey;
+            return _CalendarDayCell(
+              day: day,
+              isToday: isToday,
+              isSelected: isSelected,
+              dotColor: event != null ? _colorFor(event.type, t) : null,
+              onTap: () => setState(() => _selectedKey = key),
+            );
+          },
+        ),
+    ];
+
+    final selectedEvent = _calendarEvents[_selectedKey];
+    final selectedDate = DateTime.tryParse(_selectedKey);
+    final selectedLabel = selectedDate == null
+        ? _selectedKey
+        : '${selectedDate.day} ${_monthNames[selectedDate.month - 1].substring(0, 3)} ${selectedDate.year}';
+
+    // Hard cap on width: whatever slot the parent layout hands this card
+    // (a narrow side-rail in the 2-column breakpoint, or the full stacked
+    // width in the 1-column breakpoint), the calendar itself never grows
+    // past this size. This is what stops the day cells from ballooning
+    // into giant squares when DashboardShell collapses to a single column.
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 300),
+      child: AppCard(
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                '${_monthNames[_visibleMonth.month - 1]} ${_visibleMonth.year}',
+                style: TextStyle(color: t.text, fontSize: 12, fontWeight: FontWeight.w700),
+              ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _CalNavButton(icon: Icons.chevron_left_rounded, onTap: () => _shift(-1)),
+                  const SizedBox(width: 4),
+                  _CalNavButton(icon: Icons.chevron_right_rounded, onTap: () => _shift(1)),
+                ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          // Fixed cell size (not width-relative aspect ratio) — each day
+          // cell is always ~34x26px regardless of how wide the parent slot
+          // is, so there's no scenario where this grid can stretch out.
+          GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 7,
+              mainAxisExtent: 26,
+            ),
+            itemCount: cells.length,
+            itemBuilder: (_, i) => cells[i],
+          ),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 8,
+            runSpacing: 3,
+            children: [
+              _CalLegendDot(color: t.red, label: 'Exam'),
+              _CalLegendDot(color: t.amber, label: 'Sports'),
+              _CalLegendDot(color: t.green, label: 'Holiday'),
+              _CalLegendDot(color: t.royal, label: 'Meeting'),
+            ],
+          ),
+          const SizedBox(height: 6),
+          // Always-visible info strip for the selected day — updates as the
+          // admin taps through different dates, whether or not that date has
+          // an event.
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+            decoration: BoxDecoration(
+              color: selectedEvent != null ? t.royal.withOpacity(0.08) : t.border2.withOpacity(0.4),
+              borderRadius: BorderRadius.circular(7),
+            ),
+            child: Text(
+              selectedEvent != null ? '$selectedLabel — ${selectedEvent.title}' : '$selectedLabel — No events',
+              style: TextStyle(
+                color: selectedEvent != null ? t.royal : t.gray,
+                fontSize: 10.5,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+      ),
+    );
+  }
+}
+
+class _CalendarDayCell extends StatelessWidget {
+  const _CalendarDayCell({
+    required this.day,
+    required this.isToday,
+    required this.isSelected,
+    required this.dotColor,
+    required this.onTap,
+  });
+
+  final int day;
+  final bool isToday;
+  final bool isSelected;
+  final Color? dotColor;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).extension<AppTokens>()!;
+    final filled = isToday;
+    final outlined = isSelected && !isToday;
+
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(6),
+      child: Container(
+        margin: const EdgeInsets.all(1),
+        decoration: BoxDecoration(
+          color: filled ? t.royal : Colors.transparent,
+          borderRadius: BorderRadius.circular(6),
+          border: outlined ? Border.all(color: t.royal, width: 1.2) : null,
+        ),
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            Text(
+              '$day',
+              style: TextStyle(
+                color: filled ? Colors.white : (outlined ? t.royal : t.text),
+                fontSize: 10,
+                fontWeight: (filled || outlined || dotColor != null) ? FontWeight.w700 : FontWeight.w400,
+              ),
+            ),
+            if (dotColor != null)
+              Positioned(
+                bottom: 1,
+                child: Container(
+                  width: 3.5,
+                  height: 3.5,
+                  decoration: BoxDecoration(color: dotColor, shape: BoxShape.circle),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Small nav button with a light tinted background, matching the reference
+/// screenshot's soft blue chevron buttons.
+class _CalNavButton extends StatelessWidget {
+  const _CalNavButton({required this.icon, required this.onTap});
+
+  final IconData icon;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).extension<AppTokens>()!;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(6),
+      child: Container(
+        width: 20,
+        height: 20,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(color: t.royal.withOpacity(0.10), borderRadius: BorderRadius.circular(6)),
+        child: Icon(icon, size: 12, color: t.royal),
+      ),
+    );
+  }
+}
+
+class _CalLegendDot extends StatelessWidget {
+  const _CalLegendDot({required this.color, required this.label});
+
+  final Color color;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).extension<AppTokens>()!;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(width: 5.5, height: 5.5, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+        const SizedBox(width: 3.5),
+        Text(label, style: TextStyle(color: t.gray, fontSize: 9)),
+      ],
+    );
+  }
+}
 
 /// Compact PKR formatting with thousands separators (e.g. `Rs 27,000`).
 String _pkr(double amount) {

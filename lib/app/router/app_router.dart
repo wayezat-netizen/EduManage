@@ -3,7 +3,8 @@
 /// Routes are generated from [AppNav] (data-driven), and a single [redirect]
 /// guard enforces auth + role scoping — defense in depth alongside Postgres RLS.
 library;
-
+import '../../features/school_setup/presentation/pages/add_edit_section_page.dart';
+import '../../features/school_setup/domain/entities/section.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -159,7 +160,22 @@ ShellRoute _shellRouteFor(Ref ref, AppRole role) {
             initial: state.extra as Staff?,
           ),
         ),
+        if (role == AppRole.admin)
+  GoRoute(
+    path: '$base/sections/add',
+    builder: (context, state) => const AddEditSectionPage(),
+  ),
+
+if (role == AppRole.admin)
+  GoRoute(
+    path: '$base/sections/edit/:id',
+    builder: (context, state) => AddEditSectionPage(
+      sectionId: state.pathParameters['id'],
+      initial: state.extra as Section?,
+    ),
+  ),
     ],
+    
   );
 }
 

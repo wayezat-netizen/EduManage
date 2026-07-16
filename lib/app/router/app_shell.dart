@@ -41,11 +41,15 @@ class AppShell extends ConsumerWidget {
       onSignOut: () => ref.read(authControllerProvider.notifier).signOut(),
     );
 
+    // NOTE: the old always-visible topbar (bell + name/role chip) was removed
+    // from here — each page (e.g. DashboardPage) now renders its own
+    // notification bell + profile menu inline in its header row, so keeping
+    // a second one here duplicated it. On narrow screens we still need SOME
+    // way to open the drawer, so a lone hamburger button is kept, shown only
+    // when there's no permanent sidebar.
     final content = Column(
       children: [
-        _TopBar(user: user, showMenuButton: !isWide),
-        Divider(height: 1, color: t.border),
-        // Cross-fade between pages keyed on the route so navigation feels smooth.
+        if (!isWide) _MenuBarOnly(),
         Expanded(
           child: _AnimatedContent(location: location, child: child),
         ),
@@ -74,6 +78,38 @@ class AppShell extends ConsumerWidget {
         child: sidebar,
       ),
       body: content,
+    );
+  }
+}
+
+/// Just the hamburger button + a divider under it, for narrow screens where
+/// the sidebar is a Drawer instead of being permanently visible. Replaces the
+/// old full [_TopBar] (which also had the notification bell + user chip —
+/// removed since pages now render their own).
+class _MenuBarOnly extends StatelessWidget {
+  const _MenuBarOnly();
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).extension<AppTokens>()!;
+    return Column(
+      children: [
+        SizedBox(
+          height: 56,
+          child: Row(
+            children: [
+              Builder(
+                builder: (context) => IconButton(
+                  icon: Icon(Icons.menu_rounded, color: t.text),
+                  tooltip: 'Menu',
+                  onPressed: () => Scaffold.of(context).openDrawer(),
+                ),
+              ),
+            ],
+          ),
+        ),
+        Divider(height: 1, color: t.border),
+      ],
     );
   }
 }
@@ -152,8 +188,6 @@ class _SidebarContent extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(18, 20, 18, 18),
           child: Row(
             children: [
-              // Rounded gradient logo chip — the one small, tasteful gradient in
-              // the chrome (a brand mark, not decoration).
               Container(
                 width: 38,
                 height: 38,
@@ -198,8 +232,6 @@ class _SidebarContent extends StatelessWidget {
           child: AppSidebarNav(role: user.role, base: base, location: location),
         ),
         Divider(height: 1, color: t.sidebarBorder),
-        // Transparent Material so the ListTile's ink/hover paints over the
-        // sidebar's colored container instead of being swallowed.
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           child: Material(
@@ -229,148 +261,6 @@ class _SidebarContent extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-class _TopBar extends StatelessWidget {
-  const _TopBar({required this.user, required this.showMenuButton});
-  final AppUser user;
-  final bool showMenuButton;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = Theme.of(context).extension<AppTokens>()!;
-    final showIdentity = MediaQuery.sizeOf(context).width >= 420;
-    return Container(
-      height: 64,
-      color: t.surface,
-      padding: EdgeInsets.only(left: showMenuButton ? 8 : 24, right: 16),
-      child: Row(
-        children: [
-          if (showMenuButton)
-            Builder(
-              builder: (context) => IconButton(
-                icon: Icon(Icons.menu_rounded, color: t.text),
-                tooltip: 'Menu',
-                onPressed: () => Scaffold.of(context).openDrawer(),
-              ),
-            ),
-          const Spacer(),
-          // Bordered icon button with an unread dot — quiet, enterprise chrome.
-          _TopIconButton(
-            icon: Icons.notifications_none_rounded,
-            tooltip: 'Notifications',
-            showDot: true,
-          ),
-          const SizedBox(width: 12),
-          // User chip: avatar + (on roomy screens) name/role, pill-bordered.
-          Container(
-            padding: EdgeInsets.fromLTRB(5, 5, showIdentity ? 12 : 5, 5),
-            decoration: BoxDecoration(
-              border: Border.all(color: t.border),
-              borderRadius: BorderRadius.circular(999),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                CircleAvatar(
-                  radius: 15,
-                  backgroundColor: t.royal,
-                  child: Text(
-                    user.fullName.isNotEmpty ? user.fullName[0].toUpperCase() : '?',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-                if (showIdentity) ...[
-                  const SizedBox(width: 10),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        user.fullName,
-                        style: TextStyle(
-                          color: t.text,
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
-                          height: 1.2,
-                        ),
-                      ),
-                      Text(
-                        _titleCase(user.role.value),
-                        style: TextStyle(color: t.gray, fontSize: 11, height: 1.2),
-                      ),
-                    ],
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  static String _titleCase(String s) =>
-      s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
-}
-
-/// A bordered square icon button for the top bar, with an optional unread dot.
-class _TopIconButton extends StatelessWidget {
-  const _TopIconButton({required this.icon, required this.tooltip, this.showDot = false});
-
-  final IconData icon;
-  final String tooltip;
-  final bool showDot;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = Theme.of(context).extension<AppTokens>()!;
-    return Tooltip(
-      message: tooltip,
-      child: Material(
-        color: t.surface,
-        borderRadius: BorderRadius.circular(t.radiusSm),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(t.radiusSm),
-          hoverColor: t.bg2,
-          onTap: () {},
-          child: Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              border: Border.all(color: t.border),
-              borderRadius: BorderRadius.circular(t.radiusSm),
-            ),
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                Icon(icon, color: t.gray, size: 20),
-                if (showDot)
-                  Positioned(
-                    top: 9,
-                    right: 10,
-                    child: Container(
-                      width: 7,
-                      height: 7,
-                      decoration: BoxDecoration(
-                        color: t.red,
-                        shape: BoxShape.circle,
-                        border: Border.all(color: t.surface, width: 1.5),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

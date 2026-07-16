@@ -103,18 +103,42 @@ class AppTokens extends ThemeExtension<AppTokens> {
   /// Deeper variant for colored feature cards / hero surfaces.
   List<Color> get accentGradientDeep => [royal, royalHover];
 
-  // ---- Vivid KPI/stat-card gradients (top-left → bottom-right) ----
-  // Blue is the primary accent; the others give the "bold" dashboard its
-  // multi-color energy. `green` is used deliberately for money/fees surfaces.
+  // ---- KPI/stat-card gradients (top-left → bottom-right) ----
+  // Toned down on purpose: everything sits closer to the navy/blue family,
+  // with green/amber desaturated so the dashboard reads calm, not carnival.
+  // `green` stays for money/fees surfaces (the one deliberate accent).
   static Color _lighten(Color c, [double amt = 0.14]) =>
       Color.lerp(c, const Color(0xFFFFFFFF), amt)!;
   static Color _darken(Color c, [double amt = 0.14]) =>
       Color.lerp(c, const Color(0xFF000000), amt)!;
 
+  /// Blends a color toward a neutral slate to cut saturation without
+  /// changing its hue family — this is what makes cards feel "muted".
+  static Color _mute(Color c, [double amt = 0.32]) =>
+      Color.lerp(c, const Color(0xFF64748B), amt)!;
+
+  /// Primary — brand blue, unchanged (this is the "lead" hue everything
+  /// else should feel related to).
   List<Color> get gradientBlue => [royalLight, royalHover];
-  List<Color> get gradientViolet => [_lighten(violet), _darken(violet)];
-  List<Color> get gradientGreen => [_lighten(green), _darken(green, 0.08)];
-  List<Color> get gradientAmber => [_lighten(amber, 0.16), amber];
+
+  /// Was purple/violet — now a muted navy-slate so it reads as a *shade*
+  /// of the brand rather than a competing color.
+  List<Color> get gradientViolet => [
+        _lighten(_mute(violet, 0.34), 0.10),
+        _darken(_mute(violet, 0.34), 0.08),
+      ];
+
+  /// Softer green — still clearly "money/positive" but less neon.
+  List<Color> get gradientGreen => [
+        _lighten(_mute(green, 0.12), 0.10),
+        _darken(_mute(green, 0.12), 0.08),
+      ];
+
+  /// Softer amber — warm accent without the traffic-light yellow.
+  List<Color> get gradientAmber => [
+        _lighten(_mute(amber, 0.20), 0.14),
+        _mute(amber, 0.18),
+      ];
 
   /// Deep hero gradient for the dark "feature" cards (Transport strip, etc.):
   /// navy → brand blue, matching the mockup's deep-corner treatment.

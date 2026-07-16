@@ -57,6 +57,26 @@ class AuthController extends AsyncNotifier<AppUser?> {
     );
   }
 
+  /// Updates the signed-in user's display name / email and immediately
+  /// reflects it everywhere the state is watched (header greeting, avatar
+  /// initials, profile menu). This updates local session state so the UI is
+  /// interactive right now.
+  ///
+  /// TODO (Supabase): once `AppConfig.isConfigured` is true, also persist
+  /// this to your `profiles` table / Supabase auth user, e.g.:
+  ///   await ref.read(authRepositoryProvider).updateProfile(
+  ///     fullName: fullName,
+  ///     email: email,
+  ///   );
+  /// Call that BEFORE updating local `state` below, and surface any Failure
+  /// to the caller so the dialog can show an error instead of "Profile
+  /// updated".
+  Future<void> updateProfile({required String fullName, required String email}) async {
+    final current = state.valueOrNull;
+    if (current == null) return;
+    state = AsyncData(current.copyWith(fullName: fullName, email: email));
+  }
+
   Future<void> signOut() async {
     await ref.read(authRepositoryProvider).signOut();
     state = const AsyncData(null);
