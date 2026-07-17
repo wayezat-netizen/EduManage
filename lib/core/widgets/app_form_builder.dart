@@ -72,9 +72,13 @@ class DateSpec extends AppFormFieldSpec {
 
 /// Layout-only marker — a bold section title, not an input. Replaces every
 /// hand-rolled private `_SectionLabel` widget that used to be redefined per
-/// form file.
+/// form file. An optional [subtitle] renders as muted helper text beside the
+/// title, matching the sectioned form treatment in the design language spec
+/// (`.fsection-h` — title · sub-label · divider line).
 class SectionHeader extends AppFormFieldSpec {
-  const SectionHeader(String title) : super('_section', title);
+  const SectionHeader(String title, {this.subtitle}) : super('_section', title);
+
+  final String? subtitle;
 }
 
 /// Layout-only marker — lays [fields] out side by side in an `Expanded` row
@@ -233,7 +237,7 @@ class AppFormBuilderState extends State<AppFormBuilder> {
 
   Widget _buildSpec(AppFormFieldSpec spec) {
     return switch (spec) {
-      SectionHeader s => _SectionLabel(title: s.label),
+      SectionHeader s => _SectionLabel(title: s.label, subtitle: s.subtitle),
       FieldRow r => Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -280,19 +284,38 @@ class AppFormBuilderState extends State<AppFormBuilder> {
   }
 }
 
+/// Sectioned form header (design spec `.fsection-h`): a bold navy title, an
+/// optional muted sub-label, and a hairline divider that fills the remaining
+/// width — the visual break between form sections.
 class _SectionLabel extends StatelessWidget {
-  const _SectionLabel({required this.title});
+  const _SectionLabel({required this.title, this.subtitle});
 
   final String title;
+  final String? subtitle;
 
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).extension<AppTokens>()!;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 2),
-      child: Text(
-        title,
-        style: TextStyle(color: t.navy, fontWeight: FontWeight.w700, fontSize: 13),
+      // Extra top space so each section breathes away from the one above it.
+      padding: const EdgeInsets.only(top: 8, bottom: 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Text(
+            title,
+            style: TextStyle(color: t.navy, fontWeight: FontWeight.w700, fontSize: 15),
+          ),
+          if (subtitle != null) ...[
+            const SizedBox(width: 10),
+            Text(
+              subtitle!,
+              style: TextStyle(color: t.gray, fontSize: 12),
+            ),
+          ],
+          const SizedBox(width: 12),
+          Expanded(child: Container(height: 1, color: t.border)),
+        ],
       ),
     );
   }
@@ -491,6 +514,8 @@ class _FormFlowState extends State<_FormFlow> {
     }
 
     final t = Theme.of(context).extension<AppTokens>()!;
+    // Design spec `.card.form-wrap`: the whole form sits in one bordered white
+    // card, sections divided by their header rules, footer pinned to the bottom.
     return Scaffold(
       backgroundColor: t.bg,
       appBar: AppBar(title: Text(widget.title)),
@@ -498,14 +523,24 @@ class _FormFlowState extends State<_FormFlow> {
         padding: const EdgeInsets.fromLTRB(24, 24, 24, 32),
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 900),
-            child: form,
+            constraints: const BoxConstraints(maxWidth: 820),
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(24, 22, 24, 24),
+              decoration: BoxDecoration(
+                color: t.surface,
+                border: Border.all(color: t.border),
+                borderRadius: BorderRadius.circular(t.radiusLg),
+                boxShadow: t.shadow,
+              ),
+              child: form,
+            ),
           ),
         ),
       ),
+      // `.form-foot`: surface-2 band, hairline top border, actions right-aligned.
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
-          color: t.surface,
+          color: t.bg2,
           border: Border(top: BorderSide(color: t.border)),
         ),
         child: SafeArea(

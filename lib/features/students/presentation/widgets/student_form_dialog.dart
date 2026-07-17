@@ -27,7 +27,7 @@ class StudentFormDialog extends ConsumerWidget {
     AsyncValue<List<(Object, String)>> sectionsAsync,
   ) =>
       [
-        const SectionHeader('Identity'),
+        const SectionHeader('Identity', subtitle: 'Basic information'),
         const FieldRow([
           TextSpec('firstName', 'First Name', required: true),
           TextSpec('lastName', 'Last Name'),
@@ -41,7 +41,7 @@ class StudentFormDialog extends ConsumerWidget {
           const DropdownSpec('gender', 'Gender', items: [('Male', 'Male'), ('Female', 'Female')]),
           const DateSpec('dateOfBirth', 'Date of Birth'),
         ]),
-        const SectionHeader('Academic & Admission'),
+        const SectionHeader('Academic & Admission', subtitle: 'Placement'),
         const FieldRow([
           TextSpec('rollNumber', 'Roll Number'),
           TextSpec('registrationNumber', 'Registration #'),
@@ -56,7 +56,7 @@ class StudentFormDialog extends ConsumerWidget {
           TextSpec('marksPercent', 'Marks (%)', keyboardType: TextInputType.number),
           DateSpec('admissionDate', 'Admission Date'),
         ]),
-        const SectionHeader('Parent / Guardian'),
+        const SectionHeader('Parent / Guardian', subtitle: 'Contact'),
         const FieldRow([
           TextSpec('fatherName', 'Father Name'),
           TextSpec('fatherCnic', 'Father CNIC'),
