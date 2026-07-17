@@ -59,9 +59,10 @@ class _StudentsOverviewPageState extends ConsumerState<StudentsOverviewPage> {
       subtitle: subtitle,
       action: filter == null
           ? FilledButton.icon(
-              onPressed: () => showDialog<void>(
-                context: context,
-                builder: (_) => const StudentFormDialog(),
+              onPressed: () => Navigator.of(context).push<void>(
+                MaterialPageRoute(
+                  builder: (_) => const StudentFormDialog(),
+                ),
               ),
               icon: const Icon(Icons.person_add_rounded),
               label: const Text('Add Student'),
@@ -333,9 +334,10 @@ class _RowActions extends ConsumerWidget {
         IconButton(
           tooltip: 'Edit',
           icon: const Icon(Icons.edit_outlined, size: 18),
-          onPressed: () => showDialog<void>(
-            context: context,
-            builder: (_) => StudentFormDialog(existing: student),
+          onPressed: () => Navigator.of(context).push<void>(
+            MaterialPageRoute(
+              builder: (_) => StudentFormDialog(existing: student),
+            ),
           ),
         ),
         PopupMenuButton<String>(

@@ -328,7 +328,7 @@ class _RouteCard extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        border: Border.all(color: Colors.black.withOpacity(0.08)),
+        border: Border.all(color: Colors.black.withValues(alpha: 0.08)),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Column(
@@ -348,7 +348,9 @@ class _RouteCard extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
                 decoration: BoxDecoration(
-                  color: (route.onTime ? t.green : t.red).withOpacity(0.12),
+                  color: (route.onTime ? t.green : t.red).withValues(
+                    alpha: 0.12,
+                  ),
                   borderRadius: BorderRadius.circular(99),
                 ),
                 child: Text(

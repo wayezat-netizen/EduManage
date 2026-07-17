@@ -181,7 +181,7 @@ class CambridgeAddStudentsPage extends ConsumerWidget {
         .id;
 
     if (!context.mounted) return;
-    await AppFormDialog.show(
+    await AppFormPage.push(
       context,
       title: 'Enrol Student',
       fields: [

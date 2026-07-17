@@ -1,9 +1,9 @@
-/// Add / Edit Student form (audit §B.2). Sectioned single dialog — Identity,
+/// Add / Edit Student form (audit §B.2). Sectioned full page — Identity,
 /// Academic / Admission, Parent / Guardian, Address — writing a [StudentInput]
 /// through the repository. Class/Section dropdowns are fetched from the shared
 /// roster so placements always resolve (this was the source of the old
 /// dropdown-value assertion failures). Built on [AppFormBuilder]'s schema
-/// (via [AppFormDialog]) so the loading/error/submit-feedback flow is the one
+/// (via [AppFormPage]) so the loading/error/submit-feedback flow is the one
 /// shared pattern instead of a hand-rolled `Form`.
 library;
 
@@ -196,7 +196,7 @@ class StudentFormDialog extends ConsumerWidget {
           ],
         );
 
-    return AppFormDialog(
+    return AppFormPage(
       title: _isEditing ? 'Edit Student' : 'Add Student',
       fields: _fields(classesAsync, sectionsAsync),
       initialValues: _initialValues,

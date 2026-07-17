@@ -90,7 +90,7 @@ class AddPointPage extends ConsumerWidget {
   Future<void> _add(BuildContext context, WidgetRef ref) async {
     final students = _juniorStudents();
     if (students.isEmpty) return;
-    await AppFormDialog.show(
+    await AppFormPage.push(
       context,
       title: 'Award Point',
       fields: [
@@ -224,7 +224,7 @@ class ExtraClassesPage extends ConsumerWidget {
         .where((c) => c.curriculumType == CurriculumType.junior)
         .toList();
     if (juniorClasses.isEmpty) return;
-    await AppFormDialog.show(
+    await AppFormPage.push(
       context,
       title: 'Add Extra Class',
       fields: [
@@ -310,7 +310,7 @@ class SyllabusPage extends ConsumerWidget {
         .where((c) => c.curriculumType == CurriculumType.junior)
         .toList();
     if (juniorClasses.isEmpty) return;
-    await AppFormDialog.show(
+    await AppFormPage.push(
       context,
       title: 'Add Syllabus',
       fields: [
