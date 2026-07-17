@@ -24,13 +24,14 @@ class TimetableController extends AsyncNotifier<List<TimetableSlot>> {
   @override
   Future<List<TimetableSlot>> build() async {
     final classId = ref.watch(timetableClassProvider);
-    final result =
-        await ref.watch(timetableRepositoryProvider).slotsForClass(classId);
+    final result = await ref
+        .watch(timetableRepositoryProvider)
+        .slotsForClass(classId);
     return result.getOrElse((failure) => throw failure);
   }
 }
 
 final timetableControllerProvider =
     AsyncNotifierProvider<TimetableController, List<TimetableSlot>>(
-  TimetableController.new,
-);
+      TimetableController.new,
+    );

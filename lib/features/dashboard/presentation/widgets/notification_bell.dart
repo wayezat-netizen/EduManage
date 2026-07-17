@@ -110,7 +110,7 @@ class NotificationBell extends ConsumerWidget {
           width: 38,
           height: 38,
           decoration: BoxDecoration(
-            color: t.royal.withValues(alpha: 0.08),
+            color: t.royal.withOpacity(0.08),
             borderRadius: BorderRadius.circular(10),
           ),
           child: Icon(Icons.notifications_rounded, size: 18, color: t.royal),

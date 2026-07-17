@@ -49,9 +49,7 @@ class MarkAttendanceController extends AsyncNotifier<List<StudentAttendance>> {
   void markAll(String status) {
     final current = state.valueOrNull;
     if (current == null) return;
-    state = AsyncData([
-      for (final e in current) e.copyWith(status: status),
-    ]);
+    state = AsyncData([for (final e in current) e.copyWith(status: status)]);
   }
 
   /// Persist the current roster for the selected class + date.
@@ -64,7 +62,9 @@ class MarkAttendanceController extends AsyncNotifier<List<StudentAttendance>> {
     if (entries.isEmpty) {
       return const Left(ValidationFailure('Nothing to save.'));
     }
-    return ref.read(attendanceRepositoryProvider).saveAttendance(
+    return ref
+        .read(attendanceRepositoryProvider)
+        .saveAttendance(
           classId: classId,
           date: ref.read(selectedDateProvider),
           entries: entries,
@@ -74,5 +74,5 @@ class MarkAttendanceController extends AsyncNotifier<List<StudentAttendance>> {
 
 final markAttendanceControllerProvider =
     AsyncNotifierProvider<MarkAttendanceController, List<StudentAttendance>>(
-  MarkAttendanceController.new,
-);
+      MarkAttendanceController.new,
+    );

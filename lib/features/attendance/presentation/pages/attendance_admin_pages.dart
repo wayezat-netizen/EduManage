@@ -23,8 +23,7 @@ class AttendanceReportsPage extends ConsumerStatefulWidget {
       _AttendanceReportsPageState();
 }
 
-class _AttendanceReportsPageState
-    extends ConsumerState<AttendanceReportsPage> {
+class _AttendanceReportsPageState extends ConsumerState<AttendanceReportsPage> {
   String? _classId;
   DateTime _date = dateOnly(DateTime.now());
   List<StudentAttendance>? _rows;
@@ -68,7 +67,9 @@ class _AttendanceReportsPageState
                       initialValue: _classId,
                       isExpanded: true,
                       decoration: const InputDecoration(
-                          labelText: 'Class', isDense: true),
+                        labelText: 'Class',
+                        isDense: true,
+                      ),
                       items: [
                         for (final ClassInfo c in list)
                           DropdownMenuItem(value: c.id, child: Text(c.name)),
@@ -86,7 +87,8 @@ class _AttendanceReportsPageState
                       firstDate: DateTime(2024),
                       lastDate: DateTime.now(),
                     );
-                    if (picked != null) setState(() => _date = dateOnly(picked));
+                    if (picked != null)
+                      setState(() => _date = dateOnly(picked));
                   },
                   icon: const Icon(Icons.event_rounded),
                   label: Text('${_date.day}/${_date.month}/${_date.year}'),
@@ -100,10 +102,12 @@ class _AttendanceReportsPageState
           ),
           const SizedBox(height: 16),
           if (_loading)
-            const Center(child: Padding(
-              padding: EdgeInsets.only(top: 32),
-              child: CircularProgressIndicator(),
-            ))
+            const Center(
+              child: Padding(
+                padding: EdgeInsets.only(top: 32),
+                child: CircularProgressIndicator(),
+              ),
+            )
           else if (_rows == null)
             const EmptyState(
               icon: Icons.summarize_rounded,
@@ -130,7 +134,10 @@ class _AttendanceReportsPageState
                   label: 'Status',
                   cell: (r) => StatusBadge.forStatus(r.status),
                 ),
-                AppColumn(label: 'Remarks', cell: (r) => Text(r.remarks ?? '—')),
+                AppColumn(
+                  label: 'Remarks',
+                  cell: (r) => Text(r.remarks ?? '—'),
+                ),
               ],
             ),
           ],
@@ -147,20 +154,21 @@ class _StatTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-        width: 150,
-        child: AppCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(label, style: const TextStyle(fontSize: 12)),
-              const SizedBox(height: 4),
-              Text('$value',
-                  style: const TextStyle(
-                      fontSize: 24, fontWeight: FontWeight.w700)),
-            ],
+    width: 150,
+    child: AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: const TextStyle(fontSize: 12)),
+          const SizedBox(height: 4),
+          Text(
+            '$value',
+            style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700),
           ),
-        ),
-      );
+        ],
+      ),
+    ),
+  );
 }
 
 // ── Holidays ─────────────────────────────────────────────────────────────────
@@ -173,18 +181,19 @@ class Holiday {
   final String title;
 }
 
-final _holidaysProvider =
-    NotifierProvider<HolidaysController, List<Holiday>>(HolidaysController.new);
+final _holidaysProvider = NotifierProvider<HolidaysController, List<Holiday>>(
+  HolidaysController.new,
+);
 
 class HolidaysController extends Notifier<List<Holiday>> {
   @override
   List<Holiday> build() => [
-        Holiday(date: DateTime(2026, 8, 14), title: 'Independence Day'),
-        Holiday(date: DateTime(2026, 3, 23), title: 'Pakistan Day'),
-      ];
+    Holiday(date: DateTime(2026, 8, 14), title: 'Independence Day'),
+    Holiday(date: DateTime(2026, 3, 23), title: 'Pakistan Day'),
+  ];
 
-  void add(Holiday h) => state = [...state, h]
-    ..sort((a, b) => a.date.compareTo(b.date));
+  void add(Holiday h) =>
+      state = [...state, h]..sort((a, b) => a.date.compareTo(b.date));
 }
 
 class HolidaysPage extends ConsumerWidget {
@@ -203,7 +212,9 @@ class HolidaysPage extends ConsumerWidget {
       ),
       child: holidays.isEmpty
           ? const EmptyState(
-              icon: Icons.beach_access_rounded, title: 'No holidays marked')
+              icon: Icons.beach_access_rounded,
+              title: 'No holidays marked',
+            )
           : AppDataTable<Holiday>(
               rows: holidays,
               columns: [
@@ -224,13 +235,20 @@ class HolidaysPage extends ConsumerWidget {
       title: 'Add Holiday',
       fields: [
         const TextSpec('title', 'Occasion', required: true),
-        DateSpec('date', 'Date', firstDate: DateTime(2024), lastDate: DateTime(2030)),
+        DateSpec(
+          'date',
+          'Date',
+          firstDate: DateTime(2024),
+          lastDate: DateTime(2030),
+        ),
       ],
       initialValues: {'title': '', 'date': DateTime.now()},
       submitLabel: 'Add',
       successMessage: 'Holiday added.',
       onSubmit: (values) async {
-        ref.read(_holidaysProvider.notifier).add(
+        ref
+            .read(_holidaysProvider.notifier)
+            .add(
               Holiday(
                 date: values['date'] as DateTime,
                 title: (values['title'] as String).trim(),

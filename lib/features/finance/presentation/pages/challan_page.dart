@@ -96,7 +96,10 @@ class ChallanPage extends ConsumerWidget {
     );
   }
 
-  Future<void> _openPrintClassDialog(BuildContext context, WidgetRef ref) async {
+  Future<void> _openPrintClassDialog(
+    BuildContext context,
+    WidgetRef ref,
+  ) async {
     await showDialog<void>(
       context: context,
       builder: (_) => const _PrintClassDialog(),
@@ -150,7 +153,8 @@ class _ChallanTable extends ConsumerWidget {
         ),
         AppColumn(
           label: 'Status',
-          cell: (c) => StatusBadge.forStatus(c.isOverdue ? 'overdue' : c.status),
+          cell: (c) =>
+              StatusBadge.forStatus(c.isOverdue ? 'overdue' : c.status),
         ),
         AppColumn(
           label: '',
@@ -193,8 +197,18 @@ class _GenerateChallanDialog extends ConsumerWidget {
     return AppFormDialog(
       title: 'Generate Challans',
       fields: [
-        const TextSpec('className', 'Class', required: true, hintText: 'e.g. Grade 6 - A'),
-        const TextSpec('title', 'Title', required: true, hintText: 'e.g. Tuition Fee — August'),
+        const TextSpec(
+          'className',
+          'Class',
+          required: true,
+          hintText: 'e.g. Grade 6 - A',
+        ),
+        const TextSpec(
+          'title',
+          'Title',
+          required: true,
+          hintText: 'e.g. Tuition Fee — August',
+        ),
         TextSpec(
           'amount',
           'Amount (Rs)',
@@ -221,7 +235,9 @@ class _GenerateChallanDialog extends ConsumerWidget {
       submitLabel: 'Generate',
       successMessage: 'Challans generated.',
       onSubmit: (values) async {
-        await ref.read(challanControllerProvider.notifier).generateForClass(
+        await ref
+            .read(challanControllerProvider.notifier)
+            .generateForClass(
               className: (values['className'] as String).trim(),
               title: (values['title'] as String).trim(),
               amount: double.parse(values['amount'] as String),
@@ -270,7 +286,9 @@ class _EditChallanDialog extends ConsumerWidget {
       submitLabel: 'Save',
       successMessage: 'Challan updated.',
       onSubmit: (values) async {
-        await ref.read(challanControllerProvider.notifier).editChallan(
+        await ref
+            .read(challanControllerProvider.notifier)
+            .editChallan(
               challan.copyWith(
                 title: (values['title'] as String).trim(),
                 amount: double.parse(values['amount'] as String),
@@ -290,11 +308,10 @@ class _EditChallanDialog extends ConsumerWidget {
 Future<void> showChallanPrintPreview(
   BuildContext context,
   List<FeeChallan> challans,
-) =>
-    showDialog<void>(
-      context: context,
-      builder: (_) => _ChallanPrintPreviewDialog(challans: challans),
-    );
+) => showDialog<void>(
+  context: context,
+  builder: (_) => _ChallanPrintPreviewDialog(challans: challans),
+);
 
 class _ChallanPrintPreviewDialog extends StatelessWidget {
   const _ChallanPrintPreviewDialog({required this.challans});
@@ -369,7 +386,10 @@ class _ChallanSlip extends StatelessWidget {
             _row('Installment', '#${challan.installmentNumber}'),
           _row('Amount', formatPkr(challan.amount)),
           _row('Due Date', formatDate(challan.dueDate)),
-          _row('Status', challan.isOverdue ? 'OVERDUE' : challan.status.toUpperCase()),
+          _row(
+            'Status',
+            challan.isOverdue ? 'OVERDUE' : challan.status.toUpperCase(),
+          ),
           const SizedBox(height: 8),
           Text(
             'School Copy · Bank Copy · Student Copy',
@@ -381,19 +401,19 @@ class _ChallanSlip extends StatelessWidget {
   }
 
   Widget _row(String label, String value) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 2),
-        child: Row(
-          children: [
-            SizedBox(
-              width: 110,
-              child: Text(label, style: TextStyle(color: t.gray)),
-            ),
-            Expanded(
-              child: Text(value, style: TextStyle(color: t.text)),
-            ),
-          ],
+    padding: const EdgeInsets.symmetric(vertical: 2),
+    child: Row(
+      children: [
+        SizedBox(
+          width: 110,
+          child: Text(label, style: TextStyle(color: t.gray)),
         ),
-      );
+        Expanded(
+          child: Text(value, style: TextStyle(color: t.text)),
+        ),
+      ],
+    ),
+  );
 }
 
 // ── Bulk "Print Challan For Class" ───────────────────────────────────────────

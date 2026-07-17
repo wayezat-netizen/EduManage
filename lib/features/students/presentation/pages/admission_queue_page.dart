@@ -57,8 +57,7 @@ class _AdmissionQueuePageState extends ConsumerState<AdmissionQueuePage> {
             emptyIcon: Icons.how_to_reg_outlined,
             emptyTitle: 'No registrations',
             builder: (all) {
-              final rows =
-                  all.where((r) => r.status == _filter).toList();
+              final rows = all.where((r) => r.status == _filter).toList();
               if (rows.isEmpty) {
                 return const EmptyState(
                   icon: Icons.inbox_rounded,
@@ -96,9 +95,11 @@ class _QueueTable extends ConsumerWidget {
         AppColumn(label: 'Section', cell: (r) => Text(r.sectionName ?? '—')),
         AppColumn(
           label: 'Test Date',
-          cell: (r) => Text(r.entryTestDate == null
-              ? '—'
-              : '${r.entryTestDate!.day}/${r.entryTestDate!.month}/${r.entryTestDate!.year}'),
+          cell: (r) => Text(
+            r.entryTestDate == null
+                ? '—'
+                : '${r.entryTestDate!.day}/${r.entryTestDate!.month}/${r.entryTestDate!.year}',
+          ),
         ),
         if (status == RegistrationStatus.rejected)
           AppColumn(
@@ -196,7 +197,8 @@ class _RowActions extends ConsumerWidget {
     if (!ok) return;
     await ref.read(registrationRepositoryProvider).reconsider(reg.id);
     ref.invalidate(registrationsProvider);
-    if (context.mounted) AppSnackbar.success(context, '$_name moved to reconsider.');
+    if (context.mounted)
+      AppSnackbar.success(context, '$_name moved to reconsider.');
   }
 
   Future<void> _reopen(BuildContext context, WidgetRef ref) async {
@@ -231,16 +233,20 @@ class _RowActions extends ConsumerWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Applicant: $_name',
-                  style: const TextStyle(fontWeight: FontWeight.w700)),
+              Text(
+                'Applicant: $_name',
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
               const SizedBox(height: 6),
               Text('Reg #: ${reg.id.toUpperCase()}'),
               Text('Class: ${reg.className ?? '—'}'),
               const Divider(height: 20),
               const Text('Registration Fee'),
               const SizedBox(height: 8),
-              Text('School Copy · Bank Copy · Student Copy',
-                  style: TextStyle(fontSize: 11, color: t.gray)),
+              Text(
+                'School Copy · Bank Copy · Student Copy',
+                style: TextStyle(fontSize: 11, color: t.gray),
+              ),
             ],
           ),
         ),

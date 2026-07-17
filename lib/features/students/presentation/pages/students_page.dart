@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../domain/entities/student.dart';
@@ -25,9 +25,18 @@ class StudentsPage extends ConsumerWidget {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: const [
-                    Text('Students', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
+                    Text(
+                      'Students',
+                      style: TextStyle(
+                        fontSize: 24,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
                     SizedBox(height: 4),
-                    Text('Manage student records', style: TextStyle(color: Colors.grey)),
+                    Text(
+                      'Manage student records',
+                      style: TextStyle(color: Colors.grey),
+                    ),
                   ],
                 ),
                 ElevatedButton.icon(
@@ -67,42 +76,56 @@ class StudentsPage extends ConsumerWidget {
                           DataColumn(label: Text('Actions')),
                         ],
                         rows: students.map((s) {
-                          return DataRow(cells: [
-                            DataCell(
-                              InkWell(
-                                onTap: () => Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (_) => StudentDetailPage(student: s),
+                          return DataRow(
+                            cells: [
+                              DataCell(
+                                InkWell(
+                                  onTap: () => Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) =>
+                                          StudentDetailPage(student: s),
+                                    ),
                                   ),
-                                ),
-                                child: Text(
-                                  s.fullName,
-                                  style: const TextStyle(
-                                    color: Colors.blue,
-                                    fontWeight: FontWeight.w600,
-                                    decoration: TextDecoration.underline,
+                                  child: Text(
+                                    s.fullName,
+                                    style: const TextStyle(
+                                      color: Colors.blue,
+                                      fontWeight: FontWeight.w600,
+                                      decoration: TextDecoration.underline,
+                                    ),
                                   ),
                                 ),
                               ),
-                            ),
-                            DataCell(Text(s.rollNumber ?? '-')),
-                            DataCell(Text(s.className ?? '-')),
-                            DataCell(Text(s.sectionName ?? '-')),
-                            DataCell(_StatusChip(status: s.status)),
-                            DataCell(Row(
-                              children: [
-                                IconButton(
-                                  icon: const Icon(Icons.edit, size: 18),
-                                  onPressed: () => _showStudentDialog(context, ref, existing: s),
+                              DataCell(Text(s.rollNumber ?? '-')),
+                              DataCell(Text(s.className ?? '-')),
+                              DataCell(Text(s.sectionName ?? '-')),
+                              DataCell(_StatusChip(status: s.status)),
+                              DataCell(
+                                Row(
+                                  children: [
+                                    IconButton(
+                                      icon: const Icon(Icons.edit, size: 18),
+                                      onPressed: () => _showStudentDialog(
+                                        context,
+                                        ref,
+                                        existing: s,
+                                      ),
+                                    ),
+                                    IconButton(
+                                      icon: const Icon(
+                                        Icons.delete,
+                                        size: 18,
+                                        color: Colors.red,
+                                      ),
+                                      onPressed: () =>
+                                          _confirmDelete(context, ref, s),
+                                    ),
+                                  ],
                                 ),
-                                IconButton(
-                                  icon: const Icon(Icons.delete, size: 18, color: Colors.red),
-                                  onPressed: () => _confirmDelete(context, ref, s),
-                                ),
-                              ],
-                            )),
-                          ]);
+                              ),
+                            ],
+                          );
                         }).toList(),
                       ),
                     ),
@@ -123,7 +146,10 @@ class StudentsPage extends ConsumerWidget {
         title: const Text('Delete Student'),
         content: Text('Remove ${s.fullName}? This cannot be undone.'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
           TextButton(
             onPressed: () async {
               await ref.read(studentRepositoryProvider).deleteStudent(s.id);
@@ -137,7 +163,11 @@ class StudentsPage extends ConsumerWidget {
     );
   }
 
-  void _showStudentDialog(BuildContext context, WidgetRef ref, {Student? existing}) {
+  void _showStudentDialog(
+    BuildContext context,
+    WidgetRef ref, {
+    Student? existing,
+  }) {
     showDialog(
       context: context,
       builder: (ctx) => _StudentFormDialog(existing: existing),
@@ -158,7 +188,14 @@ class _StatusChip extends StatelessWidget {
         color: color.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(20),
       ),
-      child: Text(status, style: TextStyle(color: color, fontWeight: FontWeight.w600, fontSize: 12)),
+      child: Text(
+        status,
+        style: TextStyle(
+          color: color,
+          fontWeight: FontWeight.w600,
+          fontSize: 12,
+        ),
+      ),
     );
   }
 }
@@ -172,14 +209,18 @@ class _StudentFormDialog extends ConsumerStatefulWidget {
 }
 
 class _StudentFormDialogState extends ConsumerState<_StudentFormDialog> {
-  late final _nameController =
-      TextEditingController(text: widget.existing?.fullName ?? '');
-  late final _rollController =
-      TextEditingController(text: widget.existing?.rollNumber ?? '');
-  late final _fatherNameController =
-      TextEditingController(text: widget.existing?.fatherName ?? '');
-  late final _guardianPhoneController =
-      TextEditingController(text: widget.existing?.guardianPhone ?? '');
+  late final _nameController = TextEditingController(
+    text: widget.existing?.fullName ?? '',
+  );
+  late final _rollController = TextEditingController(
+    text: widget.existing?.rollNumber ?? '',
+  );
+  late final _fatherNameController = TextEditingController(
+    text: widget.existing?.fatherName ?? '',
+  );
+  late final _guardianPhoneController = TextEditingController(
+    text: widget.existing?.guardianPhone ?? '',
+  );
   String? _selectedClassId;
   String? _selectedSectionId;
   String _status = 'active';
@@ -222,10 +263,12 @@ class _StudentFormDialogState extends ConsumerState<_StudentFormDialog> {
                   initialValue: _selectedClassId,
                   decoration: const InputDecoration(labelText: 'Class'),
                   items: classes
-                      .map((c) => DropdownMenuItem(
-                            value: c['id'] as String,
-                            child: Text(c['name'] as String),
-                          ))
+                      .map(
+                        (c) => DropdownMenuItem(
+                          value: c['id'] as String,
+                          child: Text(c['name'] as String),
+                        ),
+                      )
                       .toList(),
                   onChanged: (v) => setState(() => _selectedClassId = v),
                 ),
@@ -238,10 +281,12 @@ class _StudentFormDialogState extends ConsumerState<_StudentFormDialog> {
                   initialValue: _selectedSectionId,
                   decoration: const InputDecoration(labelText: 'Section'),
                   items: sections
-                      .map((s) => DropdownMenuItem(
-                            value: s['id'] as String,
-                            child: Text(s['name'] as String),
-                          ))
+                      .map(
+                        (s) => DropdownMenuItem(
+                          value: s['id'] as String,
+                          child: Text(s['name'] as String),
+                        ),
+                      )
                       .toList(),
                   onChanged: (v) => setState(() => _selectedSectionId = v),
                 ),
@@ -261,9 +306,15 @@ class _StudentFormDialogState extends ConsumerState<_StudentFormDialog> {
                   decoration: const InputDecoration(labelText: 'Status'),
                   items: const [
                     DropdownMenuItem(value: 'active', child: Text('Active')),
-                    DropdownMenuItem(value: 'expelled', child: Text('Expelled')),
+                    DropdownMenuItem(
+                      value: 'expelled',
+                      child: Text('Expelled'),
+                    ),
                     DropdownMenuItem(value: 'frozen', child: Text('Frozen')),
-                    DropdownMenuItem(value: 'graduated', child: Text('Graduated')),
+                    DropdownMenuItem(
+                      value: 'graduated',
+                      child: Text('Graduated'),
+                    ),
                   ],
                   onChanged: (v) => setState(() => _status = v ?? 'active'),
                 ),
@@ -273,7 +324,10 @@ class _StudentFormDialogState extends ConsumerState<_StudentFormDialog> {
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
         ElevatedButton(
           onPressed: () async {
             final repo = ref.read(studentRepositoryProvider);

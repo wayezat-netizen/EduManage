@@ -53,10 +53,7 @@ class _AppCardState extends State<AppCard> {
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
-      child: GestureDetector(
-        onTap: widget.onTap,
-        child: decorated,
-      ),
+      child: GestureDetector(onTap: widget.onTap, child: decorated),
     );
   }
 }

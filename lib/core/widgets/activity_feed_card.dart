@@ -57,15 +57,25 @@ class ActivityFeedCard extends StatelessWidget {
                     children: [
                       Text(
                         title,
-                        style: TextStyle(color: t.text, fontSize: 15, fontWeight: FontWeight.w700),
+                        style: TextStyle(
+                          color: t.text,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                       const SizedBox(height: 2),
-                      Text(subtitle, style: TextStyle(color: t.gray, fontSize: 12)),
+                      Text(
+                        subtitle,
+                        style: TextStyle(color: t.gray, fontSize: 12),
+                      ),
                     ],
                   ),
                 ),
                 if (onViewAll != null)
-                  TextButton(onPressed: onViewAll, child: Text('View all', style: TextStyle(color: t.royal))),
+                  TextButton(
+                    onPressed: onViewAll,
+                    child: Text('View all', style: TextStyle(color: t.royal)),
+                  ),
               ],
             ),
           ),
@@ -78,7 +88,9 @@ class ActivityFeedCard extends StatelessWidget {
             for (final item in items)
               Container(
                 padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
-                decoration: BoxDecoration(border: Border(top: BorderSide(color: t.border))),
+                decoration: BoxDecoration(
+                  border: Border(top: BorderSide(color: t.border)),
+                ),
                 child: _ActivityRow(item: item),
               ),
         ],
@@ -126,7 +138,10 @@ class _ActivityRow extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 3),
-              Text(_relativeTime(item.timestamp), style: TextStyle(color: t.grayLt, fontSize: 11.5)),
+              Text(
+                _relativeTime(item.timestamp),
+                style: TextStyle(color: t.grayLt, fontSize: 11.5),
+              ),
             ],
           ),
         ),
@@ -138,8 +153,10 @@ class _ActivityRow extends StatelessWidget {
 String _relativeTime(DateTime d) {
   final diff = DateTime.now().difference(d);
   if (diff.inMinutes < 1) return 'Just now';
-  if (diff.inMinutes < 60) return '${diff.inMinutes} minute${diff.inMinutes == 1 ? '' : 's'} ago';
-  if (diff.inHours < 24) return '${diff.inHours} hour${diff.inHours == 1 ? '' : 's'} ago';
+  if (diff.inMinutes < 60)
+    return '${diff.inMinutes} minute${diff.inMinutes == 1 ? '' : 's'} ago';
+  if (diff.inHours < 24)
+    return '${diff.inHours} hour${diff.inHours == 1 ? '' : 's'} ago';
   final days = diff.inDays;
   if (days == 1) return 'Yesterday';
   return '$days days ago';

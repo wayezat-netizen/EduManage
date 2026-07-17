@@ -33,18 +33,18 @@ class StaffDto with _$StaffDto {
       _$StaffDtoFromJson(json);
 
   Staff toEntity() => Staff(
-        id: id,
-        schoolId: schoolId,
-        fullName: fullName,
-        post: post,
-        privilege: privilege,
-        status: status,
-        profileId: profileId,
-        email: email,
-        phone: phone,
-        gender: gender,
-        qualification: qualification,
-        experienceYears: experienceYears,
-        joiningDate: joiningDate == null ? null : DateTime.tryParse(joiningDate!),
-      );
+    id: id,
+    schoolId: schoolId,
+    fullName: fullName,
+    post: post,
+    privilege: privilege,
+    status: status,
+    profileId: profileId,
+    email: email,
+    phone: phone,
+    gender: gender,
+    qualification: qualification,
+    experienceYears: experienceYears,
+    joiningDate: joiningDate == null ? null : DateTime.tryParse(joiningDate!),
+  );
 }

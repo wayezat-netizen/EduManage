@@ -94,7 +94,10 @@ class _RouteCard extends ConsumerWidget {
                   ],
                 ),
               ),
-              _CapacityBadge(used: assignments.length, capacity: route.capacity),
+              _CapacityBadge(
+                used: assignments.length,
+                capacity: route.capacity,
+              ),
               IconButton(
                 tooltip: 'Edit route',
                 icon: const Icon(Icons.edit_outlined, size: 18),
@@ -192,11 +195,10 @@ class _CapacityBadge extends StatelessWidget {
 Future<void> _showRouteDialog(
   BuildContext context, {
   TransportRoute? existing,
-}) =>
-    showDialog<void>(
-      context: context,
-      builder: (_) => _RouteDialog(existing: existing),
-    );
+}) => showDialog<void>(
+  context: context,
+  builder: (_) => _RouteDialog(existing: existing),
+);
 
 class _RouteDialog extends ConsumerStatefulWidget {
   const _RouteDialog({this.existing});
@@ -211,31 +213,36 @@ class _RouteDialogState extends ConsumerState<_RouteDialog> {
   bool get _isEdit => widget.existing != null;
 
   List<AppFormFieldSpec> get _fields => [
-        const TextSpec('name', 'Route name', required: true),
-        const TextSpec('vehicle', 'Vehicle', required: true, hintText: 'e.g. Van A (LEA-1234)'),
-        const TextSpec('driver', 'Driver name', required: true),
-        FieldRow([
-          TextSpec(
-            'capacity',
-            'Capacity',
-            keyboardType: TextInputType.number,
-            validator: (text) {
-              final n = int.tryParse(text);
-              return (n == null || n <= 0) ? 'Invalid' : null;
-            },
-          ),
-          TextSpec(
-            'fee',
-            'Monthly fee',
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            prefixText: 'Rs ',
-            validator: (text) {
-              final n = double.tryParse(text);
-              return (n == null || n < 0) ? 'Invalid' : null;
-            },
-          ),
-        ]),
-      ];
+    const TextSpec('name', 'Route name', required: true),
+    const TextSpec(
+      'vehicle',
+      'Vehicle',
+      required: true,
+      hintText: 'e.g. Van A (LEA-1234)',
+    ),
+    const TextSpec('driver', 'Driver name', required: true),
+    FieldRow([
+      TextSpec(
+        'capacity',
+        'Capacity',
+        keyboardType: TextInputType.number,
+        validator: (text) {
+          final n = int.tryParse(text);
+          return (n == null || n <= 0) ? 'Invalid' : null;
+        },
+      ),
+      TextSpec(
+        'fee',
+        'Monthly fee',
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        prefixText: 'Rs ',
+        validator: (text) {
+          final n = double.tryParse(text);
+          return (n == null || n < 0) ? 'Invalid' : null;
+        },
+      ),
+    ]),
+  ];
 
   Map<String, dynamic> get _initialValues {
     final e = widget.existing;
@@ -280,11 +287,10 @@ Future<void> _showAssignDialog(
   BuildContext context,
   TransportRoute route,
   List<TransportAssignment> current,
-) =>
-    showDialog<void>(
-      context: context,
-      builder: (_) => _AssignDialog(route: route, current: current),
-    );
+) => showDialog<void>(
+  context: context,
+  builder: (_) => _AssignDialog(route: route, current: current),
+);
 
 class _AssignDialog extends ConsumerWidget {
   const _AssignDialog({required this.route, required this.current});
@@ -295,24 +301,34 @@ class _AssignDialog extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final assignedIds = current.map((a) => a.studentId).toSet();
-    final studentsAsync = ref.watch(studentsProvider).whenData(
+    final studentsAsync = ref
+        .watch(studentsProvider)
+        .whenData(
           (list) => [
             for (final s in list)
-              if (!assignedIds.contains(s.id)) (s, '${s.name} — ${s.className}'),
+              if (!assignedIds.contains(s.id))
+                (s, '${s.name} — ${s.className}'),
           ],
         );
 
     return AppFormDialog(
       title: 'Assign to ${route.name}',
       fields: [
-        DropdownSpec('studentId', 'Student', required: true, itemsAsync: studentsAsync),
+        DropdownSpec(
+          'studentId',
+          'Student',
+          required: true,
+          itemsAsync: studentsAsync,
+        ),
       ],
       initialValues: const {'studentId': null},
       submitLabel: 'Assign',
       successMessage: 'Student assigned.',
       onSubmit: (values) async {
         final student = values['studentId'] as StudentRef;
-        await ref.read(transportControllerProvider.notifier).assign(
+        await ref
+            .read(transportControllerProvider.notifier)
+            .assign(
               TransportAssignment(
                 id: '',
                 routeId: route.id,

@@ -7,25 +7,25 @@ import '../../../domain/repositories/student_repository.dart';
 import '../../../domain/repositories/transfer_repository.dart';
 
 List<StudentTransfer> _seed() => [
-      StudentTransfer(
-        id: 'trf-in-01',
-        studentName: 'Zoya Kamal',
-        direction: TransferDirection.inbound,
-        branchName: 'City Campus',
-        transferDate: DateTime(2026, 5, 10),
-        className: 'Grade 7 - B',
-        finalized: false,
-      ),
-      StudentTransfer(
-        id: 'trf-out-01',
-        studentId: 'std-05',
-        studentName: 'Hamza Sheikh',
-        direction: TransferDirection.outbound,
-        branchName: 'North Campus',
-        transferDate: DateTime(2026, 4, 2),
-        className: 'Grade 8 - A',
-      ),
-    ];
+  StudentTransfer(
+    id: 'trf-in-01',
+    studentName: 'Zoya Kamal',
+    direction: TransferDirection.inbound,
+    branchName: 'City Campus',
+    transferDate: DateTime(2026, 5, 10),
+    className: 'Grade 7 - B',
+    finalized: false,
+  ),
+  StudentTransfer(
+    id: 'trf-out-01',
+    studentId: 'std-05',
+    studentName: 'Hamza Sheikh',
+    direction: TransferDirection.outbound,
+    branchName: 'North Campus',
+    transferDate: DateTime(2026, 4, 2),
+    className: 'Grade 8 - A',
+  ),
+];
 
 class MockTransferRepository implements TransferRepository {
   MockTransferRepository() : _transfers = _seed();

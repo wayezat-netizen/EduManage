@@ -19,21 +19,21 @@ class InMemoryExamRepository implements ExamRepository {
 
   @override
   Future<Either<Failure, List<Exam>>> fetchExams(String curriculumType) async =>
-      Right(
-        _exams.where((e) => e.curriculumType == curriculumType).toList(),
-      );
+      Right(_exams.where((e) => e.curriculumType == curriculumType).toList());
 
   @override
   Future<Either<Failure, List<Exam>>> startTerm({
     required String curriculumType,
     required String termName,
   }) async {
-    final classes =
-        roster.seedClasses.where((c) => c.curriculumType == curriculumType);
+    final classes = roster.seedClasses.where(
+      (c) => c.curriculumType == curriculumType,
+    );
     final created = <Exam>[];
     for (final c in classes) {
-      final already =
-          _exams.any((e) => e.classId == c.id && e.termName == termName);
+      final already = _exams.any(
+        (e) => e.classId == c.id && e.termName == termName,
+      );
       if (already) continue;
       _seq++;
       created.add(

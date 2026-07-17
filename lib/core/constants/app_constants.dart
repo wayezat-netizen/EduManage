@@ -22,9 +22,9 @@ enum AppRole {
   final String value;
 
   static AppRole fromValue(String value) => AppRole.values.firstWhere(
-        (r) => r.value == value,
-        orElse: () => AppRole.student,
-      );
+    (r) => r.value == value,
+    orElse: () => AppRole.student,
+  );
 }
 
 /// Admission lifecycle states (see `students.admission_status`).
@@ -86,6 +86,29 @@ class StaffPrivilege {
   const StaffPrivilege._();
   static const none = 'none';
   static const admin = 'admin';
+  static const adminOfficer = 'admin_officer';
+  static const vicePrincipal = 'vice_principal';
+  static const schoolSoftwareAdministrator = 'school_software_administrator';
+  static const hostelWarden = 'hostel_warden';
+
+  /// Privileges that grant access to the administrator area. The server-side
+  /// policy remains the authority once these accounts are provisioned there.
+  static const administratorValues = <String>[
+    admin,
+    adminOfficer,
+    vicePrincipal,
+    schoolSoftwareAdministrator,
+    hostelWarden,
+  ];
+
+  static String labelOf(String value) => switch (value) {
+    admin => 'Administrator',
+    adminOfficer => 'Admin Officer',
+    vicePrincipal => 'Vice Principal',
+    schoolSoftwareAdministrator => 'School Software Administrator',
+    hostelWarden => 'Hostel Warden',
+    _ => 'No administrator access',
+  };
 }
 
 /// Curriculum tracks — used by the unified Exam entity and by

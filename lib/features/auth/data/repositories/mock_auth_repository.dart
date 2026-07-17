@@ -74,6 +74,9 @@ const demoAccounts = <DemoAccount>[
 class MockAuthRepository implements AuthRepository {
   final _authState = StreamController<bool>.broadcast();
   AppUser? _current;
+  final Map<String, String> _passwords = {
+    for (final account in demoAccounts) account.email: account.password,
+  };
 
   @override
   Future<Either<Failure, AppUser?>> currentUser() async => Right(_current);
@@ -89,7 +92,7 @@ class MockAuthRepository implements AuthRepository {
     final match = demoAccounts.where(
       (a) =>
           a.email.toLowerCase() == email.trim().toLowerCase() &&
-          a.password == password,
+          _passwords[a.email] == password,
     );
     if (match.isEmpty) {
       return const Left(AuthFailure('Invalid email or password.'));
@@ -103,6 +106,20 @@ class MockAuthRepository implements AuthRepository {
   Future<Either<Failure, Unit>> signOut() async {
     _current = null;
     _authState.add(false);
+    return const Right(unit);
+  }
+
+  @override
+  Future<Either<Failure, Unit>> changePassword({
+    required String oldPassword,
+    required String newPassword,
+  }) async {
+    final user = _current;
+    if (user == null) return const Left(AuthFailure('Please sign in again.'));
+    if (_passwords[user.email] != oldPassword) {
+      return const Left(AuthFailure('Your current password is incorrect.'));
+    }
+    _passwords[user.email] = newPassword;
     return const Right(unit);
   }
 

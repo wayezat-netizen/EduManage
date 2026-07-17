@@ -17,9 +17,9 @@ class Avatar extends StatelessWidget {
   }) : _colorSeed = null;
 
   Avatar.forName(String fullName, {super.key, this.size = 34, this.photoUrl})
-      : initials = _initialsOf(fullName),
-        color = null,
-        _colorSeed = fullName;
+    : initials = _initialsOf(fullName),
+      color = null,
+      _colorSeed = fullName;
 
   final String initials;
   final Color? color;
@@ -28,22 +28,33 @@ class Avatar extends StatelessWidget {
   final String? _colorSeed;
 
   static String _initialsOf(String fullName) {
-    final parts = fullName.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
+    final parts = fullName
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((p) => p.isNotEmpty)
+        .toList();
     if (parts.isEmpty) return '?';
     if (parts.length == 1) return parts.first.substring(0, 1).toUpperCase();
-    return (parts.first.substring(0, 1) + parts.last.substring(0, 1)).toUpperCase();
+    return (parts.first.substring(0, 1) + parts.last.substring(0, 1))
+        .toUpperCase();
   }
 
   @override
   Widget build(BuildContext context) {
     if (photoUrl != null) {
-      return CircleAvatar(radius: size / 2, backgroundImage: NetworkImage(photoUrl!));
+      return CircleAvatar(
+        radius: size / 2,
+        backgroundImage: NetworkImage(photoUrl!),
+      );
     }
 
     final t = Theme.of(context).extension<AppTokens>()!;
     final palette = t.avatarPalette;
-    final resolvedColor = color ??
-        (_colorSeed != null ? palette[_colorSeed.hashCode.abs() % palette.length] : t.royal);
+    final resolvedColor =
+        color ??
+        (_colorSeed != null
+            ? palette[_colorSeed.hashCode.abs() % palette.length]
+            : t.royal);
 
     return Container(
       width: size,
@@ -52,7 +63,11 @@ class Avatar extends StatelessWidget {
       alignment: Alignment.center,
       child: Text(
         initials,
-        style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: size * 0.38),
+        style: TextStyle(
+          color: Colors.white,
+          fontWeight: FontWeight.w800,
+          fontSize: size * 0.38,
+        ),
       ),
     );
   }

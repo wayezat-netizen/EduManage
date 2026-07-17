@@ -15,5 +15,6 @@ class ThemeController extends Notifier<AppThemeId> {
   void select(AppThemeId id) => state = id;
 }
 
-final themeControllerProvider =
-    NotifierProvider<ThemeController, AppThemeId>(ThemeController.new);
+final themeControllerProvider = NotifierProvider<ThemeController, AppThemeId>(
+  ThemeController.new,
+);

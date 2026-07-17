@@ -38,9 +38,27 @@ class InMemoryAcademicCalendarRepository implements AcademicCalendarRepository {
   ];
 
   final List<Term> _terms = [
-    Term(id: 'term-1', academicYearId: 'ay-2025-26', name: 'Term 1', startDate: DateTime(2025, 8), endDate: DateTime(2025, 11)),
-    Term(id: 'term-2', academicYearId: 'ay-2025-26', name: 'Term 2', startDate: DateTime(2025, 12), endDate: DateTime(2026, 3)),
-    Term(id: 'term-final', academicYearId: 'ay-2025-26', name: 'Final Term', startDate: DateTime(2026, 4), endDate: DateTime(2026, 6)),
+    Term(
+      id: 'term-1',
+      academicYearId: 'ay-2025-26',
+      name: 'Term 1',
+      startDate: DateTime(2025, 8),
+      endDate: DateTime(2025, 11),
+    ),
+    Term(
+      id: 'term-2',
+      academicYearId: 'ay-2025-26',
+      name: 'Term 2',
+      startDate: DateTime(2025, 12),
+      endDate: DateTime(2026, 3),
+    ),
+    Term(
+      id: 'term-final',
+      academicYearId: 'ay-2025-26',
+      name: 'Final Term',
+      startDate: DateTime(2026, 4),
+      endDate: DateTime(2026, 6),
+    ),
   ];
 
   var _seq = 0;
@@ -49,14 +67,20 @@ class InMemoryAcademicCalendarRepository implements AcademicCalendarRepository {
   Future<List<AcademicYear>> fetchYears() async => List.unmodifiable(_years);
 
   @override
-  Future<void> addYear({required String label, required DateTime start, required DateTime end}) async {
-    _years.add(AcademicYear(
-      id: 'ay-${++_seq}',
-      schoolId: _schoolId,
-      label: label,
-      startDate: start,
-      endDate: end,
-    ));
+  Future<void> addYear({
+    required String label,
+    required DateTime start,
+    required DateTime end,
+  }) async {
+    _years.add(
+      AcademicYear(
+        id: 'ay-${++_seq}',
+        schoolId: _schoolId,
+        label: label,
+        startDate: start,
+        endDate: end,
+      ),
+    );
   }
 
   @override
@@ -70,14 +94,16 @@ class InMemoryAcademicCalendarRepository implements AcademicCalendarRepository {
     required DateTime end,
     String? description,
   }) async {
-    _terms.add(Term(
-      id: 'term-${++_seq}',
-      academicYearId: academicYearId,
-      name: name,
-      startDate: start,
-      endDate: end,
-      description: description,
-    ));
+    _terms.add(
+      Term(
+        id: 'term-${++_seq}',
+        academicYearId: academicYearId,
+        name: name,
+        startDate: start,
+        endDate: end,
+        description: description,
+      ),
+    );
   }
 }
 
@@ -106,7 +132,11 @@ class InMemorySubjectCatalogRepository implements SubjectCatalogRepository {
     double maxMarks = 100,
   }) async {
     (_byCurriculum[curriculumType] ??= []).add(
-      ExamSubject(subjectId: 'subj-${++_seq}', subjectName: name, maxMarks: maxMarks),
+      ExamSubject(
+        subjectId: 'subj-${++_seq}',
+        subjectName: name,
+        maxMarks: maxMarks,
+      ),
     );
   }
 }
@@ -115,9 +145,27 @@ class InMemorySubjectCatalogRepository implements SubjectCatalogRepository {
 
 class InMemoryBoardRepository implements BoardRepository {
   final List<BoardGroup> _groups = [
-    const BoardGroup(id: 'bg-01', schoolId: _schoolId, name: 'Pre-Medical A', groupType: 'PRE-MEDICAL', classType: 'SSC 9'),
-    const BoardGroup(id: 'bg-02', schoolId: _schoolId, name: 'Pre-Engineering A', groupType: 'PRE-ENGINEERING', classType: 'SSC 10'),
-    const BoardGroup(id: 'bg-03', schoolId: _schoolId, name: 'Computer A', groupType: 'COMPUTER', classType: 'SSC 9'),
+    const BoardGroup(
+      id: 'bg-01',
+      schoolId: _schoolId,
+      name: 'Pre-Medical A',
+      groupType: 'PRE-MEDICAL',
+      classType: 'SSC 9',
+    ),
+    const BoardGroup(
+      id: 'bg-02',
+      schoolId: _schoolId,
+      name: 'Pre-Engineering A',
+      groupType: 'PRE-ENGINEERING',
+      classType: 'SSC 10',
+    ),
+    const BoardGroup(
+      id: 'bg-03',
+      schoolId: _schoolId,
+      name: 'Computer A',
+      groupType: 'COMPUTER',
+      classType: 'SSC 9',
+    ),
   ];
 
   final List<BoardRegistryEntry> _registry = [];
@@ -132,13 +180,15 @@ class InMemoryBoardRepository implements BoardRepository {
     required String groupType,
     required String classType,
   }) async {
-    _groups.add(BoardGroup(
-      id: 'bg-${++_seq}',
-      schoolId: _schoolId,
-      name: name,
-      groupType: groupType,
-      classType: classType,
-    ));
+    _groups.add(
+      BoardGroup(
+        id: 'bg-${++_seq}',
+        schoolId: _schoolId,
+        name: name,
+        groupType: groupType,
+        classType: classType,
+      ),
+    );
   }
 
   @override
@@ -168,17 +218,20 @@ class InMemoryBoardRepository implements BoardRepository {
         // Group changed for this year → prior marks would be deleted.
         onGroupChanged?.call();
       }
-      _registry[existing] =
-          _registry[existing].copyWith(boardGroupId: boardGroupId);
+      _registry[existing] = _registry[existing].copyWith(
+        boardGroupId: boardGroupId,
+      );
       return;
     }
-    _registry.add(BoardRegistryEntry(
-      id: 'reg-${++_seq}',
-      studentId: studentId,
-      studentName: studentName,
-      boardGroupId: boardGroupId,
-      academicYearId: academicYearId,
-    ));
+    _registry.add(
+      BoardRegistryEntry(
+        id: 'reg-${++_seq}',
+        studentId: studentId,
+        studentName: studentName,
+        boardGroupId: boardGroupId,
+        academicYearId: academicYearId,
+      ),
+    );
   }
 }
 
@@ -201,20 +254,24 @@ class InMemoryCambridgeRepository implements CambridgeRepository {
     required String classType,
     required String academicYearId,
   }) async {
-    final dupe = _enrollments.any((e) =>
-        e.studentId == studentId &&
-        e.subjectId == subjectId &&
-        e.academicYearId == academicYearId);
+    final dupe = _enrollments.any(
+      (e) =>
+          e.studentId == studentId &&
+          e.subjectId == subjectId &&
+          e.academicYearId == academicYearId,
+    );
     if (dupe) return;
-    _enrollments.add(CambridgeEnrollment(
-      id: 'ce-${++_seq}',
-      studentId: studentId,
-      studentName: studentName,
-      subjectId: subjectId,
-      subjectName: subjectName,
-      classType: classType,
-      academicYearId: academicYearId,
-    ));
+    _enrollments.add(
+      CambridgeEnrollment(
+        id: 'ce-${++_seq}',
+        studentId: studentId,
+        studentName: studentName,
+        subjectId: subjectId,
+        subjectName: subjectName,
+        classType: classType,
+        academicYearId: academicYearId,
+      ),
+    );
   }
 
   @override
@@ -229,26 +286,31 @@ class InMemoryJuniorEnrichmentRepository implements JuniorEnrichmentRepository {
   InMemoryJuniorEnrichmentRepository() {
     // Seed a couple of point awards + one syllabus row for the first junior
     // roster student, so the pages are demoable.
-    final juniorClass = roster.seedClasses
-        .firstWhere((c) => c.curriculumType == CurriculumType.junior);
+    final juniorClass = roster.seedClasses.firstWhere(
+      (c) => c.curriculumType == CurriculumType.junior,
+    );
     final first = roster.seedRosters()[juniorClass.id]?.first;
     if (first != null) {
-      _points.add(MeritPoint(
-        id: 'mp-seed-1',
-        studentId: first.studentId,
-        studentName: first.studentName,
-        category: 'Homework Done',
-        points: 1,
-        date: DateTime(2026, 5, 2),
-      ));
-      _syllabus.add(SyllabusDocument(
-        id: 'syl-seed-1',
-        classId: juniorClass.id,
-        className: juniorClass.name,
-        title: 'Term 1 Syllabus',
-        subjectName: 'Mathematics',
-        uploadDate: DateTime(2025, 9),
-      ));
+      _points.add(
+        MeritPoint(
+          id: 'mp-seed-1',
+          studentId: first.studentId,
+          studentName: first.studentName,
+          category: 'Homework Done',
+          points: 1,
+          date: DateTime(2026, 5, 2),
+        ),
+      );
+      _syllabus.add(
+        SyllabusDocument(
+          id: 'syl-seed-1',
+          classId: juniorClass.id,
+          className: juniorClass.name,
+          title: 'Term 1 Syllabus',
+          subjectName: 'Mathematics',
+          uploadDate: DateTime(2025, 9),
+        ),
+      );
     }
   }
 
@@ -267,14 +329,16 @@ class InMemoryJuniorEnrichmentRepository implements JuniorEnrichmentRepository {
     required String category,
     required int points,
   }) async {
-    _points.add(MeritPoint(
-      id: 'mp-${++_seq}',
-      studentId: studentId,
-      studentName: studentName,
-      category: category,
-      points: points,
-      date: DateTime.now(),
-    ));
+    _points.add(
+      MeritPoint(
+        id: 'mp-${++_seq}',
+        studentId: studentId,
+        studentName: studentName,
+        category: category,
+        points: points,
+        date: DateTime.now(),
+      ),
+    );
   }
 
   @override
@@ -290,15 +354,17 @@ class InMemoryJuniorEnrichmentRepository implements JuniorEnrichmentRepository {
     required DateTime date,
     required String topic,
   }) async {
-    _extra.add(ExtraClassSession(
-      id: 'ec-${++_seq}',
-      teacherName: teacherName,
-      subject: subject,
-      classId: classId,
-      className: className,
-      date: date,
-      topic: topic,
-    ));
+    _extra.add(
+      ExtraClassSession(
+        id: 'ec-${++_seq}',
+        teacherName: teacherName,
+        subject: subject,
+        classId: classId,
+        className: className,
+        date: date,
+        topic: topic,
+      ),
+    );
   }
 
   @override
@@ -313,14 +379,16 @@ class InMemoryJuniorEnrichmentRepository implements JuniorEnrichmentRepository {
     String? subjectName,
     String? description,
   }) async {
-    _syllabus.add(SyllabusDocument(
-      id: 'syl-${++_seq}',
-      classId: classId,
-      className: className,
-      title: title,
-      subjectName: subjectName,
-      description: description,
-      uploadDate: DateTime.now(),
-    ));
+    _syllabus.add(
+      SyllabusDocument(
+        id: 'syl-${++_seq}',
+        classId: classId,
+        className: className,
+        title: title,
+        subjectName: subjectName,
+        description: description,
+        uploadDate: DateTime.now(),
+      ),
+    );
   }
 }

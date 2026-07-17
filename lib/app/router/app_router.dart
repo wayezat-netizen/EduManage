@@ -3,6 +3,7 @@
 /// Routes are generated from [AppNav] (data-driven), and a single [redirect]
 /// guard enforces auth + role scoping — defense in depth alongside Postgres RLS.
 library;
+
 import '../../features/school_setup/presentation/pages/add_edit_section_page.dart';
 import '../../features/school_setup/domain/entities/section.dart';
 import 'package:flutter/material.dart';
@@ -28,6 +29,7 @@ import '../../features/finance/presentation/pages/student_fee_plan_page.dart';
 import '../../features/finance/presentation/pages/transport_page.dart';
 import '../../features/finance/presentation/pages/yearly_reports_page.dart';
 import '../../features/exams/presentation/pages/exam_list_page.dart';
+import '../../features/exams/presentation/pages/exam_assessment_page.dart';
 import '../../features/exams/presentation/pages/marks_entry_page.dart';
 import '../../features/exams/presentation/pages/promotion_page.dart';
 import '../../features/exams/presentation/pages/report_card_page.dart';
@@ -58,7 +60,8 @@ import '../../features/school_setup/presentation/pages/sections_page.dart';
 import '../../features/school_setup/presentation/pages/classes_page.dart';
 import '../../features/school_setup/presentation/pages/academic_years_page.dart';
 import '../../features/school_setup/presentation/pages/terms_page.dart';
-import '../../features/school_setup/presentation/pages/school_profile_page.dart';
+import '../../features/school_setup/presentation/pages/school_directory_page.dart';
+import '../../features/school_setup/presentation/pages/organization_directory_page.dart';
 import '../../features/students/data/repositories/mock/mock_student_data.dart'
     show StudentStatus;
 import '../../features/students/presentation/pages/students_overview_page.dart';
@@ -160,22 +163,21 @@ ShellRoute _shellRouteFor(Ref ref, AppRole role) {
             initial: state.extra as Staff?,
           ),
         ),
-        if (role == AppRole.admin)
-  GoRoute(
-    path: '$base/sections/add',
-    builder: (context, state) => const AddEditSectionPage(),
-  ),
+      if (role == AppRole.admin)
+        GoRoute(
+          path: '$base/sections/add',
+          builder: (context, state) => const AddEditSectionPage(),
+        ),
 
-if (role == AppRole.admin)
-  GoRoute(
-    path: '$base/sections/edit/:id',
-    builder: (context, state) => AddEditSectionPage(
-      sectionId: state.pathParameters['id'],
-      initial: state.extra as Section?,
-    ),
-  ),
+      if (role == AppRole.admin)
+        GoRoute(
+          path: '$base/sections/edit/:id',
+          builder: (context, state) => AddEditSectionPage(
+            sectionId: state.pathParameters['id'],
+            initial: state.extra as Section?,
+          ),
+        ),
     ],
-    
   );
 }
 
@@ -184,7 +186,7 @@ if (role == AppRole.admin)
 Widget _pageFor(AppRole role, NavItem item) => switch ((role, item.path)) {
   // Admin (unowned surface, §4D) — generic skeleton dashboard for now.
   (AppRole.admin, 'dashboard') => const DashboardPage(),
-  (AppRole.admin, 'school-profile') => const SchoolProfilePage(),
+  (AppRole.admin, 'school-profile') => const SchoolDirectoryPage(),
   (AppRole.admin, 'students') => const StudentsOverviewPage(),
   // Admission pipeline (audit §B.2): Registration (stage 1) → Admission queue
   // (stage 2, approve/reject/reconsider).
@@ -197,32 +199,45 @@ Widget _pageFor(AppRole role, NavItem item) => switch ((role, item.path)) {
   (AppRole.admin, 'students-transferred-in') => const TransferredInPage(),
   (AppRole.admin, 'students-transferred-out') => const TransferredOutPage(),
   // Student status views reuse the same table, filtered by lifecycle status.
-  (AppRole.admin, 'rejected') =>
-    const StudentsOverviewPage(statusFilter: StudentStatus.rejected),
-  (AppRole.admin, 'expelled-left') =>
-    const StudentsOverviewPage(statusFilter: StudentStatus.expelled),
-  (AppRole.admin, 'graduated') =>
-    const StudentsOverviewPage(statusFilter: StudentStatus.graduated),
-  (AppRole.admin, 'freezed') =>
-    const StudentsOverviewPage(statusFilter: StudentStatus.frozen),
+  (AppRole.admin, 'rejected') => const StudentsOverviewPage(
+    statusFilter: StudentStatus.rejected,
+  ),
+  (AppRole.admin, 'expelled-left') => const StudentsOverviewPage(
+    statusFilter: StudentStatus.expelled,
+  ),
+  (AppRole.admin, 'graduated') => const StudentsOverviewPage(
+    statusFilter: StudentStatus.graduated,
+  ),
+  (AppRole.admin, 'freezed') => const StudentsOverviewPage(
+    statusFilter: StudentStatus.frozen,
+  ),
   (AppRole.admin, 'sections') => const SectionsPage(),
   (AppRole.admin, 'classes') => const ClassesPage(),
-(AppRole.admin, 'academic-year') => const AcademicYearsPage(),
-(AppRole.admin, 'terms') => const TermsPage(),
+  (AppRole.admin, 'academic-year') => const AcademicYearsPage(),
+  (AppRole.admin, 'terms') => const TermsPage(),
+  (AppRole.admin, 'departments') => const OrganisationDirectoryPage(
+    posts: false,
+  ),
+  (AppRole.admin, 'posts') => const OrganisationDirectoryPage(posts: true),
+  (AppRole.admin, 'exam-assessments') => const ExamAssessmentPage(),
   (AppRole.admin, 'subjects') => const SubjectsListScreen(),
   // Teachers/Staff management (audit §2). One entity + form, filtered views.
   (AppRole.admin, 'teachers') => const StaffListPage(view: StaffView.teaching),
   (AppRole.admin, 'staff-dashboard') => const StaffDashboardPage(),
   (AppRole.admin, 'add-new-teacher') => const AddStaffPage(nonTeaching: false),
-  (AppRole.admin, 'staff-non-teaching') =>
-    const StaffListPage(view: StaffView.nonTeaching),
+  (AppRole.admin, 'staff-non-teaching') => const StaffListPage(
+    view: StaffView.nonTeaching,
+  ),
   (AppRole.admin, 'add-new-staff') => const AddStaffPage(nonTeaching: true),
-  (AppRole.admin, 'staff-vacated') =>
-    const StaffListPage(view: StaffView.vacated),
-  (AppRole.admin, 'staff-transferred-in') =>
-    const StaffTransfersPage(inbound: true),
-  (AppRole.admin, 'staff-transferred-out') =>
-    const StaffTransfersPage(inbound: false),
+  (AppRole.admin, 'staff-vacated') => const StaffListPage(
+    view: StaffView.vacated,
+  ),
+  (AppRole.admin, 'staff-transferred-in') => const StaffTransfersPage(
+    inbound: true,
+  ),
+  (AppRole.admin, 'staff-transferred-out') => const StaffTransfersPage(
+    inbound: false,
+  ),
   // Administrator (privilege layer derived from Staff).
   (AppRole.admin, 'administrator') => const AdministratorPage(),
   (AppRole.admin, 'add-administrator') => const AddAdministratorPage(),
@@ -232,12 +247,15 @@ Widget _pageFor(AppRole role, NavItem item) => switch ((role, item.path)) {
   (AppRole.admin, 'add-notice') => const AddNoticePage(),
   (AppRole.admin, 'student-notice') => const StudentNoticePage(),
   // SMS one-way broadcast (audit §B.6).
-  (AppRole.admin, 'sms-to-student') =>
-    const SendSmsPage(recipientGroup: SmsRecipient.student),
-  (AppRole.admin, 'sms-to-teacher') =>
-    const SendSmsPage(recipientGroup: SmsRecipient.teacher),
-  (AppRole.admin, 'sms-to-staff') =>
-    const SendSmsPage(recipientGroup: SmsRecipient.staff),
+  (AppRole.admin, 'sms-to-student') => const SendSmsPage(
+    recipientGroup: SmsRecipient.student,
+  ),
+  (AppRole.admin, 'sms-to-teacher') => const SendSmsPage(
+    recipientGroup: SmsRecipient.teacher,
+  ),
+  (AppRole.admin, 'sms-to-staff') => const SendSmsPage(
+    recipientGroup: SmsRecipient.staff,
+  ),
   (AppRole.admin, 'view-sms') => const ViewSmsPage(),
   // Settings (shared).
   (AppRole.admin, 'settings') => const SettingsPage(),
@@ -261,36 +279,51 @@ Widget _pageFor(AppRole role, NavItem item) => switch ((role, item.path)) {
   (AppRole.student, 'homework') => const HomeworkPage(),
   (AppRole.student, 'contact') => const ContactTeacherPage(),
   // Student read-only exam views (their own record).
-  (AppRole.student, 'marks') => const StudentMarksPage(studentId: demoStudentId),
-  (AppRole.student, 'reportcard') =>
-    const ReportCardPage(studentId: demoStudentId),
+  (AppRole.student, 'marks') => const StudentMarksPage(
+    studentId: demoStudentId,
+  ),
+  (AppRole.student, 'reportcard') => const ReportCardPage(
+    studentId: demoStudentId,
+  ),
   // Examination (audit Part A.4: four separate curriculum systems over one
   // shared engine). Admin owns the management screens; each nav section's path
   // prefix selects the curriculum.
-  (AppRole.admin, 'junior-exams') =>
-    const ExamListPage(curriculumType: CurriculumType.junior),
-  (AppRole.admin, 'junior-marks') =>
-    const MarksEntryPage(curriculumType: CurriculumType.junior),
-  (AppRole.admin, 'junior-results') =>
-    const ResultsPage(curriculumType: CurriculumType.junior),
-  (AppRole.admin, 'middle-exams') =>
-    const ExamListPage(curriculumType: CurriculumType.middle),
-  (AppRole.admin, 'middle-marks') =>
-    const MarksEntryPage(curriculumType: CurriculumType.middle),
-  (AppRole.admin, 'middle-results') =>
-    const ResultsPage(curriculumType: CurriculumType.middle),
-  (AppRole.admin, 'board-exams') =>
-    const ExamListPage(curriculumType: CurriculumType.board),
-  (AppRole.admin, 'board-marks') =>
-    const MarksEntryPage(curriculumType: CurriculumType.board),
-  (AppRole.admin, 'board-results') =>
-    const ResultsPage(curriculumType: CurriculumType.board),
-  (AppRole.admin, 'cambridge-exams') =>
-    const ExamListPage(curriculumType: CurriculumType.cambridge),
-  (AppRole.admin, 'cambridge-marks') =>
-    const MarksEntryPage(curriculumType: CurriculumType.cambridge),
-  (AppRole.admin, 'cambridge-results') =>
-    const ResultsPage(curriculumType: CurriculumType.cambridge),
+  (AppRole.admin, 'junior-exams') => const ExamListPage(
+    curriculumType: CurriculumType.junior,
+  ),
+  (AppRole.admin, 'junior-marks') => const MarksEntryPage(
+    curriculumType: CurriculumType.junior,
+  ),
+  (AppRole.admin, 'junior-results') => const ResultsPage(
+    curriculumType: CurriculumType.junior,
+  ),
+  (AppRole.admin, 'middle-exams') => const ExamListPage(
+    curriculumType: CurriculumType.middle,
+  ),
+  (AppRole.admin, 'middle-marks') => const MarksEntryPage(
+    curriculumType: CurriculumType.middle,
+  ),
+  (AppRole.admin, 'middle-results') => const ResultsPage(
+    curriculumType: CurriculumType.middle,
+  ),
+  (AppRole.admin, 'board-exams') => const ExamListPage(
+    curriculumType: CurriculumType.board,
+  ),
+  (AppRole.admin, 'board-marks') => const MarksEntryPage(
+    curriculumType: CurriculumType.board,
+  ),
+  (AppRole.admin, 'board-results') => const ResultsPage(
+    curriculumType: CurriculumType.board,
+  ),
+  (AppRole.admin, 'cambridge-exams') => const ExamListPage(
+    curriculumType: CurriculumType.cambridge,
+  ),
+  (AppRole.admin, 'cambridge-marks') => const MarksEntryPage(
+    curriculumType: CurriculumType.cambridge,
+  ),
+  (AppRole.admin, 'cambridge-results') => const ResultsPage(
+    curriculumType: CurriculumType.cambridge,
+  ),
   (AppRole.admin, 'report-card') => const ReportCardPage(),
   (AppRole.admin, 'promotion') => const PromotionPage(),
   // NOTE: 'academic-year' and 'terms' are routed to the School Setup pages
@@ -302,28 +335,34 @@ Widget _pageFor(AppRole role, NavItem item) => switch ((role, item.path)) {
   (AppRole.admin, 'junior-point-system') => const PointSystemPage(),
   (AppRole.admin, 'junior-extra-classes') => const ExtraClassesPage(),
   (AppRole.admin, 'junior-syllabus') => const SyllabusPage(),
-  (AppRole.admin, 'junior-annual') =>
-    const AnnualResultsPage(curriculumType: CurriculumType.junior),
+  (AppRole.admin, 'junior-annual') => const AnnualResultsPage(
+    curriculumType: CurriculumType.junior,
+  ),
   // Middle reports (audit §B.3).
   (AppRole.admin, 'middle-success-table') => const ClassSuccessTablePage(),
   (AppRole.admin, 'middle-fail-students') => const FailStudentsPage(),
-  (AppRole.admin, 'middle-annual') =>
-    const AnnualResultsPage(curriculumType: CurriculumType.middle),
+  (AppRole.admin, 'middle-annual') => const AnnualResultsPage(
+    curriculumType: CurriculumType.middle,
+  ),
   // Board structures (audit §B.3).
   (AppRole.admin, 'board-add-exam') => const AddBoardExamPage(),
   (AppRole.admin, 'board-groups') => const BoardGroupsPage(),
-  (AppRole.admin, 'board-subjects') =>
-    const SubjectCatalogPage(curriculumType: CurriculumType.board),
+  (AppRole.admin, 'board-subjects') => const SubjectCatalogPage(
+    curriculumType: CurriculumType.board,
+  ),
   (AppRole.admin, 'board-registry') => const StudentRegistryPage(),
-  (AppRole.admin, 'board-annual') =>
-    const AnnualResultsPage(curriculumType: CurriculumType.board),
+  (AppRole.admin, 'board-annual') => const AnnualResultsPage(
+    curriculumType: CurriculumType.board,
+  ),
   // Cambridge structures (audit §B.3).
   (AppRole.admin, 'cambridge-start') => const StartCambridgeExamPage(),
   (AppRole.admin, 'cambridge-add-students') => const CambridgeAddStudentsPage(),
-  (AppRole.admin, 'cambridge-subjects') =>
-    const SubjectCatalogPage(curriculumType: CurriculumType.cambridge),
-  (AppRole.admin, 'cambridge-annual') =>
-    const AnnualResultsPage(curriculumType: CurriculumType.cambridge),
+  (AppRole.admin, 'cambridge-subjects') => const SubjectCatalogPage(
+    curriculumType: CurriculumType.cambridge,
+  ),
+  (AppRole.admin, 'cambridge-annual') => const AnnualResultsPage(
+    curriculumType: CurriculumType.cambridge,
+  ),
   // Finance (Wayez). The content pages are shared by the Finance role's own
   // shell AND the Admin "Fees & Finance" section — nav_config reuses the same
   // NavItems for both (build_plan §3.1: admin has full finance access), so they
@@ -331,9 +370,11 @@ Widget _pageFor(AppRole role, NavItem item) => switch ((role, item.path)) {
   // own DashboardPage, matched above; Finance gets the finance KPIs).
   (AppRole.finance, 'dashboard') => const FinanceDashboardPage(),
   (AppRole.finance || AppRole.admin, 'challans') => const ChallanPage(),
-  (AppRole.finance || AppRole.admin, 'new-admission') => const NewAdmissionPage(),
+  (AppRole.finance || AppRole.admin, 'new-admission') =>
+    const NewAdmissionPage(),
   (AppRole.finance || AppRole.admin, 'new-classes') => const NewClassesPage(),
-  (AppRole.finance || AppRole.admin, 'class-fee-plan') => const ClassFeePlanPage(),
+  (AppRole.finance || AppRole.admin, 'class-fee-plan') =>
+    const ClassFeePlanPage(),
   (AppRole.finance || AppRole.admin, 'student-fee-plan') =>
     const StudentFeePlanPage(),
   (AppRole.finance || AppRole.admin, 'scholarships') => const ScholarshipPage(),

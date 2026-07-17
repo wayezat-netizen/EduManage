@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/theme/app_tokens.dart';
 import '../../domain/entities/section.dart';
 import '../controllers/section_providers.dart';
+import '../controllers/class_providers.dart';
 
 class AddEditSectionPage extends ConsumerStatefulWidget {
   const AddEditSectionPage({super.key, this.sectionId, this.initial});
@@ -26,6 +27,9 @@ class _AddEditSectionPageState extends ConsumerState<AddEditSectionPage> {
     text: widget.initial?.description ?? '',
   );
   late String _status = widget.initial?.status ?? 'active';
+  late String? _vicePrincipalId = widget.initial?.vicePrincipalId;
+  late String? _groupType = widget.initial?.groupType;
+  late DateTime _addedAt = widget.initial?.createdAt ?? DateTime.now();
   bool _saving = false;
 
   @override
@@ -46,11 +50,19 @@ class _AddEditSectionPageState extends ConsumerState<AddEditSectionPage> {
           name: _nameCtrl.text.trim(),
           description: _descCtrl.text.trim(),
           status: _status,
+          vicePrincipalId: _vicePrincipalId,
+          vicePrincipalName: _selectedVicePrincipalName,
+          groupType: _groupType,
+          createdAt: _addedAt,
         );
       } else {
         await repo.addSection(
           name: _nameCtrl.text.trim(),
           description: _descCtrl.text.trim(),
+          vicePrincipalId: _vicePrincipalId,
+          vicePrincipalName: _selectedVicePrincipalName,
+          groupType: _groupType,
+          createdAt: _addedAt,
         );
       }
       ref.invalidate(sectionsProvider);
@@ -63,6 +75,22 @@ class _AddEditSectionPageState extends ConsumerState<AddEditSectionPage> {
     } finally {
       if (mounted) setState(() => _saving = false);
     }
+  }
+
+  String? get _selectedVicePrincipalName {
+    final rows = ref.read(classTeachersProvider).valueOrNull;
+    for (final row in rows ?? const <Map<String, dynamic>>[]) {
+      if (row['id'] == _vicePrincipalId) return row['full_name'] as String?;
+    }
+    return widget.initial?.vicePrincipalName;
+  }
+
+  Future<void> _pickAddedAt() async {
+    final date = await showDatePicker(context: context, initialDate: _addedAt,
+      firstDate: DateTime(2000), lastDate: DateTime(2100));
+    if (date == null || !mounted) return;
+    final time = await showTimePicker(context: context, initialTime: TimeOfDay.fromDateTime(_addedAt));
+    if (time != null) setState(() => _addedAt = DateTime(date.year, date.month, date.day, time.hour, time.minute));
   }
 
   @override
@@ -147,6 +175,7 @@ class _AddEditSectionPageState extends ConsumerState<AddEditSectionPage> {
                         t: t,
                         onChanged: (value) => setState(() => _status = value),
                       );
+                      final teachers = ref.watch(classTeachersProvider);
 
                       return Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -207,6 +236,22 @@ class _AddEditSectionPageState extends ConsumerState<AddEditSectionPage> {
                               status,
                             ],
                           ],
+                          const SizedBox(height: 22),
+                          DropdownButtonFormField<String>(
+                            initialValue: _vicePrincipalId,
+                            decoration: _input(t, hint: 'Choose vice principal', icon: Icons.person_outline).copyWith(labelText: 'Section Vice Principal'),
+                            items: teachers.valueOrNull?.map((row) => DropdownMenuItem(value: row['id'] as String, child: Text(row['full_name'] as String))).toList(),
+                            onChanged: (value) => setState(() => _vicePrincipalId = value),
+                          ),
+                          const SizedBox(height: 22),
+                          DropdownButtonFormField<String>(
+                            initialValue: _groupType,
+                            decoration: _input(t, hint: 'Choose group', icon: Icons.group_work_outlined).copyWith(labelText: 'Group type'),
+                            items: const ['Junior', 'Middle', 'Board', 'Cambridge'].map((value) => DropdownMenuItem(value: value, child: Text(value))).toList(),
+                            onChanged: (value) => setState(() => _groupType = value),
+                          ),
+                          const SizedBox(height: 22),
+                          OutlinedButton.icon(onPressed: _pickAddedAt, icon: const Icon(Icons.schedule_outlined), label: Text('Added date & time: ${_addedAt.day.toString().padLeft(2, '0')}/${_addedAt.month.toString().padLeft(2, '0')}/${_addedAt.year} ${TimeOfDay.fromDateTime(_addedAt).format(context)}')),
                           const SizedBox(height: 22),
                           _Field(
                             label: 'Description',
@@ -355,7 +400,7 @@ class _StatusControl extends StatelessWidget {
         onSelectionChanged: (selected) => onChanged(selected.first),
         style: ButtonStyle(
           visualDensity: VisualDensity.comfortable,
-          foregroundColor: WidgetStatePropertyAll(t.text),
+          foregroundColor: MaterialStatePropertyAll(t.text),
         ),
       ),
     ],

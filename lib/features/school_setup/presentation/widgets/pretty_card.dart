@@ -39,12 +39,20 @@ class PrettyCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(title,
-                        style: TextStyle(
-                            fontSize: 20, fontWeight: FontWeight.w800, color: t.text)),
+                    Text(
+                      title,
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
+                        color: t.text,
+                      ),
+                    ),
                     if (subtitle != null) ...[
                       const SizedBox(height: 3),
-                      Text(subtitle!, style: TextStyle(fontSize: 13, color: t.gray)),
+                      Text(
+                        subtitle!,
+                        style: TextStyle(fontSize: 13, color: t.gray),
+                      ),
                     ],
                   ],
                 ),

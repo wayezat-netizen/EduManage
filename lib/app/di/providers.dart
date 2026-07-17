@@ -1,13 +1,15 @@
 /// Global dependency-injection providers.
-///
-/// The Supabase client is the one shared piece of infrastructure every data
-/// source depends on. Feature repositories expose their own providers that
-/// read [supabaseClientProvider].
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-/// The initialized Supabase client (see `Supabase.initialize` in main.dart).
-final supabaseClientProvider =
-    Provider<SupabaseClient>((ref) => Supabase.instance.client);
+/// NOTE: Not initialized anywhere. Only exists so imports across the
+/// codebase resolve. Do not call any method on this — it will throw
+/// since Supabase.initialize() is never run.
+final supabaseClientProvider = Provider<SupabaseClient>((ref) {
+  throw UnimplementedError(
+    'Supabase is disconnected in this build. '
+    'This provider should not be called.',
+  );
+});

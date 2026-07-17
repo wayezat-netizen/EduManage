@@ -30,7 +30,9 @@ class NoticesController extends AsyncNotifier<List<Notice>> {
     DateTime? scheduledFor,
     String? targetClass,
   }) async {
-    final result = await ref.read(noticeRepositoryProvider).addNotice(
+    final result = await ref
+        .read(noticeRepositoryProvider)
+        .addNotice(
           title: title,
           body: body,
           audience: audience,
@@ -60,5 +62,5 @@ class NoticesController extends AsyncNotifier<List<Notice>> {
 
 final noticesControllerProvider =
     AsyncNotifierProvider<NoticesController, List<Notice>>(
-  NoticesController.new,
-);
+      NoticesController.new,
+    );

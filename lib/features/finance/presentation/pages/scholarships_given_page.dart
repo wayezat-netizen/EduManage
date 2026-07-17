@@ -22,8 +22,7 @@ class ScholarshipsGivenPage extends ConsumerStatefulWidget {
 }
 
 /// null = all statuses.
-class _ScholarshipsGivenPageState
-    extends ConsumerState<ScholarshipsGivenPage> {
+class _ScholarshipsGivenPageState extends ConsumerState<ScholarshipsGivenPage> {
   String? _filter;
 
   @override
@@ -131,21 +130,13 @@ class _Table extends ConsumerWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     TextButton(
-                      onPressed: () => _decide(
-                        context,
-                        ref,
-                        s,
-                        ScholarshipStatus.approved,
-                      ),
+                      onPressed: () =>
+                          _decide(context, ref, s, ScholarshipStatus.approved),
                       child: const Text('Approve'),
                     ),
                     TextButton(
-                      onPressed: () => _decide(
-                        context,
-                        ref,
-                        s,
-                        ScholarshipStatus.rejected,
-                      ),
+                      onPressed: () =>
+                          _decide(context, ref, s, ScholarshipStatus.rejected),
                       child: const Text('Reject'),
                     ),
                   ],

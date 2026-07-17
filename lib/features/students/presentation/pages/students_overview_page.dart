@@ -34,8 +34,14 @@ class _StudentsOverviewPageState extends ConsumerState<StudentsOverviewPage> {
   int? _birthdayMonth;
 
   static const _titles = <String, (String, String)>{
-    StudentStatus.rejected: ('Rejected', 'Students whose admission was rejected.'),
-    StudentStatus.expelled: ('Expelled / Left', 'Students who have left the school.'),
+    StudentStatus.rejected: (
+      'Rejected',
+      'Students whose admission was rejected.',
+    ),
+    StudentStatus.expelled: (
+      'Expelled / Left',
+      'Students who have left the school.',
+    ),
     StudentStatus.graduated: ('Graduated', 'Students who have graduated.'),
     StudentStatus.frozen: ('Freezed', 'Students on a temporary hold.'),
   };
@@ -65,19 +71,20 @@ class _StudentsOverviewPageState extends ConsumerState<StudentsOverviewPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (filter == null) _Filters(
-            sectionId: _sectionId,
-            classId: _classId,
-            search: _search,
-            birthdayMonth: _birthdayMonth,
-            onSection: (v) => setState(() {
-              _sectionId = v;
-              _classId = null;
-            }),
-            onClass: (v) => setState(() => _classId = v),
-            onSearch: (v) => setState(() => _search = v),
-            onBirthday: (v) => setState(() => _birthdayMonth = v),
-          ),
+          if (filter == null)
+            _Filters(
+              sectionId: _sectionId,
+              classId: _classId,
+              search: _search,
+              birthdayMonth: _birthdayMonth,
+              onSection: (v) => setState(() {
+                _sectionId = v;
+                _classId = null;
+              }),
+              onClass: (v) => setState(() => _classId = v),
+              onSearch: (v) => setState(() => _search = v),
+              onBirthday: (v) => setState(() => _birthdayMonth = v),
+            ),
           if (filter == null) const SizedBox(height: 16),
           AsyncView<List<Student>>(
             value: students,
@@ -89,7 +96,8 @@ class _StudentsOverviewPageState extends ConsumerState<StudentsOverviewPage> {
               final rows = all.where((s) {
                 if (filter != null) return s.status == filter;
                 if (s.status != StudentStatus.active) return false;
-                if (_sectionId != null && s.sectionId != _sectionId) return false;
+                if (_sectionId != null && s.sectionId != _sectionId)
+                  return false;
                 if (_classId != null && s.classId != _classId) return false;
                 if (_birthdayMonth != null &&
                     s.dateOfBirth?.month != _birthdayMonth) {
@@ -140,8 +148,18 @@ class _Filters extends ConsumerWidget {
   final ValueChanged<int?> onBirthday;
 
   static const _months = [
-    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
   ];
 
   @override
@@ -190,13 +208,20 @@ class _Filters extends ConsumerWidget {
               data: (list) => DropdownButtonFormField<String?>(
                 initialValue: sectionId,
                 isExpanded: true,
-                decoration:
-                    const InputDecoration(labelText: 'Section', isDense: true),
+                decoration: const InputDecoration(
+                  labelText: 'Section',
+                  isDense: true,
+                ),
                 items: [
-                  const DropdownMenuItem(value: null, child: Text('All sections')),
+                  const DropdownMenuItem(
+                    value: null,
+                    child: Text('All sections'),
+                  ),
                   for (final s in list)
                     DropdownMenuItem(
-                        value: s['id'] as String, child: Text(s['name'] as String)),
+                      value: s['id'] as String,
+                      child: Text(s['name'] as String),
+                    ),
                 ],
                 onChanged: onSection,
               ),
@@ -209,13 +234,20 @@ class _Filters extends ConsumerWidget {
               data: (list) => DropdownButtonFormField<String?>(
                 initialValue: classId,
                 isExpanded: true,
-                decoration:
-                    const InputDecoration(labelText: 'Class', isDense: true),
+                decoration: const InputDecoration(
+                  labelText: 'Class',
+                  isDense: true,
+                ),
                 items: [
-                  const DropdownMenuItem(value: null, child: Text('All classes')),
+                  const DropdownMenuItem(
+                    value: null,
+                    child: Text('All classes'),
+                  ),
                   for (final c in list)
                     DropdownMenuItem(
-                        value: c['id'] as String, child: Text(c['name'] as String)),
+                      value: c['id'] as String,
+                      child: Text(c['name'] as String),
+                    ),
                 ],
                 onChanged: onClass,
               ),
@@ -321,33 +353,30 @@ class _RowActions extends ConsumerWidget {
   /// Menu is status-aware: the active roster gets lifecycle transitions; each
   /// status view gets its return-path action (Re-Open / Unfreeze).
   List<PopupMenuEntry<String>> _menuItems() => switch (statusFilter) {
-        StudentStatus.rejected => const [
-            PopupMenuItem(value: '_reopen', child: Text('Re-Open')),
-            PopupMenuItem(value: '_delete', child: Text('Delete')),
-          ],
-        StudentStatus.expelled => const [
-            PopupMenuItem(value: '_reopen', child: Text('Re-Open')),
-            PopupMenuItem(value: '_delete', child: Text('Delete')),
-          ],
-        StudentStatus.frozen => const [
-            PopupMenuItem(value: '_unfreeze', child: Text('Unfreeze')),
-            PopupMenuItem(
-                value: StudentStatus.expelled, child: Text('Expel / Left')),
-            PopupMenuItem(value: '_delete', child: Text('Delete')),
-          ],
-        StudentStatus.graduated => const [
-            PopupMenuItem(value: '_delete', child: Text('Delete')),
-          ],
-        _ => const [
-            PopupMenuItem(value: 'transfer', child: Text('Transfer')),
-            PopupMenuItem(value: StudentStatus.frozen, child: Text('Freeze')),
-            PopupMenuItem(
-                value: StudentStatus.graduated, child: Text('Graduate')),
-            PopupMenuItem(
-                value: StudentStatus.expelled, child: Text('Expel / Left')),
-            PopupMenuItem(value: '_delete', child: Text('Delete')),
-          ],
-      };
+    StudentStatus.rejected => const [
+      PopupMenuItem(value: '_reopen', child: Text('Re-Open')),
+      PopupMenuItem(value: '_delete', child: Text('Delete')),
+    ],
+    StudentStatus.expelled => const [
+      PopupMenuItem(value: '_reopen', child: Text('Re-Open')),
+      PopupMenuItem(value: '_delete', child: Text('Delete')),
+    ],
+    StudentStatus.frozen => const [
+      PopupMenuItem(value: '_unfreeze', child: Text('Unfreeze')),
+      PopupMenuItem(value: StudentStatus.expelled, child: Text('Expel / Left')),
+      PopupMenuItem(value: '_delete', child: Text('Delete')),
+    ],
+    StudentStatus.graduated => const [
+      PopupMenuItem(value: '_delete', child: Text('Delete')),
+    ],
+    _ => const [
+      PopupMenuItem(value: 'transfer', child: Text('Transfer')),
+      PopupMenuItem(value: StudentStatus.frozen, child: Text('Freeze')),
+      PopupMenuItem(value: StudentStatus.graduated, child: Text('Graduate')),
+      PopupMenuItem(value: StudentStatus.expelled, child: Text('Expel / Left')),
+      PopupMenuItem(value: '_delete', child: Text('Delete')),
+    ],
+  };
 
   Future<void> _onAction(
     BuildContext context,
@@ -392,7 +421,9 @@ class _RowActions extends ConsumerWidget {
       submitLabel: 'Confirm',
       successMessage: '${student.fullName} marked as expelled/left.',
       onSubmit: (values) async {
-        await ref.read(studentRepositoryProvider).setStatus(
+        await ref
+            .read(studentRepositoryProvider)
+            .setStatus(
               id: student.id,
               status: StudentStatus.expelled,
               expulsionReason: (values['reason'] as String).trim(),
@@ -408,17 +439,25 @@ class _RowActions extends ConsumerWidget {
       context,
       title: 'Graduate — ${student.fullName}',
       fields: const [
-        TextSpec('year', 'Graduation Year', required: true, keyboardType: TextInputType.number),
+        TextSpec(
+          'year',
+          'Graduation Year',
+          required: true,
+          keyboardType: TextInputType.number,
+        ),
       ],
       initialValues: {'year': DateTime.now().year.toString()},
       submitLabel: 'Confirm',
       successMessage: '${student.fullName} graduated.',
       onSubmit: (values) async {
-        await ref.read(studentRepositoryProvider).setStatus(
+        await ref
+            .read(studentRepositoryProvider)
+            .setStatus(
               id: student.id,
               status: StudentStatus.graduated,
               graduationYear:
-                  int.tryParse((values['year'] as String).trim()) ?? DateTime.now().year,
+                  int.tryParse((values['year'] as String).trim()) ??
+                  DateTime.now().year,
             );
         ref.invalidate(studentsProvider);
       },
@@ -430,15 +469,15 @@ class _RowActions extends ConsumerWidget {
     await AppFormDialog.show(
       context,
       title: 'Freeze — ${student.fullName}',
-      fields: const [
-        TextSpec('reason', 'Hold Reason (optional)'),
-      ],
+      fields: const [TextSpec('reason', 'Hold Reason (optional)')],
       initialValues: const {'reason': ''},
       submitLabel: 'Confirm',
       successMessage: '${student.fullName} frozen.',
       onSubmit: (values) async {
         final reason = (values['reason'] as String).trim();
-        await ref.read(studentRepositoryProvider).setStatus(
+        await ref
+            .read(studentRepositoryProvider)
+            .setStatus(
               id: student.id,
               status: StudentStatus.frozen,
               freezeReason: reason.isEmpty ? null : reason,
@@ -465,7 +504,8 @@ class _RowActions extends ConsumerWidget {
         .read(studentRepositoryProvider)
         .setStatus(id: student.id, status: status);
     ref.invalidate(studentsProvider);
-    if (context.mounted) AppSnackbar.success(context, '${student.fullName} updated.');
+    if (context.mounted)
+      AppSnackbar.success(context, '${student.fullName} updated.');
   }
 
   Future<void> _delete(BuildContext context, WidgetRef ref) async {
@@ -479,7 +519,8 @@ class _RowActions extends ConsumerWidget {
     if (!ok) return;
     await ref.read(studentRepositoryProvider).deleteStudent(student.id);
     ref.invalidate(studentsProvider);
-    if (context.mounted) AppSnackbar.success(context, '${student.fullName} deleted.');
+    if (context.mounted)
+      AppSnackbar.success(context, '${student.fullName} deleted.');
   }
 
   Future<void> _transfer(BuildContext context, WidgetRef ref) async {
@@ -493,7 +534,9 @@ class _RowActions extends ConsumerWidget {
           'classId',
           'New class',
           required: true,
-          items: [for (final c in options) (c['id'] as String, c['name'] as String)],
+          items: [
+            for (final c in options) (c['id'] as String, c['name'] as String),
+          ],
         ),
       ],
       initialValues: const {'classId': null},
@@ -502,7 +545,9 @@ class _RowActions extends ConsumerWidget {
       onSubmit: (values) async {
         final target = values['classId'] as String;
         // Move the student to the new class, preserving all other fields.
-        await ref.read(studentRepositoryProvider).updateStudent(
+        await ref
+            .read(studentRepositoryProvider)
+            .updateStudent(
               id: student.id,
               input: _inputFrom(student, classId: target),
               status: student.status,
@@ -516,29 +561,29 @@ class _RowActions extends ConsumerWidget {
 /// Builds a [StudentInput] from an existing [Student], optionally overriding
 /// the class — used by the in-place transfer path.
 StudentInput _inputFrom(Student s, {String? classId}) => StudentInput(
-      fullName: s.fullName,
-      firstName: s.firstName,
-      lastName: s.lastName,
-      bFormCnic: s.bFormCnic,
-      nationality: s.nationality,
-      email: s.email,
-      gender: s.gender,
-      dateOfBirth: s.dateOfBirth,
-      rollNumber: s.rollNumber,
-      registrationNumber: s.registrationNumber,
-      classId: classId ?? s.classId,
-      sectionId: s.sectionId,
-      admissionDate: s.admissionDate,
-      entryTestDate: s.entryTestDate,
-      entryTestResult: s.entryTestResult,
-      marksPercent: s.marksPercent,
-      hasScholarship: s.hasScholarship,
-      isHostelStudent: s.isHostelStudent,
-      fatherName: s.fatherName,
-      fatherCnic: s.fatherCnic,
-      fatherJob: s.fatherJob,
-      motherName: s.motherName,
-      motherJob: s.motherJob,
-      guardianPhone: s.guardianPhone,
-      address: s.address,
-    );
+  fullName: s.fullName,
+  firstName: s.firstName,
+  lastName: s.lastName,
+  bFormCnic: s.bFormCnic,
+  nationality: s.nationality,
+  email: s.email,
+  gender: s.gender,
+  dateOfBirth: s.dateOfBirth,
+  rollNumber: s.rollNumber,
+  registrationNumber: s.registrationNumber,
+  classId: classId ?? s.classId,
+  sectionId: s.sectionId,
+  admissionDate: s.admissionDate,
+  entryTestDate: s.entryTestDate,
+  entryTestResult: s.entryTestResult,
+  marksPercent: s.marksPercent,
+  hasScholarship: s.hasScholarship,
+  isHostelStudent: s.isHostelStudent,
+  fatherName: s.fatherName,
+  fatherCnic: s.fatherCnic,
+  fatherJob: s.fatherJob,
+  motherName: s.motherName,
+  motherJob: s.motherJob,
+  guardianPhone: s.guardianPhone,
+  address: s.address,
+);

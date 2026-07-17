@@ -157,8 +157,8 @@ List<FeeChallan> seedChallans() {
 
 /// The school's classes, projected from the canonical attendance roster.
 List<ClassRef> seedFinanceClasses() => [
-      for (final c in roster.seedClasses) ClassRef(id: c.id, name: c.name),
-    ];
+  for (final c in roster.seedClasses) ClassRef(id: c.id, name: c.name),
+];
 
 /// Every enrolled student, projected from the canonical attendance roster so
 /// finance and attendance never disagree about who is in which class.
@@ -180,102 +180,102 @@ List<StudentRef> seedFinanceStudents() {
 /// Class-level default plans. `cls-8a` (Grade 8 - A) is deliberately absent so
 /// it surfaces in the New Classes queue. Class ids match the shared roster.
 List<FeePlan> seedClassPlans() => const [
-      FeePlan(
-        id: 'cfp-01',
-        schoolId: _schoolId,
-        scope: PlanScope.classPlan,
-        classId: 'cls-6a',
-        className: 'Grade 6 - A',
-        admission: 15000,
-        annual: 12000,
-        security: 5000,
-        tuition: 8500,
-        lab: 1500,
-        sport: 1000,
-        exam: 1500,
-        other: 500,
-        lateFee: 500,
-        increaseFeePercent: 5,
-      ),
-      FeePlan(
-        id: 'cfp-02',
-        schoolId: _schoolId,
-        scope: PlanScope.classPlan,
-        classId: 'cls-7b',
-        className: 'Grade 7 - B',
-        admission: 15000,
-        annual: 13000,
-        security: 5000,
-        tuition: 9200,
-        lab: 2000,
-        sport: 1000,
-        exam: 1500,
-        other: 500,
-        lateFee: 500,
-        increaseFeePercent: 8,
-      ),
-    ];
+  FeePlan(
+    id: 'cfp-01',
+    schoolId: _schoolId,
+    scope: PlanScope.classPlan,
+    classId: 'cls-6a',
+    className: 'Grade 6 - A',
+    admission: 15000,
+    annual: 12000,
+    security: 5000,
+    tuition: 8500,
+    lab: 1500,
+    sport: 1000,
+    exam: 1500,
+    other: 500,
+    lateFee: 500,
+    increaseFeePercent: 5,
+  ),
+  FeePlan(
+    id: 'cfp-02',
+    schoolId: _schoolId,
+    scope: PlanScope.classPlan,
+    classId: 'cls-7b',
+    className: 'Grade 7 - B',
+    admission: 15000,
+    annual: 13000,
+    security: 5000,
+    tuition: 9200,
+    lab: 2000,
+    sport: 1000,
+    exam: 1500,
+    other: 500,
+    lateFee: 500,
+    increaseFeePercent: 8,
+  ),
+];
 
 /// Per-student override plans. std-04..10 are absent (New Admission queue).
 List<FeePlan> seedStudentPlans() => const [
-      FeePlan(
-        id: 'sfp-01',
-        schoolId: _schoolId,
-        scope: PlanScope.studentPlan,
-        classId: 'cls-6a',
-        className: 'Grade 6 - A',
-        studentId: 'std-01',
-        studentName: 'Ayaan Khan',
-        admission: 15000,
-        annual: 12000,
-        security: 5000,
-        tuition: 8500,
-        lab: 1500,
-        sport: 1000,
-        exam: 1500,
-        other: 500,
-        lateFee: 500,
-        installments: 12,
-      ),
-      FeePlan(
-        id: 'sfp-02',
-        schoolId: _schoolId,
-        scope: PlanScope.studentPlan,
-        classId: 'cls-6a',
-        className: 'Grade 6 - A',
-        studentId: 'std-02',
-        studentName: 'Fatima Noor',
-        admission: 15000,
-        annual: 12000,
-        security: 5000,
-        tuition: 8500,
-        lab: 1500,
-        sport: 1000,
-        exam: 1500,
-        other: 500,
-        lateFee: 500,
-        installments: 10,
-      ),
-      FeePlan(
-        id: 'sfp-03',
-        schoolId: _schoolId,
-        scope: PlanScope.studentPlan,
-        classId: 'cls-7b',
-        className: 'Grade 7 - B',
-        studentId: 'std-03',
-        studentName: 'Hassan Raza',
-        admission: 15000,
-        annual: 13000,
-        security: 5000,
-        tuition: 9200,
-        lab: 2000,
-        sport: 1000,
-        exam: 1500,
-        other: 500,
-        lateFee: 500,
-        installments: 12,
-      ),
-    ];
+  FeePlan(
+    id: 'sfp-01',
+    schoolId: _schoolId,
+    scope: PlanScope.studentPlan,
+    classId: 'cls-6a',
+    className: 'Grade 6 - A',
+    studentId: 'std-01',
+    studentName: 'Ayaan Khan',
+    admission: 15000,
+    annual: 12000,
+    security: 5000,
+    tuition: 8500,
+    lab: 1500,
+    sport: 1000,
+    exam: 1500,
+    other: 500,
+    lateFee: 500,
+    installments: 12,
+  ),
+  FeePlan(
+    id: 'sfp-02',
+    schoolId: _schoolId,
+    scope: PlanScope.studentPlan,
+    classId: 'cls-6a',
+    className: 'Grade 6 - A',
+    studentId: 'std-02',
+    studentName: 'Fatima Noor',
+    admission: 15000,
+    annual: 12000,
+    security: 5000,
+    tuition: 8500,
+    lab: 1500,
+    sport: 1000,
+    exam: 1500,
+    other: 500,
+    lateFee: 500,
+    installments: 10,
+  ),
+  FeePlan(
+    id: 'sfp-03',
+    schoolId: _schoolId,
+    scope: PlanScope.studentPlan,
+    classId: 'cls-7b',
+    className: 'Grade 7 - B',
+    studentId: 'std-03',
+    studentName: 'Hassan Raza',
+    admission: 15000,
+    annual: 13000,
+    security: 5000,
+    tuition: 9200,
+    lab: 2000,
+    sport: 1000,
+    exam: 1500,
+    other: 500,
+    lateFee: 500,
+    installments: 12,
+  ),
+];
 
 // ── Scholarships ────────────────────────────────────────────────────────────
 
@@ -337,49 +337,49 @@ List<Scholarship> seedScholarships() {
 // ── Transport ───────────────────────────────────────────────────────────────
 
 List<TransportRoute> seedTransportRoutes() => const [
-      TransportRoute(
-        id: 'rt-01',
-        schoolId: _schoolId,
-        name: 'North Loop',
-        vehicle: 'Van A (LEA-1234)',
-        driverName: 'Kamran Iqbal',
-        capacity: 20,
-        monthlyFee: 2500,
-      ),
-      TransportRoute(
-        id: 'rt-02',
-        schoolId: _schoolId,
-        name: 'City Center',
-        vehicle: 'Bus B (LEB-5678)',
-        driverName: 'Naveed Anjum',
-        capacity: 40,
-        monthlyFee: 2000,
-      ),
-    ];
+  TransportRoute(
+    id: 'rt-01',
+    schoolId: _schoolId,
+    name: 'North Loop',
+    vehicle: 'Van A (LEA-1234)',
+    driverName: 'Kamran Iqbal',
+    capacity: 20,
+    monthlyFee: 2500,
+  ),
+  TransportRoute(
+    id: 'rt-02',
+    schoolId: _schoolId,
+    name: 'City Center',
+    vehicle: 'Bus B (LEB-5678)',
+    driverName: 'Naveed Anjum',
+    capacity: 40,
+    monthlyFee: 2000,
+  ),
+];
 
 List<TransportAssignment> seedTransportAssignments() => const [
-      TransportAssignment(
-        id: 'asg-01',
-        routeId: 'rt-01',
-        studentId: 'std-01',
-        studentName: 'Ayaan Khan',
-        className: 'Grade 6 - A',
-      ),
-      TransportAssignment(
-        id: 'asg-02',
-        routeId: 'rt-01',
-        studentId: 'std-03',
-        studentName: 'Hassan Raza',
-        className: 'Grade 7 - B',
-      ),
-      TransportAssignment(
-        id: 'asg-03',
-        routeId: 'rt-02',
-        studentId: 'std-05',
-        studentName: 'Bilal Ahmed',
-        className: 'Grade 8 - A',
-      ),
-    ];
+  TransportAssignment(
+    id: 'asg-01',
+    routeId: 'rt-01',
+    studentId: 'std-01',
+    studentName: 'Ayaan Khan',
+    className: 'Grade 6 - A',
+  ),
+  TransportAssignment(
+    id: 'asg-02',
+    routeId: 'rt-01',
+    studentId: 'std-03',
+    studentName: 'Hassan Raza',
+    className: 'Grade 7 - B',
+  ),
+  TransportAssignment(
+    id: 'asg-03',
+    routeId: 'rt-02',
+    studentId: 'std-05',
+    studentName: 'Bilal Ahmed',
+    className: 'Grade 8 - A',
+  ),
+];
 
 // ── Yearly report rows ──────────────────────────────────────────────────────
 // Phase-1 canned data. In Phase 2 this comes from grouping challans by the
@@ -387,14 +387,6 @@ List<TransportAssignment> seedTransportAssignments() => const [
 // rather than derived from the single-term challan seed above.
 
 List<YearlySummary> seedYearlySummaries() => const [
-      YearlySummary(
-        year: '2024–2025',
-        expected: 4200000,
-        collected: 3990000,
-      ),
-      YearlySummary(
-        year: '2025–2026',
-        expected: 4850000,
-        collected: 3120000,
-      ),
-    ];
+  YearlySummary(year: '2024–2025', expected: 4200000, collected: 3990000),
+  YearlySummary(year: '2025–2026', expected: 4850000, collected: 3120000),
+];

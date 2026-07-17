@@ -1,15 +1,9 @@
-import 'dart:ui' as ui;
-
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/theme/app_tokens.dart';
 
 /// EduManage — Welcome / Role-Selection Portal.
-///
-/// Mirrors the login screen's split: an immersive hero (over the campus photo)
-/// on the left, and a full-height solid panel on the right that holds the role
-/// selection. Below 900px it stacks into a single scroll.
 class WelcomeScreen extends StatelessWidget {
   const WelcomeScreen({super.key});
 
@@ -22,119 +16,60 @@ class WelcomeScreen extends StatelessWidget {
     final t = Theme.of(context).extension<AppTokens>()!;
     return Scaffold(
       backgroundColor: t.navy,
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          final isWide = constraints.maxWidth >= 900;
-          void onSelect(String r) => _goToLogin(context, r);
-
-          if (isWide) {
-            return Row(
-              children: [
-                // LEFT — hero over the campus photo (matches login flex 7).
-                Expanded(
-                  flex: 7,
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      const _HeroBackground(),
-                      SafeArea(
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(48, 32, 40, 32),
-                          child: _EntranceAnimation(
-                            child: const _HeroContent(),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          // 1. Shared background photo
+          Image.asset(
+            'assets/images/login_bg.jpg',
+            fit: BoxFit.cover,
+            alignment: const Alignment(0.3, 0.0),
+          ),
+          // 2. Prototype Scrim Overlay
+          Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.centerLeft,
+                  end: Alignment.centerRight,
+                  colors: [
+                    t.navy.withValues(alpha: 0.95),
+                    t.navy.withValues(alpha: 0.85),
+                    t.navy.withValues(alpha: 0.40),
+                    t.navy.withValues(alpha: 0.15),
+                  ],
+                  stops: const [0.0, 0.35, 0.70, 1.0],
                 ),
-                // RIGHT — full-height solid panel (matches login flex 5).
-                Expanded(
-                  flex: 5,
-                  child: _PortalPanel(onSelect: onSelect),
-                ),
-              ],
-            );
-          }
-
-          // NARROW — single scroll over the photo, portal as a rounded card.
-          return Stack(
-            fit: StackFit.expand,
-            children: [
-              const _HeroBackground(),
-              SafeArea(
-                child: SingleChildScrollView(
-                  physics: const BouncingScrollPhysics(),
-                  padding: const EdgeInsets.fromLTRB(20, 28, 20, 32),
-                  child: _EntranceAnimation(
-                    child: Center(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 560),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            const _HeroContent(compact: true),
-                            const SizedBox(height: 28),
-                            _PortalCardNarrow(onSelect: onSelect),
-                          ],
+              ),
+            ),
+          ),
+          // 3. Responsive main content body
+          SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 24),
+              child: _EntranceAnimation(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // Left Column: Hero branding, features, stats
+                    const Expanded(flex: 58, child: _HeroContent()),
+                    const SizedBox(width: 36),
+                    // Right Column: Elongated, overflow-safe Portal selection Card
+                    SizedBox(
+                      width: 420,
+                      child: Center(
+                        child: _PortalCard(
+                          onSelect: (r) => _goToLogin(context, r),
                         ),
                       ),
                     ),
-                  ),
+                  ],
                 ),
               ),
-            ],
-          );
-        },
+            ),
+          ),
+        ],
       ),
-    );
-  }
-}
-
-/// Campus photo → left-weighted navy scrim → corner vignette.
-class _HeroBackground extends StatelessWidget {
-  const _HeroBackground();
-
-  @override
-  Widget build(BuildContext context) {
-    final t = Theme.of(context).extension<AppTokens>()!;
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        Image.asset(
-          'assets/images/login_bg.jpg',
-          fit: BoxFit.cover,
-          alignment: const Alignment(0.3, 0.0),
-        ),
-        DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.centerLeft,
-              end: Alignment.centerRight,
-              colors: [
-                t.navyDeep.withValues(alpha: 0.94),
-                t.navy.withValues(alpha: 0.86),
-                t.navy.withValues(alpha: 0.55),
-                t.navy.withValues(alpha: 0.32),
-              ],
-              stops: const [0.0, 0.4, 0.75, 1.0],
-            ),
-          ),
-        ),
-        DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: RadialGradient(
-              center: const Alignment(-0.5, -0.3),
-              radius: 1.4,
-              colors: [
-                Colors.transparent,
-                t.navyDeep.withValues(alpha: 0.5),
-              ],
-              stops: const [0.5, 1.0],
-            ),
-          ),
-        ),
-      ],
     );
   }
 }
@@ -164,12 +99,10 @@ class _EntranceAnimation extends StatelessWidget {
 }
 
 // ============================================================
-// LEFT SIDE — BRAND IDENTITY, HEADLINE, FEATURE GRID, STATS
+// LEFT SIDE — BRAND IDENTITY & SYMMETRICAL FEATURE TILES
 // ============================================================
 class _HeroContent extends StatelessWidget {
-  const _HeroContent({this.compact = false});
-
-  final bool compact;
+  const _HeroContent();
 
   static const Color _purple = Color(0xFF8B5CF6);
   static const Color _orange = Color(0xFFF59E0B);
@@ -178,70 +111,10 @@ class _HeroContent extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).extension<AppTokens>()!;
-
-    final features = <_FeatureData>[
-      _FeatureData(Icons.shield_rounded, t.royal, 'Secure & Reliable',
-          'Your data is always protected.'),
-      _FeatureData(Icons.bar_chart_rounded, _purple, 'Live Analytics',
-          'Real-time insights & reports.'),
-      _FeatureData(Icons.groups_rounded, t.green, 'Students & Staff',
-          'All connected on one platform.'),
-      _FeatureData(Icons.assignment_rounded, _orange, 'Exams & Fees',
-          'Everything at your fingertips.'),
-      _FeatureData(Icons.notifications_active_rounded, _pink,
-          'Smart Notifications', 'Instant alerts for fees, exams & more.'),
-      _FeatureData(Icons.workspace_premium_rounded, t.gold, 'Trusted by Many',
-          'Loved by 1,200+ students.'),
-    ];
-
-    final header = _BrandHeader(compact: compact);
-    final headline = _Headline(compact: compact);
-    final grid = _FeatureGrid(features: features, columns: compact ? 2 : 3);
-    final stats = const _StatsBar();
-
-    if (compact) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          header,
-          const SizedBox(height: 28),
-          headline,
-          const SizedBox(height: 24),
-          grid,
-          const SizedBox(height: 16),
-          stats,
-        ],
-      );
-    }
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        header,
-        const Spacer(),
-        headline,
-        const SizedBox(height: 26),
-        grid,
-        const Spacer(),
-        stats,
-      ],
-    );
-  }
-}
-
-/// Logo + school name + location + gold accent underline.
-class _BrandHeader extends StatelessWidget {
-  const _BrandHeader({required this.compact});
-  final bool compact;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = Theme.of(context).extension<AppTokens>()!;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
+        // Top Section: School branding
         Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
@@ -251,92 +124,71 @@ class _BrandHeader extends StatelessWidget {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 border: Border.all(color: Colors.white24, width: 2),
-                boxShadow: [
-                  BoxShadow(
-                    color: t.royal.withValues(alpha: 0.35),
-                    blurRadius: 24,
-                    spreadRadius: -6,
-                  ),
-                ],
               ),
               child: ClipOval(
-                child: Image.asset('assets/images/school_logo.png',
-                    fit: BoxFit.cover),
+                child: Image.asset(
+                  'assets/images/school_logo.png',
+                  fit: BoxFit.cover,
+                ),
               ),
             ),
             const SizedBox(width: 16),
-            Flexible(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Text(
-                    'Future Foundation\nHigher Secondary School',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w800,
-                      fontSize: 20,
-                      height: 1.15,
-                      letterSpacing: -0.3,
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Future Foundation\nHigher Secondary School',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 20,
+                    height: 1.15,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Row(
+                  children: [
+                    Icon(
+                      Icons.location_on_rounded,
+                      size: 14,
+                      color: Colors.white.withValues(alpha: 0.75),
                     ),
-                  ),
-                  const SizedBox(height: 4),
-                  Row(
-                    children: [
-                      Icon(Icons.location_on_rounded,
-                          size: 14,
-                          color: Colors.white.withValues(alpha: 0.7)),
-                      const SizedBox(width: 4),
-                      Text(
-                        'Khairpur, Pakistan',
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.white.withValues(alpha: 0.7),
-                        ),
+                    const SizedBox(width: 4),
+                    Text(
+                      'Khairpur, Pakistan',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.white.withValues(alpha: 0.75),
                       ),
-                    ],
-                  ),
-                ],
-              ),
+                    ),
+                  ],
+                ),
+              ],
             ),
           ],
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 12),
         Container(
-          width: 48,
+          width: 44,
           height: 4,
           decoration: BoxDecoration(
-            gradient: LinearGradient(colors: [t.gold, t.royalLight]),
+            color: t.gold,
             borderRadius: BorderRadius.circular(2),
           ),
         ),
-      ],
-    );
-  }
-}
 
-/// The two-line gradient headline + supporting sentence.
-class _Headline extends StatelessWidget {
-  const _Headline({required this.compact});
-  final bool compact;
+        const Spacer(),
 
-  @override
-  Widget build(BuildContext context) {
-    final t = Theme.of(context).extension<AppTokens>()!;
-    final size = compact ? 34.0 : 44.0;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
+        // Middle Section: Dynamic headings and feature layout grid
         Text(
           'Smarter Management.',
-          style: TextStyle(
+          style: const TextStyle(
             color: Colors.white,
-            fontWeight: FontWeight.w800,
-            fontSize: size,
-            height: 1.04,
-            letterSpacing: -1.6,
+            fontWeight: FontWeight.w900,
+            fontSize: 42,
+            height: 1.1,
+            letterSpacing: -1.0,
           ),
         ),
         ShaderMask(
@@ -345,205 +197,112 @@ class _Headline extends StatelessWidget {
           ).createShader(rect),
           child: Text(
             'Stronger Education.',
-            style: TextStyle(
+            style: const TextStyle(
               color: Colors.white,
-              fontWeight: FontWeight.w800,
-              fontSize: size,
-              height: 1.04,
-              letterSpacing: -1.6,
+              fontWeight: FontWeight.w900,
+              fontSize: 42,
+              height: 1.1,
+              letterSpacing: -1.0,
             ),
           ),
         ),
-        const SizedBox(height: 16),
-        ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 520),
-          child: Text(
-            'All the tools you need to run your school efficiently & effectively.',
-            style: TextStyle(
-              fontSize: 16,
-              height: 1.5,
-              fontWeight: FontWeight.w500,
-              letterSpacing: 0.1,
-              color: Colors.white.withValues(alpha: 0.82),
-            ),
+        const SizedBox(height: 12),
+        Text(
+          'All the tools you need to run your school efficiently & effectively.',
+          style: TextStyle(
+            fontSize: 15,
+            height: 1.4,
+            fontWeight: FontWeight.w500,
+            color: Colors.white.withValues(alpha: 0.85),
           ),
         ),
-      ],
-    );
-  }
-}
+        const SizedBox(height: 20),
 
-// ============================================================
-// FEATURE GRID — clean, equal-cell rows (perfectly aligned)
-// ============================================================
-class _FeatureData {
-  const _FeatureData(this.icon, this.color, this.title, this.subtitle);
-  final IconData icon;
-  final Color color;
-  final String title;
-  final String subtitle;
-}
-
-class _FeatureGrid extends StatelessWidget {
-  const _FeatureGrid({required this.features, required this.columns});
-  final List<_FeatureData> features;
-  final int columns;
-
-  static const double _gap = 12;
-
-  @override
-  Widget build(BuildContext context) {
-    final rows = <Widget>[];
-    for (var i = 0; i < features.length; i += columns) {
-      final cells = <Widget>[];
-      for (var c = 0; c < columns; c++) {
-        final index = i + c;
-        if (c > 0) cells.add(const SizedBox(width: _gap));
-        cells.add(
-          Expanded(
-            child: index < features.length
-                ? _FeatureCard(data: features[index])
-                : const SizedBox.shrink(),
-          ),
-        );
-      }
-      if (rows.isNotEmpty) rows.add(const SizedBox(height: _gap));
-      rows.add(IntrinsicHeight(child: Row(children: cells)));
-    }
-    return Column(mainAxisSize: MainAxisSize.min, children: rows);
-  }
-}
-
-/// Frosted feature tile — larger type, gentle hover lift, aligned to the grid.
-class _FeatureCard extends StatefulWidget {
-  const _FeatureCard({required this.data});
-  final _FeatureData data;
-
-  @override
-  State<_FeatureCard> createState() => _FeatureCardState();
-}
-
-class _FeatureCardState extends State<_FeatureCard> {
-  bool _hovered = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final accent = widget.data.color;
-    return MouseRegion(
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 220),
-        curve: Curves.easeOutCubic,
-        transform: _hovered
-            ? (Matrix4.identity()..translateByDouble(0.0, -3.0, 0.0, 1.0))
-            : Matrix4.identity(),
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: _hovered ? 0.13 : 0.06),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: _hovered
-                ? accent.withValues(alpha: 0.55)
-                : Colors.white.withValues(alpha: 0.12),
-            width: _hovered ? 1.4 : 1.0,
-          ),
-          boxShadow: _hovered
-              ? [
-                  BoxShadow(
-                    color: accent.withValues(alpha: 0.20),
-                    blurRadius: 20,
-                    offset: const Offset(0, 10),
-                    spreadRadius: -6,
-                  ),
-                ]
-              : const [],
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
+        // Feature Card Grid
+        Row(
           children: [
-            Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [accent, Color.lerp(accent, Colors.black, 0.22)!],
-                ),
-                borderRadius: BorderRadius.circular(12),
-                boxShadow: [
-                  BoxShadow(
-                    color: accent.withValues(alpha: 0.35),
-                    blurRadius: 12,
-                    offset: const Offset(0, 4),
-                    spreadRadius: -2,
-                  ),
-                ],
-              ),
-              child: Icon(widget.data.icon, color: Colors.white, size: 22),
-            ),
-            const SizedBox(width: 12),
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    widget.data.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w700,
-                      fontSize: 15,
-                      letterSpacing: -0.2,
-                    ),
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    widget.data.subtitle,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.72),
-                      fontSize: 12.5,
-                      height: 1.3,
-                    ),
-                  ),
-                ],
+              child: _InteractiveFeatureCard(
+                icon: Icons.shield_rounded,
+                iconColor: t.royal,
+                title: 'Secure & Reliable',
+                subtitle: 'Your data is always protected.',
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: _InteractiveFeatureCard(
+                icon: Icons.bar_chart_rounded,
+                iconColor: _purple,
+                title: 'Live Analytics',
+                subtitle: 'Real-time insights & reports.',
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: _InteractiveFeatureCard(
+                icon: Icons.groups_rounded,
+                iconColor: t.green,
+                title: 'Students & Staff',
+                subtitle: 'All connected on one platform.',
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: _InteractiveFeatureCard(
+                icon: Icons.assignment_rounded,
+                iconColor: _orange,
+                title: 'Exams & Fees',
+                subtitle: 'Everything at your fingertips.',
               ),
             ),
           ],
         ),
-      ),
-    );
-  }
-}
+        const SizedBox(height: 10),
 
-// ============================================================
-// STATS BAR — frosted glass (synchronized with the feature cards)
-// ============================================================
-class _StatsBar extends StatelessWidget {
-  const _StatsBar();
+        Row(
+          children: [
+            Expanded(
+              child: _InteractiveFeatureCard(
+                icon: Icons.notifications_active_rounded,
+                iconColor: _pink,
+                title: 'Smart Notifications',
+                subtitle: 'Instant alerts for attendance, fees, exams & more.',
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: _InteractiveFeatureCard(
+                icon: Icons.star_rounded,
+                iconColor: t.gold,
+                title: 'Trusted by Many',
+                subtitle: 'Loved by 1,200+ active student registrations.',
+              ),
+            ),
+          ],
+        ),
 
-  @override
-  Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(20),
-      child: BackdropFilter(
-        filter: ui.ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-        child: Container(
+        const Spacer(),
+
+        // Bottom Section: Stats bar
+        Container(
           width: double.infinity,
-          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 16),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
           decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.08),
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: Colors.white.withValues(alpha: 0.14)),
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.25),
+                blurRadius: 25,
+                offset: const Offset(0, 10),
+              ),
+            ],
           ),
-          child: const Row(
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Expanded(
+              const Expanded(
                 child: _StatItem(
                   icon: Icons.account_balance_rounded,
                   titlePrefix: 'Since ',
@@ -553,7 +312,7 @@ class _StatsBar extends StatelessWidget {
                 ),
               ),
               _StatDivider(),
-              Expanded(
+              const Expanded(
                 child: _StatItem(
                   icon: Icons.groups_rounded,
                   titlePrefix: '',
@@ -563,7 +322,7 @@ class _StatsBar extends StatelessWidget {
                 ),
               ),
               _StatDivider(),
-              Expanded(
+              const Expanded(
                 child: _StatItem(
                   icon: Icons.workspace_premium_rounded,
                   titlePrefix: '',
@@ -573,7 +332,7 @@ class _StatsBar extends StatelessWidget {
                 ),
               ),
               _StatDivider(),
-              Expanded(
+              const Expanded(
                 child: _StatItem(
                   icon: Icons.verified_user_rounded,
                   isStatic: true,
@@ -586,11 +345,122 @@ class _StatsBar extends StatelessWidget {
             ],
           ),
         ),
+      ],
+    );
+  }
+}
+
+/// Standardized interactive feature tile.
+class _InteractiveFeatureCard extends StatefulWidget {
+  const _InteractiveFeatureCard({
+    required this.icon,
+    required this.iconColor,
+    required this.title,
+    required this.subtitle,
+  });
+
+  final IconData icon;
+  final Color iconColor;
+  final String title;
+  final String subtitle;
+
+  @override
+  State<_InteractiveFeatureCard> createState() =>
+      _InteractiveFeatureCardState();
+}
+
+class _InteractiveFeatureCardState extends State<_InteractiveFeatureCard> {
+  bool _isHovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return MouseRegion(
+      onEnter: (_) => setState(() => _isHovered = true),
+      onExit: (_) => setState(() => _isHovered = false),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOutQuad,
+        height: 96,
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: _isHovered
+              ? Colors.white.withValues(alpha: 0.15)
+              : Colors.white.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: _isHovered
+                ? widget.iconColor.withValues(alpha: 0.6)
+                : Colors.white.withValues(alpha: 0.14),
+            width: _isHovered ? 1.5 : 1.0,
+          ),
+          boxShadow: _isHovered
+              ? [
+                  BoxShadow(
+                    color: widget.iconColor.withValues(alpha: 0.12),
+                    blurRadius: 15,
+                  ),
+                ]
+              : const [],
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                color: widget.iconColor,
+                borderRadius: BorderRadius.circular(10),
+                boxShadow: [
+                  BoxShadow(
+                    color: widget.iconColor.withValues(alpha: 0.4),
+                    blurRadius: 6,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
+              ),
+              child: Icon(widget.icon, color: Colors.white, size: 20),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    widget.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 13.5,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    widget.subtitle,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: 0.75),
+                      fontSize: 11,
+                      height: 1.25,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
 }
 
+// ============================================================
+// STATS COUNTERS
+// ============================================================
 class _StatItem extends StatelessWidget {
   const _StatItem({
     required this.icon,
@@ -613,43 +483,62 @@ class _StatItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).extension<AppTokens>()!;
-    final titleStyle = const TextStyle(
-      fontWeight: FontWeight.w800,
-      fontSize: 14,
-      color: Colors.white,
-      letterSpacing: -0.2,
-    );
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         Container(
-          width: 38,
-          height: 38,
+          width: 36,
+          height: 36,
           decoration: BoxDecoration(
-            color: t.royalLight.withValues(alpha: 0.18),
+            color: t.royal.withValues(alpha: 0.1),
             shape: BoxShape.circle,
-            border: Border.all(color: t.royalLight.withValues(alpha: 0.3)),
           ),
-          child: Icon(icon, color: t.royalLight, size: 18),
+          child: Icon(icon, color: t.royal, size: 18),
         ),
         const SizedBox(width: 10),
         Flexible(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisAlignment: MainAxisAlignment.center,
-            mainAxisSize: MainAxisSize.min,
             children: [
               isStatic
-                  ? Text(staticTitle, style: titleStyle)
+                  ? Text(
+                      staticTitle,
+                      style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 13,
+                        color: t.text,
+                      ),
+                    )
                   : Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         if (titlePrefix.isNotEmpty)
-                          Text(titlePrefix, style: titleStyle),
+                          Text(
+                            titlePrefix,
+                            style: TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 13,
+                              color: t.text,
+                            ),
+                          ),
                         _AnimatedCountText(
-                            target: targetValue, textStyle: titleStyle),
+                          target: targetValue,
+                          textStyle: TextStyle(
+                            fontWeight: FontWeight.w800,
+                            fontSize: 13,
+                            color: t.text,
+                          ),
+                        ),
                         if (titleSuffix.isNotEmpty)
-                          Text(titleSuffix, style: titleStyle),
+                          Text(
+                            titleSuffix,
+                            style: TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 13,
+                              color: t.text,
+                            ),
+                          ),
                       ],
                     ),
               const SizedBox(height: 1),
@@ -659,7 +548,7 @@ class _StatItem extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontSize: 11,
-                  color: Colors.white.withValues(alpha: 0.62),
+                  color: t.gray,
                   fontWeight: FontWeight.w500,
                 ),
               ),
@@ -682,18 +571,20 @@ class _AnimatedCountText extends StatefulWidget {
 
 class _AnimatedCountTextState extends State<_AnimatedCountText>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _controller = AnimationController(
-    duration: const Duration(milliseconds: 1800),
-    vsync: this,
-  );
-  late final Animation<double> _animation = Tween<double>(
-    begin: 0,
-    end: widget.target.toDouble(),
-  ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOutExpo));
+  late Animation<double> _animation;
+  late AnimationController _controller;
 
   @override
   void initState() {
     super.initState();
+    _controller = AnimationController(
+      duration: const Duration(milliseconds: 1800),
+      vsync: this,
+    );
+    _animation = Tween<double>(
+      begin: 0,
+      end: widget.target.toDouble(),
+    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOutExpo));
     _controller.forward();
   }
 
@@ -707,225 +598,170 @@ class _AnimatedCountTextState extends State<_AnimatedCountText>
   Widget build(BuildContext context) {
     return AnimatedBuilder(
       animation: _animation,
-      builder: (context, _) => Text(
-        _animation.value.toInt().toString(),
-        style: widget.textStyle,
-      ),
+      builder: (context, child) {
+        return Text(
+          _animation.value.toInt().toString(),
+          style: widget.textStyle,
+        );
+      },
     );
   }
 }
 
 class _StatDivider extends StatelessWidget {
-  const _StatDivider();
-
   @override
   Widget build(BuildContext context) {
+    final t = Theme.of(context).extension<AppTokens>()!;
     return Container(
       width: 1,
-      height: 30,
-      margin: const EdgeInsets.symmetric(horizontal: 8),
-      color: Colors.white.withValues(alpha: 0.14),
+      height: 28,
+      margin: const EdgeInsets.symmetric(horizontal: 10),
+      color: t.border.withValues(alpha: 0.6),
     );
   }
 }
 
 // ============================================================
-// RIGHT SIDE — FULL-HEIGHT ROLE-SELECTION PANEL
+// RIGHT SIDE — LOGIN SELECTION CARD (OVERFLOW SAFE)
 // ============================================================
+class _PortalCard extends StatelessWidget {
+  const _PortalCard({required this.onSelect});
 
-/// The full-height solid panel used on wide layouts (mirrors the login
-/// screen's right panel). Edge-to-edge surface, content centered vertically.
-class _PortalPanel extends StatelessWidget {
-  const _PortalPanel({required this.onSelect});
-  final ValueChanged<String> onSelect;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = Theme.of(context).extension<AppTokens>()!;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: t.surface,
-        boxShadow: [
-          // Soft seam shadow so the panel reads as a lifted sheet over the photo.
-          BoxShadow(
-            color: t.navyDeep.withValues(alpha: 0.35),
-            blurRadius: 48,
-            offset: const Offset(-10, 0),
-            spreadRadius: -8,
-          ),
-        ],
-      ),
-      child: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            physics: const BouncingScrollPhysics(),
-            padding: const EdgeInsets.symmetric(horizontal: 48, vertical: 36),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 400),
-              child: _PortalContent(onSelect: onSelect, large: true),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// The rounded portal card used on narrow layouts.
-class _PortalCardNarrow extends StatelessWidget {
-  const _PortalCardNarrow({required this.onSelect});
   final ValueChanged<String> onSelect;
 
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).extension<AppTokens>()!;
     return Container(
+      width: 420,
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.of(context).size.height * 0.9,
+      ),
       decoration: BoxDecoration(
         color: t.surface,
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: t.border),
+        border: Border.all(color: t.border.withValues(alpha: 0.8)),
         boxShadow: [
           BoxShadow(
-            color: t.navyDeep.withValues(alpha: 0.3),
-            blurRadius: 44,
-            offset: const Offset(0, 24),
-            spreadRadius: -16,
+            color: Colors.black.withValues(alpha: 0.25),
+            blurRadius: 40,
+            offset: const Offset(0, 15),
           ),
         ],
       ),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(24, 30, 24, 24),
-        child: _PortalContent(onSelect: onSelect, large: false),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(24),
+        child: SingleChildScrollView(
+          physics: const BouncingScrollPhysics(),
+          padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 28),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 72,
+                height: 72,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: t.royal.withValues(alpha: 0.15),
+                    width: 2,
+                  ),
+                ),
+                child: ClipOval(
+                  child: Image.asset(
+                    'assets/images/school_logo.png',
+                    fit: BoxFit.cover,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              RichText(
+                textAlign: TextAlign.center,
+                text: TextSpan(
+                  style: TextStyle(
+                    fontSize: 24,
+                    fontWeight: FontWeight.w800,
+                    color: t.text,
+                  ),
+                  children: [
+                    const TextSpan(text: 'Welcome to '),
+                    TextSpan(
+                      text: 'EduManage',
+                      style: TextStyle(color: t.royal),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'Please select your role to continue',
+                style: TextStyle(
+                  fontSize: 13,
+                  color: t.gray,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              const SizedBox(height: 24),
+
+              // Role selection list
+              _InteractiveRoleTile(
+                icon: Icons.admin_panel_settings_rounded,
+                gradient: [t.navy, t.royal],
+                title: 'Administrator',
+                subtitle: 'Full access to all modules, settings & management.',
+                onTap: () => onSelect('admin'),
+              ),
+              const SizedBox(height: 12),
+              _InteractiveRoleTile(
+                icon: Icons.co_present_rounded,
+                gradient: [t.royal, t.royalLight],
+                title: 'Teacher',
+                subtitle: 'Manage classes, attendance, marks & timetable.',
+                onTap: () => onSelect('teacher'),
+              ),
+              const SizedBox(height: 12),
+              _InteractiveRoleTile(
+                icon: Icons.school_rounded,
+                gradient: [t.green, Color.lerp(t.green, t.royal, 0.45)!],
+                title: 'Student',
+                subtitle: 'View your progress, attendance, fees & messages.',
+                onTap: () => onSelect('student'),
+              ),
+
+              const SizedBox(height: 20),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.lock_outline_rounded, size: 13, color: t.gray),
+                  const SizedBox(width: 6),
+                  Text(
+                    'Each role requires its own authorized login',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: t.gray,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              _HelpTile(t: t),
+            ],
+          ),
+        ),
       ),
     );
   }
 }
 
-/// Shared portal content: logo, welcome, role tiles, security note, help tile.
-class _PortalContent extends StatelessWidget {
-  const _PortalContent({required this.onSelect, required this.large});
-  final ValueChanged<String> onSelect;
-  final bool large;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = Theme.of(context).extension<AppTokens>()!;
-    final logoSize = large ? 84.0 : 72.0;
-    final titleSize = large ? 27.0 : 24.0;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.center,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: logoSize,
-          height: logoSize,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            border: Border.all(color: t.royal.withValues(alpha: 0.12), width: 3),
-            boxShadow: [
-              BoxShadow(
-                color: t.royal.withValues(alpha: 0.18),
-                blurRadius: 26,
-                spreadRadius: -6,
-              ),
-            ],
-          ),
-          child: ClipOval(
-            child:
-                Image.asset('assets/images/school_logo.png', fit: BoxFit.cover),
-          ),
-        ),
-        SizedBox(height: large ? 22 : 18),
-        RichText(
-          textAlign: TextAlign.center,
-          text: TextSpan(
-            style: TextStyle(
-              fontSize: titleSize,
-              fontWeight: FontWeight.w800,
-              color: t.text,
-              letterSpacing: -0.5,
-            ),
-            children: [
-              const TextSpan(text: 'Welcome to '),
-              TextSpan(text: 'EduManage', style: TextStyle(color: t.royal)),
-            ],
-          ),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          'Please select your role to continue',
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: 13.5,
-            color: t.gray,
-            fontWeight: FontWeight.w500,
-            height: 1.4,
-          ),
-        ),
-        SizedBox(height: large ? 34 : 28),
-        _RoleTile(
-          icon: Icons.admin_panel_settings_rounded,
-          gradient: [t.navy, t.royal],
-          title: 'Administrator',
-          subtitle: 'Full access to all modules, settings & management.',
-          large: large,
-          onTap: () => onSelect('admin'),
-        ),
-        const SizedBox(height: 14),
-        _RoleTile(
-          icon: Icons.co_present_rounded,
-          gradient: [t.royal, t.royalLight],
-          title: 'Teacher',
-          subtitle: 'Manage classes, attendance, marks & timetable.',
-          large: large,
-          onTap: () => onSelect('teacher'),
-        ),
-        const SizedBox(height: 14),
-        _RoleTile(
-          icon: Icons.school_rounded,
-          gradient: [t.green, Color.lerp(t.green, t.royal, 0.45)!],
-          title: 'Student',
-          subtitle: 'View your progress, attendance, fees & messages.',
-          large: large,
-          onTap: () => onSelect('student'),
-        ),
-        SizedBox(height: large ? 30 : 22),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.lock_outline_rounded, size: 13, color: t.gray),
-            const SizedBox(width: 6),
-            Flexible(
-              child: Text(
-                'Each role requires its own authorized login',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 11.5,
-                  color: t.gray,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 16),
-        _HelpTile(t: t),
-      ],
-    );
-  }
-}
-
-/// Role selection row — satisfying vertical lift, recessed→white surface,
-/// accent glow, refined arrow. Scales up inside the wide panel.
-class _RoleTile extends StatefulWidget {
-  const _RoleTile({
+class _InteractiveRoleTile extends StatefulWidget {
+  const _InteractiveRoleTile({
     required this.icon,
     required this.gradient,
     required this.title,
     required this.subtitle,
     required this.onTap,
-    required this.large,
   });
 
   final IconData icon;
@@ -933,50 +769,45 @@ class _RoleTile extends StatefulWidget {
   final String title;
   final String subtitle;
   final VoidCallback onTap;
-  final bool large;
 
   @override
-  State<_RoleTile> createState() => _RoleTileState();
+  State<_InteractiveRoleTile> createState() => _InteractiveRoleTileState();
 }
 
-class _RoleTileState extends State<_RoleTile> {
-  bool _hovered = false;
+class _InteractiveRoleTileState extends State<_InteractiveRoleTile> {
+  bool _isHovered = false;
 
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).extension<AppTokens>()!;
     final accent = widget.gradient.first;
-    final iconBox = widget.large ? 50.0 : 44.0;
 
     return MouseRegion(
       cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
+      onEnter: (_) => setState(() => _isHovered = true),
+      onExit: (_) => setState(() => _isHovered = false),
       child: GestureDetector(
         onTap: widget.onTap,
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
+          duration: const Duration(milliseconds: 150),
           curve: Curves.easeOutCubic,
-          transform: _hovered
-              ? (Matrix4.identity()..translateByDouble(0.0, -3.0, 0.0, 1.0))
+          transform: _isHovered
+              ? (Matrix4.identity()..translate(6.0, 0.0, 0.0))
               : Matrix4.identity(),
-          transformAlignment: Alignment.center,
-          padding: EdgeInsets.symmetric(
-              horizontal: 16, vertical: widget.large ? 16 : 13),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           decoration: BoxDecoration(
-            color: _hovered ? t.surface : t.bg,
-            borderRadius: BorderRadius.circular(16),
+            color: _isHovered ? t.bg2 : t.surface,
+            borderRadius: BorderRadius.circular(14),
             border: Border.all(
-              color: _hovered ? accent : t.border,
-              width: _hovered ? 1.5 : 1.0,
+              color: _isHovered ? accent : t.border.withValues(alpha: 0.7),
+              width: _isHovered ? 1.6 : 1.0,
             ),
-            boxShadow: _hovered
+            boxShadow: _isHovered
                 ? [
                     BoxShadow(
-                      color: accent.withValues(alpha: 0.18),
-                      blurRadius: 22,
-                      offset: const Offset(0, 12),
-                      spreadRadius: -6,
+                      color: accent.withValues(alpha: 0.12),
+                      blurRadius: 12,
+                      offset: const Offset(0, 6),
                     ),
                   ]
                 : const [],
@@ -984,47 +815,43 @@ class _RoleTileState extends State<_RoleTile> {
           child: Row(
             children: [
               Container(
-                width: iconBox,
-                height: iconBox,
+                width: 42,
+                height: 42,
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     colors: widget.gradient,
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   ),
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(12),
                   boxShadow: [
                     BoxShadow(
-                      color: accent.withValues(alpha: _hovered ? 0.4 : 0.26),
-                      blurRadius: _hovered ? 14 : 10,
-                      offset: const Offset(0, 4),
-                      spreadRadius: -2,
+                      color: accent.withValues(alpha: 0.3),
+                      blurRadius: 8,
+                      offset: const Offset(0, 3),
                     ),
                   ],
                 ),
-                child: Icon(widget.icon,
-                    color: Colors.white, size: widget.large ? 24 : 21),
+                child: Icon(widget.icon, color: Colors.white, size: 20),
               ),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
                       widget.title,
                       style: TextStyle(
                         fontWeight: FontWeight.w800,
-                        fontSize: widget.large ? 16.5 : 15,
+                        fontSize: 15,
                         color: t.text,
-                        letterSpacing: -0.2,
                       ),
                     ),
-                    const SizedBox(height: 3),
+                    const SizedBox(height: 2),
                     Text(
                       widget.subtitle,
                       style: TextStyle(
-                        fontSize: widget.large ? 12.5 : 11.5,
+                        fontSize: 11.5,
                         color: t.gray,
                         height: 1.3,
                       ),
@@ -1032,29 +859,18 @@ class _RoleTileState extends State<_RoleTile> {
                   ],
                 ),
               ),
-              const SizedBox(width: 10),
               AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                curve: Curves.easeOutCubic,
-                width: 30,
-                height: 30,
+                duration: const Duration(milliseconds: 150),
+                width: 28,
+                height: 28,
                 decoration: BoxDecoration(
-                  color: _hovered ? accent : t.bg2,
+                  color: _isHovered ? accent : t.bg2,
                   shape: BoxShape.circle,
-                  boxShadow: _hovered
-                      ? [
-                          BoxShadow(
-                            color: accent.withValues(alpha: 0.35),
-                            blurRadius: 8,
-                            offset: const Offset(0, 2),
-                          ),
-                        ]
-                      : const [],
                 ),
                 child: Icon(
                   Icons.arrow_forward_rounded,
-                  size: 15,
-                  color: _hovered ? Colors.white : t.grayLt,
+                  size: 14,
+                  color: _isHovered ? Colors.white : t.gray,
                 ),
               ),
             ],
@@ -1074,29 +890,19 @@ class _HelpTile extends StatelessWidget {
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(12),
         onTap: () {},
         child: Container(
           width: double.infinity,
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           decoration: BoxDecoration(
-            color: t.royal.withValues(alpha: 0.06),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: t.royal.withValues(alpha: 0.14)),
+            color: t.royal.withValues(alpha: 0.08),
+            borderRadius: BorderRadius.circular(12),
           ),
           child: Row(
             children: [
-              Container(
-                width: 34,
-                height: 34,
-                decoration: BoxDecoration(
-                  color: t.royal.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child:
-                    Icon(Icons.headset_mic_rounded, size: 17, color: t.royal),
-              ),
-              const SizedBox(width: 12),
+              Icon(Icons.headset_mic_rounded, size: 18, color: t.royal),
+              const SizedBox(width: 10),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,

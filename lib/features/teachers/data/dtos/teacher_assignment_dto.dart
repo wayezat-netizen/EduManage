@@ -30,12 +30,12 @@ class TeacherAssignmentDto with _$TeacherAssignmentDto {
       _$TeacherAssignmentDtoFromJson(json);
 
   TeacherAssignment toEntity() => TeacherAssignment(
-        id: id,
-        staffId: staffId,
-        subjectId: subjectId,
-        subjectName: subjectName ?? '—',
-        classId: classId,
-        className: className ?? '—',
-        curriculumType: curriculumType,
-      );
+    id: id,
+    staffId: staffId,
+    subjectId: subjectId,
+    subjectName: subjectName ?? '—',
+    classId: classId,
+    className: className ?? '—',
+    curriculumType: curriculumType,
+  );
 }

@@ -11,7 +11,11 @@ import '../entities/exam.dart';
 
 abstract class AcademicCalendarRepository {
   Future<List<AcademicYear>> fetchYears();
-  Future<void> addYear({required String label, required DateTime start, required DateTime end});
+  Future<void> addYear({
+    required String label,
+    required DateTime start,
+    required DateTime end,
+  });
   Future<List<Term>> fetchTerms();
   Future<void> addTerm({
     required String academicYearId,

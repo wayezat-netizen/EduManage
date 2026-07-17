@@ -11,8 +11,8 @@ import 'mock_finance_data.dart';
 
 class InMemoryFeePlanRepository implements FeePlanRepository {
   InMemoryFeePlanRepository()
-      : _classPlans = seedClassPlans().toList(),
-        _studentPlans = seedStudentPlans().toList();
+    : _classPlans = seedClassPlans().toList(),
+      _studentPlans = seedStudentPlans().toList();
 
   final List<FeePlan> _classPlans;
   final List<FeePlan> _studentPlans;
@@ -35,8 +35,7 @@ class InMemoryFeePlanRepository implements FeePlanRepository {
     final i = list.indexWhere((p) => p.id == plan.id);
     if (i == -1) {
       // New plan — assign an id if the caller left it blank.
-      final saved =
-          plan.id.isEmpty ? plan.copyWith(id: 'fp-${++_seq}') : plan;
+      final saved = plan.id.isEmpty ? plan.copyWith(id: 'fp-${++_seq}') : plan;
       list.add(saved);
       return Right(saved);
     }

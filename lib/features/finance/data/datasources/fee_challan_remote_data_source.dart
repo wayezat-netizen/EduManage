@@ -9,5 +9,5 @@ import '../dtos/fee_challan_dto.dart';
 
 class FeeChallanRemoteDataSource extends BaseRemoteDataSource<FeeChallanDto> {
   FeeChallanRemoteDataSource(super.client)
-      : super(table: Tables.feeChallans, fromJson: FeeChallanDto.fromJson);
+    : super(table: Tables.feeChallans, fromJson: FeeChallanDto.fromJson);
 }

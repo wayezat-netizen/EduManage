@@ -7,7 +7,9 @@ import 'app_button.dart';
 /// Session-only "has this banner been dismissed" flag, keyed by whatever
 /// [AlertBanner.dismissKey] the caller passes — deliberately not persisted
 /// beyond the app session (no backend concept of a dismissed banner yet).
-final bannerDismissedProvider = StateProvider.family<bool, String>((ref, key) => false);
+final bannerDismissedProvider = StateProvider.family<bool, String>(
+  (ref, key) => false,
+);
 
 /// A left-accent-border callout with an optional call-to-action — for
 /// surfacing something that needs attention above the fold (e.g. "292 fee
@@ -70,10 +72,17 @@ class AlertBanner extends ConsumerWidget {
                         children: [
                           Text(
                             title,
-                            style: TextStyle(color: t.text, fontWeight: FontWeight.w700, fontSize: 13.5),
+                            style: TextStyle(
+                              color: t.text,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 13.5,
+                            ),
                           ),
                           const SizedBox(height: 3),
-                          Text(message, style: TextStyle(color: t.gray, fontSize: 12.5)),
+                          Text(
+                            message,
+                            style: TextStyle(color: t.gray, fontSize: 12.5),
+                          ),
                           if (narrow && ctaLabel != null) ...[
                             const SizedBox(height: 12),
                             AppButton(label: ctaLabel!, onPressed: onCta),
@@ -87,10 +96,21 @@ class AlertBanner extends ConsumerWidget {
                     ],
                     if (dismissKey != null)
                       IconButton(
-                        icon: Icon(Icons.close_rounded, size: 18, color: t.grayLt),
+                        icon: Icon(
+                          Icons.close_rounded,
+                          size: 18,
+                          color: t.grayLt,
+                        ),
                         tooltip: 'Dismiss',
                         onPressed: () =>
-                            ref.read(bannerDismissedProvider(dismissKey!).notifier).state = true,
+                            ref
+                                    .read(
+                                      bannerDismissedProvider(
+                                        dismissKey!,
+                                      ).notifier,
+                                    )
+                                    .state =
+                                true,
                       ),
                   ],
                 ),

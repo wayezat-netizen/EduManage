@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../../core/theme/app_tokens.dart';
 import '../../data/subject_model.dart';
@@ -14,8 +13,7 @@ class SubjectsListScreen extends StatefulWidget {
 }
 
 class _SubjectsListScreenState extends State<SubjectsListScreen> {
-  late final SubjectsRepository _repo =
-      SubjectsRepository(Supabase.instance.client);
+  late final SubjectsRepository _repo = SubjectsRepository();
 
   final _searchController = TextEditingController();
   late Future<List<SubjectModel>> _future;
@@ -108,14 +106,13 @@ class _SubjectsListScreenState extends State<SubjectsListScreen> {
                   final subjects = snapshot.data ?? [];
                   if (subjects.isEmpty) {
                     return Center(
-                      child: Text('No subjects found',
-                          style: TextStyle(color: t.gray)),
+                      child: Text(
+                        'No subjects found',
+                        style: TextStyle(color: t.gray),
+                      ),
                     );
                   }
-                  return _SubjectsTable(
-                    subjects: subjects,
-                    onEdit: _goToEdit,
-                  );
+                  return _SubjectsTable(subjects: subjects, onEdit: _goToEdit);
                 },
               ),
             ),
@@ -154,20 +151,31 @@ class _SubjectsTable extends StatelessWidget {
             DataColumn(label: Text('Action')),
           ],
           rows: subjects.map((s) {
-            return DataRow(cells: [
-              DataCell(Text(s.name,
-                  style: TextStyle(fontWeight: FontWeight.w700, color: t.text))),
-              DataCell(Text(s.className, style: TextStyle(color: t.text))),
-              DataCell(Text(s.sectionName, style: TextStyle(color: t.text))),
-              DataCell(Text(s.teacherName ?? '—', style: TextStyle(color: t.text))),
-              DataCell(_StatusChip(status: s.status)),
-              DataCell(
-                TextButton(
-                  onPressed: () => onEdit(s),
-                  child: Text('Edit', style: TextStyle(color: t.royal)),
+            return DataRow(
+              cells: [
+                DataCell(
+                  Text(
+                    s.name,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: t.text,
+                    ),
+                  ),
                 ),
-              ),
-            ]);
+                DataCell(Text(s.className, style: TextStyle(color: t.text))),
+                DataCell(Text(s.sectionName, style: TextStyle(color: t.text))),
+                DataCell(
+                  Text(s.teacherName ?? '—', style: TextStyle(color: t.text)),
+                ),
+                DataCell(_StatusChip(status: s.status)),
+                DataCell(
+                  TextButton(
+                    onPressed: () => onEdit(s),
+                    child: Text('Edit', style: TextStyle(color: t.royal)),
+                  ),
+                ),
+              ],
+            );
           }).toList(),
         ),
       ),

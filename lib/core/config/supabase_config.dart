@@ -5,7 +5,9 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 /// Call `await SupabaseConfig.initialize()` once, before runApp().
 class SupabaseConfig {
   static const String supabaseUrl = String.fromEnvironment('SUPABASE_URL');
-  static const String supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
+  static const String supabaseAnonKey = String.fromEnvironment(
+    'SUPABASE_ANON_KEY',
+  );
 
   static bool get isConfigured =>
       supabaseUrl.isNotEmpty && supabaseAnonKey.isNotEmpty;

@@ -22,9 +22,12 @@ final dashboardRepositoryProvider = Provider<DashboardRepository>(
 /// The 5 most recent admissions, for the dashboard's Recent Admissions table.
 /// Reuses the same [registrationsProvider] the Admission Queue reads — no
 /// second admissions entity, just the newest slice of the one source.
-final recentAdmissionsProvider = Provider<AsyncValue<List<Registration>>>((ref) {
+final recentAdmissionsProvider = Provider<AsyncValue<List<Registration>>>((
+  ref,
+) {
   return ref.watch(registrationsProvider).whenData((all) {
-    final sorted = [...all]..sort((a, b) => b.createdDate.compareTo(a.createdDate));
+    final sorted = [...all]
+      ..sort((a, b) => b.createdDate.compareTo(a.createdDate));
     return sorted.take(5).toList();
   });
 });

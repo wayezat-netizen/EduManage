@@ -10,8 +10,9 @@ import 'finance_providers.dart';
 class ScholarshipController extends AsyncNotifier<List<Scholarship>> {
   @override
   Future<List<Scholarship>> build() async {
-    final result =
-        await ref.watch(scholarshipRepositoryProvider).fetchScholarships();
+    final result = await ref
+        .watch(scholarshipRepositoryProvider)
+        .fetchScholarships();
     return result.getOrElse((failure) => throw failure);
   }
 
@@ -27,8 +28,9 @@ class ScholarshipController extends AsyncNotifier<List<Scholarship>> {
 
   Future<void> _reload() async {
     state = const AsyncLoading();
-    final result =
-        await ref.read(scholarshipRepositoryProvider).fetchScholarships();
+    final result = await ref
+        .read(scholarshipRepositoryProvider)
+        .fetchScholarships();
     state = result.match(
       (failure) => AsyncError(failure, StackTrace.current),
       AsyncData.new,
@@ -38,5 +40,5 @@ class ScholarshipController extends AsyncNotifier<List<Scholarship>> {
 
 final scholarshipControllerProvider =
     AsyncNotifierProvider<ScholarshipController, List<Scholarship>>(
-  ScholarshipController.new,
-);
+      ScholarshipController.new,
+    );

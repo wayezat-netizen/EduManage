@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/widgets.dart';
@@ -18,9 +17,7 @@ class EditSubjectScreen extends StatefulWidget {
 }
 
 class _EditSubjectScreenState extends State<EditSubjectScreen> {
-  late final SubjectsRepository _repo = SubjectsRepository(
-    Supabase.instance.client,
-  );
+  late final SubjectsRepository _repo = SubjectsRepository();
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
 
@@ -326,7 +323,7 @@ class _FormCard extends StatelessWidget {
             _FormField(
               label: 'Teacher',
               child: DropdownButtonFormField<String>(
-                initialValue: selectedTeacherId,
+                value: selectedTeacherId,
                 isExpanded: true,
                 decoration: _decoration(
                   t,
@@ -347,7 +344,7 @@ class _FormCard extends StatelessWidget {
             _FormField(
               label: 'Status',
               child: DropdownButtonFormField<String>(
-                initialValue: status,
+                value: status,
                 decoration: _decoration(t, null, Icons.toggle_on_outlined),
                 items: const [
                   DropdownMenuItem(value: 'active', child: Text('Active')),

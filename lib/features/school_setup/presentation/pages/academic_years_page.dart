@@ -49,8 +49,10 @@ class _AcademicYearsPageState extends ConsumerState<AcademicYearsPage> {
                 return Padding(
                   padding: const EdgeInsets.symmetric(vertical: 40),
                   child: Center(
-                    child: Text('No academic years yet.',
-                        style: TextStyle(color: t.gray)),
+                    child: Text(
+                      'No academic years yet.',
+                      style: TextStyle(color: t.gray),
+                    ),
                   ),
                 );
               }
@@ -67,34 +69,50 @@ class _AcademicYearsPageState extends ConsumerState<AcademicYearsPage> {
                     DataColumn(label: Text('Actions')),
                   ],
                   rows: years.map((y) {
-                    return DataRow(cells: [
-                      DataCell(Text(y.name,
-                          style: const TextStyle(fontWeight: FontWeight.w700))),
-                      DataCell(Text(_fmt(y.startDate))),
-                      DataCell(Text(_fmt(y.endDate))),
-                      DataCell(_CurrentBadge(isCurrent: y.isCurrent, t: t)),
-                      DataCell(Row(
-                        children: [
-                          if (!y.isCurrent)
-                            IconButton(
-                              icon: Icon(Icons.check_circle_outline,
-                                  size: 18, color: t.royal),
-                              tooltip: 'Set as Current',
-                              onPressed: () => _setCurrent(context, y),
-                            ),
-                          IconButton(
-                            icon: const Icon(Icons.edit, size: 18),
-                            tooltip: 'Edit',
-                            onPressed: () => _showYearDialog(context, existing: y),
+                    return DataRow(
+                      cells: [
+                        DataCell(
+                          Text(
+                            y.name,
+                            style: const TextStyle(fontWeight: FontWeight.w700),
                           ),
-                          IconButton(
-                            icon: Icon(Icons.delete, size: 18, color: t.red),
-                            tooltip: 'Delete',
-                            onPressed: () => _confirmDelete(context, y),
+                        ),
+                        DataCell(Text(_fmt(y.startDate))),
+                        DataCell(Text(_fmt(y.endDate))),
+                        DataCell(_CurrentBadge(isCurrent: y.isCurrent, t: t)),
+                        DataCell(
+                          Row(
+                            children: [
+                              if (!y.isCurrent)
+                                IconButton(
+                                  icon: Icon(
+                                    Icons.check_circle_outline,
+                                    size: 18,
+                                    color: t.royal,
+                                  ),
+                                  tooltip: 'Set as Current',
+                                  onPressed: () => _setCurrent(context, y),
+                                ),
+                              IconButton(
+                                icon: const Icon(Icons.edit, size: 18),
+                                tooltip: 'Edit',
+                                onPressed: () =>
+                                    _showYearDialog(context, existing: y),
+                              ),
+                              IconButton(
+                                icon: Icon(
+                                  Icons.delete,
+                                  size: 18,
+                                  color: t.red,
+                                ),
+                                tooltip: 'Delete',
+                                onPressed: () => _confirmDelete(context, y),
+                              ),
+                            ],
                           ),
-                        ],
-                      )),
-                    ]);
+                        ),
+                      ],
+                    );
                   }).toList(),
                 ),
               );
@@ -105,7 +123,8 @@ class _AcademicYearsPageState extends ConsumerState<AcademicYearsPage> {
     );
   }
 
-  String _fmt(DateTime? d) => d == null ? '-' : DateFormat('dd MMM yyyy').format(d);
+  String _fmt(DateTime? d) =>
+      d == null ? '-' : DateFormat('dd MMM yyyy').format(d);
 
   void _showYearDialog(BuildContext context, {AcademicYear? existing}) {
     final isEditing = existing != null;
@@ -125,7 +144,9 @@ class _AcademicYearsPageState extends ConsumerState<AcademicYearsPage> {
         'endDate': existing?.endDate,
       },
       submitLabel: isEditing ? 'Update' : 'Add',
-      successMessage: isEditing ? 'Academic year updated.' : 'Academic year added.',
+      successMessage: isEditing
+          ? 'Academic year updated.'
+          : 'Academic year added.',
       onSubmit: (values) async {
         final repo = ref.read(academicYearRepositoryProvider);
         if (isEditing) {

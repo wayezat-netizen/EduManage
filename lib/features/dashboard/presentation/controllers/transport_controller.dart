@@ -23,33 +23,49 @@ class TransportRoute {
   final List<String> assignedStudents;
 
   TransportRoute copyWith({List<String>? assignedStudents}) => TransportRoute(
-        id: id,
-        name: name,
-        driver: driver,
-        capacity: capacity,
-        onTime: onTime,
-        assignedStudents: assignedStudents ?? this.assignedStudents,
-      );
+    id: id,
+    name: name,
+    driver: driver,
+    capacity: capacity,
+    onTime: onTime,
+    assignedStudents: assignedStudents ?? this.assignedStudents,
+  );
 }
 
 class TransportController extends Notifier<List<TransportRoute>> {
   @override
   List<TransportRoute> build() => [
-        const TransportRoute(
-          id: 'r1', name: 'Route 3 — Gulshan', driver: 'Imran Sheikh', capacity: 40,
-          onTime: true, assignedStudents: ['Ali Hassan', 'Zoya Malik'],
-        ),
-        const TransportRoute(
-          id: 'r2', name: 'Route 7 — Model Town', driver: 'Nasir Khan', capacity: 35,
-          onTime: false, assignedStudents: ['Bilal Ahmed'],
-        ),
-        const TransportRoute(
-          id: 'r3', name: 'Route 2 — Bahria Town', driver: 'Rashid Latif', capacity: 45,
-          onTime: true, assignedStudents: ['Sara Khan', 'Hamza Tariq', 'Areeba Noor'],
-        ),
-      ];
+    const TransportRoute(
+      id: 'r1',
+      name: 'Route 3 — Gulshan',
+      driver: 'Imran Sheikh',
+      capacity: 40,
+      onTime: true,
+      assignedStudents: ['Ali Hassan', 'Zoya Malik'],
+    ),
+    const TransportRoute(
+      id: 'r2',
+      name: 'Route 7 — Model Town',
+      driver: 'Nasir Khan',
+      capacity: 35,
+      onTime: false,
+      assignedStudents: ['Bilal Ahmed'],
+    ),
+    const TransportRoute(
+      id: 'r3',
+      name: 'Route 2 — Bahria Town',
+      driver: 'Rashid Latif',
+      capacity: 45,
+      onTime: true,
+      assignedStudents: ['Sara Khan', 'Hamza Tariq', 'Areeba Noor'],
+    ),
+  ];
 
-  void addRoute({required String name, required String driver, required int capacity}) {
+  void addRoute({
+    required String name,
+    required String driver,
+    required int capacity,
+  }) {
     state = [
       ...state,
       TransportRoute(
@@ -74,4 +90,6 @@ class TransportController extends Notifier<List<TransportRoute>> {
 }
 
 final transportControllerProvider =
-    NotifierProvider<TransportController, List<TransportRoute>>(TransportController.new);
+    NotifierProvider<TransportController, List<TransportRoute>>(
+      TransportController.new,
+    );

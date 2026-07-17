@@ -22,6 +22,10 @@ class SupabaseSectionRepository implements SectionRepository {
   Future<void> addSection({
     required String name,
     required String description,
+    String? vicePrincipalId,
+    String? vicePrincipalName,
+    String? groupType,
+    required DateTime createdAt,
   }) async {
     await _client.from(_table).insert({
       'name': name,
@@ -36,11 +40,14 @@ class SupabaseSectionRepository implements SectionRepository {
     required String name,
     required String description,
     required String status,
+    String? vicePrincipalId,
+    String? vicePrincipalName,
+    String? groupType,
+    DateTime? createdAt,
   }) async {
-    await _client.from(_table).update({
-      'name': name,
-      'description': description,
-      'status': status,
-    }).eq('id', id);
+    await _client
+        .from(_table)
+        .update({'name': name, 'description': description, 'status': status})
+        .eq('id', id);
   }
 }

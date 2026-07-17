@@ -9,11 +9,15 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/constants/app_constants.dart';
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/widgets.dart';
 import '../../domain/entities/staff.dart';
 import '../../domain/entities/staff_details.dart';
+import '../../domain/entities/teacher_assignment.dart';
 import '../controllers/staff_list_controller.dart';
+import '../controllers/staff_providers.dart';
+import 'staff_subject_assignment_page.dart';
 import 'staff_list_page.dart';
 
 /// Opens the read-only detail screen for [staff]. Used by the Staff Dashboard
@@ -136,7 +140,10 @@ class _Detail extends StatelessWidget {
             _KV('Marital Status', s.maritalStatus),
             _KV('Date Of Birth', _fmtDate(s.dateOfBirth)),
             _KV('Email', s.email),
-            _KV('NOC Availability', s.nocConfirmed ? 'Available' : 'Not Available'),
+            _KV(
+              'NOC Availability',
+              s.nocConfirmed ? 'Available' : 'Not Available',
+            ),
             _KV('Teacher Branch', s.teacherSubject),
             _KV('School', s.schoolName),
             _KV('Class Teacher', s.classTeacherOf),
@@ -147,6 +154,8 @@ class _Detail extends StatelessWidget {
             _KV('Username', s.username),
             _KV('Password', s.password),
           ]),
+
+          _AssignmentsSection(staff: s),
 
           if (s.presentAddress != null)
             _Section('Present Address', _addressPairs(s.presentAddress!)),
@@ -195,15 +204,56 @@ class _Detail extends StatelessWidget {
   }
 
   List<_KV> _addressPairs(StaffAddress a) => [
-        _KV('Address', a.address),
-        _KV('Town', a.town),
-        _KV('City', a.city),
-        _KV('State', a.state),
-        _KV('Postal Code', a.postalCode),
-        _KV('Phone', a.phone),
-        _KV('Mobile', a.mobile),
-        _KV('Country', a.country),
-      ];
+    _KV('Address', a.address),
+    _KV('Town', a.town),
+    _KV('City', a.city),
+    _KV('State', a.state),
+    _KV('Postal Code', a.postalCode),
+    _KV('Phone', a.phone),
+    _KV('Mobile', a.mobile),
+    _KV('Country', a.country),
+  ];
+}
+
+class _AssignmentsSection extends ConsumerWidget {
+  const _AssignmentsSection({required this.staff});
+  final Staff staff;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final assignments = ref.watch(teacherAssignmentsProvider(staff.id));
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: AppCard(
+        padding: EdgeInsets.zero,
+        child: assignments.when(
+          loading: () => const Padding(padding: EdgeInsets.all(20), child: LinearProgressIndicator()),
+          error: (e, _) => Padding(padding: const EdgeInsets.all(20), child: Text('$e')),
+          data: (rows) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Padding(padding: const EdgeInsets.fromLTRB(20, 16, 12, 8), child: Row(children: [
+              Expanded(child: Text('Subjects', style: TextStyle(fontWeight: FontWeight.w700, color: Theme.of(context).extension<AppTokens>()!.royal))),
+              FilledButton.icon(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => StaffSubjectAssignmentPage(staff: staff))), icon: const Icon(Icons.add_rounded), label: const Text('Assign Subject')),
+            ])),
+            for (final type in [CurriculumType.middle, CurriculumType.cambridge, CurriculumType.board])
+              _assignmentTable(context, ref, type, rows.where((a) => a.curriculumType == type).toList()),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Widget _assignmentTable(BuildContext context, WidgetRef ref, String type, List<TeacherAssignment> rows) => Padding(
+    padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(type == CurriculumType.cambridge ? 'Cambridge Subjects' : type == CurriculumType.board ? 'Board Subjects' : 'Subjects'),
+      SingleChildScrollView(scrollDirection: Axis.horizontal, child: DataTable(columns: const [DataColumn(label: Text('Subject')), DataColumn(label: Text('Class / Section / Period')), DataColumn(label: Text('Action'))], rows: [
+        for (final a in rows) DataRow(cells: [DataCell(Text(a.subjectName)), DataCell(Text(a.className)), DataCell(Row(children: [
+          TextButton(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => StaffSubjectAssignmentPage(staff: staff, editing: a))), child: const Text('Edit')),
+          TextButton(onPressed: () async { await ref.read(staffRepositoryProvider).removeAssignment(a.id); ref.invalidate(teacherAssignmentsProvider(staff.id)); }, child: const Text('Delete')),
+        ]))]),
+      ])),
+    ]),
+  );
 }
 
 /// Avatar + name + post + status strip at the top of the detail.
@@ -219,11 +269,11 @@ class _IdentityHeader extends StatelessWidget {
     final initials = s.fullName.trim().isEmpty
         ? '?'
         : s.fullName
-            .trim()
-            .split(RegExp(r'\s+'))
-            .take(2)
-            .map((w) => w[0].toUpperCase())
-            .join();
+              .trim()
+              .split(RegExp(r'\s+'))
+              .take(2)
+              .map((w) => w[0].toUpperCase())
+              .join();
     return AppCard(
       child: Row(
         children: [
@@ -250,8 +300,10 @@ class _IdentityHeader extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 4),
-                Text('${s.post}${s.teacherSubject != null ? ' · ${s.teacherSubject}' : ''}',
-                    style: TextStyle(color: t.gray)),
+                Text(
+                  '${s.post}${s.teacherSubject != null ? ' · ${s.teacherSubject}' : ''}',
+                  style: TextStyle(color: t.gray),
+                ),
               ],
             ),
           ),
@@ -291,14 +343,14 @@ class _Section extends StatelessWidget {
               builder: (context, constraints) {
                 // Two columns when wide enough, one when narrow.
                 final twoCol = constraints.maxWidth >= 560;
-                final colWidth =
-                    twoCol ? (constraints.maxWidth - 24) / 2 : constraints.maxWidth;
+                final colWidth = twoCol
+                    ? (constraints.maxWidth - 24) / 2
+                    : constraints.maxWidth;
                 return Wrap(
                   spacing: 24,
                   runSpacing: 12,
                   children: [
-                    for (final p in pairs)
-                      SizedBox(width: colWidth, child: p),
+                    for (final p in pairs) SizedBox(width: colWidth, child: p),
                   ],
                 );
               },
@@ -332,7 +384,9 @@ class _KV extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 8),
-        Expanded(child: Text(v, style: TextStyle(color: t.gray))),
+        Expanded(
+          child: Text(v, style: TextStyle(color: t.gray)),
+        ),
       ],
     );
   }
@@ -387,11 +441,14 @@ class _RepeatableSection extends StatelessWidget {
                     DataRow(
                       cells: [
                         for (var i = 0; i < headers.length; i++)
-                          DataCell(Text(
-                            (i < r.length && (r[i]?.trim().isNotEmpty ?? false))
-                                ? r[i]!.trim()
-                                : '—',
-                          )),
+                          DataCell(
+                            Text(
+                              (i < r.length &&
+                                      (r[i]?.trim().isNotEmpty ?? false))
+                                  ? r[i]!.trim()
+                                  : '—',
+                            ),
+                          ),
                       ],
                     ),
                 ],
@@ -407,4 +464,4 @@ class _RepeatableSection extends StatelessWidget {
 String? _fmtDate(DateTime? d) => d == null
     ? null
     : '${d.year}-${d.month.toString().padLeft(2, '0')}'
-        '-${d.day.toString().padLeft(2, '0')}';
+          '-${d.day.toString().padLeft(2, '0')}';

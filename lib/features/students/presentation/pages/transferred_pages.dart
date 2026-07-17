@@ -50,9 +50,8 @@ class TransferredInPage extends ConsumerWidget {
               AppColumn(label: 'Date', cell: (t) => Text(_fmt(t.transferDate))),
               AppColumn(
                 label: 'Status',
-                cell: (t) => StatusBadge.forStatus(
-                  t.finalized ? 'active' : 'pending',
-                ),
+                cell: (t) =>
+                    StatusBadge.forStatus(t.finalized ? 'active' : 'pending'),
               ),
               AppColumn(
                 label: '',
@@ -86,7 +85,8 @@ class TransferredInPage extends ConsumerWidget {
     await ref.read(transferRepositoryProvider).finalizeIncoming(t.id, students);
     ref.invalidate(transfersProvider);
     ref.invalidate(studentsProvider);
-    if (context.mounted) AppSnackbar.success(context, '${t.studentName} enrolled.');
+    if (context.mounted)
+      AppSnackbar.success(context, '${t.studentName} enrolled.');
   }
 
   Future<void> _addIncoming(BuildContext context, WidgetRef ref) async {
@@ -98,15 +98,13 @@ class TransferredInPage extends ConsumerWidget {
         TextSpec('branch', 'From Branch'),
         DateSpec('date', 'Date'),
       ],
-      initialValues: {
-        'name': '',
-        'branch': '',
-        'date': DateTime.now(),
-      },
+      initialValues: {'name': '', 'branch': '', 'date': DateTime.now()},
       submitLabel: 'Add',
       successMessage: 'Incoming transfer added.',
       onSubmit: (values) async {
-        await ref.read(transferRepositoryProvider).addIncoming(
+        await ref
+            .read(transferRepositoryProvider)
+            .addIncoming(
               studentName: (values['name'] as String).trim(),
               branchName: (values['branch'] as String).trim(),
               transferDate: values['date'] as DateTime,

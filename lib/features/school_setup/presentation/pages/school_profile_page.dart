@@ -445,9 +445,7 @@ class _ProfileStatCardState extends State<_ProfileStatCard> {
           color: _Palette.surface,
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
-            color: _hovering
-                ? widget.color.withValues(alpha: 0.35)
-                : _Palette.border,
+            color: _hovering ? widget.color.withOpacity(0.35) : _Palette.border,
           ),
           boxShadow: [
             BoxShadow(
@@ -470,7 +468,7 @@ class _ProfileStatCardState extends State<_ProfileStatCard> {
                   end: Alignment.centerRight,
                   colors: [
                     _darken(widget.color),
-                    widget.color.withValues(alpha: 0.55),
+                    widget.color.withOpacity(0.55),
                   ],
                 ),
               ),
@@ -486,7 +484,7 @@ class _ProfileStatCardState extends State<_ProfileStatCard> {
                     height: 48,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: widget.color.withValues(alpha: 0.12),
+                      color: widget.color.withOpacity(0.12),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Icon(widget.icon, color: widget.color, size: 22),
@@ -583,9 +581,7 @@ class _PrimaryButtonState extends State<_PrimaryButton> {
               ),
               boxShadow: [
                 BoxShadow(
-                  color: _Palette.primary.withValues(
-                    alpha: _hovering ? 0.35 : 0.22,
-                  ),
+                  color: _Palette.primary.withOpacity(_hovering ? 0.35 : 0.22),
                   blurRadius: _hovering ? 20 : 12,
                   offset: const Offset(0, 6),
                 ),

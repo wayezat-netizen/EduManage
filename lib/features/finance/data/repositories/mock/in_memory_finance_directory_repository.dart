@@ -10,8 +10,7 @@ import '../../../domain/entities/finance_refs.dart';
 import '../../../domain/repositories/finance_directory_repository.dart';
 import 'mock_finance_data.dart';
 
-class InMemoryFinanceDirectoryRepository
-    implements FinanceDirectoryRepository {
+class InMemoryFinanceDirectoryRepository implements FinanceDirectoryRepository {
   @override
   Future<Either<Failure, List<ClassRef>>> fetchClasses() async =>
       Right(seedFinanceClasses());

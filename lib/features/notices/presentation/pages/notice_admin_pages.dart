@@ -45,9 +45,7 @@ class _NoticeList extends ConsumerWidget {
             title: 'Nothing here yet',
           );
         }
-        return Column(
-          children: [for (final n in rows) _NoticeCard(notice: n)],
-        );
+        return Column(children: [for (final n in rows) _NoticeCard(notice: n)]);
       },
     );
   }
@@ -79,7 +77,9 @@ class _NoticeCard extends ConsumerWidget {
                       child: Text(
                         notice.title,
                         style: const TextStyle(
-                            fontWeight: FontWeight.w700, fontSize: 14),
+                          fontWeight: FontWeight.w700,
+                          fontSize: 14,
+                        ),
                       ),
                     ),
                     StatusBadge(
@@ -102,7 +102,9 @@ class _NoticeCard extends ConsumerWidget {
           IconButton(
             tooltip: notice.saved ? 'Unsave' : 'Save',
             icon: Icon(
-              notice.saved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
+              notice.saved
+                  ? Icons.bookmark_rounded
+                  : Icons.bookmark_border_rounded,
               size: 20,
             ),
             onPressed: () => ref
@@ -120,10 +122,10 @@ class NoticePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => const PageScaffold(
-        title: 'Notice',
-        subtitle: 'All posted notices (pinned first).',
-        child: _NoticeList(),
-      );
+    title: 'Notice',
+    subtitle: 'All posted notices (pinned first).',
+    child: _NoticeList(),
+  );
 }
 
 class SavedNoticePage extends StatelessWidget {
@@ -131,10 +133,10 @@ class SavedNoticePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => const PageScaffold(
-        title: 'Saved Notice',
-        subtitle: 'Notices you have bookmarked.',
-        child: _NoticeList.saved(),
-      );
+    title: 'Saved Notice',
+    subtitle: 'Notices you have bookmarked.',
+    child: _NoticeList.saved(),
+  );
 }
 
 class StudentNoticePage extends StatelessWidget {
@@ -142,10 +144,10 @@ class StudentNoticePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => const PageScaffold(
-        title: 'Student Notice',
-        subtitle: 'Notices targeted to students / specific classes.',
-        child: _NoticeList.students(),
-      );
+    title: 'Student Notice',
+    subtitle: 'Notices targeted to students / specific classes.',
+    child: _NoticeList.students(),
+  );
 }
 
 /// Add Notice — compose form (audit §7: Subject, "Notice for", Description,
@@ -173,7 +175,9 @@ class _AddNoticePageState extends ConsumerState<AddNoticePage> {
 
   Future<void> _post() async {
     if (_title.text.trim().isEmpty || _body.text.trim().isEmpty) return;
-    await ref.read(noticesControllerProvider.notifier).addNotice(
+    await ref
+        .read(noticesControllerProvider.notifier)
+        .addNotice(
           title: _title.text.trim(),
           body: _body.text.trim(),
           audience: _targetClass != null ? 'students' : _audience,
@@ -224,10 +228,15 @@ class _AddNoticePageState extends ConsumerState<AddNoticePage> {
                   labelText: 'Target class (optional → Student Notice)',
                 ),
                 items: [
-                  const DropdownMenuItem(value: null, child: Text('No specific class')),
+                  const DropdownMenuItem(
+                    value: null,
+                    child: Text('No specific class'),
+                  ),
                   for (final c in list)
                     DropdownMenuItem(
-                        value: c['name'] as String, child: Text(c['name'] as String)),
+                      value: c['name'] as String,
+                      child: Text(c['name'] as String),
+                    ),
                 ],
                 onChanged: (v) => setState(() => _targetClass = v),
               ),
@@ -246,9 +255,11 @@ class _AddNoticePageState extends ConsumerState<AddNoticePage> {
             Row(
               children: [
                 Expanded(
-                  child: Text(_schedule == null
-                      ? 'Schedule: publish now'
-                      : 'Scheduled: ${_d(_schedule!)}'),
+                  child: Text(
+                    _schedule == null
+                        ? 'Schedule: publish now'
+                        : 'Scheduled: ${_d(_schedule!)}',
+                  ),
                 ),
                 TextButton(
                   onPressed: () async {

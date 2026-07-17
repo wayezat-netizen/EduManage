@@ -95,12 +95,21 @@ class _CompleteReport extends ConsumerWidget {
               spacing: 16,
               runSpacing: 16,
               children: [
-                _Tile(label: 'Total Expected (Grand Total)', value: formatPkr(s.expected)),
+                _Tile(
+                  label: 'Total Expected (Grand Total)',
+                  value: formatPkr(s.expected),
+                ),
                 _Tile(label: 'Paid Fee', value: formatPkr(s.collected)),
                 _Tile(label: 'Remaining Fee', value: formatPkr(s.pending)),
-                _Tile(label: 'Installments (Total)', value: '${r.totalChallans}'),
+                _Tile(
+                  label: 'Installments (Total)',
+                  value: '${r.totalChallans}',
+                ),
                 _Tile(label: 'Installments Paid', value: '${r.paidChallans}'),
-                _Tile(label: 'Installments Remaining', value: '${r.remainingChallans}'),
+                _Tile(
+                  label: 'Installments Remaining',
+                  value: '${r.remainingChallans}',
+                ),
                 _Tile(
                   label: 'Collection Rate',
                   value: '${(s.collectionRate * 100).toStringAsFixed(0)}%',
@@ -160,7 +169,9 @@ class _DetailedReportState extends ConsumerState<_DetailedReport> {
 
   @override
   Widget build(BuildContext context) {
-    final data = ref.watch(_byClass ? feeByClassProvider : feeByStudentProvider);
+    final data = ref.watch(
+      _byClass ? feeByClassProvider : feeByStudentProvider,
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

@@ -25,67 +25,78 @@ class StudentFormDialog extends ConsumerWidget {
   List<AppFormFieldSpec> _fields(
     AsyncValue<List<(Object, String)>> classesAsync,
     AsyncValue<List<(Object, String)>> sectionsAsync,
-  ) =>
-      [
-        const SectionHeader('Identity', subtitle: 'Basic information'),
-        const FieldRow([
-          TextSpec('firstName', 'First Name', required: true),
-          TextSpec('lastName', 'Last Name'),
-        ]),
-        const FieldRow([
-          TextSpec('bFormCnic', 'B-Form / CNIC'),
-          TextSpec('nationality', 'Nationality'),
-        ]),
-        const TextSpec('email', 'Email'),
-        FieldRow([
-          const DropdownSpec('gender', 'Gender', items: [('Male', 'Male'), ('Female', 'Female')]),
-          const DateSpec('dateOfBirth', 'Date of Birth'),
-        ]),
-        const SectionHeader('Academic & Admission', subtitle: 'Placement'),
-        const FieldRow([
-          TextSpec('rollNumber', 'Roll Number'),
-          TextSpec('registrationNumber', 'Registration #'),
-        ]),
-        DropdownSpec('classId', 'Class', itemsAsync: classesAsync),
-        DropdownSpec('sectionId', 'Section', itemsAsync: sectionsAsync),
-        const FieldRow([
-          DateSpec('entryTestDate', 'Entry Test Date'),
-          DropdownSpec('entryTestResult', 'Entry Test Result', items: [('PASS', 'PASS'), ('FAIL', 'FAIL')]),
-        ]),
-        const FieldRow([
-          TextSpec('marksPercent', 'Marks (%)', keyboardType: TextInputType.number),
-          DateSpec('admissionDate', 'Admission Date'),
-        ]),
-        const SectionHeader('Parent / Guardian', subtitle: 'Contact'),
-        const FieldRow([
-          TextSpec('fatherName', 'Father Name'),
-          TextSpec('fatherCnic', 'Father CNIC'),
-        ]),
-        const FieldRow([
-          TextSpec('fatherJob', 'Father Job'),
-          TextSpec('guardianPhone', 'Guardian Phone'),
-        ]),
-        const FieldRow([
-          TextSpec('motherName', 'Mother Name'),
-          TextSpec('motherJob', 'Mother Job'),
-        ]),
-        const SectionHeader('Present Address'),
-        const TextSpec('addrLine', 'Address'),
-        const FieldRow([
-          TextSpec('addrCity', 'City'),
-          TextSpec('addrPhone', 'Mobile'),
-        ]),
-        if (_isEditing) ...[
-          const SectionHeader('Status'),
-          const DropdownSpec('status', 'Status', items: [
-            ('active', 'active'),
-            ('frozen', 'frozen'),
-            ('graduated', 'graduated'),
-            ('expelled', 'expelled'),
-            ('rejected', 'rejected'),
-          ]),
+  ) => [
+    const SectionHeader('Identity'),
+    const FieldRow([
+      TextSpec('firstName', 'First Name', required: true),
+      TextSpec('lastName', 'Last Name'),
+    ]),
+    const FieldRow([
+      TextSpec('bFormCnic', 'B-Form / CNIC'),
+      TextSpec('nationality', 'Nationality'),
+    ]),
+    const TextSpec('email', 'Email'),
+    FieldRow([
+      const DropdownSpec(
+        'gender',
+        'Gender',
+        items: [('Male', 'Male'), ('Female', 'Female')],
+      ),
+      const DateSpec('dateOfBirth', 'Date of Birth'),
+    ]),
+    const SectionHeader('Academic & Admission'),
+    const FieldRow([
+      TextSpec('rollNumber', 'Roll Number'),
+      TextSpec('registrationNumber', 'Registration #'),
+    ]),
+    DropdownSpec('classId', 'Class', itemsAsync: classesAsync),
+    DropdownSpec('sectionId', 'Section', itemsAsync: sectionsAsync),
+    const FieldRow([
+      DateSpec('entryTestDate', 'Entry Test Date'),
+      DropdownSpec(
+        'entryTestResult',
+        'Entry Test Result',
+        items: [('PASS', 'PASS'), ('FAIL', 'FAIL')],
+      ),
+    ]),
+    const FieldRow([
+      TextSpec('marksPercent', 'Marks (%)', keyboardType: TextInputType.number),
+      DateSpec('admissionDate', 'Admission Date'),
+    ]),
+    const SectionHeader('Parent / Guardian'),
+    const FieldRow([
+      TextSpec('fatherName', 'Father Name'),
+      TextSpec('fatherCnic', 'Father CNIC'),
+    ]),
+    const FieldRow([
+      TextSpec('fatherJob', 'Father Job'),
+      TextSpec('guardianPhone', 'Guardian Phone'),
+    ]),
+    const FieldRow([
+      TextSpec('motherName', 'Mother Name'),
+      TextSpec('motherJob', 'Mother Job'),
+    ]),
+    const SectionHeader('Present Address'),
+    const TextSpec('addrLine', 'Address'),
+    const FieldRow([
+      TextSpec('addrCity', 'City'),
+      TextSpec('addrPhone', 'Mobile'),
+    ]),
+    if (_isEditing) ...[
+      const SectionHeader('Status'),
+      const DropdownSpec(
+        'status',
+        'Status',
+        items: [
+          ('active', 'active'),
+          ('frozen', 'frozen'),
+          ('graduated', 'graduated'),
+          ('expelled', 'expelled'),
+          ('rejected', 'rejected'),
         ],
-      ];
+      ),
+    ],
+  ];
 
   Map<String, dynamic> get _initialValues {
     final e = existing;
@@ -118,7 +129,8 @@ class StudentFormDialog extends ConsumerWidget {
     };
   }
 
-  String? _nullIf(String? v) => (v == null || v.trim().isEmpty) ? null : v.trim();
+  String? _nullIf(String? v) =>
+      (v == null || v.trim().isEmpty) ? null : v.trim();
 
   Future<void> _onSubmit(WidgetRef ref, Map<String, dynamic> v) async {
     final first = (v['firstName'] as String).trim();
@@ -169,11 +181,19 @@ class StudentFormDialog extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final classesAsync = ref.watch(classesListProvider).whenData(
-          (list) => [for (final c in list) (c['id'] as String, c['name'] as String)],
+    final classesAsync = ref
+        .watch(classesListProvider)
+        .whenData(
+          (list) => [
+            for (final c in list) (c['id'] as String, c['name'] as String),
+          ],
         );
-    final sectionsAsync = ref.watch(sectionsListProvider).whenData(
-          (list) => [for (final s in list) (s['id'] as String, s['name'] as String)],
+    final sectionsAsync = ref
+        .watch(sectionsListProvider)
+        .whenData(
+          (list) => [
+            for (final s in list) (s['id'] as String, s['name'] as String),
+          ],
         );
 
     return AppFormPage(

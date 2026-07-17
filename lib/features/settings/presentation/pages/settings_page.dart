@@ -27,8 +27,10 @@ class SettingsPage extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Theme',
-                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+                const Text(
+                  'Theme',
+                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                ),
                 const SizedBox(height: 4),
                 const Text('Applies instantly across the app.'),
                 const SizedBox(height: 12),
@@ -40,8 +42,9 @@ class SettingsPage extends ConsumerWidget {
                       ChoiceChip(
                         label: Text(id.label),
                         selected: current == id,
-                        onSelected: (_) =>
-                            ref.read(themeControllerProvider.notifier).select(id),
+                        onSelected: (_) => ref
+                            .read(themeControllerProvider.notifier)
+                            .select(id),
                       ),
                   ],
                 ),
@@ -53,8 +56,10 @@ class SettingsPage extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Account',
-                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+                const Text(
+                  'Account',
+                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                ),
                 const SizedBox(height: 10),
                 _row('Name', user?.fullName ?? '—'),
                 _row('Email', user?.email ?? '—'),
@@ -68,12 +73,12 @@ class SettingsPage extends ConsumerWidget {
   }
 
   Widget _row(String label, String value) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
-        child: Row(
-          children: [
-            SizedBox(width: 90, child: Text(label)),
-            Text(value, style: const TextStyle(fontWeight: FontWeight.w600)),
-          ],
-        ),
-      );
+    padding: const EdgeInsets.symmetric(vertical: 4),
+    child: Row(
+      children: [
+        SizedBox(width: 90, child: Text(label)),
+        Text(value, style: const TextStyle(fontWeight: FontWeight.w600)),
+      ],
+    ),
+  );
 }

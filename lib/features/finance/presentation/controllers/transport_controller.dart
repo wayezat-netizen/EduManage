@@ -29,8 +29,9 @@ class TransportController extends AsyncNotifier<TransportBoard> {
     final routes = (await repo.fetchRoutes()).getOrElse((f) => throw f);
     final assignments = <String, List<TransportAssignment>>{};
     for (final route in routes) {
-      assignments[route.id] =
-          (await repo.fetchAssignments(route.id)).getOrElse((f) => throw f);
+      assignments[route.id] = (await repo.fetchAssignments(
+        route.id,
+      )).getOrElse((f) => throw f);
     }
     return TransportBoard(routes: routes, assignments: assignments);
   }
@@ -63,5 +64,5 @@ class TransportController extends AsyncNotifier<TransportBoard> {
 
 final transportControllerProvider =
     AsyncNotifierProvider<TransportController, TransportBoard>(
-  TransportController.new,
-);
+      TransportController.new,
+    );

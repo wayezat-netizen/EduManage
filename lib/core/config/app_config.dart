@@ -16,20 +16,26 @@ enum AppFlavor { dev, staging, prod }
 class AppConfig {
   const AppConfig._();
 
-  static const String supabaseUrl =
-      String.fromEnvironment('SUPABASE_URL', defaultValue: '');
+  static const String supabaseUrl = String.fromEnvironment(
+    'SUPABASE_URL',
+    defaultValue: '',
+  );
 
-  static const String supabaseAnonKey =
-      String.fromEnvironment('SUPABASE_ANON_KEY', defaultValue: '');
+  static const String supabaseAnonKey = String.fromEnvironment(
+    'SUPABASE_ANON_KEY',
+    defaultValue: '',
+  );
 
-  static const String _flavorRaw =
-      String.fromEnvironment('APP_FLAVOR', defaultValue: 'dev');
+  static const String _flavorRaw = String.fromEnvironment(
+    'APP_FLAVOR',
+    defaultValue: 'dev',
+  );
 
   static AppFlavor get flavor => switch (_flavorRaw) {
-        'prod' => AppFlavor.prod,
-        'staging' => AppFlavor.staging,
-        _ => AppFlavor.dev,
-      };
+    'prod' => AppFlavor.prod,
+    'staging' => AppFlavor.staging,
+    _ => AppFlavor.dev,
+  };
 
   static bool get isProd => flavor == AppFlavor.prod;
 

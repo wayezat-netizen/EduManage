@@ -56,10 +56,12 @@ class _OldStudentRegistrationPageState
           error: (e, _) => Text('Could not load students: $e'),
           data: (all) {
             final board = all
-                .where((s) =>
-                    s.status == 'active' &&
-                    (s.sectionId == 'sec-board' ||
-                        s.sectionId == 'sec-cambridge'))
+                .where(
+                  (s) =>
+                      s.status == 'active' &&
+                      (s.sectionId == 'sec-board' ||
+                          s.sectionId == 'sec-cambridge'),
+                )
                 .toList();
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,

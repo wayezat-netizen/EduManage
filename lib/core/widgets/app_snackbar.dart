@@ -9,32 +9,28 @@ class AppSnackbar {
   AppSnackbar._();
 
   static void success(BuildContext context, String message) => _show(
-        context,
-        message,
-        icon: Icons.check_circle_rounded,
-        colorOf: (t) => t.green,
-      );
+    context,
+    message,
+    icon: Icons.check_circle_rounded,
+    colorOf: (t) => t.green,
+  );
 
-  static void error(BuildContext context, String message) => _show(
-        context,
-        message,
-        icon: Icons.error_rounded,
-        colorOf: (t) => t.red,
-      );
+  static void error(BuildContext context, String message) =>
+      _show(context, message, icon: Icons.error_rounded, colorOf: (t) => t.red);
 
   static void warning(BuildContext context, String message) => _show(
-        context,
-        message,
-        icon: Icons.warning_rounded,
-        colorOf: (t) => t.amber,
-      );
+    context,
+    message,
+    icon: Icons.warning_rounded,
+    colorOf: (t) => t.amber,
+  );
 
   static void info(BuildContext context, String message) => _show(
-        context,
-        message,
-        icon: Icons.info_rounded,
-        colorOf: (t) => t.royal,
-      );
+    context,
+    message,
+    icon: Icons.info_rounded,
+    colorOf: (t) => t.royal,
+  );
 
   static void _show(
     BuildContext context,
@@ -49,7 +45,9 @@ class AppSnackbar {
         SnackBar(
           backgroundColor: colorOf(t),
           behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(t.radiusSm)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(t.radiusSm),
+          ),
           content: Row(
             children: [
               Icon(icon, color: Colors.white, size: 20),
@@ -57,7 +55,10 @@ class AppSnackbar {
               Expanded(
                 child: Text(
                   message,
-                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
             ],

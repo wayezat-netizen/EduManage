@@ -5,6 +5,8 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/theme/app_tokens.dart';
 import '../../domain/entities/section.dart';
 import '../controllers/section_providers.dart';
+import '../controllers/class_providers.dart';
+import 'package:intl/intl.dart';
 
 class SectionsPage extends ConsumerWidget {
   const SectionsPage({super.key});
@@ -13,6 +15,7 @@ class SectionsPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = Theme.of(context).extension<AppTokens>()!;
     final sectionsAsync = ref.watch(sectionsProvider);
+    final classes = ref.watch(classesProvider).valueOrNull ?? const [];
 
     return ListView(
       padding: const EdgeInsets.all(24),
@@ -84,7 +87,22 @@ class SectionsPage extends ConsumerWidget {
             return Column(
               children: [
                 for (final section in sections) ...[
-                  _SectionCard(section: section),
+                  _SectionCard(
+                    section: section,
+                    classCount: classes.where((c) => c.sectionId == section.id).length,
+                    onToggleLock: () async {
+                      await ref.read(sectionRepositoryProvider).updateSection(
+                        id: section.id, name: section.name,
+                        description: section.description ?? '',
+                        status: section.isLocked ? 'active' : 'locked',
+                        vicePrincipalId: section.vicePrincipalId,
+                        vicePrincipalName: section.vicePrincipalName,
+                        groupType: section.groupType,
+                        createdAt: section.createdAt,
+                      );
+                      ref.invalidate(sectionsProvider);
+                    },
+                  ),
                   if (section != sections.last) const SizedBox(height: 12),
                 ],
               ],
@@ -199,14 +217,12 @@ class _StatCardState extends State<_StatCard> {
             color: card.t.surface,
             borderRadius: BorderRadius.circular(card.t.radiusLg),
             border: Border.all(
-              color: _hovered
-                  ? card.color.withValues(alpha: .35)
-                  : card.t.border,
+              color: _hovered ? card.color.withOpacity(.35) : card.t.border,
             ),
             boxShadow: _hovered
                 ? [
                     BoxShadow(
-                      color: card.color.withValues(alpha: .22),
+                      color: card.color.withOpacity(.22),
                       blurRadius: 22,
                       spreadRadius: 2,
                       offset: const Offset(0, 8),
@@ -228,7 +244,7 @@ class _StatCardState extends State<_StatCard> {
                       end: Alignment.centerRight,
                       colors: [
                         _darken(card.color),
-                        card.color.withValues(alpha: .55),
+                        card.color.withOpacity(.55),
                       ],
                     ),
                   ),
@@ -283,8 +299,10 @@ class _StatCardState extends State<_StatCard> {
 }
 
 class _SectionCard extends StatefulWidget {
-  const _SectionCard({required this.section});
+  const _SectionCard({required this.section, required this.classCount, required this.onToggleLock});
   final Section section;
+  final int classCount;
+  final Future<void> Function() onToggleLock;
 
   @override
   State<_SectionCard> createState() => _SectionCardState();
@@ -310,13 +328,13 @@ class _SectionCardState extends State<_SectionCard> {
           color: t.surface,
           borderRadius: BorderRadius.circular(t.radius),
           border: Border.all(
-            color: _hovered ? t.royal.withValues(alpha: .65) : t.border,
+            color: _hovered ? t.royal.withOpacity(.65) : t.border,
             width: _hovered ? 1.5 : 1,
           ),
           boxShadow: _hovered
               ? [
                   BoxShadow(
-                    color: t.royal.withValues(alpha: .16),
+                    color: t.royal.withOpacity(.16),
                     blurRadius: 18,
                     spreadRadius: 1,
                     offset: const Offset(0, 6),
@@ -346,6 +364,10 @@ class _SectionCardState extends State<_SectionCard> {
                       style: TextStyle(fontSize: 12, color: t.gray),
                     ),
                   ],
+                  const SizedBox(height: 6),
+                  Text('Group: ${section.groupType ?? '-'}  •  Vice Principal: ${section.vicePrincipalName ?? '-'}', style: TextStyle(fontSize: 12, color: t.gray)),
+                  const SizedBox(height: 3),
+                  Text('Added: ${DateFormat('dd MMM yyyy, h:mm a').format(section.createdAt)}', style: TextStyle(fontSize: 12, color: t.gray)),
                 ],
               ),
             ),
@@ -359,15 +381,20 @@ class _SectionCardState extends State<_SectionCard> {
             Expanded(
               child: _MiniStat(
                 label: 'Classes',
-                value: '${section.classes}',
+                value: '${widget.classCount}',
                 t: t,
               ),
             ),
             Expanded(child: _StatusPill(status: section.status)),
-            Expanded(
-              child: Align(
-                alignment: Alignment.centerRight,
-                child: FilledButton.icon(
+            Align(
+              alignment: Alignment.centerRight,
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                IconButton(
+                  tooltip: section.isLocked ? 'Unlock section' : 'Lock section',
+                  onPressed: widget.onToggleLock,
+                  icon: Icon(section.isLocked ? Icons.lock_open_outlined : Icons.lock_outline),
+                ),
+                FilledButton.icon(
                   onPressed: () => context.push(
                     '/admin/sections/edit/${section.id}',
                     extra: section,
@@ -375,7 +402,7 @@ class _SectionCardState extends State<_SectionCard> {
                   icon: const Icon(Icons.edit_outlined, size: 16),
                   label: const Text('Edit'),
                 ),
-              ),
+              ]),
             ),
           ],
         ),

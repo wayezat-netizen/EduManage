@@ -1,4 +1,4 @@
-﻿import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../entities/term.dart';
 import '../term_repository.dart';
@@ -26,7 +26,10 @@ class SupabaseTermRepository implements TermRepository {
         .from('terms')
         .select('*, academic_years(name)')
         .order('start_date', ascending: false);
-    return (rows as List).cast<Map<String, dynamic>>().map(Term.fromJson).toList();
+    return (rows as List)
+        .cast<Map<String, dynamic>>()
+        .map(Term.fromJson)
+        .toList();
   }
 
   @override
@@ -54,12 +57,15 @@ class SupabaseTermRepository implements TermRepository {
     DateTime? startDate,
     DateTime? endDate,
   }) async {
-    await _client.from('terms').update({
-      'academic_year_id': academicYearId,
-      'name': name,
-      'start_date': startDate?.toIso8601String(),
-      'end_date': endDate?.toIso8601String(),
-    }).eq('id', id);
+    await _client
+        .from('terms')
+        .update({
+          'academic_year_id': academicYearId,
+          'name': name,
+          'start_date': startDate?.toIso8601String(),
+          'end_date': endDate?.toIso8601String(),
+        })
+        .eq('id', id);
   }
 
   @override

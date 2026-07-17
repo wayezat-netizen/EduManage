@@ -16,6 +16,7 @@ class ClassInfo with _$ClassInfo {
     required String id,
     required String name,
     required int studentCount,
+
     /// Curriculum track this class belongs to — one of `CurriculumType`
     /// (`junior` / `middle` / `board` / `cambridge`). Drives the four separate
     /// Examination systems (audit Part A.4). Defaults to `junior` so older

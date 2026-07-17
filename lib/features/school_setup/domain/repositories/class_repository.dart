@@ -11,6 +11,7 @@ abstract class ClassRepository {
     int? totalWeekDays,
     int? capacity,
     String? description,
+    String? department,
   });
 
   Future<void> updateClass({
@@ -22,6 +23,8 @@ abstract class ClassRepository {
     int? totalWeekDays,
     int? capacity,
     String? description,
+    String? department,
+    String? status,
   });
 
   Future<void> deleteClass(String id);

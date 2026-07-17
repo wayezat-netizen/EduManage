@@ -21,7 +21,10 @@ class InMemoryDashboardRepository implements DashboardRepository {
   @override
   Future<Either<Failure, AdminDashboardSummary>> adminDashboard() async {
     // Students / classes — reuse the attendance seed.
-    final totalStudents = seedClasses.fold<int>(0, (sum, c) => sum + c.studentCount);
+    final totalStudents = seedClasses.fold<int>(
+      0,
+      (sum, c) => sum + c.studentCount,
+    );
 
     // Staff roster — reuse the teachers seed.
     final staff = seedStaff();
@@ -36,8 +39,9 @@ class InMemoryDashboardRepository implements DashboardRepository {
     final feeStatusBreakdown = FeeStatusBreakdown(
       paidCount: challans.where((c) => c.status == FeeStatus.paid).length,
       pendingCount: challans.where((c) => c.status == FeeStatus.pending).length,
-      overdueCount:
-          challans.where((c) => c.status == FeeStatus.overdue || c.isOverdue).length,
+      overdueCount: challans
+          .where((c) => c.status == FeeStatus.overdue || c.isOverdue)
+          .length,
     );
 
     return Right(

@@ -95,11 +95,13 @@ class FeatureCard extends StatelessWidget {
                         Expanded(
                           child: Text(
                             title,
-                            style: AppFont.display(const TextStyle(
-                              color: Colors.white,
-                              fontSize: 18,
-                              fontWeight: FontWeight.w700,
-                            )),
+                            style: AppFont.display(
+                              const TextStyle(
+                                color: Colors.white,
+                                fontSize: 18,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
                           ),
                         ),
                       ],
@@ -185,8 +187,18 @@ class MiniCalendarCard extends StatelessWidget {
 
   static const _dow = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
   static const _months = [
-    'January', 'February', 'March', 'April', 'May', 'June',
-    'July', 'August', 'September', 'October', 'November', 'December',
+    'January',
+    'February',
+    'March',
+    'April',
+    'May',
+    'June',
+    'July',
+    'August',
+    'September',
+    'October',
+    'November',
+    'December',
   ];
 
   @override
@@ -205,7 +217,9 @@ class MiniCalendarCard extends StatelessWidget {
       cells.add(const SizedBox.shrink());
     }
     for (var d = 1; d <= daysIn; d++) {
-      cells.add(_day(t, d, isToday: isThisMonth && d == now.day, marker: markers[d]));
+      cells.add(
+        _day(t, d, isToday: isThisMonth && d == now.day, marker: markers[d]),
+      );
     }
     while (cells.length % 7 != 0) {
       cells.add(const SizedBox.shrink());
@@ -221,11 +235,13 @@ class MiniCalendarCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   '${_months[m.month - 1]} ${m.year}',
-                  style: AppFont.display(TextStyle(
-                    color: t.text,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                  )),
+                  style: AppFont.display(
+                    TextStyle(
+                      color: t.text,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                 ),
               ),
               _navBox(t, Icons.chevron_left_rounded),
@@ -268,14 +284,14 @@ class MiniCalendarCard extends StatelessWidget {
   }
 
   Widget _navBox(AppTokens t, IconData icon) => Container(
-        width: 26,
-        height: 26,
-        decoration: BoxDecoration(
-          border: Border.all(color: t.border),
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Icon(icon, size: 16, color: t.gray),
-      );
+    width: 26,
+    height: 26,
+    decoration: BoxDecoration(
+      border: Border.all(color: t.border),
+      borderRadius: BorderRadius.circular(8),
+    ),
+    child: Icon(icon, size: 16, color: t.gray),
+  );
 
   Widget _day(AppTokens t, int day, {required bool isToday, Color? marker}) {
     return AspectRatio(
@@ -300,7 +316,9 @@ class MiniCalendarCard extends StatelessWidget {
               Text(
                 '$day',
                 style: TextStyle(
-                  color: isToday ? Colors.white : t.text.withValues(alpha: 0.82),
+                  color: isToday
+                      ? Colors.white
+                      : t.text.withValues(alpha: 0.82),
                   fontSize: 12,
                   fontWeight: isToday ? FontWeight.w700 : FontWeight.w500,
                 ),
@@ -311,7 +329,10 @@ class MiniCalendarCard extends StatelessWidget {
                   child: Container(
                     width: 5,
                     height: 5,
-                    decoration: BoxDecoration(color: marker, shape: BoxShape.circle),
+                    decoration: BoxDecoration(
+                      color: marker,
+                      shape: BoxShape.circle,
+                    ),
                   ),
                 ),
             ],
@@ -360,14 +381,17 @@ class ScheduleCard extends StatelessWidget {
         children: [
           Text(
             title,
-            style: AppFont.display(TextStyle(
-              color: t.text,
-              fontSize: 15,
-              fontWeight: FontWeight.w700,
-            )),
+            style: AppFont.display(
+              TextStyle(
+                color: t.text,
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
           ),
           const SizedBox(height: 4),
-          for (var i = 0; i < entries.length; i++) _row(t, entries[i], first: i == 0),
+          for (var i = 0; i < entries.length; i++)
+            _row(t, entries[i], first: i == 0),
         ],
       ),
     );
@@ -407,11 +431,13 @@ class ScheduleCard extends StatelessWidget {
             ),
             child: Text(
               e.initials,
-              style: AppFont.display(const TextStyle(
-                color: Colors.white,
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-              )),
+              style: AppFont.display(
+                const TextStyle(
+                  color: Colors.white,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
             ),
           ),
           const SizedBox(width: 12),

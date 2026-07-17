@@ -31,11 +31,11 @@ class FeeChallan with _$FeeChallan {
     // sites keep compiling.
     /// Human-readable challan number (distinct from the internal [id]).
     String? challanNo,
+
     /// 1-based installment index this challan settles.
     int? installmentNumber,
   }) = _FeeChallan;
 
   /// True once the due date has passed and the challan is still unpaid.
-  bool get isOverdue =>
-      status != 'paid' && dueDate.isBefore(DateTime.now());
+  bool get isOverdue => status != 'paid' && dueDate.isBefore(DateTime.now());
 }

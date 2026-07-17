@@ -57,5 +57,5 @@ class StaffListController extends AsyncNotifier<List<Staff>> {
 
 final staffListControllerProvider =
     AsyncNotifierProvider<StaffListController, List<Staff>>(
-  StaffListController.new,
-);
+      StaffListController.new,
+    );

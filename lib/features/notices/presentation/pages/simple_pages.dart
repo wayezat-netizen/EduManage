@@ -33,9 +33,13 @@ class HomeworkPage extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(subject,
-                            style: const TextStyle(
-                                fontWeight: FontWeight.w700, fontSize: 14)),
+                        Text(
+                          subject,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 14,
+                          ),
+                        ),
                         const SizedBox(height: 4),
                         Text(task),
                       ],
@@ -63,8 +67,10 @@ class ContactTeacherPage extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Class Teacher: Ms. Ayesha Khan',
-                style: TextStyle(fontWeight: FontWeight.w700)),
+            Text(
+              'Class Teacher: Ms. Ayesha Khan',
+              style: TextStyle(fontWeight: FontWeight.w700),
+            ),
             SizedBox(height: 8),
             Text('Office hours: Mon–Fri, 1:30 PM – 2:30 PM'),
             Text('Front office: 042-111-222-333'),

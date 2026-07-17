@@ -101,7 +101,10 @@ class GradientStatCard extends StatelessWidget {
                         ),
                         if (delta != null)
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 9,
+                              vertical: 4,
+                            ),
                             decoration: BoxDecoration(
                               color: Colors.white.withValues(alpha: 0.22),
                               borderRadius: BorderRadius.circular(999),
@@ -134,12 +137,14 @@ class GradientStatCard extends StatelessWidget {
                       value,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: AppFont.display(const TextStyle(
-                        color: Colors.white,
-                        fontSize: 26,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.5,
-                      )),
+                      style: AppFont.display(
+                        const TextStyle(
+                          color: Colors.white,
+                          fontSize: 26,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.5,
+                        ),
+                      ),
                     ),
                     const SizedBox(height: 3),
                     Text(
@@ -170,7 +175,8 @@ class _SparklinePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     if (points.length < 2) return;
     final dx = size.width / (points.length - 1);
-    Offset at(int i) => Offset(dx * i, size.height - (points[i].clamp(0, 1)) * size.height);
+    Offset at(int i) =>
+        Offset(dx * i, size.height - (points[i].clamp(0, 1)) * size.height);
 
     final line = Path()..moveTo(at(0).dx, at(0).dy);
     for (var i = 1; i < points.length; i++) {
@@ -185,7 +191,10 @@ class _SparklinePainter extends CustomPainter {
       ..lineTo(0, size.height)
       ..close();
 
-    canvas.drawPath(fill, Paint()..color = Colors.white.withValues(alpha: 0.16));
+    canvas.drawPath(
+      fill,
+      Paint()..color = Colors.white.withValues(alpha: 0.16),
+    );
     canvas.drawPath(
       line,
       Paint()

@@ -100,8 +100,11 @@ class ReportCardView extends StatelessWidget {
             spacing: 24,
             runSpacing: 8,
             children: [
-              _summary('Total',
-                  '${formatMarks(result.obtainedTotal)} / ${formatMarks(result.maxTotal)}', t),
+              _summary(
+                'Total',
+                '${formatMarks(result.obtainedTotal)} / ${formatMarks(result.maxTotal)}',
+                t,
+              ),
               _summary('Percentage', formatPercent(result.percentage), t),
               _summary('Grade', result.grade, t),
             ],
@@ -112,40 +115,40 @@ class ReportCardView extends StatelessWidget {
   }
 
   Widget _th(String text, AppTokens t, {bool right = false}) => Padding(
-        padding: const EdgeInsets.only(bottom: 6),
-        child: Text(
-          text.toUpperCase(),
-          textAlign: right ? TextAlign.right : TextAlign.left,
-          style: TextStyle(
-            color: t.gray,
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-      );
+    padding: const EdgeInsets.only(bottom: 6),
+    child: Text(
+      text.toUpperCase(),
+      textAlign: right ? TextAlign.right : TextAlign.left,
+      style: TextStyle(
+        color: t.gray,
+        fontSize: 12,
+        fontWeight: FontWeight.w600,
+      ),
+    ),
+  );
 
   Widget _td(String text, AppTokens t, {bool right = false}) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 6),
-        child: Text(
-          text,
-          textAlign: right ? TextAlign.right : TextAlign.left,
-          style: TextStyle(color: t.text, fontSize: 13),
-        ),
-      );
+    padding: const EdgeInsets.symmetric(vertical: 6),
+    child: Text(
+      text,
+      textAlign: right ? TextAlign.right : TextAlign.left,
+      style: TextStyle(color: t.text, fontSize: 13),
+    ),
+  );
 
   Widget _summary(String label, String value, AppTokens t) => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(label, style: TextStyle(color: t.gray, fontSize: 12)),
-          const SizedBox(height: 2),
-          Text(
-            value,
-            style: TextStyle(
-              color: t.text,
-              fontSize: 18,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ],
-      );
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(label, style: TextStyle(color: t.gray, fontSize: 12)),
+      const SizedBox(height: 2),
+      Text(
+        value,
+        style: TextStyle(
+          color: t.text,
+          fontSize: 18,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    ],
+  );
 }

@@ -12,8 +12,9 @@ import 'exam_providers.dart';
 class ExamListController extends FamilyAsyncNotifier<List<Exam>, String> {
   @override
   Future<List<Exam>> build(String curriculumType) async {
-    final result =
-        await ref.watch(examRepositoryProvider).fetchExams(curriculumType);
+    final result = await ref
+        .watch(examRepositoryProvider)
+        .fetchExams(curriculumType);
     return result.getOrElse((failure) => throw failure);
   }
 
@@ -37,5 +38,5 @@ class ExamListController extends FamilyAsyncNotifier<List<Exam>, String> {
 
 final examListControllerProvider =
     AsyncNotifierProvider.family<ExamListController, List<Exam>, String>(
-  ExamListController.new,
-);
+      ExamListController.new,
+    );

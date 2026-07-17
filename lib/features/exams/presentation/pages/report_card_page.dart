@@ -31,11 +31,13 @@ class _ReportCardPageState extends ConsumerState<ReportCardPage> {
 
   @override
   Widget build(BuildContext context) {
-    if (widget.studentId != null) return _StudentOwnCard(studentId: widget.studentId!);
+    if (widget.studentId != null)
+      return _StudentOwnCard(studentId: widget.studentId!);
 
     final exams = ref.watch(examListControllerProvider(_curriculum));
-    final results =
-        _exam == null ? null : ref.watch(examResultsProvider(_exam!));
+    final results = _exam == null
+        ? null
+        : ref.watch(examResultsProvider(_exam!));
 
     return PageScaffold(
       title: 'Report Card',
@@ -54,11 +56,15 @@ class _ReportCardPageState extends ConsumerState<ReportCardPage> {
                     initialValue: _curriculum,
                     isExpanded: true,
                     decoration: const InputDecoration(
-                        labelText: 'Curriculum', isDense: true),
+                      labelText: 'Curriculum',
+                      isDense: true,
+                    ),
                     items: [
                       for (final c in examCurricula)
                         DropdownMenuItem(
-                            value: c, child: Text(curriculumLabel(c))),
+                          value: c,
+                          child: Text(curriculumLabel(c)),
+                        ),
                     ],
                     onChanged: (c) => setState(() {
                       _curriculum = c!;
@@ -75,8 +81,10 @@ class _ReportCardPageState extends ConsumerState<ReportCardPage> {
                     data: (list) => DropdownButtonFormField<Exam>(
                       initialValue: _exam,
                       isExpanded: true,
-                      decoration:
-                          const InputDecoration(labelText: 'Exam', isDense: true),
+                      decoration: const InputDecoration(
+                        labelText: 'Exam',
+                        isDense: true,
+                      ),
                       hint: const Text('Select exam'),
                       items: [
                         for (final e in list)
@@ -99,12 +107,16 @@ class _ReportCardPageState extends ConsumerState<ReportCardPage> {
                           initialValue: _pickedStudent,
                           isExpanded: true,
                           decoration: const InputDecoration(
-                              labelText: 'Student', isDense: true),
+                            labelText: 'Student',
+                            isDense: true,
+                          ),
                           hint: const Text('Select student'),
                           items: [
                             for (final r in results!.value!)
                               DropdownMenuItem(
-                                  value: r, child: Text(r.studentName)),
+                                value: r,
+                                child: Text(r.studentName),
+                              ),
                           ],
                           onChanged: (r) => setState(() => _pickedStudent = r),
                         )
@@ -120,7 +132,8 @@ class _ReportCardPageState extends ConsumerState<ReportCardPage> {
             const EmptyState(
               icon: Icons.description_rounded,
               title: 'Pick an exam and student',
-              message: 'Select a curriculum, exam and student to view the card.',
+              message:
+                  'Select a curriculum, exam and student to view the card.',
             ),
         ],
       ),
@@ -151,8 +164,9 @@ class _StudentOwnCard extends ConsumerWidget {
               message: 'Your exam results are not available yet.',
             );
           }
-          final card =
-              ref.watch(reportCardProvider((exam: exam, studentId: studentId)));
+          final card = ref.watch(
+            reportCardProvider((exam: exam, studentId: studentId)),
+          );
           return AsyncView<StudentExamResult?>(
             value: card,
             refresh: reportCardProvider((exam: exam, studentId: studentId)),

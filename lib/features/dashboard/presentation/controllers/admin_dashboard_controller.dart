@@ -10,12 +10,14 @@ import 'dashboard_providers.dart';
 class AdminDashboardController extends AsyncNotifier<AdminDashboardSummary> {
   @override
   Future<AdminDashboardSummary> build() async {
-    final result = await ref.watch(dashboardRepositoryProvider).adminDashboard();
+    final result = await ref
+        .watch(dashboardRepositoryProvider)
+        .adminDashboard();
     return result.getOrElse((failure) => throw failure);
   }
 }
 
 final adminDashboardControllerProvider =
     AsyncNotifierProvider<AdminDashboardController, AdminDashboardSummary>(
-  AdminDashboardController.new,
-);
+      AdminDashboardController.new,
+    );

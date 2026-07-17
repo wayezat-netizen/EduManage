@@ -114,8 +114,10 @@ class _Selectors extends StatelessWidget {
               child: DropdownButtonFormField<String>(
                 initialValue: curriculum,
                 isExpanded: true,
-                decoration:
-                    const InputDecoration(labelText: 'Curriculum', isDense: true),
+                decoration: const InputDecoration(
+                  labelText: 'Curriculum',
+                  isDense: true,
+                ),
                 items: [
                   for (final c in examCurricula)
                     DropdownMenuItem(value: c, child: Text(curriculumLabel(c))),
@@ -131,8 +133,10 @@ class _Selectors extends StatelessWidget {
               data: (list) => DropdownButtonFormField<Exam>(
                 initialValue: exam,
                 isExpanded: true,
-                decoration:
-                    const InputDecoration(labelText: 'Exam', isDense: true),
+                decoration: const InputDecoration(
+                  labelText: 'Exam',
+                  isDense: true,
+                ),
                 hint: const Text('Select exam'),
                 items: [
                   for (final e in list)
@@ -150,8 +154,10 @@ class _Selectors extends StatelessWidget {
             child: DropdownButtonFormField<String>(
               initialValue: subjectId,
               isExpanded: true,
-              decoration:
-                  const InputDecoration(labelText: 'Subject', isDense: true),
+              decoration: const InputDecoration(
+                labelText: 'Subject',
+                isDense: true,
+              ),
               hint: const Text('Select subject'),
               items: [
                 if (exam != null)
@@ -171,11 +177,7 @@ class _Selectors extends StatelessWidget {
 }
 
 class _MarksGrid extends ConsumerStatefulWidget {
-  const _MarksGrid({
-    super.key,
-    required this.exam,
-    required this.subjectId,
-  });
+  const _MarksGrid({super.key, required this.exam, required this.subjectId});
 
   final Exam exam;
   final String subjectId;
@@ -327,8 +329,7 @@ class _MarkRow extends StatelessWidget {
           child: TextField(
             controller: controller,
             textAlign: TextAlign.center,
-            keyboardType:
-                const TextInputType.numberWithOptions(decimal: true),
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
             decoration: const InputDecoration(isDense: true, hintText: '—'),
           ),
         ),

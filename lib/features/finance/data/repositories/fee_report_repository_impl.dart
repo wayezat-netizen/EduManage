@@ -33,17 +33,17 @@ class FeeReportRepositoryImpl implements FeeReportRepository {
   Future<Either<Failure, List<NamedSummary>>> byClass() async {
     final result = await _challans.fetchChallans();
     return result.map(
-      (challans) => _group(challans, (c) => c.className)
-          .entries
-          .map(
-            (e) => NamedSummary(
-              label: e.key,
-              sublabel: '${e.value.length} challan(s)',
-              summary: FinanceSummary.fromChallans(e.value),
-            ),
-          )
-          .toList()
-        ..sort((a, b) => a.label.compareTo(b.label)),
+      (challans) =>
+          _group(challans, (c) => c.className).entries
+              .map(
+                (e) => NamedSummary(
+                  label: e.key,
+                  sublabel: '${e.value.length} challan(s)',
+                  summary: FinanceSummary.fromChallans(e.value),
+                ),
+              )
+              .toList()
+            ..sort((a, b) => a.label.compareTo(b.label)),
     );
   }
 
@@ -51,17 +51,17 @@ class FeeReportRepositoryImpl implements FeeReportRepository {
   Future<Either<Failure, List<NamedSummary>>> byStudent() async {
     final result = await _challans.fetchChallans();
     return result.map(
-      (challans) => _group(challans, (c) => c.studentId)
-          .values
-          .map(
-            (rows) => NamedSummary(
-              label: rows.first.studentName,
-              sublabel: rows.first.className,
-              summary: FinanceSummary.fromChallans(rows),
-            ),
-          )
-          .toList()
-        ..sort((a, b) => a.label.compareTo(b.label)),
+      (challans) =>
+          _group(challans, (c) => c.studentId).values
+              .map(
+                (rows) => NamedSummary(
+                  label: rows.first.studentName,
+                  sublabel: rows.first.className,
+                  summary: FinanceSummary.fromChallans(rows),
+                ),
+              )
+              .toList()
+            ..sort((a, b) => a.label.compareTo(b.label)),
     );
   }
 

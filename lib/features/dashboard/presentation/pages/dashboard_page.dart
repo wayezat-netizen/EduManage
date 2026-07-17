@@ -23,6 +23,12 @@ import '../../domain/entities/monthly_fee_point.dart';
 import '../controllers/admin_dashboard_controller.dart';
 import '../controllers/dashboard_providers.dart';
 import '../widgets/admin_profile_menu.dart';
+import '../../../school_setup/presentation/controllers/section_providers.dart';
+import '../../../school_setup/presentation/controllers/class_providers.dart';
+import '../../../subjects/data/subjects_repository.dart';
+
+final _dashboardSubjectsProvider = FutureProvider<int>((ref) async =>
+    (await SubjectsRepository().fetchSubjects()).length);
 
 class DashboardPage extends ConsumerWidget {
   const DashboardPage({super.key});
@@ -155,21 +161,30 @@ class _AdminDashboardView extends ConsumerWidget {
       primaryChart: _FeeCollectionCard(series: summary.feeCollectionSeries),
       secondaryChart: _FeeStatusCard(breakdown: summary.feeStatusBreakdown),
       // Dark hero strip — the mockup's "Transport — live monitoring".
-      feature: FeatureCard(
-        title: 'Transport — live monitoring',
-        subtitle:
-            '7 routes active · 312 students on board · Route 7 running 15 min late.',
-        leadingIcon: Icons.directions_bus_rounded,
-        actions: [
-          FeatureAction(
-            icon: Icons.place_rounded,
-            label: 'Live buses',
-            onTap: () => context.go('/admin/transport'),
+      feature: Column(
+        children: [
+          _CampusDirectoryCard(
+            students: summary.totalStudents,
+            staff: summary.totalStaff,
           ),
-          FeatureAction(
-            icon: Icons.event_seat_rounded,
-            label: 'Bookings',
-            onTap: () => context.go('/admin/transport'),
+          const SizedBox(height: 12),
+          FeatureCard(
+            title: 'Transport — live monitoring',
+            subtitle:
+                '7 routes active · 312 students on board · Route 7 running 15 min late.',
+            leadingIcon: Icons.directions_bus_rounded,
+            actions: [
+              FeatureAction(
+                icon: Icons.place_rounded,
+                label: 'Live buses',
+                onTap: () => context.go('/admin/transport'),
+              ),
+              FeatureAction(
+                icon: Icons.event_seat_rounded,
+                label: 'Bookings',
+                onTap: () => context.go('/admin/transport'),
+              ),
+            ],
           ),
         ],
       ),
@@ -228,6 +243,156 @@ class _AdminDashboardView extends ConsumerWidget {
               dismissKey: 'admin-dashboard-overdue-banner',
             )
           : null,
+    );
+  }
+}
+
+/// Quick links for the full school-management directory. Each card opens the
+/// matching list or management page rather than acting as a display-only KPI.
+class _CampusDirectoryCard extends ConsumerWidget {
+  const _CampusDirectoryCard({required this.students, required this.staff});
+
+  final int students;
+  final int staff;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = Theme.of(context).extension<AppTokens>()!;
+    final sectionCount = ref.watch(sectionsProvider).valueOrNull?.length ?? 0;
+    final classCount = ref.watch(classesProvider).valueOrNull?.length ?? 0;
+    final subjectCount = ref.watch(_dashboardSubjectsProvider).valueOrNull ?? 0;
+    const items = [
+      (
+        'Total Schools',
+        '1',
+        Icons.account_balance_rounded,
+        '/admin/school-profile',
+      ),
+      ('Total Terms', '3', Icons.date_range_rounded, '/admin/terms'),
+      ('Total Students', '', Icons.people_rounded, '/admin/students'),
+      ('Total Staff', '', Icons.badge_rounded, '/admin/staff-dashboard'),
+      ('Total Sections', '', Icons.category_rounded, '/admin/sections'),
+      ('Total Classes', '', Icons.class_rounded, '/admin/classes'),
+      (
+        'Total Departments',
+        '4',
+        Icons.account_tree_rounded,
+        '/admin/departments',
+      ),
+      ('Total Posts', '3', Icons.work_outline_rounded, '/admin/posts'),
+      ('Total Subjects', '', Icons.menu_book_rounded, '/admin/subjects'),
+      ('Total Exams', '0', Icons.assignment_rounded, '/admin/exam-assessments'),
+    ];
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Campus Directory',
+            style: TextStyle(
+              color: t.text,
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 3),
+          Text(
+            'Open any total to manage its records.',
+            style: TextStyle(color: t.gray, fontSize: 12),
+          ),
+          const SizedBox(height: 14),
+          LayoutBuilder(
+            builder: (context, c) {
+              final columns = c.maxWidth >= 760
+                  ? 5
+                  : c.maxWidth >= 480
+                  ? 3
+                  : 2;
+              return GridView.count(
+                crossAxisCount: columns,
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                crossAxisSpacing: 10,
+                mainAxisSpacing: 10,
+                childAspectRatio: 1.7,
+                children: [
+                  for (final item in items)
+                    _DirectoryTile(
+                      label: item.$1,
+                      count: item.$1 == 'Total Students'
+                          ? '$students'
+                          : item.$1 == 'Total Staff'
+                          ? '$staff'
+                          : item.$1 == 'Total Sections'
+                          ? '$sectionCount'
+                          : item.$1 == 'Total Classes'
+                          ? '$classCount'
+                          : item.$1 == 'Total Subjects'
+                          ? '$subjectCount'
+                          : item.$2,
+                      icon: item.$3,
+                      route: item.$4,
+                    ),
+                ],
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DirectoryTile extends StatelessWidget {
+  const _DirectoryTile({
+    required this.label,
+    required this.count,
+    required this.icon,
+    required this.route,
+  });
+  final String label, count, route;
+  final IconData icon;
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).extension<AppTokens>()!;
+    return Material(
+      color: t.bg2,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: () => context.go(route),
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Row(
+            children: [
+              Icon(icon, color: t.royal, size: 22),
+              const SizedBox(width: 9),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      count,
+                      style: TextStyle(
+                        color: t.text,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 19,
+                      ),
+                    ),
+                    Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: t.gray, fontSize: 11),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -311,8 +476,7 @@ class SolidStatCard extends StatelessWidget {
       return Icon(
         fallbackIcon,
         size: 92,
-        color: Colors.white.withValues(alpha: 0.14),
-      );
+color: Colors.white.withValues(alpha: 0.14), );
     }
     return const SizedBox.shrink();
   }
@@ -331,7 +495,7 @@ class SolidStatCard extends StatelessWidget {
           ),
           boxShadow: [
             BoxShadow(
-              color: color.withValues(alpha: 0.32),
+              color: color.withOpacity(0.32),
               blurRadius: 16,
               offset: const Offset(0, 8),
               spreadRadius: -4,
@@ -370,7 +534,7 @@ class SolidStatCard extends StatelessWidget {
                       Text(
                         label,
                         style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.85),
+                          color: Colors.white.withOpacity(0.85),
                           fontSize: 12.5,
                           fontWeight: FontWeight.w500,
                         ),
@@ -383,7 +547,7 @@ class SolidStatCard extends StatelessWidget {
                           vertical: 3,
                         ),
                         decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.15),
+                          color: Colors.white.withOpacity(0.15),
                           borderRadius: BorderRadius.circular(999),
                         ),
                         child: Row(
@@ -413,7 +577,7 @@ class SolidStatCard extends StatelessWidget {
                         decoration: BoxDecoration(
                           border: Border(
                             top: BorderSide(
-                              color: Colors.white.withValues(alpha: 0.22),
+                              color: Colors.white.withOpacity(0.22),
                             ),
                           ),
                         ),
@@ -682,7 +846,8 @@ class _DonutChart extends StatelessWidget {
     required this.values,
     required this.colors,
     this.strokeWidth = 16,
-  }) : backgroundColor = null;
+    this.backgroundColor,
+  });
 
   final List<double> values;
   final List<Color> colors;
@@ -1091,8 +1256,8 @@ class _CalendarCardState extends State<CalendarCard> {
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
               decoration: BoxDecoration(
                 color: selectedEvent != null
-                    ? t.royal.withValues(alpha: 0.08)
-                    : t.border2.withValues(alpha: 0.4),
+                    ? t.royal.withOpacity(0.08)
+                    : t.border2.withOpacity(0.4),
                 borderRadius: BorderRadius.circular(7),
               ),
               child: Text(
@@ -1195,7 +1360,7 @@ class _CalNavButton extends StatelessWidget {
         height: 20,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: t.royal.withValues(alpha: 0.10),
+          color: t.royal.withOpacity(0.10),
           borderRadius: BorderRadius.circular(6),
         ),
         child: Icon(icon, size: 12, color: t.royal),

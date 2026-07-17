@@ -35,7 +35,9 @@ class _SendSmsPageState extends ConsumerState<SendSmsPage> {
 
   Future<void> _send() async {
     if (_message.text.trim().isEmpty) return;
-    await ref.read(smsControllerProvider.notifier).send(
+    await ref
+        .read(smsControllerProvider.notifier)
+        .send(
           recipientGroup: widget.recipientGroup,
           category: _isStudent ? _category : null,
           message: _message.text.trim(),
@@ -61,7 +63,8 @@ class _SendSmsPageState extends ConsumerState<SendSmsPage> {
                 initialValue: _category,
                 isExpanded: true,
                 decoration: const InputDecoration(
-                    labelText: 'Message Category (optional)'),
+                  labelText: 'Message Category (optional)',
+                ),
                 items: [
                   for (final c in SmsCategory.values)
                     DropdownMenuItem(value: c, child: Text(c)),

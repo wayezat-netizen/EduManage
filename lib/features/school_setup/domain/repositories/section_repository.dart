@@ -6,6 +6,10 @@ abstract class SectionRepository {
   Future<void> addSection({
     required String name,
     required String description,
+    String? vicePrincipalId,
+    String? vicePrincipalName,
+    String? groupType,
+    required DateTime createdAt,
   });
 
   Future<void> updateSection({
@@ -13,5 +17,9 @@ abstract class SectionRepository {
     required String name,
     required String description,
     required String status,
+    String? vicePrincipalId,
+    String? vicePrincipalName,
+    String? groupType,
+    DateTime? createdAt,
   });
 }

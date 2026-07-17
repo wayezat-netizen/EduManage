@@ -29,8 +29,9 @@ class CompleteFinanceReport {
   int get remainingChallans => totalChallans - paidChallans;
 }
 
-final completeFinanceReportProvider =
-    FutureProvider<CompleteFinanceReport>((ref) async {
+final completeFinanceReportProvider = FutureProvider<CompleteFinanceReport>((
+  ref,
+) async {
   final challans = await ref.watch(challanControllerProvider.future);
   final paid = challans.where((c) => c.status == FeeStatus.paid).length;
   return CompleteFinanceReport(

@@ -47,25 +47,25 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
     required String classId,
     required DateTime date,
     required List<StudentAttendance> entries,
-  }) =>
-      guard(() async {
-        final day = DateTime(date.year, date.month, date.day)
-            .toIso8601String()
-            .split('T')
-            .first;
-        final rows = [
-          for (final e in entries)
-            {
-              'student_id': e.studentId,
-              'class_id': classId,
-              'date': day,
-              'status': e.status,
-            },
-        ];
-        // Idempotent per (student_id, date): re-marking updates the row.
-        await _remote.client
-            .from('attendance')
-            .upsert(rows, onConflict: 'student_id,date');
-        return unit;
-      });
+  }) => guard(() async {
+    final day = DateTime(
+      date.year,
+      date.month,
+      date.day,
+    ).toIso8601String().split('T').first;
+    final rows = [
+      for (final e in entries)
+        {
+          'student_id': e.studentId,
+          'class_id': classId,
+          'date': day,
+          'status': e.status,
+        },
+    ];
+    // Idempotent per (student_id, date): re-marking updates the row.
+    await _remote.client
+        .from('attendance')
+        .upsert(rows, onConflict: 'student_id,date');
+    return unit;
+  });
 }

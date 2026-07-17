@@ -27,6 +27,7 @@ class StudentTransfer with _$StudentTransfer {
     required DateTime transferDate,
     String? className,
     String? notes,
+
     /// Transfer-IN only: false until the "Add" action finalises it.
     @Default(true) bool finalized,
   }) = _StudentTransfer;

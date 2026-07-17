@@ -106,7 +106,10 @@ class AddPointPage extends ConsumerWidget {
           required: true,
           items: [
             for (final e in PointCatalog.entries)
-              (e.category, '${e.category} (${e.points > 0 ? '+' : ''}${e.points})'),
+              (
+                e.category,
+                '${e.category} (${e.points > 0 ? '+' : ''}${e.points})',
+              ),
           ],
         ),
       ],
@@ -120,8 +123,12 @@ class AddPointPage extends ConsumerWidget {
         final studentId = values['studentId'] as String;
         final category = values['category'] as String;
         final student = students.firstWhere((s) => s.id == studentId);
-        final entry = PointCatalog.entries.firstWhere((e) => e.category == category);
-        await ref.read(juniorEnrichmentRepositoryProvider).addPoint(
+        final entry = PointCatalog.entries.firstWhere(
+          (e) => e.category == category,
+        );
+        await ref
+            .read(juniorEnrichmentRepositoryProvider)
+            .addPoint(
               studentId: studentId,
               studentName: student.name,
               category: entry.category,
@@ -151,8 +158,10 @@ class MyPerformanceDurationPage extends ConsumerWidget {
           final totals = <String, ({String name, int total})>{};
           for (final p in list) {
             final prev = totals[p.studentId];
-            totals[p.studentId] =
-                (name: p.studentName, total: (prev?.total ?? 0) + p.points);
+            totals[p.studentId] = (
+              name: p.studentName,
+              total: (prev?.total ?? 0) + p.points,
+            );
           }
           final rows = totals.values.toList()
             ..sort((a, b) => b.total.compareTo(a.total));
@@ -240,7 +249,9 @@ class ExtraClassesPage extends ConsumerWidget {
       onSubmit: (values) async {
         final classId = values['classId'] as String;
         final cls = juniorClasses.firstWhere((c) => c.id == classId);
-        await ref.read(juniorEnrichmentRepositoryProvider).addExtraClass(
+        await ref
+            .read(juniorEnrichmentRepositoryProvider)
+            .addExtraClass(
               teacherName: (values['teacher'] as String).trim(),
               subject: (values['subject'] as String).trim(),
               classId: classId,
@@ -278,10 +289,15 @@ class SyllabusPage extends ConsumerWidget {
           columns: [
             AppColumn(label: 'Title', cell: (d) => Text(d.title)),
             AppColumn(label: 'Class', cell: (d) => Text(d.className)),
-            AppColumn(label: 'Subject', cell: (d) => Text(d.subjectName ?? '—')),
+            AppColumn(
+              label: 'Subject',
+              cell: (d) => Text(d.subjectName ?? '—'),
+            ),
             AppColumn(
               label: 'Uploaded',
-              cell: (d) => Text('${d.uploadDate.day}/${d.uploadDate.month}/${d.uploadDate.year}'),
+              cell: (d) => Text(
+                '${d.uploadDate.day}/${d.uploadDate.month}/${d.uploadDate.year}',
+              ),
             ),
           ],
         ),
@@ -318,7 +334,9 @@ class SyllabusPage extends ConsumerWidget {
         final classId = values['classId'] as String;
         final cls = juniorClasses.firstWhere((c) => c.id == classId);
         final subject = (values['subject'] as String).trim();
-        await ref.read(juniorEnrichmentRepositoryProvider).addSyllabus(
+        await ref
+            .read(juniorEnrichmentRepositoryProvider)
+            .addSyllabus(
               classId: classId,
               className: cls.name,
               title: (values['title'] as String).trim(),

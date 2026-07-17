@@ -30,7 +30,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       case 'admin':
         return _RoleConfig(
           title: 'Welcome Back!',
-          subtitle: 'Sign in to continue managing your school with ease and efficiency.',
+          subtitle:
+              'Sign in to continue managing your school with ease and efficiency.',
           icon: Icons.admin_panel_settings_outlined,
           color: t.navy,
           hintEmail: 'admin@school.edu.pk',
@@ -38,7 +39,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       case 'teacher':
         return _RoleConfig(
           title: 'Welcome Back, Teacher!',
-          subtitle: 'Sign in to access your classes, grades & attendance panels.',
+          subtitle:
+              'Sign in to access your classes, grades & attendance panels.',
           icon: Icons.school_outlined,
           color: t.royal,
           hintEmail: 'teacher@school.edu.pk',
@@ -112,10 +114,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             return Row(
               children: [
                 // Left Panel: Dashboard Teaser / Marketing Area (approx 58% width)
-                Expanded(
-                  flex: 7,
-                  child: _buildMarketingPanel(t, config),
-                ),
+                Expanded(flex: 7, child: _buildMarketingPanel(t, config)),
                 // Right Panel: Form Section — credentials live on the right.
                 Expanded(
                   flex: 5,
@@ -129,9 +128,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           Expanded(
                             child: Center(
                               child: SingleChildScrollView(
-                                padding: const EdgeInsets.symmetric(horizontal: 48, vertical: 24),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 48,
+                                  vertical: 24,
+                                ),
                                 child: ConstrainedBox(
-                                  constraints: const BoxConstraints(maxWidth: 420),
+                                  constraints: const BoxConstraints(
+                                    maxWidth: 420,
+                                  ),
                                   child: _buildLoginForm(t, config),
                                 ),
                               ),
@@ -154,19 +158,29 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   gradient: LinearGradient(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
-                    colors: [t.navy, Color.lerp(t.navy, t.royal, 0.55)!, t.royal],
+                    colors: [
+                      t.navy,
+                      Color.lerp(t.navy, t.royal, 0.55)!,
+                      t.royal,
+                    ],
                   ),
                 ),
               ),
               Positioned(
                 top: -120,
                 right: -100,
-                child: _GlowCircle(size: 380, color: config.color.withValues(alpha: 0.22)),
+                child: _GlowCircle(
+                  size: 380,
+                  color: config.color.withValues(alpha: 0.22),
+                ),
               ),
               Positioned(
                 bottom: -140,
                 left: -120,
-                child: _GlowCircle(size: 420, color: t.gold.withValues(alpha: 0.16)),
+                child: _GlowCircle(
+                  size: 420,
+                  color: t.gold.withValues(alpha: 0.16),
+                ),
               ),
               SafeArea(
                 child: Column(
@@ -175,7 +189,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     Expanded(
                       child: Center(
                         child: SingleChildScrollView(
-                          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 24,
+                            vertical: 24,
+                          ),
                           child: _buildMobileCard(t, config),
                         ),
                       ),
@@ -191,7 +208,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   /// App bar with back button & Logo
-  Widget _buildTopBar(BuildContext context, AppTokens t, {required bool isDarkText}) {
+  Widget _buildTopBar(
+    BuildContext context,
+    AppTokens t, {
+    required bool isDarkText,
+  }) {
     final textColor = isDarkText ? t.text : Colors.white70;
 
     return Padding(
@@ -212,11 +233,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 height: 30,
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
-                    colors: isDarkText ? [t.royal, t.royalLight] : [Colors.white, t.royalLight],
+                    colors: isDarkText
+                        ? [t.royal, t.royalLight]
+                        : [Colors.white, t.royalLight],
                   ),
                   borderRadius: BorderRadius.circular(9),
                 ),
-                child: Icon(Icons.school, color: isDarkText ? Colors.white : t.navy, size: 17),
+                child: Icon(
+                  Icons.school,
+                  color: isDarkText ? Colors.white : t.navy,
+                  size: 17,
+                ),
               ),
               const SizedBox(width: 8),
               Text(
@@ -258,11 +285,19 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 children: [
                   Text(
                     'Future Foundation',
-                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: t.navy),
+                    style: TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 15,
+                      color: t.navy,
+                    ),
                   ),
                   Text(
                     'Higher Secondary School',
-                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: t.royal),
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 13,
+                      color: t.royal,
+                    ),
                   ),
                   Text(
                     'Khairpur, Pakistan',
@@ -276,10 +311,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         const SizedBox(height: 48),
         RichText(
           text: TextSpan(
-            style: TextStyle(fontSize: 32, fontWeight: FontWeight.w800, color: t.text),
+            style: TextStyle(
+              fontSize: 32,
+              fontWeight: FontWeight.w800,
+              color: t.text,
+            ),
             children: [
               const TextSpan(text: 'Welcome '),
-              TextSpan(text: 'Back!', style: TextStyle(color: t.royal)),
+              TextSpan(
+                text: 'Back!',
+                style: TextStyle(color: t.royal),
+              ),
             ],
           ),
         ),
@@ -318,7 +360,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           controller: _emailController,
           textInputAction: TextInputAction.next,
           onSubmitted: (_) => _submit(),
-          decoration: _fieldDecoration(t, config, hint: config.hintEmail, icon: Icons.mail_outline_rounded),
+          decoration: _fieldDecoration(
+            t,
+            config,
+            hint: config.hintEmail,
+            icon: Icons.mail_outline_rounded,
+          ),
         ),
         const SizedBox(height: 20),
         _label('Password', t),
@@ -329,16 +376,20 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           textInputAction: TextInputAction.done,
           onSubmitted: (_) => _submit(),
           decoration: _fieldDecoration(
-            t, config,
+            t,
+            config,
             hint: 'Enter your password',
             icon: Icons.lock_outline_rounded,
             suffix: IconButton(
               icon: Icon(
-                obscurePassword ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                obscurePassword
+                    ? Icons.visibility_off_outlined
+                    : Icons.visibility_outlined,
                 size: 20,
                 color: t.gray,
               ),
-              onPressed: () => setState(() => obscurePassword = !obscurePassword),
+              onPressed: () =>
+                  setState(() => obscurePassword = !obscurePassword),
             ),
           ),
         ),
@@ -352,16 +403,27 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 value: rememberMe,
                 onChanged: (v) => setState(() => rememberMe = v ?? false),
                 activeColor: t.royal,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(5),
+                ),
               ),
             ),
             const SizedBox(width: 8),
-            Text('Remember Me', style: TextStyle(fontSize: 13.5, color: t.text)),
+            Text(
+              'Remember Me',
+              style: TextStyle(fontSize: 13.5, color: t.text),
+            ),
             const Spacer(),
             TextButton(
               onPressed: () {},
-              style: TextButton.styleFrom(foregroundColor: t.royal, padding: EdgeInsets.zero),
-              child: const Text('Forgot Password?', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600)),
+              style: TextButton.styleFrom(
+                foregroundColor: t.royal,
+                padding: EdgeInsets.zero,
+              ),
+              child: const Text(
+                'Forgot Password?',
+                style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+              ),
             ),
           ],
         ),
@@ -373,17 +435,26 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             style: ElevatedButton.styleFrom(
               backgroundColor: t.royal,
               elevation: 0,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
             ),
             onPressed: isLoading ? null : _handleLogin,
             icon: isLoading
                 ? const SizedBox.shrink()
-                : const Icon(Icons.security_outlined, color: Colors.white, size: 18),
+                : const Icon(
+                    Icons.security_outlined,
+                    color: Colors.white,
+                    size: 18,
+                  ),
             label: isLoading
                 ? const SizedBox(
                     width: 22,
                     height: 22,
-                    child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2.4),
+                    child: CircularProgressIndicator(
+                      color: Colors.white,
+                      strokeWidth: 2.4,
+                    ),
                   )
                 : const Text(
                     'Login',
@@ -401,7 +472,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             Expanded(child: Divider(color: t.border)),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 14),
-              child: Text('OR', style: TextStyle(color: t.gray.withValues(alpha: 0.6), fontSize: 12.5, fontWeight: FontWeight.bold)),
+              child: Text(
+                'OR',
+                style: TextStyle(
+                  color: t.gray.withValues(alpha: 0.6),
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
             ),
             Expanded(child: Divider(color: t.border)),
           ],
@@ -464,7 +542,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           Positioned(
             top: 40,
             right: 40,
-            child: _GlowCircle(size: 250, color: Colors.white.withValues(alpha: 0.05)),
+            child: _GlowCircle(
+              size: 250,
+              color: Colors.white.withValues(alpha: 0.05),
+            ),
           ),
           Padding(
             padding: const EdgeInsets.all(64.0),
@@ -474,11 +555,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 const Spacer(),
                 // Eyebrow badge — identical for every role, for one consistent portal.
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 7,
+                  ),
                   decoration: BoxDecoration(
                     color: Colors.white.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(999),
-                    border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: 0.2),
+                    ),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -487,7 +573,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         width: 7,
                         height: 7,
                         decoration: const BoxDecoration(
-                            shape: BoxShape.circle, color: Colors.white),
+                          shape: BoxShape.circle,
+                          color: Colors.white,
+                        ),
                       ),
                       const SizedBox(width: 9),
                       const Text(
@@ -528,16 +616,28 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   ),
                 ),
                 const Spacer(),
-                
+
                 const Spacer(flex: 2),
 
                 // Footer Pillars (Secure, Live Analytics, Connected Platform)
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    _buildPillarItem(Icons.verified_user_outlined, 'Secure & Reliable', 'Your data is always protected.'),
-                    _buildPillarItem(Icons.bar_chart_rounded, 'Live Analytics', 'Real-time insights & reports.'),
-                    _buildPillarItem(Icons.hub_outlined, 'Connected Platform', 'All modules in one place.'),
+                    _buildPillarItem(
+                      Icons.verified_user_outlined,
+                      'Secure & Reliable',
+                      'Your data is always protected.',
+                    ),
+                    _buildPillarItem(
+                      Icons.bar_chart_rounded,
+                      'Live Analytics',
+                      'Real-time insights & reports.',
+                    ),
+                    _buildPillarItem(
+                      Icons.hub_outlined,
+                      'Connected Platform',
+                      'All modules in one place.',
+                    ),
                   ],
                 ),
               ],
@@ -559,9 +659,22 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.bold)),
+                Text(
+                  title,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
                 const SizedBox(height: 2),
-                Text(desc, style: TextStyle(color: Colors.white.withValues(alpha: 0.6), fontSize: 11)),
+                Text(
+                  desc,
+                  style: TextStyle(
+                    color: Colors.white.withValues(alpha: 0.6),
+                    fontSize: 11,
+                  ),
+                ),
               ],
             ),
           ),
@@ -571,9 +684,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   Widget _label(String text, AppTokens t) => Text(
-        text,
-        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: t.text.withValues(alpha: 0.8)),
-      );
+    text,
+    style: TextStyle(
+      fontSize: 13,
+      fontWeight: FontWeight.w700,
+      color: t.text.withValues(alpha: 0.8),
+    ),
+  );
 
   InputDecoration _fieldDecoration(
     AppTokens t,

@@ -27,11 +27,11 @@ class AppUserDto with _$AppUserDto {
       _$AppUserDtoFromJson(json);
 
   AppUser toEntity() => AppUser(
-        id: id,
-        schoolId: schoolId,
-        fullName: fullName,
-        email: email,
-        role: AppRole.fromValue(role),
-        avatarUrl: avatarUrl,
-      );
+    id: id,
+    schoolId: schoolId,
+    fullName: fullName,
+    email: email,
+    role: AppRole.fromValue(role),
+    avatarUrl: avatarUrl,
+  );
 }

@@ -50,7 +50,8 @@ class _StartCambridgeExamPageState
         .toList();
     return PageScaffold(
       title: 'Start Cambridge Exam',
-      subtitle: 'Create a Cambridge exam (Quiz / Week / Mock / Final Term / Monthly).',
+      subtitle:
+          'Create a Cambridge exam (Quiz / Week / Mock / Final Term / Monthly).',
       child: AppCard(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -99,7 +100,9 @@ class _StartCambridgeExamPageState
     final subjects = await ref
         .read(subjectCatalogRepositoryProvider)
         .fetchSubjects(CurriculumType.cambridge);
-    await ref.read(examRepositoryProvider).createExam(
+    await ref
+        .read(examRepositoryProvider)
+        .createExam(
           curriculumType: CurriculumType.cambridge,
           classId: cls.id,
           className: cls.name,
@@ -173,8 +176,9 @@ class CambridgeAddStudentsPage extends ConsumerWidget {
     ];
     if (students.isEmpty) return;
 
-    final yearId =
-        years.firstWhere((y) => y.current, orElse: () => years.first).id;
+    final yearId = years
+        .firstWhere((y) => y.current, orElse: () => years.first)
+        .id;
 
     if (!context.mounted) return;
     await AppFormPage.push(
@@ -205,7 +209,9 @@ class CambridgeAddStudentsPage extends ConsumerWidget {
         final subjectId = values['subjectId'] as String;
         final student = students.firstWhere((s) => s.studentId == studentId);
         final subject = subjects.firstWhere((s) => s.subjectId == subjectId);
-        await ref.read(cambridgeRepositoryProvider).enroll(
+        await ref
+            .read(cambridgeRepositoryProvider)
+            .enroll(
               studentId: studentId,
               studentName: student.studentName,
               subjectId: subjectId,
