@@ -13,7 +13,8 @@ import 'package:google_fonts/google_fonts.dart';
 /// [TextTheme] built by [AppFont.textTheme] so sizes/weights stay on one ramp.
 abstract final class AppFont {
   /// Wrap a [TextStyle] in the Outfit display face.
-  static TextStyle display(TextStyle style) => GoogleFonts.outfit(textStyle: style);
+  static TextStyle display(TextStyle style) =>
+      GoogleFonts.outfit(textStyle: style);
 
   /// Wrap a [TextStyle] in the Inter UI face.
   static TextStyle sans(TextStyle style) => GoogleFonts.inter(textStyle: style);
@@ -22,16 +23,21 @@ abstract final class AppFont {
   /// secondary — so headings and captions land on-theme in every skin.
   static TextTheme textTheme(Color ink, Color muted) {
     final inter = GoogleFonts.interTextTheme();
-    TextStyle d(double size, FontWeight w, double ls, {double h = 1.15, Color? c}) =>
-        GoogleFonts.outfit(
-          textStyle: TextStyle(
-            fontSize: size,
-            fontWeight: w,
-            letterSpacing: ls,
-            height: h,
-            color: c ?? ink,
-          ),
-        );
+    TextStyle d(
+      double size,
+      FontWeight w,
+      double ls, {
+      double h = 1.15,
+      Color? c,
+    }) => GoogleFonts.outfit(
+      textStyle: TextStyle(
+        fontSize: size,
+        fontWeight: w,
+        letterSpacing: ls,
+        height: h,
+        color: c ?? ink,
+      ),
+    );
 
     return inter.copyWith(
       // Display / hero numbers
@@ -45,24 +51,50 @@ abstract final class AppFont {
       // Card / control titles
       titleLarge: d(17, FontWeight.w700, -0.2, h: 1.25),
       titleMedium: inter.titleMedium?.copyWith(
-        fontSize: 15, fontWeight: FontWeight.w600, color: ink, letterSpacing: -0.1,
+        fontSize: 15,
+        fontWeight: FontWeight.w600,
+        color: ink,
+        letterSpacing: -0.1,
       ),
       titleSmall: inter.titleSmall?.copyWith(
-        fontSize: 13.5, fontWeight: FontWeight.w600, color: ink,
+        fontSize: 13.5,
+        fontWeight: FontWeight.w600,
+        color: ink,
       ),
       // Body
-      bodyLarge: inter.bodyLarge?.copyWith(fontSize: 15, color: ink, height: 1.5),
-      bodyMedium: inter.bodyMedium?.copyWith(fontSize: 14, color: ink, height: 1.5),
-      bodySmall: inter.bodySmall?.copyWith(fontSize: 12.5, color: muted, height: 1.45),
+      bodyLarge: inter.bodyLarge?.copyWith(
+        fontSize: 15,
+        color: ink,
+        height: 1.5,
+      ),
+      bodyMedium: inter.bodyMedium?.copyWith(
+        fontSize: 14,
+        color: ink,
+        height: 1.5,
+      ),
+      bodySmall: inter.bodySmall?.copyWith(
+        fontSize: 12.5,
+        color: muted,
+        height: 1.45,
+      ),
       // Buttons / labels
       labelLarge: inter.labelLarge?.copyWith(
-        fontSize: 13.5, fontWeight: FontWeight.w600, color: ink, letterSpacing: 0,
+        fontSize: 13.5,
+        fontWeight: FontWeight.w600,
+        color: ink,
+        letterSpacing: 0,
       ),
       labelMedium: inter.labelMedium?.copyWith(
-        fontSize: 12, fontWeight: FontWeight.w600, color: muted, letterSpacing: 0.2,
+        fontSize: 12,
+        fontWeight: FontWeight.w600,
+        color: muted,
+        letterSpacing: 0.2,
       ),
       labelSmall: inter.labelSmall?.copyWith(
-        fontSize: 11, fontWeight: FontWeight.w700, color: muted, letterSpacing: 0.6,
+        fontSize: 11,
+        fontWeight: FontWeight.w700,
+        color: muted,
+        letterSpacing: 0.6,
       ),
     );
   }

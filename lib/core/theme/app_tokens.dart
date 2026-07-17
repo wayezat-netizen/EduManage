@@ -124,21 +124,21 @@ class AppTokens extends ThemeExtension<AppTokens> {
   /// Was purple/violet — now a muted navy-slate so it reads as a *shade*
   /// of the brand rather than a competing color.
   List<Color> get gradientViolet => [
-        _lighten(_mute(violet, 0.34), 0.10),
-        _darken(_mute(violet, 0.34), 0.08),
-      ];
+    _lighten(_mute(violet, 0.34), 0.10),
+    _darken(_mute(violet, 0.34), 0.08),
+  ];
 
   /// Softer green — still clearly "money/positive" but less neon.
   List<Color> get gradientGreen => [
-        _lighten(_mute(green, 0.12), 0.10),
-        _darken(_mute(green, 0.12), 0.08),
-      ];
+    _lighten(_mute(green, 0.12), 0.10),
+    _darken(_mute(green, 0.12), 0.08),
+  ];
 
   /// Softer amber — warm accent without the traffic-light yellow.
   List<Color> get gradientAmber => [
-        _lighten(_mute(amber, 0.20), 0.14),
-        _mute(amber, 0.18),
-      ];
+    _lighten(_mute(amber, 0.20), 0.14),
+    _mute(amber, 0.18),
+  ];
 
   /// Deep hero gradient for the dark "feature" cards (Transport strip, etc.):
   /// navy → brand blue, matching the mockup's deep-corner treatment.
@@ -181,24 +181,57 @@ class AppTokens extends ThemeExtension<AppTokens> {
 
   @override
   AppTokens copyWith({
-    Color? navy, Color? navyDeep, Color? navyMid,
-    Color? royal, Color? royalLight, Color? royalHover,
-    Color? gold, Color? goldLight, Color? goldDark, Color? goldGlow,
-    Color? bg, Color? bg2, Color? white, Color? surface,
-    Color? text, Color? gray, Color? grayLt,
-    Color? border, Color? border2,
-    Color? green, Color? greenLt, Color? red, Color? redLt,
-    Color? amber, Color? amberLt, Color? blueLt,
-    Color? violet, Color? violetLt,
-    double? radius, double? radiusSm, double? radiusLg,
-    List<BoxShadow>? shadow, List<BoxShadow>? shadowMd, List<BoxShadow>? shadowLg,
-    Color? sidebarBg, List<Color>? sidebarGradient,
-    Color? sidebarBorder, Color? sidebarText, Color? sidebarTextLt,
-    Color? sidebarHover, Color? sidebarActiveBg, Color? sidebarActiveColor,
-    Color? sidebarActiveBar, Color? sidebarBrandColor,
-    Color? sidebarLogoStart, Color? sidebarLogoEnd, Color? sidebarLogoColor,
-    Color? sidebarFootBorder, Color? sidebarFootText,
-    Color? sidebarBadgeBg, Color? sidebarBadgeColor,
+    Color? navy,
+    Color? navyDeep,
+    Color? navyMid,
+    Color? royal,
+    Color? royalLight,
+    Color? royalHover,
+    Color? gold,
+    Color? goldLight,
+    Color? goldDark,
+    Color? goldGlow,
+    Color? bg,
+    Color? bg2,
+    Color? white,
+    Color? surface,
+    Color? text,
+    Color? gray,
+    Color? grayLt,
+    Color? border,
+    Color? border2,
+    Color? green,
+    Color? greenLt,
+    Color? red,
+    Color? redLt,
+    Color? amber,
+    Color? amberLt,
+    Color? blueLt,
+    Color? violet,
+    Color? violetLt,
+    double? radius,
+    double? radiusSm,
+    double? radiusLg,
+    List<BoxShadow>? shadow,
+    List<BoxShadow>? shadowMd,
+    List<BoxShadow>? shadowLg,
+    Color? sidebarBg,
+    List<Color>? sidebarGradient,
+    Color? sidebarBorder,
+    Color? sidebarText,
+    Color? sidebarTextLt,
+    Color? sidebarHover,
+    Color? sidebarActiveBg,
+    Color? sidebarActiveColor,
+    Color? sidebarActiveBar,
+    Color? sidebarBrandColor,
+    Color? sidebarLogoStart,
+    Color? sidebarLogoEnd,
+    Color? sidebarLogoColor,
+    Color? sidebarFootBorder,
+    Color? sidebarFootText,
+    Color? sidebarBadgeBg,
+    Color? sidebarBadgeColor,
   }) {
     return AppTokens(
       navy: navy ?? this.navy,

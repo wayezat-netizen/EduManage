@@ -9,5 +9,5 @@ import '../dtos/attendance_dto.dart';
 
 class AttendanceRemoteDataSource extends BaseRemoteDataSource<AttendanceDto> {
   AttendanceRemoteDataSource(super.client)
-      : super(table: Tables.attendance, fromJson: AttendanceDto.fromJson);
+    : super(table: Tables.attendance, fromJson: AttendanceDto.fromJson);
 }

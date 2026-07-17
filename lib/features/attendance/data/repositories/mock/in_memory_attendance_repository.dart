@@ -55,8 +55,9 @@ class InMemoryAttendanceRepository implements AttendanceRepository {
     if (!_rosters.containsKey(classId)) {
       return const Left(ValidationFailure('Unknown class.'));
     }
-    final invalid =
-        entries.any((e) => !AttendanceStatus.values.contains(e.status));
+    final invalid = entries.any(
+      (e) => !AttendanceStatus.values.contains(e.status),
+    );
     if (invalid) {
       return const Left(ValidationFailure('Invalid attendance status.'));
     }

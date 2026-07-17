@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
@@ -21,6 +21,7 @@ class _TermsPageState extends ConsumerState<TermsPage> {
   Widget build(BuildContext context) {
     final t = Theme.of(context).extension<AppTokens>()!;
     final termsAsync = ref.watch(termsProvider);
+    final years = ref.watch(academicYearsProvider).valueOrNull ?? const [];
 
     return Scaffold(
       backgroundColor: t.bg,
@@ -50,7 +51,10 @@ class _TermsPageState extends ConsumerState<TermsPage> {
                 return Padding(
                   padding: const EdgeInsets.symmetric(vertical: 40),
                   child: Center(
-                    child: Text('No terms yet.', style: TextStyle(color: t.gray)),
+                    child: Text(
+                      'No terms yet.',
+                      style: TextStyle(color: t.gray),
+                    ),
                   ),
                 );
               }
@@ -67,27 +71,40 @@ class _TermsPageState extends ConsumerState<TermsPage> {
                     DataColumn(label: Text('Actions')),
                   ],
                   rows: terms.map((term) {
-                    return DataRow(cells: [
-                      DataCell(Text(term.name,
-                          style: const TextStyle(fontWeight: FontWeight.w700))),
-                      DataCell(Text(term.academicYearName ?? '-')),
-                      DataCell(Text(_fmt(term.startDate))),
-                      DataCell(Text(_fmt(term.endDate))),
-                      DataCell(Row(
-                        children: [
-                          IconButton(
-                            icon: const Icon(Icons.edit, size: 18),
-                            tooltip: 'Edit',
-                            onPressed: () => _showTermDialog(context, existing: term),
+                    return DataRow(
+                      cells: [
+                        DataCell(
+                          Text(
+                            term.name,
+                            style: const TextStyle(fontWeight: FontWeight.w700),
                           ),
-                          IconButton(
-                            icon: Icon(Icons.delete, size: 18, color: t.red),
-                            tooltip: 'Delete',
-                            onPressed: () => _confirmDelete(context, term),
+                        ),
+                        DataCell(Text(term.academicYearName ?? years.where((year) => year.id == term.academicYearId).map((year) => year.name).join())),
+                        DataCell(Text(_fmt(term.startDate))),
+                        DataCell(Text(_fmt(term.endDate))),
+                        DataCell(
+                          Row(
+                            children: [
+                              IconButton(
+                                icon: const Icon(Icons.edit, size: 18),
+                                tooltip: 'Edit',
+                                onPressed: () =>
+                                    _showTermDialog(context, existing: term),
+                              ),
+                              IconButton(
+                                icon: Icon(
+                                  Icons.delete,
+                                  size: 18,
+                                  color: t.red,
+                                ),
+                                tooltip: 'Delete',
+                                onPressed: () => _confirmDelete(context, term),
+                              ),
+                            ],
                           ),
-                        ],
-                      )),
-                    ]);
+                        ),
+                      ],
+                    );
                   }).toList(),
                 ),
               );
@@ -98,7 +115,8 @@ class _TermsPageState extends ConsumerState<TermsPage> {
     );
   }
 
-  String _fmt(DateTime? d) => d == null ? '-' : DateFormat('dd MMM yyyy').format(d);
+  String _fmt(DateTime? d) =>
+      d == null ? '-' : DateFormat('dd MMM yyyy').format(d);
 
   void _showTermDialog(BuildContext context, {Term? existing}) {
     showDialog<void>(
@@ -133,21 +151,33 @@ class _TermFormDialog extends ConsumerWidget {
 
   bool get _isEditing => existing != null;
 
-  List<AppFormFieldSpec> _fields(AsyncValue<List<(Object, String)>> yearsAsync) => [
-        const TextSpec('name', 'Term Name', required: true, hintText: 'e.g. Term 1'),
-        DropdownSpec('academicYearId', 'Academic Year', required: true, itemsAsync: yearsAsync),
-        const FieldRow([
-          DateSpec('startDate', 'Start Date'),
-          DateSpec('endDate', 'End Date'),
-        ]),
-      ];
+  List<AppFormFieldSpec> _fields(
+    AsyncValue<List<(Object, String)>> yearsAsync,
+  ) => [
+    const TextSpec(
+      'name',
+      'Term Name',
+      required: true,
+      hintText: 'e.g. Term 1',
+    ),
+    DropdownSpec(
+      'academicYearId',
+      'Academic Year',
+      required: true,
+      itemsAsync: yearsAsync,
+    ),
+    const FieldRow([
+      DateSpec('startDate', 'Start Date'),
+      DateSpec('endDate', 'End Date'),
+    ]),
+  ];
 
   Map<String, dynamic> get _initialValues => {
-        'name': existing?.name ?? '',
-        'academicYearId': existing?.academicYearId,
-        'startDate': existing?.startDate,
-        'endDate': existing?.endDate,
-      };
+    'name': existing?.name ?? '',
+    'academicYearId': existing?.academicYearId,
+    'startDate': existing?.startDate,
+    'endDate': existing?.endDate,
+  };
 
   Future<void> _onSubmit(WidgetRef ref, Map<String, dynamic> v) async {
     final repo = ref.read(termRepositoryProvider);

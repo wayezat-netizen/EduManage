@@ -30,7 +30,12 @@ class AppDialog extends StatelessWidget {
   }) {
     return showDialog<T>(
       context: context,
-      builder: (_) => AppDialog(title: title, content: content, actions: actions, width: width),
+      builder: (_) => AppDialog(
+        title: title,
+        content: content,
+        actions: actions,
+        width: width,
+      ),
     );
   }
 
@@ -38,9 +43,17 @@ class AppDialog extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = Theme.of(context).extension<AppTokens>()!;
     return AlertDialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(t.radiusLg)),
-      title: Text(title, style: TextStyle(fontWeight: FontWeight.w700, color: t.text)),
-      content: SizedBox(width: width ?? responsiveDialogWidth(context), child: content),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(t.radiusLg),
+      ),
+      title: Text(
+        title,
+        style: TextStyle(fontWeight: FontWeight.w700, color: t.text),
+      ),
+      content: SizedBox(
+        width: width ?? responsiveDialogWidth(context),
+        child: content,
+      ),
       actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
       actions: actions,
     );

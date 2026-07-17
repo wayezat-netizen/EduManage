@@ -82,7 +82,9 @@ class MockStudentRepository implements StudentRepository {
       // Set the metadata for the target status; clear it when returning active.
       expulsionReason: status == StudentStatus.expelled
           ? expulsionReason
-          : (status == StudentStatus.active ? null : _students[i].expulsionReason),
+          : (status == StudentStatus.active
+                ? null
+                : _students[i].expulsionReason),
       freezeReason: status == StudentStatus.frozen
           ? freezeReason
           : (status == StudentStatus.active ? null : _students[i].freezeReason),
@@ -122,36 +124,35 @@ class MockStudentRepository implements StudentRepository {
     required String id,
     required StudentInput input,
     required String status,
-  }) =>
-      Student(
-        id: id,
-        fullName: input.fullName,
-        firstName: input.firstName,
-        lastName: input.lastName,
-        bFormCnic: input.bFormCnic,
-        nationality: input.nationality,
-        email: input.email,
-        gender: input.gender,
-        dateOfBirth: input.dateOfBirth,
-        rollNumber: input.rollNumber,
-        registrationNumber: input.registrationNumber,
-        classId: input.classId,
-        className: _className(input.classId),
-        sectionId: input.sectionId,
-        sectionName: _sectionName(input.sectionId),
-        admissionDate: input.admissionDate,
-        entryTestDate: input.entryTestDate,
-        entryTestResult: input.entryTestResult,
-        marksPercent: input.marksPercent,
-        hasScholarship: input.hasScholarship,
-        isHostelStudent: input.isHostelStudent,
-        fatherName: input.fatherName,
-        fatherCnic: input.fatherCnic,
-        fatherJob: input.fatherJob,
-        motherName: input.motherName,
-        motherJob: input.motherJob,
-        guardianPhone: input.guardianPhone,
-        address: input.address,
-        status: status,
-      );
+  }) => Student(
+    id: id,
+    fullName: input.fullName,
+    firstName: input.firstName,
+    lastName: input.lastName,
+    bFormCnic: input.bFormCnic,
+    nationality: input.nationality,
+    email: input.email,
+    gender: input.gender,
+    dateOfBirth: input.dateOfBirth,
+    rollNumber: input.rollNumber,
+    registrationNumber: input.registrationNumber,
+    classId: input.classId,
+    className: _className(input.classId),
+    sectionId: input.sectionId,
+    sectionName: _sectionName(input.sectionId),
+    admissionDate: input.admissionDate,
+    entryTestDate: input.entryTestDate,
+    entryTestResult: input.entryTestResult,
+    marksPercent: input.marksPercent,
+    hasScholarship: input.hasScholarship,
+    isHostelStudent: input.isHostelStudent,
+    fatherName: input.fatherName,
+    fatherCnic: input.fatherCnic,
+    fatherJob: input.fatherJob,
+    motherName: input.motherName,
+    motherJob: input.motherJob,
+    guardianPhone: input.guardianPhone,
+    address: input.address,
+    status: status,
+  );
 }

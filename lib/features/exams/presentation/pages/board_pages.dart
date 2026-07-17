@@ -87,7 +87,9 @@ class BoardGroupsPage extends ConsumerWidget {
       submitLabel: 'Add',
       successMessage: 'Board group added.',
       onSubmit: (values) async {
-        await ref.read(boardRepositoryProvider).addGroup(
+        await ref
+            .read(boardRepositoryProvider)
+            .addGroup(
               name: (values['name'] as String).trim(),
               groupType: values['groupType'] as String,
               classType: values['classType'] as String,
@@ -123,7 +125,8 @@ class _AddBoardExamPageState extends ConsumerState<AddBoardExamPage> {
     final groups = ref.watch(boardGroupsProvider);
     return PageScaffold(
       title: 'Add Board Exam',
-      subtitle: 'Create a board exam for a group (Assessment, Grand, Pre Board…).',
+      subtitle:
+          'Create a board exam for a group (Assessment, Grand, Pre Board…).',
       child: AppCard(
         child: groups.when(
           loading: () => const LinearProgressIndicator(),
@@ -131,8 +134,12 @@ class _AddBoardExamPageState extends ConsumerState<AddBoardExamPage> {
           data: (list) => Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _dd('Exam Type', _examType, BoardExamType.values,
-                  (v) => setState(() => _examType = v)),
+              _dd(
+                'Exam Type',
+                _examType,
+                BoardExamType.values,
+                (v) => setState(() => _examType = v),
+              ),
               DropdownButtonFormField<String>(
                 initialValue: _groupId,
                 isExpanded: true,
@@ -140,7 +147,9 @@ class _AddBoardExamPageState extends ConsumerState<AddBoardExamPage> {
                 items: [
                   for (final g in list)
                     DropdownMenuItem(
-                        value: g.id, child: Text('${g.name} (${g.classType})')),
+                      value: g.id,
+                      child: Text('${g.name} (${g.classType})'),
+                    ),
                 ],
                 onChanged: (v) => setState(() => _groupId = v),
               ),
@@ -172,9 +181,12 @@ class _AddBoardExamPageState extends ConsumerState<AddBoardExamPage> {
 
   Future<void> _create(List<BoardGroup> groups) async {
     final group = groups.firstWhere((g) => g.id == _groupId);
-    final subjects =
-        await ref.read(subjectCatalogRepositoryProvider).fetchSubjects(CurriculumType.board);
-    await ref.read(examRepositoryProvider).createExam(
+    final subjects = await ref
+        .read(subjectCatalogRepositoryProvider)
+        .fetchSubjects(CurriculumType.board);
+    await ref
+        .read(examRepositoryProvider)
+        .createExam(
           curriculumType: CurriculumType.board,
           classId: group.classType,
           className: '${group.name} — ${group.classType}',
@@ -212,7 +224,8 @@ class StudentRegistryPage extends ConsumerWidget {
         emptyTitle: 'No students registered',
         builder: (list) {
           final groupNames = {
-            for (final g in ref.watch(boardGroupsProvider).valueOrNull ?? const [])
+            for (final g
+                in ref.watch(boardGroupsProvider).valueOrNull ?? const [])
               g.id: g.name,
           };
           return AppDataTable<BoardRegistryEntry>(
@@ -248,7 +261,9 @@ class StudentRegistryPage extends ConsumerWidget {
 
     String studentId = students.first.studentId;
     String groupId = groups.first.id;
-    final yearId = years.firstWhere((y) => y.current, orElse: () => years.first).id;
+    final yearId = years
+        .firstWhere((y) => y.current, orElse: () => years.first)
+        .id;
 
     final ok = await showDialog<bool>(
       context: context,
@@ -266,7 +281,9 @@ class StudentRegistryPage extends ConsumerWidget {
                 items: [
                   for (final s in students)
                     DropdownMenuItem(
-                        value: s.studentId, child: Text(s.studentName)),
+                      value: s.studentId,
+                      child: Text(s.studentName),
+                    ),
                 ],
                 onChanged: (v) => setLocal(() => studentId = v ?? studentId),
               ),
@@ -294,7 +311,10 @@ class StudentRegistryPage extends ConsumerWidget {
               variant: AppButtonVariant.text,
               onPressed: () => Navigator.pop(ctx, false),
             ),
-            AppButton(label: 'Register', onPressed: () => Navigator.pop(ctx, true)),
+            AppButton(
+              label: 'Register',
+              onPressed: () => Navigator.pop(ctx, true),
+            ),
           ],
         ),
       ),
@@ -302,7 +322,9 @@ class StudentRegistryPage extends ConsumerWidget {
     if (ok != true) return;
     final student = students.firstWhere((s) => s.studentId == studentId);
     if (!context.mounted) return;
-    await ref.read(boardRepositoryProvider).registerStudent(
+    await ref
+        .read(boardRepositoryProvider)
+        .registerStudent(
           studentId: studentId,
           studentName: student.studentName,
           boardGroupId: groupId,
@@ -321,13 +343,10 @@ Widget _dd(
   String value,
   List<String> values,
   ValueChanged<String> onChanged,
-) =>
-    DropdownButtonFormField<String>(
-      initialValue: value,
-      isExpanded: true,
-      decoration: InputDecoration(labelText: label),
-      items: [
-        for (final v in values) DropdownMenuItem(value: v, child: Text(v)),
-      ],
-      onChanged: (v) => onChanged(v ?? value),
-    );
+) => DropdownButtonFormField<String>(
+  initialValue: value,
+  isExpanded: true,
+  decoration: InputDecoration(labelText: label),
+  items: [for (final v in values) DropdownMenuItem(value: v, child: Text(v))],
+  onChanged: (v) => onChanged(v ?? value),
+);

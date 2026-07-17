@@ -35,17 +35,23 @@ class AppAreaLineChart extends StatelessWidget {
     final fmt = valueFormatter ?? (v) => v.toStringAsFixed(0);
 
     final primarySpots = [
-      for (var i = 0; i < primary.length; i++) FlSpot(i.toDouble(), primary[i].value),
+      for (var i = 0; i < primary.length; i++)
+        FlSpot(i.toDouble(), primary[i].value),
     ];
     final secondarySpots = secondary == null
         ? null
-        : [for (var i = 0; i < secondary!.length; i++) FlSpot(i.toDouble(), secondary![i].value)];
+        : [
+            for (var i = 0; i < secondary!.length; i++)
+              FlSpot(i.toDouble(), secondary![i].value),
+          ];
 
     final allValues = [
       ...primary.map((p) => p.value),
       if (secondary != null) ...secondary!.map((p) => p.value),
     ];
-    final peak = allValues.isEmpty ? 1.0 : allValues.reduce((a, b) => a > b ? a : b);
+    final peak = allValues.isEmpty
+        ? 1.0
+        : allValues.reduce((a, b) => a > b ? a : b);
     final maxY = peak <= 0 ? 1.0 : peak * 1.2;
 
     return SizedBox(
@@ -57,23 +63,34 @@ class AppAreaLineChart extends StatelessWidget {
           gridData: FlGridData(
             drawVerticalLine: false,
             horizontalInterval: maxY / 4,
-            getDrawingHorizontalLine: (_) => FlLine(color: t.border, strokeWidth: 1),
+            getDrawingHorizontalLine: (_) =>
+                FlLine(color: t.border, strokeWidth: 1),
           ),
           borderData: FlBorderData(show: false),
           titlesData: FlTitlesData(
-            topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-            leftTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-            rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+            topTitles: const AxisTitles(
+              sideTitles: SideTitles(showTitles: false),
+            ),
+            leftTitles: const AxisTitles(
+              sideTitles: SideTitles(showTitles: false),
+            ),
+            rightTitles: const AxisTitles(
+              sideTitles: SideTitles(showTitles: false),
+            ),
             bottomTitles: AxisTitles(
               sideTitles: SideTitles(
                 showTitles: true,
                 reservedSize: 26,
                 getTitlesWidget: (value, meta) {
                   final i = value.round();
-                  if (i < 0 || i >= primary.length) return const SizedBox.shrink();
+                  if (i < 0 || i >= primary.length)
+                    return const SizedBox.shrink();
                   return Padding(
                     padding: const EdgeInsets.only(top: 8),
-                    child: Text(primary[i].label, style: TextStyle(color: t.grayLt, fontSize: 11)),
+                    child: Text(
+                      primary[i].label,
+                      style: TextStyle(color: t.grayLt, fontSize: 11),
+                    ),
                   );
                 },
               ),
@@ -86,7 +103,10 @@ class AppAreaLineChart extends StatelessWidget {
                 for (final s in spots)
                   LineTooltipItem(
                     fmt(s.y),
-                    const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+                    const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
               ],
             ),
@@ -111,7 +131,10 @@ class AppAreaLineChart extends StatelessWidget {
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  colors: [t.royal.withValues(alpha: 0.22), t.royal.withValues(alpha: 0)],
+                  colors: [
+                    t.royal.withValues(alpha: 0.22),
+                    t.royal.withValues(alpha: 0),
+                  ],
                 ),
               ),
               dotData: FlDotData(
@@ -191,9 +214,16 @@ class AppDonutChart extends StatelessWidget {
             children: [
               Text(
                 centerValue,
-                style: TextStyle(color: t.text, fontSize: 20, fontWeight: FontWeight.w800),
+                style: TextStyle(
+                  color: t.text,
+                  fontSize: 20,
+                  fontWeight: FontWeight.w800,
+                ),
               ),
-              Text(centerCaption, style: TextStyle(color: t.gray, fontSize: 10.5)),
+              Text(
+                centerCaption,
+                style: TextStyle(color: t.gray, fontSize: 10.5),
+              ),
             ],
           ),
         ],
@@ -236,13 +266,25 @@ class _LegendRow extends StatelessWidget {
         Container(
           width: 10,
           height: 10,
-          decoration: BoxDecoration(color: segment.color, borderRadius: BorderRadius.circular(3)),
+          decoration: BoxDecoration(
+            color: segment.color,
+            borderRadius: BorderRadius.circular(3),
+          ),
         ),
         const SizedBox(width: 10),
-        Expanded(child: Text(segment.label, style: TextStyle(color: t.text, fontSize: 12.5))),
+        Expanded(
+          child: Text(
+            segment.label,
+            style: TextStyle(color: t.text, fontSize: 12.5),
+          ),
+        ),
         Text(
           segment.value.round().toString(),
-          style: TextStyle(color: t.text, fontWeight: FontWeight.w700, fontSize: 13.5),
+          style: TextStyle(
+            color: t.text,
+            fontWeight: FontWeight.w700,
+            fontSize: 13.5,
+          ),
         ),
       ],
     );

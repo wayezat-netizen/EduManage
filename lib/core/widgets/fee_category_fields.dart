@@ -54,8 +54,17 @@ class FeeCategoryControllers {
   final other = TextEditingController();
   final lateFee = TextEditingController();
 
-  List<TextEditingController> get _all =>
-      [admission, annual, security, tuition, lab, sport, exam, other, lateFee];
+  List<TextEditingController> get _all => [
+    admission,
+    annual,
+    security,
+    tuition,
+    lab,
+    sport,
+    exam,
+    other,
+    lateFee,
+  ];
 
   static String _fmt(double v) => v == 0 ? '' : v.toStringAsFixed(0);
   static double _parse(String s) => double.tryParse(s.trim()) ?? 0;
@@ -75,16 +84,16 @@ class FeeCategoryControllers {
 
   /// Reads the current inputs as a typed [FeeCategoryData] (blank → 0).
   FeeCategoryData read() => FeeCategoryData(
-        admission: _parse(admission.text),
-        annual: _parse(annual.text),
-        security: _parse(security.text),
-        tuition: _parse(tuition.text),
-        lab: _parse(lab.text),
-        sport: _parse(sport.text),
-        exam: _parse(exam.text),
-        other: _parse(other.text),
-        lateFee: _parse(lateFee.text),
-      );
+    admission: _parse(admission.text),
+    annual: _parse(annual.text),
+    security: _parse(security.text),
+    tuition: _parse(tuition.text),
+    lab: _parse(lab.text),
+    sport: _parse(sport.text),
+    exam: _parse(exam.text),
+    other: _parse(other.text),
+    lateFee: _parse(lateFee.text),
+  );
 
   void dispose() {
     for (final c in _all) {

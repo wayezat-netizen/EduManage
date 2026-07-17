@@ -19,21 +19,43 @@ class AuthRemoteDataSource {
   }
 
   Future<AppUserDto> signIn(String email, String password) async {
-    final res = await _client.auth
-        .signInWithPassword(email: email, password: password);
+    final res = await _client.auth.signInWithPassword(
+      email: email,
+      password: password,
+    );
     final id = res.user!.id;
     return _fetchProfile(id);
   }
 
   Future<void> signOut() => _client.auth.signOut();
 
+  Future<void> changePassword({
+    required String oldPassword,
+    required String newPassword,
+  }) async {
+    final user = _client.auth.currentUser;
+    if (user?.email == null) {
+      throw const AuthException('Your session has expired. Please sign in again.');
+    }
+    // Re-authentication prevents a borrowed, unlocked session from changing
+    // credentials without knowing the existing password.
+    await _client.auth.signInWithPassword(
+      email: user!.email!,
+      password: oldPassword,
+    );
+    await _client.auth.updateUser(UserAttributes(password: newPassword));
+  }
+
   /// Emits `true` when authenticated, `false` otherwise.
   Stream<bool> authStateChanges() =>
       _client.auth.onAuthStateChange.map((s) => s.session != null);
 
   Future<AppUserDto> _fetchProfile(String id) async {
-    final row =
-        await _client.from(Tables.profiles).select().eq('id', id).single();
+    final row = await _client
+        .from(Tables.profiles)
+        .select()
+        .eq('id', id)
+        .single();
     return AppUserDto.fromJson(row);
   }
 }

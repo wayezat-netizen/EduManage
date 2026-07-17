@@ -41,8 +41,10 @@ class Staff with _$Staff {
     String? idCardNumber,
     String? firstName,
     String? lastName,
+
     /// "Staff registration is not allowed without NOC!" — required checkbox.
     @Default(false) bool nocConfirmed,
+
     /// ~30-option Teacher Subject list; includes the CLASS TEACHER / ASSISTANT
     /// TEACHER pseudo-subjects (see [TeacherSubjectOptions]).
     String? teacherSubject,
@@ -51,9 +53,11 @@ class Staff with _$Staff {
     DateTime? dateOfBirth,
     String? comments,
     String? pictureUrl,
+
     /// The school the staff member belongs to (display name for the detail
     /// view's "School" row). The tenant key is [schoolId]; this is the label.
     String? schoolName,
+
     /// The class this staff member is class teacher of, if any (detail view's
     /// "Class Teacher" row). Distinct from the CLASS TEACHER pseudo-subject.
     String? classTeacherOf,
@@ -80,7 +84,8 @@ class Staff with _$Staff {
   }) = _Staff;
 
   bool get isActive => status == StaffStatus.active;
-  bool get hasAdminPrivilege => privilege == StaffPrivilege.admin;
+  bool get hasAdminPrivilege =>
+      StaffPrivilege.administratorValues.contains(privilege);
 
   /// True once a login account has been provisioned (Edge Function).
   bool get hasLoginAccount => profileId != null;

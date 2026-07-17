@@ -53,7 +53,11 @@ class ErrorState extends StatelessWidget {
               Text(
                 title,
                 textAlign: TextAlign.center,
-                style: TextStyle(color: t.text, fontSize: 17, fontWeight: FontWeight.w700),
+                style: TextStyle(
+                  color: t.text,
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
               const SizedBox(height: 6),
               Text(
@@ -101,7 +105,10 @@ class _DebugDetailsState extends State<_DebugDetails> {
         Align(
           child: TextButton.icon(
             onPressed: () => setState(() => _open = !_open),
-            icon: Icon(_open ? Icons.expand_less_rounded : Icons.expand_more_rounded, size: 18),
+            icon: Icon(
+              _open ? Icons.expand_less_rounded : Icons.expand_more_rounded,
+              size: 18,
+            ),
             label: Text(_open ? 'Hide details' : 'Show details (debug)'),
           ),
         ),
@@ -117,7 +124,12 @@ class _DebugDetailsState extends State<_DebugDetails> {
             ),
             child: SelectableText(
               widget.details,
-              style: TextStyle(color: t.gray, fontSize: 11.5, height: 1.4, fontFamily: 'monospace'),
+              style: TextStyle(
+                color: t.gray,
+                fontSize: 11.5,
+                height: 1.4,
+                fontFamily: 'monospace',
+              ),
             ),
           ),
       ],
@@ -136,7 +148,11 @@ Widget appErrorWidget(FlutterErrorDetails details) {
   return Directionality(
     textDirection: TextDirection.ltr,
     child: DefaultTextStyle(
-      style: const TextStyle(color: Color(0xFF0F172A), fontSize: 14, decoration: TextDecoration.none),
+      style: const TextStyle(
+        color: Color(0xFF0F172A),
+        fontSize: 14,
+        decoration: TextDecoration.none,
+      ),
       child: Container(
         color: const Color(0xFFF8FAFC),
         alignment: Alignment.center,
@@ -151,13 +167,21 @@ Widget appErrorWidget(FlutterErrorDetails details) {
                 color: const Color(0xFFFEF2F2),
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: const Icon(Icons.error_outline_rounded, size: 26, color: Color(0xFFEF4444)),
+              child: const Icon(
+                Icons.error_outline_rounded,
+                size: 26,
+                color: Color(0xFFEF4444),
+              ),
             ),
             const SizedBox(height: 14),
             const Text(
               'Something went wrong',
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, decoration: TextDecoration.none),
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                decoration: TextDecoration.none,
+              ),
             ),
             const SizedBox(height: 6),
             const SizedBox(
@@ -165,13 +189,20 @@ Widget appErrorWidget(FlutterErrorDetails details) {
               child: Text(
                 'This section ran into an unexpected problem. Try navigating away and back.',
                 textAlign: TextAlign.center,
-                style: TextStyle(color: Color(0xFF64748B), fontSize: 13, decoration: TextDecoration.none),
+                style: TextStyle(
+                  color: Color(0xFF64748B),
+                  fontSize: 13,
+                  decoration: TextDecoration.none,
+                ),
               ),
             ),
             if (kDebugMode) ...[
               const SizedBox(height: 14),
               ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 520, maxHeight: 160),
+                constraints: const BoxConstraints(
+                  maxWidth: 520,
+                  maxHeight: 160,
+                ),
                 child: SingleChildScrollView(
                   child: Text(
                     details.exceptionAsString(),

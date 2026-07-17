@@ -43,32 +43,45 @@ class _RegistrationPageState extends ConsumerState<RegistrationPage> {
   List<AppFormFieldSpec> _fields(
     AsyncValue<List<(Object, String)>> sectionsAsync,
     AsyncValue<List<(Object, String)>> classesAsync,
-  ) =>
-      [
-        const FieldRow([
-          TextSpec('bFormCnic', 'B-Form / CNIC No', required: true),
-          TextSpec('nationality', 'Nationality'),
-        ]),
-        const FieldRow([
-          TextSpec('firstName', 'First Name', required: true),
-          TextSpec('lastName', 'Last Name', required: true),
-        ]),
-        FieldRow([
-          const DropdownSpec('gender', 'Gender', items: [('Male', 'Male'), ('Female', 'Female')]),
-          const DateSpec('dateOfBirth', 'Date of Birth'),
-        ]),
-        const TextSpec('email', 'Email'),
-        const FieldRow([
-          TextSpec('fatherName', 'Father Name', required: true),
-          TextSpec('fatherCnic', 'Father CNIC'),
-        ]),
-        FieldRow([
-          DropdownSpec('sectionId', 'Section', required: true, itemsAsync: sectionsAsync),
-          DropdownSpec('classId', 'Class', required: true, itemsAsync: classesAsync),
-        ]),
-        const TextSpec('address', 'Present Address'),
-        const DateSpec('entryTestDate', 'Entry Test Date', required: true),
-      ];
+  ) => [
+    const FieldRow([
+      TextSpec('bFormCnic', 'B-Form / CNIC No', required: true),
+      TextSpec('nationality', 'Nationality'),
+    ]),
+    const FieldRow([
+      TextSpec('firstName', 'First Name', required: true),
+      TextSpec('lastName', 'Last Name', required: true),
+    ]),
+    FieldRow([
+      const DropdownSpec(
+        'gender',
+        'Gender',
+        items: [('Male', 'Male'), ('Female', 'Female')],
+      ),
+      const DateSpec('dateOfBirth', 'Date of Birth'),
+    ]),
+    const TextSpec('email', 'Email'),
+    const FieldRow([
+      TextSpec('fatherName', 'Father Name', required: true),
+      TextSpec('fatherCnic', 'Father CNIC'),
+    ]),
+    FieldRow([
+      DropdownSpec(
+        'sectionId',
+        'Section',
+        required: true,
+        itemsAsync: sectionsAsync,
+      ),
+      DropdownSpec(
+        'classId',
+        'Class',
+        required: true,
+        itemsAsync: classesAsync,
+      ),
+    ]),
+    const TextSpec('address', 'Present Address'),
+    const DateSpec('entryTestDate', 'Entry Test Date', required: true),
+  ];
 
   Future<void> _submit() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
@@ -76,7 +89,9 @@ class _RegistrationPageState extends ConsumerState<RegistrationPage> {
 
     setState(() => _submitting = true);
     try {
-      await ref.read(registrationRepositoryProvider).submitRegistration(
+      await ref
+          .read(registrationRepositoryProvider)
+          .submitRegistration(
             RegistrationInput(
               bFormCnic: (v['bFormCnic'] as String).trim(),
               firstName: (v['firstName'] as String).trim(),
@@ -95,7 +110,10 @@ class _RegistrationPageState extends ConsumerState<RegistrationPage> {
           );
       ref.invalidate(registrationsProvider);
       if (!mounted) return;
-      AppSnackbar.success(context, 'Registration submitted to the Admission queue.');
+      AppSnackbar.success(
+        context,
+        'Registration submitted to the Admission queue.',
+      );
       // Remount the form fresh (new GlobalKeys) rather than relying on
       // Form.reset(), which doesn't reliably clear controller-bound fields.
       setState(() {
@@ -112,16 +130,25 @@ class _RegistrationPageState extends ConsumerState<RegistrationPage> {
 
   @override
   Widget build(BuildContext context) {
-    final classesAsync = ref.watch(classesListProvider).whenData(
-          (list) => [for (final c in list) (c['id'] as String, c['name'] as String)],
+    final classesAsync = ref
+        .watch(classesListProvider)
+        .whenData(
+          (list) => [
+            for (final c in list) (c['id'] as String, c['name'] as String),
+          ],
         );
-    final sectionsAsync = ref.watch(sectionsListProvider).whenData(
-          (list) => [for (final s in list) (s['id'] as String, s['name'] as String)],
+    final sectionsAsync = ref
+        .watch(sectionsListProvider)
+        .whenData(
+          (list) => [
+            for (final s in list) (s['id'] as String, s['name'] as String),
+          ],
         );
 
     return PageScaffold(
       title: 'Registration',
-      subtitle: 'Stage 1 — capture an applicant, then send to the Admission queue.',
+      subtitle:
+          'Stage 1 — capture an applicant, then send to the Admission queue.',
       child: AppCard(
         child: Column(
           mainAxisSize: MainAxisSize.min,

@@ -33,6 +33,7 @@ class SubjectScore with _$SubjectScore {
   const factory SubjectScore({
     required String subjectName,
     required double maxMarks,
+
     /// Null until the mark is entered.
     double? obtained,
   }) = _SubjectScore;
@@ -56,8 +57,7 @@ class StudentExamResult with _$StudentExamResult {
 
   double get maxTotal => scores.fold(0, (sum, s) => sum + s.maxMarks);
 
-  double get percentage =>
-      maxTotal == 0 ? 0 : (obtainedTotal / maxTotal) * 100;
+  double get percentage => maxTotal == 0 ? 0 : (obtainedTotal / maxTotal) * 100;
 
   String get grade => gradeFor(percentage);
 

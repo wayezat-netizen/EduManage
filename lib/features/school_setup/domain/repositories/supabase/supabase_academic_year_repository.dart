@@ -1,4 +1,4 @@
-﻿import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../entities/academic_year.dart';
 import '../academic_year_repository.dart';
@@ -54,21 +54,26 @@ class SupabaseAcademicYearRepository implements AcademicYearRepository {
     DateTime? startDate,
     DateTime? endDate,
   }) async {
-    await _client.from('academic_years').update({
-      'name': name,
-      'start_date': startDate?.toIso8601String(),
-      'end_date': endDate?.toIso8601String(),
-    }).eq('id', id);
+    await _client
+        .from('academic_years')
+        .update({
+          'name': name,
+          'start_date': startDate?.toIso8601String(),
+          'end_date': endDate?.toIso8601String(),
+        })
+        .eq('id', id);
   }
 
   @override
   Future<void> setCurrent(String id) async {
     await _client
         .from('academic_years')
-        .update({'is_current': false}).neq('id', id);
+        .update({'is_current': false})
+        .neq('id', id);
     await _client
         .from('academic_years')
-        .update({'is_current': true}).eq('id', id);
+        .update({'is_current': true})
+        .eq('id', id);
   }
 
   @override

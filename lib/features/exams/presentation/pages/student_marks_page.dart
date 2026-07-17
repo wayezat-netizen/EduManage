@@ -34,8 +34,9 @@ class StudentMarksPage extends ConsumerWidget {
               message: 'Your exam marks are not available yet.',
             );
           }
-          final card =
-              ref.watch(reportCardProvider((exam: exam, studentId: studentId)));
+          final card = ref.watch(
+            reportCardProvider((exam: exam, studentId: studentId)),
+          );
           return AsyncView<StudentExamResult?>(
             value: card,
             refresh: reportCardProvider((exam: exam, studentId: studentId)),
@@ -106,7 +107,10 @@ class _Summary extends StatelessWidget {
                   '${exam.name} · ${exam.termName}',
                   style: TextStyle(color: t.text, fontWeight: FontWeight.w600),
                 ),
-                Text(exam.className, style: TextStyle(color: t.gray, fontSize: 13)),
+                Text(
+                  exam.className,
+                  style: TextStyle(color: t.gray, fontSize: 13),
+                ),
               ],
             ),
           ),
@@ -119,17 +123,17 @@ class _Summary extends StatelessWidget {
   }
 
   Widget _kpi(String label, String value, AppTokens t) => Column(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          Text(label, style: TextStyle(color: t.gray, fontSize: 12)),
-          Text(
-            value,
-            style: TextStyle(
-              color: t.royal,
-              fontSize: 18,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ],
-      );
+    crossAxisAlignment: CrossAxisAlignment.end,
+    children: [
+      Text(label, style: TextStyle(color: t.gray, fontSize: 12)),
+      Text(
+        value,
+        style: TextStyle(
+          color: t.royal,
+          fontSize: 18,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    ],
+  );
 }

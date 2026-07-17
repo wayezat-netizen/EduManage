@@ -7,6 +7,7 @@ import '../controllers/class_providers.dart';
 import '../controllers/section_providers.dart';
 import '../../domain/entities/school_class.dart';
 import '../widgets/pretty_card.dart';
+import 'package:intl/intl.dart';
 
 const _classTypeOptions = <String>[
   'Nursery',
@@ -44,6 +45,7 @@ class _ClassesPageState extends ConsumerState<ClassesPage> {
   Widget build(BuildContext context) {
     final t = Theme.of(context).extension<AppTokens>()!;
     final classesAsync = ref.watch(classesProvider);
+    final sections = ref.watch(sectionsProvider).valueOrNull ?? const [];
 
     return Scaffold(
       backgroundColor: t.bg,
@@ -69,7 +71,8 @@ class _ClassesPageState extends ConsumerState<ClassesPage> {
                   prefixIcon: const Icon(Icons.search, size: 20),
                   isDense: true,
                 ),
-                onChanged: (v) => setState(() => _query = v.trim().toLowerCase()),
+                onChanged: (v) =>
+                    setState(() => _query = v.trim().toLowerCase()),
               ),
               const SizedBox(height: 18),
               classesAsync.when(
@@ -93,7 +96,10 @@ class _ClassesPageState extends ConsumerState<ClassesPage> {
                     return Padding(
                       padding: const EdgeInsets.symmetric(vertical: 40),
                       child: Center(
-                        child: Text('No classes found.', style: TextStyle(color: t.gray)),
+                        child: Text(
+                          'No classes found.',
+                          style: TextStyle(color: t.gray),
+                        ),
                       ),
                     );
                   }
@@ -105,36 +111,67 @@ class _ClassesPageState extends ConsumerState<ClassesPage> {
                       columns: const [
                         DataColumn(label: Text('Class Name')),
                         DataColumn(label: Text('Section')),
-                        DataColumn(label: Text('Type')),
+                        DataColumn(label: Text('Department')),
+                        DataColumn(label: Text('Description')),
                         DataColumn(label: Text('Teacher')),
                         DataColumn(label: Text('Capacity')),
-                        DataColumn(label: Text('Students')),
+                        DataColumn(label: Text('Added Date')),
+                        DataColumn(label: Text('Status')),
                         DataColumn(label: Text('Actions')),
                       ],
                       rows: filtered.map((c) {
-                        return DataRow(cells: [
-                          DataCell(Text(c.name,
-                              style: const TextStyle(fontWeight: FontWeight.w700))),
-                          DataCell(Text(c.sectionName ?? '-')),
-                          DataCell(Text(c.classType ?? '-')),
-                          DataCell(Text(c.teacherName ?? '-')),
-                          DataCell(Text(c.capacity?.toString() ?? '-')),
-                          DataCell(Text('${c.studentCount}')),
-                          DataCell(Row(
-                            children: [
-                              IconButton(
-                                icon: const Icon(Icons.edit, size: 18),
-                                tooltip: 'Edit',
-                                onPressed: () => _showClassDialog(context, existing: c),
+                        return DataRow(
+                          cells: [
+                            DataCell(
+                              Text(
+                                c.name,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                ),
                               ),
-                              IconButton(
-                                icon: Icon(Icons.delete, size: 18, color: t.red),
-                                tooltip: 'Delete',
-                                onPressed: () => _confirmDelete(context, c),
+                            ),
+                            DataCell(Text(sections.where((s) => s.id == c.sectionId).isEmpty ? '-' : sections.firstWhere((s) => s.id == c.sectionId).name)),
+                            DataCell(Text(c.department ?? '-')),
+                            DataCell(Text(c.description ?? '-')),
+                            DataCell(Text(DateFormat('dd MMM yyyy, h:mm a').format(c.createdAt))),
+                            DataCell(Text(c.isLocked ? 'Locked' : 'Active')),
+                            DataCell(
+                              Row(
+                                children: [
+                                  IconButton(
+                                    icon: const Icon(Icons.edit, size: 18),
+                                    tooltip: 'Edit',
+                                    onPressed: () =>
+                                        _showClassDialog(context, existing: c),
+                                  ),
+                                  IconButton(
+                                    icon: Icon(c.isLocked ? Icons.lock_open_outlined : Icons.lock_outline, size: 18),
+                                    tooltip: c.isLocked ? 'Unlock' : 'Lock',
+                                    onPressed: () async {
+                                      await ref.read(classRepositoryProvider).updateClass(
+                                        id: c.id, name: c.name, sectionId: c.sectionId,
+                                        classType: c.classType, teacherId: c.teacherId,
+                                        totalWeekDays: c.totalWeekDays, capacity: c.capacity,
+                                        description: c.description, department: c.department,
+                                        status: c.isLocked ? 'active' : 'locked',
+                                      );
+                                      ref.invalidate(classesProvider);
+                                    },
+                                  ),
+                                  IconButton(
+                                    icon: Icon(
+                                      Icons.delete,
+                                      size: 18,
+                                      color: t.red,
+                                    ),
+                                    tooltip: 'Delete',
+                                    onPressed: () => _confirmDelete(context, c),
+                                  ),
+                                ],
                               ),
-                            ],
-                          )),
-                        ]);
+                            ),
+                          ],
+                        );
                       }).toList(),
                     ),
                   );
@@ -183,44 +220,63 @@ class _ClassFormDialog extends ConsumerWidget {
   List<AppFormFieldSpec> _fields(
     AsyncValue<List<(Object, String)>> sectionsAsync,
     AsyncValue<List<(Object, String)>> teachersAsync,
-  ) =>
-      [
-        const TextSpec('name', 'Class Name', required: true),
-        DropdownSpec('sectionId', 'Section', required: true, itemsAsync: sectionsAsync),
-        DropdownSpec(
-          'classType',
-          'Class Type',
-          required: true,
-          items: [for (final c in _classTypeOptions) (c, c)],
-        ),
-        DropdownSpec('teacherId', 'Teacher', required: true, itemsAsync: teachersAsync),
-        DropdownSpec(
-          'totalWeekDays',
-          'Total Week days',
-          required: true,
-          items: [for (final d in List.generate(7, (i) => i + 1)) (d, '$d')],
-        ),
-        TextSpec(
-          'capacity',
-          'Class Capacity',
-          keyboardType: TextInputType.number,
-          validator: (text) {
-            final n = int.tryParse(text);
-            return (n == null || n <= 0) ? 'Enter a valid number' : null;
-          },
-        ),
-        const TextSpec('description', 'Class Description', maxLines: 3),
-      ];
+  ) => [
+    const TextSpec('name', 'Class Name', required: true),
+    DropdownSpec(
+      'sectionId',
+      'Section',
+      required: true,
+      itemsAsync: sectionsAsync,
+    ),
+    DropdownSpec(
+      'department',
+      'Department',
+      required: true,
+      items: const [
+        ('Junior', 'Junior'), ('Middle', 'Middle'), ('Board', 'Board'),
+        ('Cambridge', 'Cambridge'),
+      ],
+    ),
+    DropdownSpec(
+      'classType',
+      'Class Type',
+      required: true,
+      items: [for (final c in _classTypeOptions) (c, c)],
+    ),
+    DropdownSpec(
+      'teacherId',
+      'Teacher',
+      required: true,
+      itemsAsync: teachersAsync,
+    ),
+    DropdownSpec(
+      'totalWeekDays',
+      'Total Week days',
+      required: true,
+      items: [for (final d in List.generate(7, (i) => i + 1)) (d, '$d')],
+    ),
+    TextSpec(
+      'capacity',
+      'Class Capacity',
+      keyboardType: TextInputType.number,
+      validator: (text) {
+        final n = int.tryParse(text);
+        return (n == null || n <= 0) ? 'Enter a valid number' : null;
+      },
+    ),
+    const TextSpec('description', 'Class Description', maxLines: 3),
+  ];
 
   Map<String, dynamic> get _initialValues => {
-        'name': existing?.name ?? '',
-        'sectionId': existing?.sectionId,
-        'classType': existing?.classType,
-        'teacherId': existing?.teacherId,
-        'totalWeekDays': existing?.totalWeekDays,
-        'capacity': existing?.capacity?.toString() ?? '',
-        'description': existing?.description ?? '',
-      };
+    'name': existing?.name ?? '',
+    'sectionId': existing?.sectionId,
+    'classType': existing?.classType,
+    'teacherId': existing?.teacherId,
+    'totalWeekDays': existing?.totalWeekDays,
+    'capacity': existing?.capacity?.toString() ?? '',
+    'description': existing?.description ?? '',
+    'department': existing?.department,
+  };
 
   Future<void> _onSubmit(WidgetRef ref, Map<String, dynamic> v) async {
     final repo = ref.read(classRepositoryProvider);
@@ -231,6 +287,7 @@ class _ClassFormDialog extends ConsumerWidget {
     final classType = v['classType'] as String?;
     final teacherId = v['teacherId'] as String?;
     final totalWeekDays = v['totalWeekDays'] as int?;
+    final department = v['department'] as String?;
 
     if (_isEditing) {
       await repo.updateClass(
@@ -242,6 +299,7 @@ class _ClassFormDialog extends ConsumerWidget {
         totalWeekDays: totalWeekDays,
         capacity: capacity,
         description: description.isEmpty ? null : description,
+        department: department,
       );
     } else {
       await repo.addClass(
@@ -252,6 +310,7 @@ class _ClassFormDialog extends ConsumerWidget {
         totalWeekDays: totalWeekDays,
         capacity: capacity,
         description: description.isEmpty ? null : description,
+        department: department,
       );
     }
     ref.invalidate(classesProvider);
@@ -262,8 +321,13 @@ class _ClassFormDialog extends ConsumerWidget {
     final sectionsAsync = ref
         .watch(sectionsProvider)
         .whenData((rows) => [for (final r in rows) (r.id, r.name)]);
-    final teachersAsync = ref.watch(classTeachersProvider).whenData(
-          (rows) => [for (final row in rows) (row['id'] as String, row['full_name'] as String)],
+    final teachersAsync = ref
+        .watch(classTeachersProvider)
+        .whenData(
+          (rows) => [
+            for (final row in rows)
+              (row['id'] as String, row['full_name'] as String),
+          ],
         );
 
     return AppFormDialog(

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/widgets.dart';
@@ -14,8 +13,7 @@ class AddSubjectScreen extends StatefulWidget {
 }
 
 class _AddSubjectScreenState extends State<AddSubjectScreen> {
-  late final SubjectsRepository _repo =
-      SubjectsRepository(Supabase.instance.client);
+  late final SubjectsRepository _repo = SubjectsRepository();
 
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
@@ -48,7 +46,9 @@ class _AddSubjectScreenState extends State<AddSubjectScreen> {
   String _classLabel(Map<String, dynamic> c) {
     final section = c['sections'] as Map<String, dynamic>?;
     final sectionName = section?['name'] as String?;
-    return sectionName != null ? '${c['name']} ($sectionName)' : c['name'] as String;
+    return sectionName != null
+        ? '${c['name']} ($sectionName)'
+        : c['name'] as String;
   }
 
   Future<void> _save() async {
@@ -119,60 +119,94 @@ class _AddSubjectScreenState extends State<AddSubjectScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Class *',
-                              style: TextStyle(fontWeight: FontWeight.w700, color: t.text)),
+                          Text(
+                            'Class *',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w700,
+                              color: t.text,
+                            ),
+                          ),
                           const SizedBox(height: 8),
                           DropdownButtonFormField<String>(
                             initialValue: _selectedClassId,
                             decoration: _inputDecoration(t),
                             hint: const Text('Select class'),
                             items: _classes
-                                .map((c) => DropdownMenuItem(
-                                      value: c['id'] as String,
-                                      child: Text(_classLabel(c)),
-                                    ))
+                                .map(
+                                  (c) => DropdownMenuItem(
+                                    value: c['id'] as String,
+                                    child: Text(_classLabel(c)),
+                                  ),
+                                )
                                 .toList(),
-                            onChanged: (v) => setState(() => _selectedClassId = v),
+                            onChanged: (v) =>
+                                setState(() => _selectedClassId = v),
                             validator: (v) => v == null ? 'Required' : null,
                           ),
                           const SizedBox(height: 20),
-                          Text('Subject Name *',
-                              style: TextStyle(fontWeight: FontWeight.w700, color: t.text)),
+                          Text(
+                            'Subject Name *',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w700,
+                              color: t.text,
+                            ),
+                          ),
                           const SizedBox(height: 8),
                           TextFormField(
                             controller: _nameController,
-                            validator: (v) =>
-                                (v == null || v.trim().isEmpty) ? 'Required' : null,
+                            validator: (v) => (v == null || v.trim().isEmpty)
+                                ? 'Required'
+                                : null,
                             decoration: _inputDecoration(t),
                           ),
                           const SizedBox(height: 20),
-                          Text('Teacher',
-                              style: TextStyle(fontWeight: FontWeight.w700, color: t.text)),
+                          Text(
+                            'Teacher',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w700,
+                              color: t.text,
+                            ),
+                          ),
                           const SizedBox(height: 8),
                           DropdownButtonFormField<String>(
                             initialValue: _selectedTeacherId,
                             decoration: _inputDecoration(t),
                             hint: const Text('Select teacher (optional)'),
                             items: _teachers
-                                .map((tch) => DropdownMenuItem(
-                                      value: tch['id'] as String,
-                                      child: Text(tch['full_name'] as String),
-                                    ))
+                                .map(
+                                  (tch) => DropdownMenuItem(
+                                    value: tch['id'] as String,
+                                    child: Text(tch['full_name'] as String),
+                                  ),
+                                )
                                 .toList(),
-                            onChanged: (v) => setState(() => _selectedTeacherId = v),
+                            onChanged: (v) =>
+                                setState(() => _selectedTeacherId = v),
                           ),
                           const SizedBox(height: 20),
-                          Text('Status',
-                              style: TextStyle(fontWeight: FontWeight.w700, color: t.text)),
+                          Text(
+                            'Status',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w700,
+                              color: t.text,
+                            ),
+                          ),
                           const SizedBox(height: 8),
                           DropdownButtonFormField<String>(
                             initialValue: _status,
                             decoration: _inputDecoration(t),
                             items: const [
-                              DropdownMenuItem(value: 'active', child: Text('Active')),
-                              DropdownMenuItem(value: 'inactive', child: Text('Inactive')),
+                              DropdownMenuItem(
+                                value: 'active',
+                                child: Text('Active'),
+                              ),
+                              DropdownMenuItem(
+                                value: 'inactive',
+                                child: Text('Inactive'),
+                              ),
                             ],
-                            onChanged: (v) => setState(() => _status = v ?? 'active'),
+                            onChanged: (v) =>
+                                setState(() => _status = v ?? 'active'),
                           ),
                           const SizedBox(height: 28),
                           AppButton(

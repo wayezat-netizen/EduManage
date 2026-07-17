@@ -14,8 +14,9 @@ import '../exam_format.dart';
 
 /// Per-class pass/fail rollup for all Middle exams.
 final _successProvider = FutureProvider<List<_ClassSuccess>>((ref) async {
-  final examsRes =
-      await ref.watch(examRepositoryProvider).fetchExams(CurriculumType.middle);
+  final examsRes = await ref
+      .watch(examRepositoryProvider)
+      .fetchExams(CurriculumType.middle);
   final exams = examsRes.getOrElse((f) => throw f);
   final rows = <_ClassSuccess>[];
   for (final exam in exams) {
@@ -26,31 +27,38 @@ final _successProvider = FutureProvider<List<_ClassSuccess>>((ref) async {
     final avg = total == 0
         ? 0.0
         : entered.map((r) => r.percentage).reduce((a, b) => a + b) / total;
-    rows.add(_ClassSuccess(
-      className: exam.className,
-      examName: exam.name,
-      passed: passed,
-      failed: total - passed,
-      averagePercent: avg,
-    ));
+    rows.add(
+      _ClassSuccess(
+        className: exam.className,
+        examName: exam.name,
+        passed: passed,
+        failed: total - passed,
+        averagePercent: avg,
+      ),
+    );
   }
   return rows;
 });
 
 /// Middle students below the pass threshold, across all Middle exams.
 final _failProvider = FutureProvider<List<_FailRow>>((ref) async {
-  final examsRes =
-      await ref.watch(examRepositoryProvider).fetchExams(CurriculumType.middle);
+  final examsRes = await ref
+      .watch(examRepositoryProvider)
+      .fetchExams(CurriculumType.middle);
   final exams = examsRes.getOrElse((f) => throw f);
   final rows = <_FailRow>[];
   for (final exam in exams) {
     final results = await ref.watch(examResultsProvider(exam).future);
-    for (final r in results.where((r) => r.scores.any((s) => s.isEntered) && !r.passed)) {
-      rows.add(_FailRow(
-        studentName: r.studentName,
-        className: exam.className,
-        percentage: r.percentage,
-      ));
+    for (final r in results.where(
+      (r) => r.scores.any((s) => s.isEntered) && !r.passed,
+    )) {
+      rows.add(
+        _FailRow(
+          studentName: r.studentName,
+          className: exam.className,
+          percentage: r.percentage,
+        ),
+      );
     }
   }
   return rows..sort((a, b) => a.percentage.compareTo(b.percentage));
@@ -90,7 +98,8 @@ class ClassSuccessTablePage extends ConsumerWidget {
     final rows = ref.watch(_successProvider);
     return PageScaffold(
       title: 'Classes Success Table',
-      subtitle: 'Pass/fail counts and averages per Middle class exam '
+      subtitle:
+          'Pass/fail counts and averages per Middle class exam '
           '(pass mark $kPassPercentage%).',
       child: AsyncView<List<_ClassSuccess>>(
         value: rows,
@@ -102,8 +111,16 @@ class ClassSuccessTablePage extends ConsumerWidget {
           columns: [
             AppColumn(label: 'Class', cell: (r) => Text(r.className)),
             AppColumn(label: 'Exam', cell: (r) => Text(r.examName)),
-            AppColumn(label: 'Passed', numeric: true, cell: (r) => Text('${r.passed}')),
-            AppColumn(label: 'Failed', numeric: true, cell: (r) => Text('${r.failed}')),
+            AppColumn(
+              label: 'Passed',
+              numeric: true,
+              cell: (r) => Text('${r.passed}'),
+            ),
+            AppColumn(
+              label: 'Failed',
+              numeric: true,
+              cell: (r) => Text('${r.failed}'),
+            ),
             AppColumn(
               label: 'Average %',
               numeric: true,

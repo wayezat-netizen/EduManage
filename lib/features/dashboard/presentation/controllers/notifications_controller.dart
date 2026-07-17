@@ -28,31 +28,31 @@ class AppNotification {
 class NotificationsController extends Notifier<List<AppNotification>> {
   @override
   List<AppNotification> build() => [
-        AppNotification(
-          id: '1',
-          title: 'Fee reminder sent',
-          message: 'Batch reminder sent to 12 overdue guardians.',
-          timeLabel: '2 hours ago',
-          icon: Icons.payments_rounded,
-          color: const Color(0xFF1DA96C),
-        ),
-        AppNotification(
-          id: '2',
-          title: 'New admission received',
-          message: 'A new application was submitted for review.',
-          timeLabel: '5 hours ago',
-          icon: Icons.school_rounded,
-          color: const Color(0xFF134686),
-        ),
-        AppNotification(
-          id: '3',
-          title: 'Route 7 delayed',
-          message: 'Running approx. 15 minutes late today.',
-          timeLabel: 'Yesterday',
-          icon: Icons.directions_bus_rounded,
-          color: const Color(0xFFE5484D),
-        ),
-      ];
+    AppNotification(
+      id: '1',
+      title: 'Fee reminder sent',
+      message: 'Batch reminder sent to 12 overdue guardians.',
+      timeLabel: '2 hours ago',
+      icon: Icons.payments_rounded,
+      color: const Color(0xFF1DA96C),
+    ),
+    AppNotification(
+      id: '2',
+      title: 'New admission received',
+      message: 'A new application was submitted for review.',
+      timeLabel: '5 hours ago',
+      icon: Icons.school_rounded,
+      color: const Color(0xFF134686),
+    ),
+    AppNotification(
+      id: '3',
+      title: 'Route 7 delayed',
+      message: 'Running approx. 15 minutes late today.',
+      timeLabel: 'Yesterday',
+      icon: Icons.directions_bus_rounded,
+      color: const Color(0xFFE5484D),
+    ),
+  ];
 
   void add({required String title, required String message}) {
     state = [
@@ -74,4 +74,6 @@ class NotificationsController extends Notifier<List<AppNotification>> {
 }
 
 final notificationsProvider =
-    NotifierProvider<NotificationsController, List<AppNotification>>(NotificationsController.new);
+    NotifierProvider<NotificationsController, List<AppNotification>>(
+      NotificationsController.new,
+    );

@@ -134,8 +134,10 @@ class _AnimatedContentState extends State<_AnimatedContent>
     duration: const Duration(milliseconds: 220),
     value: 1,
   );
-  late final Animation<double> _fade =
-      CurvedAnimation(parent: _controller, curve: Curves.easeOut);
+  late final Animation<double> _fade = CurvedAnimation(
+    parent: _controller,
+    curve: Curves.easeOut,
+  );
 
   @override
   void didUpdateWidget(covariant _AnimatedContent old) {
@@ -199,7 +201,11 @@ class _SidebarContent extends StatelessWidget {
                   ),
                   borderRadius: BorderRadius.circular(11),
                 ),
-                child: Icon(Icons.school_rounded, color: t.sidebarLogoColor, size: 21),
+                child: Icon(
+                  Icons.school_rounded,
+                  color: t.sidebarLogoColor,
+                  size: 21,
+                ),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -241,7 +247,10 @@ class _SidebarContent extends StatelessWidget {
               hoverColor: t.sidebarHover,
               onTap: onSignOut,
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
                 child: Row(
                   children: [
                     Icon(Icons.logout_rounded, color: t.sidebarText, size: 20),

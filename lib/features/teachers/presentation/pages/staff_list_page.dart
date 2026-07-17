@@ -31,12 +31,11 @@ Future<void> showStaffForm(
   BuildContext context, {
   Staff? existing,
   String? defaultPost,
-}) =>
-    showDialog<void>(
-      context: context,
-      builder: (_) =>
-          _StaffFormDialog(existing: existing, defaultPost: defaultPost),
-    );
+}) => showDialog<void>(
+  context: context,
+  builder: (_) =>
+      _StaffFormDialog(existing: existing, defaultPost: defaultPost),
+);
 
 class StaffListPage extends ConsumerWidget {
   const StaffListPage({super.key, this.view = StaffView.all});
@@ -46,30 +45,30 @@ class StaffListPage extends ConsumerWidget {
   static const _nonTeaching = NonTeachingPostOptions.values;
 
   (String, String) get _header => switch (view) {
-        StaffView.teaching => (
-            'Teachers',
-            'Teaching staff — posts, subjects, privileges, and status.'
-          ),
-        StaffView.nonTeaching => (
-            'Staff (Non-Teaching)',
-            'Support staff — security, library, admin, hostel, and more.'
-          ),
-        StaffView.vacated => (
-            'Staff Vacated',
-            'Staff who have left the school (reinstate available).'
-          ),
-        StaffView.all => (
-            'Teachers & Staff',
-            'Manage staff records, posts, privileges, and status.'
-          ),
-      };
+    StaffView.teaching => (
+      'Teachers',
+      'Teaching staff — posts, subjects, privileges, and status.',
+    ),
+    StaffView.nonTeaching => (
+      'Staff (Non-Teaching)',
+      'Support staff — security, library, admin, hostel, and more.',
+    ),
+    StaffView.vacated => (
+      'Staff Vacated',
+      'Staff who have left the school (reinstate available).',
+    ),
+    StaffView.all => (
+      'Teachers & Staff',
+      'Manage staff records, posts, privileges, and status.',
+    ),
+  };
 
   bool _matches(Staff s) => switch (view) {
-        StaffView.teaching => s.isActive && !_nonTeaching.contains(s.post),
-        StaffView.nonTeaching => s.isActive && _nonTeaching.contains(s.post),
-        StaffView.vacated => !s.isActive,
-        StaffView.all => true,
-      };
+    StaffView.teaching => s.isActive && !_nonTeaching.contains(s.post),
+    StaffView.nonTeaching => s.isActive && _nonTeaching.contains(s.post),
+    StaffView.vacated => !s.isActive,
+    StaffView.all => true,
+  };
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -202,8 +201,12 @@ class _StaffTable extends ConsumerWidget {
                       ),
                     ),
                     DataCell(Text(s.post)),
-                    DataCell(Text(_addressLine(s) ?? '—',
-                        style: TextStyle(color: t.gray))),
+                    DataCell(
+                      Text(
+                        _addressLine(s) ?? '—',
+                        style: TextStyle(color: t.gray),
+                      ),
+                    ),
                     DataCell(Text(_joiningLine(s))),
                     DataCell(StatusBadge.forStatus(s.status)),
                     DataCell(_RowActions(staff: s)),
@@ -253,13 +256,15 @@ class _RowActions extends ConsumerWidget {
       title: markingLeft ? 'Mark staff as left?' : 'Reinstate staff?',
       message: markingLeft
           ? '${staff.fullName} will be marked as left and removed from active '
-              'rosters. You can reinstate them later.'
+                'rosters. You can reinstate them later.'
           : '${staff.fullName} will be reinstated to active status.',
       confirmLabel: markingLeft ? 'Mark left' : 'Reinstate',
       destructive: markingLeft,
     );
     if (!confirmed) return;
-    await ref.read(staffListControllerProvider.notifier).setStatus(
+    await ref
+        .read(staffListControllerProvider.notifier)
+        .setStatus(
           staffId: staff.id,
           status: markingLeft ? StaffStatus.left : StaffStatus.active,
         );
@@ -272,25 +277,32 @@ class _RowActions extends ConsumerWidget {
       context,
       title: 'Transfer ${staff.fullName}',
       fields: const [
-        TextSpec('branch', 'To Branch', required: true, hintText: 'Destination branch / campus'),
+        TextSpec(
+          'branch',
+          'To Branch',
+          required: true,
+          hintText: 'Destination branch / campus',
+        ),
       ],
       initialValues: const {'branch': ''},
       submitLabel: 'Transfer',
       successMessage: '${staff.fullName} transferred.',
       onSubmit: (values) async {
         final branch = (values['branch'] as String).trim();
-        ref.read(staffTransfersProvider.notifier).add(
+        ref
+            .read(staffTransfersProvider.notifier)
+            .add(
               StaffTransfer(
+                id: 'transfer-${DateTime.now().microsecondsSinceEpoch}',
                 staffName: staff.fullName,
                 branch: branch,
                 date: DateTime.now(),
                 inbound: false,
               ),
             );
-        await ref.read(staffListControllerProvider.notifier).setStatus(
-              staffId: staff.id,
-              status: StaffStatus.left,
-            );
+        await ref
+            .read(staffListControllerProvider.notifier)
+            .setStatus(staffId: staff.id, status: StaffStatus.left);
       },
     );
   }
@@ -301,17 +313,18 @@ class _RowActions extends ConsumerWidget {
 String? _addressLine(Staff s) {
   final a = s.presentAddress;
   if (a == null) return null;
-  final parts = [a.city, a.state, a.country]
-      .where((p) => p != null && p.trim().isNotEmpty)
-      .cast<String>()
-      .toList();
+  final parts = [
+    a.city,
+    a.state,
+    a.country,
+  ].where((p) => p != null && p.trim().isNotEmpty).cast<String>().toList();
   return parts.isEmpty ? null : parts.join(', ');
 }
 
 String _joiningLine(Staff s) => s.joiningDate == null
     ? '—'
     : '${s.joiningDate!.year}-${s.joiningDate!.month.toString().padLeft(2, '0')}'
-        '-${s.joiningDate!.day.toString().padLeft(2, '0')}';
+          '-${s.joiningDate!.day.toString().padLeft(2, '0')}';
 
 /// Add/Edit staff form. Hand-rolled dialog (Phase 1) — replace with
 /// `AppFormBuilder` when it lands. Carries the full "Add New Teacher" field set
@@ -336,14 +349,14 @@ class _StaffFormDialog extends ConsumerStatefulWidget {
 /// The 8 sub-fields of one Present/Permanent Address block (audit §2).
 class _AddressControllers {
   _AddressControllers(StaffAddress? a)
-      : address = TextEditingController(text: a?.address ?? ''),
-        town = TextEditingController(text: a?.town ?? ''),
-        city = TextEditingController(text: a?.city ?? ''),
-        state = TextEditingController(text: a?.state ?? ''),
-        postalCode = TextEditingController(text: a?.postalCode ?? ''),
-        phone = TextEditingController(text: a?.phone ?? ''),
-        mobile = TextEditingController(text: a?.mobile ?? ''),
-        country = TextEditingController(text: a?.country ?? '');
+    : address = TextEditingController(text: a?.address ?? ''),
+      town = TextEditingController(text: a?.town ?? ''),
+      city = TextEditingController(text: a?.city ?? ''),
+      state = TextEditingController(text: a?.state ?? ''),
+      postalCode = TextEditingController(text: a?.postalCode ?? ''),
+      phone = TextEditingController(text: a?.phone ?? ''),
+      mobile = TextEditingController(text: a?.mobile ?? ''),
+      country = TextEditingController(text: a?.country ?? '');
 
   final TextEditingController address;
   final TextEditingController town;
@@ -356,7 +369,14 @@ class _AddressControllers {
 
   void disposeAll() {
     for (final c in [
-      address, town, city, state, postalCode, phone, mobile, country,
+      address,
+      town,
+      city,
+      state,
+      postalCode,
+      phone,
+      mobile,
+      country,
     ]) {
       c.dispose();
     }
@@ -373,7 +393,8 @@ class _AddressControllers {
       mobile: _blankToNull(mobile.text),
       country: _blankToNull(country.text),
     );
-    final empty = a.address == null &&
+    final empty =
+        a.address == null &&
         a.town == null &&
         a.city == null &&
         a.state == null &&
@@ -389,12 +410,12 @@ class _AddressControllers {
 /// generic 4-slot bag so the same widget builds all three block types.
 class _RepeatableRow {
   _RepeatableRow(List<String?> initial)
-      : fields = List.generate(
-          4,
-          (i) => TextEditingController(
-            text: (i < initial.length ? initial[i] : null) ?? '',
-          ),
-        );
+    : fields = List.generate(
+        4,
+        (i) => TextEditingController(
+          text: (i < initial.length ? initial[i] : null) ?? '',
+        ),
+      );
 
   final List<TextEditingController> fields;
 
@@ -420,6 +441,8 @@ class _StaffFormDialogState extends ConsumerState<_StaffFormDialog> {
   late final TextEditingController _phone;
   late final TextEditingController _comments;
   late final TextEditingController _pictureUrl;
+  late final TextEditingController _schoolName;
+  late final TextEditingController _classTeacherOf;
 
   // Site login (reference "Teacher Site Authentication Detail"). New/Retype
   // password are write-only; blank means "keep the current password".
@@ -469,13 +492,17 @@ class _StaffFormDialogState extends ConsumerState<_StaffFormDialog> {
     _phone = TextEditingController(text: e?.phone ?? '');
     _comments = TextEditingController(text: e?.comments ?? '');
     _pictureUrl = TextEditingController(text: e?.pictureUrl ?? '');
+    _schoolName = TextEditingController(text: e?.schoolName ?? '');
+    _classTeacherOf = TextEditingController(text: e?.classTeacherOf ?? '');
     _username = TextEditingController(text: e?.username ?? '');
     _newPassword = TextEditingController();
     _retypePassword = TextEditingController();
-    _previousPackage =
-        TextEditingController(text: e?.previousPackage?.toString() ?? '');
-    _basicSalary =
-        TextEditingController(text: e?.basicSalary?.toString() ?? '');
+    _previousPackage = TextEditingController(
+      text: e?.previousPackage?.toString() ?? '',
+    );
+    _basicSalary = TextEditingController(
+      text: e?.basicSalary?.toString() ?? '',
+    );
     _remarks = TextEditingController(text: e?.remarks ?? '');
     _qualification = TextEditingController(text: e?.qualification ?? '');
 
@@ -495,24 +522,50 @@ class _StaffFormDialogState extends ConsumerState<_StaffFormDialog> {
         List.generate(3, (i) => _RepeatableRow(i < count ? at(i) : const []));
 
     final quals = e?.qualifications ?? const <Qualification>[];
-    _qualifications = rows(quals.length,
-        (i) => [quals[i].institute, quals[i].examPassed, quals[i].yearSession]);
+    _qualifications = rows(
+      quals.length,
+      (i) => [quals[i].institute, quals[i].examPassed, quals[i].yearSession],
+    );
 
     final exps = e?.experiences ?? const <Experience>[];
-    _experiences = rows(exps.length,
-        (i) => [exps[i].organization, exps[i].position, exps[i].period]);
+    _experiences = rows(
+      exps.length,
+      (i) => [exps[i].organization, exps[i].position, exps[i].period],
+    );
 
     final refs = e?.references ?? const <StaffReference>[];
-    _references = rows(refs.length,
-        (i) => [refs[i].name, refs[i].designation, refs[i].institute, refs[i].email]);
+    _references = rows(
+      refs.length,
+      (i) => [
+        refs[i].name,
+        refs[i].designation,
+        refs[i].institute,
+        refs[i].email,
+      ],
+    );
   }
 
   @override
   void dispose() {
     for (final c in [
-      _fullName, _firstName, _lastName, _idCardNumber, _nationality,
-      _email, _phone, _comments, _pictureUrl, _previousPackage, _basicSalary,
-      _remarks, _qualification, _username, _newPassword, _retypePassword,
+      _fullName,
+      _firstName,
+      _lastName,
+      _idCardNumber,
+      _nationality,
+      _email,
+      _phone,
+      _comments,
+      _pictureUrl,
+      _schoolName,
+      _classTeacherOf,
+      _previousPackage,
+      _basicSalary,
+      _remarks,
+      _qualification,
+      _username,
+      _newPassword,
+      _retypePassword,
     ]) {
       c.dispose();
     }
@@ -566,6 +619,8 @@ class _StaffFormDialogState extends ConsumerState<_StaffFormDialog> {
       phone: _blankToNull(_phone.text),
       comments: _blankToNull(_comments.text),
       pictureUrl: _blankToNull(_pictureUrl.text),
+      schoolName: _blankToNull(_schoolName.text),
+      classTeacherOf: _blankToNull(_classTeacherOf.text),
       username: _blankToNull(_username.text),
       // Blank new-password keeps the existing one (edit); on add it stays null.
       password: _blankToNull(_newPassword.text) ?? base?.password,
@@ -622,10 +677,7 @@ class _StaffFormDialogState extends ConsumerState<_StaffFormDialog> {
   Widget build(BuildContext context) {
     // Post dropdown must always contain the current value (post is an
     // extensible string, plan §2 — a custom/legacy value stays selectable).
-    final postOptions = <String>{
-      ...StaffPostOptions.values,
-      _post,
-    }.toList();
+    final postOptions = <String>{...StaffPostOptions.values, _post}.toList();
 
     return AppDialog(
       title: _isEdit ? 'Edit Staff' : 'Add Staff',
@@ -633,271 +685,279 @@ class _StaffFormDialogState extends ConsumerState<_StaffFormDialog> {
       content: Form(
         key: _formKey,
         child: SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // ---- Basic info -------------------------------------------
-                const _FormSection('Basic Information'),
-                DropdownButtonFormField<String>(
-                  initialValue: _post,
-                  decoration: const InputDecoration(labelText: 'Post *'),
-                  items: [
-                    for (final p in postOptions)
-                      DropdownMenuItem(value: p, child: Text(p)),
-                  ],
-                  onChanged: (v) =>
-                      setState(() => _post = v ?? postOptions.first),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // ---- Basic info -------------------------------------------
+              const _FormSection('Basic Information'),
+              DropdownButtonFormField<String>(
+                initialValue: _post,
+                decoration: const InputDecoration(labelText: 'Post *'),
+                items: [
+                  for (final p in postOptions)
+                    DropdownMenuItem(value: p, child: Text(p)),
+                ],
+                onChanged: (v) =>
+                    setState(() => _post = v ?? postOptions.first),
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _idCardNumber,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'ID Card Number *',
                 ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: _idCardNumber,
-                  keyboardType: TextInputType.number,
-                  decoration:
-                      const InputDecoration(labelText: 'ID Card Number *'),
+              ),
+              const SizedBox(height: 12),
+              _TwoUp(
+                left: TextFormField(
+                  controller: _firstName,
+                  decoration: const InputDecoration(labelText: 'First Name *'),
                 ),
-                const SizedBox(height: 12),
-                _TwoUp(
-                  left: TextFormField(
-                    controller: _firstName,
-                    decoration:
-                        const InputDecoration(labelText: 'First Name *'),
-                  ),
-                  right: TextFormField(
-                    controller: _lastName,
-                    decoration:
-                        const InputDecoration(labelText: 'Last Name *'),
-                  ),
+                right: TextFormField(
+                  controller: _lastName,
+                  decoration: const InputDecoration(labelText: 'Last Name *'),
                 ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: _fullName,
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _fullName,
+                decoration: const InputDecoration(
+                  labelText: 'Full name (display) *',
+                ),
+                validator: _required,
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                initialValue: _teacherSubject,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'Teacher Subject'),
+                items: [
+                  for (final s in TeacherSubjectOptions.values)
+                    DropdownMenuItem(value: s, child: Text(s)),
+                ],
+                onChanged: (v) => setState(() => _teacherSubject = v),
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _nationality,
+                decoration: const InputDecoration(
+                  labelText: 'Nationality',
+                  hintText: 'Country (reference site uses a full country list)',
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _username,
+                decoration: const InputDecoration(
+                  labelText: 'User Name',
+                  hintText: 'Min. 6 characters',
+                ),
+              ),
+              const SizedBox(height: 12),
+              _TwoUp(
+                left: TextFormField(
+                  controller: _newPassword,
+                  obscureText: true,
                   decoration: const InputDecoration(
-                    labelText: 'Full name (display) *',
-                  ),
-                  validator: _required,
-                ),
-                const SizedBox(height: 12),
-                DropdownButtonFormField<String>(
-                  initialValue: _teacherSubject,
-                  isExpanded: true,
-                  decoration:
-                      const InputDecoration(labelText: 'Teacher Subject'),
-                  items: [
-                    for (final s in TeacherSubjectOptions.values)
-                      DropdownMenuItem(value: s, child: Text(s)),
-                  ],
-                  onChanged: (v) => setState(() => _teacherSubject = v),
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: _nationality,
-                  decoration: const InputDecoration(
-                    labelText: 'Nationality',
-                    hintText: 'Country (reference site uses a full country list)',
-                  ),
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: _username,
-                  decoration: const InputDecoration(
-                    labelText: 'User Name',
+                    labelText: 'New Password',
                     hintText: 'Min. 6 characters',
                   ),
                 ),
-                const SizedBox(height: 12),
-                _TwoUp(
-                  left: TextFormField(
-                    controller: _newPassword,
-                    obscureText: true,
-                    decoration: const InputDecoration(
-                      labelText: 'New Password',
-                      hintText: 'Min. 6 characters',
-                    ),
-                  ),
-                  right: TextFormField(
-                    controller: _retypePassword,
-                    obscureText: true,
-                    decoration: const InputDecoration(
-                      labelText: 'Re-type Password',
-                    ),
-                  ),
-                ),
-                if (_isEdit)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: Text(
-                      'Leave password blank to keep the current one.',
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: Theme.of(context).extension<AppTokens>()!.gray,
-                      ),
-                    ),
-                  ),
-                const SizedBox(height: 12),
-                _RadioRow(
-                  label: 'Gender',
-                  options: GenderOptions.values,
-                  value: _gender,
-                  onChanged: (v) => setState(() => _gender = v),
-                ),
-                const SizedBox(height: 8),
-                _RadioRow(
-                  label: 'Marital Status',
-                  options: MaritalStatusOptions.values,
-                  value: _maritalStatus,
-                  onChanged: (v) => setState(() => _maritalStatus = v),
-                ),
-                const SizedBox(height: 8),
-                _DateField(
-                  label: 'Date of Birth',
-                  value: _dateOfBirth,
-                  onChanged: (d) => setState(() => _dateOfBirth = d),
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: _pictureUrl,
+                right: TextFormField(
+                  controller: _retypePassword,
+                  obscureText: true,
                   decoration: const InputDecoration(
-                    labelText: 'Picture (URL / path)',
-                    hintText: 'Upload wired later — path placeholder for now',
+                    labelText: 'Re-type Password',
                   ),
                 ),
-                const SizedBox(height: 12),
-                DropdownButtonFormField<String>(
-                  initialValue: _privilege,
-                  decoration: const InputDecoration(labelText: 'Privilege'),
-                  items: const [
-                    DropdownMenuItem(
-                      value: StaffPrivilege.none,
-                      child: Text('None'),
+              ),
+              if (_isEdit)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(
+                    'Leave password blank to keep the current one.',
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: Theme.of(context).extension<AppTokens>()!.gray,
                     ),
-                    DropdownMenuItem(
-                      value: StaffPrivilege.admin,
-                      child: Text('Admin access'),
-                    ),
-                  ],
-                  onChanged: (v) =>
-                      setState(() => _privilege = v ?? StaffPrivilege.none),
-                ),
-                const SizedBox(height: 12),
-                _TwoUp(
-                  left: TextFormField(
-                    controller: _email,
-                    keyboardType: TextInputType.emailAddress,
-                    decoration: const InputDecoration(labelText: 'Email'),
-                    validator: (v) {
-                      final s = (v ?? '').trim();
-                      if (s.isEmpty) return null; // optional
-                      return s.contains('@') ? null : 'Enter a valid email';
-                    },
-                  ),
-                  right: TextFormField(
-                    controller: _phone,
-                    decoration: const InputDecoration(labelText: 'Phone'),
                   ),
                 ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: _comments,
-                  maxLines: 2,
-                  decoration: const InputDecoration(labelText: 'Comments'),
+              const SizedBox(height: 12),
+              _RadioRow(
+                label: 'Gender',
+                options: GenderOptions.values,
+                value: _gender,
+                onChanged: (v) => setState(() => _gender = v),
+              ),
+              const SizedBox(height: 8),
+              _RadioRow(
+                label: 'Marital Status',
+                options: MaritalStatusOptions.values,
+                value: _maritalStatus,
+                onChanged: (v) => setState(() => _maritalStatus = v),
+              ),
+              const SizedBox(height: 8),
+              _DateField(
+                label: 'Date of Birth',
+                value: _dateOfBirth,
+                onChanged: (d) => setState(() => _dateOfBirth = d),
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _pictureUrl,
+                decoration: const InputDecoration(
+                  labelText: 'Picture (URL / path)',
+                  hintText: 'Upload wired later — path placeholder for now',
                 ),
-                const SizedBox(height: 12),
-                CheckboxListTile(
-                  contentPadding: EdgeInsets.zero,
-                  controlAffinity: ListTileControlAffinity.leading,
-                  value: _nocConfirmed,
-                  onChanged: (v) => setState(() => _nocConfirmed = v ?? false),
-                  title: const Text('NOC provided'),
-                  subtitle: const Text(
-                    'Optional — check if a No Objection Certificate is on file.',
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                initialValue: _privilege,
+                decoration: const InputDecoration(labelText: 'Privilege'),
+                items: const [
+                  DropdownMenuItem(
+                    value: StaffPrivilege.none,
+                    child: Text('None'),
                   ),
-                ),
-
-                // ---- Qualification 1–3 ------------------------------------
-                const _FormSection('Qualification (1–3)'),
-                for (var i = 0; i < _qualifications.length; i++) ...[
-                  if (i > 0) const SizedBox(height: 10),
-                  _RepeatableFields(
-                    title: 'Qualification ${i + 1}',
-                    labels: const ['Institute', 'Exam Passed', 'Year / Session'],
-                    row: _qualifications[i],
+                  DropdownMenuItem(
+                    value: StaffPrivilege.admin,
+                    child: Text('Admin access'),
                   ),
                 ],
-
-                // ---- Experience 1–3 ---------------------------------------
-                const _FormSection('Experience (1–3)'),
-                for (var i = 0; i < _experiences.length; i++) ...[
-                  if (i > 0) const SizedBox(height: 10),
-                  _RepeatableFields(
-                    title: 'Experience ${i + 1}',
-                    labels: const ['Organization', 'Position', 'Period'],
-                    row: _experiences[i],
-                  ),
-                ],
-
-                // ---- Present Address --------------------------------------
-                const _FormSection('Present Address'),
-                _AddressFields(controllers: _presentAddress),
-
-                // ---- Permanent Address ------------------------------------
-                const _FormSection('Permanent Address'),
-                _AddressFields(controllers: _permanentAddress),
-
-                // ---- Reference 1–3 ----------------------------------------
-                const _FormSection('Reference (1–3)'),
-                for (var i = 0; i < _references.length; i++) ...[
-                  if (i > 0) const SizedBox(height: 10),
-                  _RepeatableFields(
-                    title: 'Reference ${i + 1}',
-                    labels: const [
-                      'Name',
-                      'Designation',
-                      'Institute',
-                      'Email',
-                    ],
-                    row: _references[i],
-                  ),
-                ],
-
-                // ---- Compensation -----------------------------------------
-                const _FormSection('Compensation'),
-                _TwoUp(
-                  left: TextFormField(
-                    controller: _previousPackage,
-                    keyboardType: TextInputType.number,
-                    decoration:
-                        const InputDecoration(labelText: 'Previous Package'),
-                  ),
-                  right: TextFormField(
-                    controller: _basicSalary,
-                    keyboardType: TextInputType.number,
-                    decoration:
-                        const InputDecoration(labelText: 'Basic (salary)'),
-                  ),
+                onChanged: (v) =>
+                    setState(() => _privilege = v ?? StaffPrivilege.none),
+              ),
+              const SizedBox(height: 12),
+              _TwoUp(
+                left: TextFormField(
+                  controller: _email,
+                  keyboardType: TextInputType.emailAddress,
+                  decoration: const InputDecoration(labelText: 'Email'),
+                  validator: (v) {
+                    final s = (v ?? '').trim();
+                    if (s.isEmpty) return null; // optional
+                    return s.contains('@') ? null : 'Enter a valid email';
+                  },
                 ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: _qualification,
+                right: TextFormField(
+                  controller: _phone,
+                  decoration: const InputDecoration(labelText: 'Phone'),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _comments,
+                maxLines: 2,
+                decoration: const InputDecoration(labelText: 'Comments'),
+              ),
+              const SizedBox(height: 12),
+              _TwoUp(
+                left: TextFormField(
+                  controller: _schoolName,
+                  decoration: const InputDecoration(labelText: 'School'),
+                ),
+                right: TextFormField(
+                  controller: _classTeacherOf,
                   decoration: const InputDecoration(
-                    labelText: 'Qualification (summary)',
+                    labelText: 'Class Teacher Of Which Class',
                   ),
                 ),
-                const SizedBox(height: 8),
-                _DateField(
-                  label: 'Date of Joining *',
-                  value: _joiningDate,
-                  onChanged: (d) => setState(() => _joiningDate = d),
+              ),
+              const SizedBox(height: 12),
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
+                value: _nocConfirmed,
+                onChanged: (v) => setState(() => _nocConfirmed = v ?? false),
+                title: const Text('NOC provided'),
+                subtitle: const Text(
+                  'Optional — check if a No Objection Certificate is on file.',
                 ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: _remarks,
-                  maxLines: 2,
-                  decoration: const InputDecoration(labelText: 'Remarks'),
+              ),
+
+              // ---- Qualification 1–3 ------------------------------------
+              const _FormSection('Qualification (1–3)'),
+              for (var i = 0; i < _qualifications.length; i++) ...[
+                if (i > 0) const SizedBox(height: 10),
+                _RepeatableFields(
+                  title: 'Qualification ${i + 1}',
+                  labels: const ['Institute', 'Exam Passed', 'Year / Session'],
+                  row: _qualifications[i],
                 ),
               ],
-            ),
+
+              // ---- Experience 1–3 ---------------------------------------
+              const _FormSection('Experience (1–3)'),
+              for (var i = 0; i < _experiences.length; i++) ...[
+                if (i > 0) const SizedBox(height: 10),
+                _RepeatableFields(
+                  title: 'Experience ${i + 1}',
+                  labels: const ['Organization', 'Position', 'Period'],
+                  row: _experiences[i],
+                ),
+              ],
+
+              // ---- Present Address --------------------------------------
+              const _FormSection('Present Address'),
+              _AddressFields(controllers: _presentAddress),
+
+              // ---- Permanent Address ------------------------------------
+              const _FormSection('Permanent Address'),
+              _AddressFields(controllers: _permanentAddress),
+
+              // ---- Reference 1–3 ----------------------------------------
+              const _FormSection('Reference (1–3)'),
+              for (var i = 0; i < _references.length; i++) ...[
+                if (i > 0) const SizedBox(height: 10),
+                _RepeatableFields(
+                  title: 'Reference ${i + 1}',
+                  labels: const ['Name', 'Designation', 'Institute', 'Email'],
+                  row: _references[i],
+                ),
+              ],
+
+              // ---- Compensation -----------------------------------------
+              const _FormSection('Compensation'),
+              _TwoUp(
+                left: TextFormField(
+                  controller: _previousPackage,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: 'Previous Package',
+                  ),
+                ),
+                right: TextFormField(
+                  controller: _basicSalary,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: 'Basic (salary)',
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _qualification,
+                decoration: const InputDecoration(
+                  labelText: 'Qualification (summary)',
+                ),
+              ),
+              const SizedBox(height: 8),
+              _DateField(
+                label: 'Date of Joining *',
+                value: _joiningDate,
+                onChanged: (d) => setState(() => _joiningDate = d),
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _remarks,
+                maxLines: 2,
+                decoration: const InputDecoration(labelText: 'Remarks'),
+              ),
+            ],
           ),
+        ),
       ),
       actions: [
         AppButton(
@@ -1033,7 +1093,7 @@ class _DateField extends StatelessWidget {
               value == null
                   ? 'Not set'
                   : '${value!.year}-${value!.month.toString().padLeft(2, '0')}'
-                      '-${value!.day.toString().padLeft(2, '0')}',
+                        '-${value!.day.toString().padLeft(2, '0')}',
             ),
           ),
           TextButton(
@@ -1130,10 +1190,7 @@ class _RepeatableFields extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          title,
-          style: TextStyle(fontSize: 12, color: t.gray),
-        ),
+        Text(title, style: TextStyle(fontSize: 12, color: t.gray)),
         const SizedBox(height: 6),
         for (var i = 0; i < labels.length; i++) ...[
           if (i > 0) const SizedBox(height: 8),

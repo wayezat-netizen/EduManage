@@ -35,8 +35,10 @@ class StudentFeeStatusPage extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 4),
-          Text('Your fee challans and their status.',
-              style: TextStyle(color: t.gray)),
+          Text(
+            'Your fee challans and their status.',
+            style: TextStyle(color: t.gray),
+          ),
           const SizedBox(height: 24),
           challans.when(
             loading: () => const Padding(
@@ -85,14 +87,14 @@ class _FeeList extends StatelessWidget {
           child: Row(
             children: [
               Icon(
-                due > 0 ? Icons.warning_amber_rounded : Icons.check_circle_rounded,
+                due > 0
+                    ? Icons.warning_amber_rounded
+                    : Icons.check_circle_rounded,
                 color: due > 0 ? t.red : t.green,
               ),
               const SizedBox(width: 12),
               Text(
-                due > 0
-                    ? 'Outstanding: ${formatPkr(due)}'
-                    : 'All dues cleared',
+                due > 0 ? 'Outstanding: ${formatPkr(due)}' : 'All dues cleared',
                 style: TextStyle(color: t.text, fontWeight: FontWeight.w600),
               ),
             ],
@@ -124,8 +126,10 @@ class _FeeRow extends StatelessWidget {
                 children: [
                   Text(
                     challan.title,
-                    style:
-                        TextStyle(color: t.text, fontWeight: FontWeight.w600),
+                    style: TextStyle(
+                      color: t.text,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                   const SizedBox(height: 2),
                   Text(
@@ -140,7 +144,9 @@ class _FeeRow extends StatelessWidget {
               style: TextStyle(color: t.text, fontWeight: FontWeight.w600),
             ),
             const SizedBox(width: 12),
-            StatusBadge.forStatus(challan.isOverdue ? 'overdue' : challan.status),
+            StatusBadge.forStatus(
+              challan.isOverdue ? 'overdue' : challan.status,
+            ),
           ],
         ),
       ),

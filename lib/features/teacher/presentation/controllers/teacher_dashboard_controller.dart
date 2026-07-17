@@ -18,5 +18,5 @@ class TeacherDashboardController
 
 final teacherDashboardControllerProvider =
     AsyncNotifierProvider<TeacherDashboardController, TeacherDashboardSummary>(
-  TeacherDashboardController.new,
-);
+      TeacherDashboardController.new,
+    );

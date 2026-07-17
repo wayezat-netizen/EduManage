@@ -18,6 +18,13 @@ abstract class AuthRepository {
 
   Future<Either<Failure, Unit>> signOut();
 
+  /// Re-authenticates with [oldPassword] before changing the current user's
+  /// password. Implementations must never retain plaintext credentials.
+  Future<Either<Failure, Unit>> changePassword({
+    required String oldPassword,
+    required String newPassword,
+  });
+
   /// Emits on every auth state change (sign-in / sign-out / token refresh).
   Stream<bool> authStateChanges();
 }

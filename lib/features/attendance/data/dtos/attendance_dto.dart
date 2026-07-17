@@ -31,9 +31,9 @@ class AttendanceDto with _$AttendanceDto {
       _$AttendanceDtoFromJson(json);
 
   StudentAttendance toEntity() => StudentAttendance(
-        studentId: studentId,
-        studentName: studentName ?? '—',
-        rollNo: rollNo ?? '',
-        status: status,
-      );
+    studentId: studentId,
+    studentName: studentName ?? '—',
+    rollNo: rollNo ?? '',
+    status: status,
+  );
 }

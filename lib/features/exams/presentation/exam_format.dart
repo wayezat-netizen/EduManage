@@ -13,12 +13,12 @@ const examCurricula = <String>[
 
 /// Human label for a `CurriculumType` value.
 String curriculumLabel(String curriculumType) => switch (curriculumType) {
-      CurriculumType.junior => 'Junior',
-      CurriculumType.middle => 'Middle',
-      CurriculumType.board => 'Board',
-      CurriculumType.cambridge => 'Cambridge',
-      _ => curriculumType,
-    };
+  CurriculumType.junior => 'Junior',
+  CurriculumType.middle => 'Middle',
+  CurriculumType.board => 'Board',
+  CurriculumType.cambridge => 'Cambridge',
+  _ => curriculumType,
+};
 
 /// Formats a mark/total with no trailing decimals (e.g. `72`, `370`).
 String formatMarks(double value) => value.toStringAsFixed(0);

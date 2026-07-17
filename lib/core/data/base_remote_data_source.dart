@@ -40,8 +40,7 @@ abstract class BaseRemoteDataSource<T> {
   }
 
   Future<T?> fetchById(String id) async {
-    final row =
-        await client.from(table).select().eq('id', id).maybeSingle();
+    final row = await client.from(table).select().eq('id', id).maybeSingle();
     return row == null ? null : _fromJson(row);
   }
 
@@ -49,17 +48,19 @@ abstract class BaseRemoteDataSource<T> {
       _fromJson(await client.from(table).insert(data).select().single());
 
   Future<T> update(String id, Map<String, dynamic> data) async => _fromJson(
-        await client.from(table).update(data).eq('id', id).select().single(),
-      );
+    await client.from(table).update(data).eq('id', id).select().single(),
+  );
 
   /// Soft delete — flips `deleted_at`. Hard deletes are intentionally absent.
   Future<void> softDelete(String id) => client
       .from(table)
-      .update({'deleted_at': DateTime.now().toIso8601String()}).eq('id', id);
+      .update({'deleted_at': DateTime.now().toIso8601String()})
+      .eq('id', id);
 
   /// Realtime stream of the table (RLS-scoped). Used by notices, messaging,
   /// live attendance dashboards.
   Stream<List<T>> watch() => client
       .from(table)
-      .stream(primaryKey: ['id']).map((rows) => rows.map(_fromJson).toList());
+      .stream(primaryKey: ['id'])
+      .map((rows) => rows.map(_fromJson).toList());
 }

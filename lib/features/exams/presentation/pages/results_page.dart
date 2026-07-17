@@ -44,8 +44,10 @@ class _ResultsPageState extends ConsumerState<ResultsPage> {
                 child: DropdownButtonFormField<Exam>(
                   initialValue: _exam,
                   isExpanded: true,
-                  decoration:
-                      const InputDecoration(labelText: 'Exam', isDense: true),
+                  decoration: const InputDecoration(
+                    labelText: 'Exam',
+                    isDense: true,
+                  ),
                   hint: const Text('Select an exam'),
                   items: [
                     for (final e in list)
@@ -110,8 +112,9 @@ class _ResultsTable extends ConsumerWidget {
           AppColumn(
             label: 'Total',
             numeric: true,
-            cell: (r) =>
-                Text('${formatMarks(r.obtainedTotal)}/${formatMarks(r.maxTotal)}'),
+            cell: (r) => Text(
+              '${formatMarks(r.obtainedTotal)}/${formatMarks(r.maxTotal)}',
+            ),
             sortBy: (r) => r.obtainedTotal,
           ),
           AppColumn(

@@ -1,41 +1,39 @@
-import 'package:freezed_annotation/freezed_annotation.dart';
+class SchoolClass {
+  const SchoolClass({
+    required this.id, required this.sectionId, required this.name, this.studentCount = 0,
+    this.sectionName, this.classType, this.teacherId, this.teacherName, this.totalWeekDays,
+    this.capacity, this.description, this.department, this.status = 'active',
+    required this.createdAt, required this.updatedAt,
+  });
+  final String id, sectionId, name;
+  final int studentCount;
+  final String? sectionName, classType, teacherId, teacherName, description, department;
+  final int? totalWeekDays, capacity;
+  final String status;
+  final DateTime createdAt, updatedAt;
+  bool get isLocked => status == 'locked';
 
-part 'school_class.freezed.dart';
-part 'school_class.g.dart';
-
-@freezed
-class SchoolClass with _$SchoolClass {
-  const factory SchoolClass({
-    required String id,
-    required String sectionId,
-    required String name,
-    @Default(0) int studentCount,
-    String? sectionName,
-    String? classType,
-    String? teacherId,
-    String? teacherName,
-    int? totalWeekDays,
-    int? capacity,
-    String? description,
-    required DateTime createdAt,
-    required DateTime updatedAt,
-  }) = _SchoolClass;
+  SchoolClass copyWith({String? name, String? sectionId, int? studentCount, String? sectionName,
+      String? classType, String? teacherId, String? teacherName, int? totalWeekDays, int? capacity,
+      String? description, String? department, String? status, DateTime? createdAt, DateTime? updatedAt}) => SchoolClass(
+    id: id, name: name ?? this.name, sectionId: sectionId ?? this.sectionId,
+    studentCount: studentCount ?? this.studentCount, sectionName: sectionName ?? this.sectionName,
+    classType: classType ?? this.classType, teacherId: teacherId ?? this.teacherId,
+    teacherName: teacherName ?? this.teacherName, totalWeekDays: totalWeekDays ?? this.totalWeekDays,
+    capacity: capacity ?? this.capacity, description: description ?? this.description,
+    department: department ?? this.department, status: status ?? this.status,
+    createdAt: createdAt ?? this.createdAt, updatedAt: updatedAt ?? this.updatedAt,
+  );
 
   factory SchoolClass.fromJson(Map<String, dynamic> json) => SchoolClass(
-        id: json['id'] as String,
-        sectionId: json['section_id'] as String,
-        name: json['name'] as String,
-        studentCount: (json['student_count'] as num?)?.toInt() ?? 0,
-        sectionName:
-            (json['sections'] as Map<String, dynamic>?)?['name'] as String?,
-        classType: json['class_type'] as String?,
-        teacherId: json['teacher_id'] as String?,
-        teacherName:
-            (json['staff'] as Map<String, dynamic>?)?['full_name'] as String?,
-        totalWeekDays: (json['total_week_days'] as num?)?.toInt(),
-        capacity: (json['capacity'] as num?)?.toInt(),
-        description: json['description'] as String?,
-        createdAt: DateTime.parse(json['created_at'] as String),
-        updatedAt: DateTime.parse(json['updated_at'] as String),
-      );
+    id: json['id'] as String, sectionId: json['section_id'] as String, name: json['name'] as String,
+    studentCount: (json['student_count'] as num?)?.toInt() ?? 0,
+    sectionName: (json['sections'] as Map<String, dynamic>?)?['name'] as String?,
+    classType: json['class_type'] as String?, teacherId: json['teacher_id'] as String?,
+    teacherName: (json['staff'] as Map<String, dynamic>?)?['full_name'] as String?,
+    totalWeekDays: (json['total_week_days'] as num?)?.toInt(), capacity: (json['capacity'] as num?)?.toInt(),
+    description: json['description'] as String?, department: json['department'] as String?,
+    status: json['status'] as String? ?? 'active',
+    createdAt: DateTime.parse(json['created_at'] as String), updatedAt: DateTime.parse(json['updated_at'] as String),
+  );
 }

@@ -62,7 +62,9 @@ class ConfirmDialog extends StatelessWidget {
         ),
         AppButton(
           label: confirmLabel,
-          variant: destructive ? AppButtonVariant.destructive : AppButtonVariant.primary,
+          variant: destructive
+              ? AppButtonVariant.destructive
+              : AppButtonVariant.primary,
           onPressed: () => Navigator.of(context).pop(true),
         ),
       ],

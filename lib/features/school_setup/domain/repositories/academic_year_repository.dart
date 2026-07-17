@@ -1,4 +1,4 @@
-﻿import '../entities/academic_year.dart';
+import '../entities/academic_year.dart';
 
 abstract class AcademicYearRepository {
   Future<List<AcademicYear>> getAcademicYears();

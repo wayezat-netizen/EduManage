@@ -26,7 +26,14 @@ class NotificationBell extends ConsumerWidget {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Notifications', style: TextStyle(color: t.text, fontWeight: FontWeight.w700, fontSize: 13.5)),
+              Text(
+                'Notifications',
+                style: TextStyle(
+                  color: t.text,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 13.5,
+                ),
+              ),
               TextButton(
                 onPressed: () {
                   Navigator.of(context).pop();
@@ -39,7 +46,13 @@ class NotificationBell extends ConsumerWidget {
         ),
         const PopupMenuDivider(),
         if (notifications.isEmpty)
-          const PopupMenuItem(enabled: false, child: Text('No notifications yet', style: TextStyle(fontSize: 12.5))),
+          const PopupMenuItem(
+            enabled: false,
+            child: Text(
+              'No notifications yet',
+              style: TextStyle(fontSize: 12.5),
+            ),
+          ),
         for (final n in notifications)
           PopupMenuItem(
             enabled: false,
@@ -51,7 +64,10 @@ class NotificationBell extends ConsumerWidget {
                   Container(
                     width: 30,
                     height: 30,
-                    decoration: BoxDecoration(color: n.color. withValues(alpha: 0.12), borderRadius: BorderRadius.circular(8)),
+                    decoration: BoxDecoration(
+                      color: n.color.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
                     child: Icon(n.icon, size: 15, color: n.color),
                   ),
                   const SizedBox(width: 10),
@@ -59,9 +75,25 @@ class NotificationBell extends ConsumerWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(n.title, style: TextStyle(color: t.text, fontSize: 12.5, fontWeight: FontWeight.w600)),
-                        Text(n.message, style: TextStyle(color: t.gray, fontSize: 11)),
-                        Text(n.timeLabel, style: const TextStyle(color: Colors.grey, fontSize: 10)),
+                        Text(
+                          n.title,
+                          style: TextStyle(
+                            color: t.text,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        Text(
+                          n.message,
+                          style: TextStyle(color: t.gray, fontSize: 11),
+                        ),
+                        Text(
+                          n.timeLabel,
+                          style: const TextStyle(
+                            color: Colors.grey,
+                            fontSize: 10,
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -77,7 +109,10 @@ class NotificationBell extends ConsumerWidget {
         child: Container(
           width: 38,
           height: 38,
-          decoration: BoxDecoration(color: t.royal.withOpacity(0.08), borderRadius: BorderRadius.circular(10)),
+          decoration: BoxDecoration(
+            color: t.royal.withOpacity(0.08),
+            borderRadius: BorderRadius.circular(10),
+          ),
           child: Icon(Icons.notifications_rounded, size: 18, color: t.royal),
         ),
       ),
@@ -95,17 +130,29 @@ class NotificationBell extends ConsumerWidget {
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            TextField(controller: titleCtrl, decoration: const InputDecoration(labelText: 'Title')),
+            TextField(
+              controller: titleCtrl,
+              decoration: const InputDecoration(labelText: 'Title'),
+            ),
             const SizedBox(height: 12),
-            TextField(controller: messageCtrl, decoration: const InputDecoration(labelText: 'Message'), maxLines: 2),
+            TextField(
+              controller: messageCtrl,
+              decoration: const InputDecoration(labelText: 'Message'),
+              maxLines: 2,
+            ),
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(dialogContext).pop(), child: const Text('Cancel')),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Cancel'),
+          ),
           FilledButton(
             onPressed: () {
               if (titleCtrl.text.trim().isEmpty) return;
-              ref.read(notificationsProvider.notifier).add(
+              ref
+                  .read(notificationsProvider.notifier)
+                  .add(
                     title: titleCtrl.text.trim(),
                     message: messageCtrl.text.trim(),
                   );

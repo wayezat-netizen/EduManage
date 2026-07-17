@@ -32,8 +32,7 @@ final markRepositoryProvider = Provider<MarkRepository>(
 
 // ── Curriculum-specific extras (audit §B.3/§B.8) ─────────────────────────────
 
-final academicCalendarRepositoryProvider =
-    Provider<AcademicCalendarRepository>(
+final academicCalendarRepositoryProvider = Provider<AcademicCalendarRepository>(
   (ref) => InMemoryAcademicCalendarRepository(),
 );
 final subjectCatalogRepositoryProvider = Provider<SubjectCatalogRepository>(
@@ -45,8 +44,7 @@ final boardRepositoryProvider = Provider<BoardRepository>(
 final cambridgeRepositoryProvider = Provider<CambridgeRepository>(
   (ref) => InMemoryCambridgeRepository(),
 );
-final juniorEnrichmentRepositoryProvider =
-    Provider<JuniorEnrichmentRepository>(
+final juniorEnrichmentRepositoryProvider = Provider<JuniorEnrichmentRepository>(
   (ref) => InMemoryJuniorEnrichmentRepository(),
 );
 
@@ -56,8 +54,7 @@ final academicYearsProvider = FutureProvider<List<AcademicYear>>(
 final termsProvider = FutureProvider<List<Term>>(
   (ref) => ref.watch(academicCalendarRepositoryProvider).fetchTerms(),
 );
-final subjectCatalogProvider =
-    FutureProvider.family<List<ExamSubject>, String>(
+final subjectCatalogProvider = FutureProvider.family<List<ExamSubject>, String>(
   (ref, curriculum) =>
       ref.watch(subjectCatalogRepositoryProvider).fetchSubjects(curriculum),
 );
@@ -67,8 +64,7 @@ final boardGroupsProvider = FutureProvider<List<BoardGroup>>(
 final boardRegistryProvider = FutureProvider<List<BoardRegistryEntry>>(
   (ref) => ref.watch(boardRepositoryProvider).fetchRegistry(),
 );
-final cambridgeEnrollmentsProvider =
-    FutureProvider<List<CambridgeEnrollment>>(
+final cambridgeEnrollmentsProvider = FutureProvider<List<CambridgeEnrollment>>(
   (ref) => ref.watch(cambridgeRepositoryProvider).fetchEnrollments(),
 );
 final meritPointsProvider = FutureProvider<List<MeritPoint>>(
@@ -85,53 +81,60 @@ final syllabusProvider = FutureProvider<List<SyllabusDocument>>(
 /// the exam's subjects + all recorded marks (blank subjects allowed). Aggregation
 /// lives here so Results and Report Card share it. autoDispose so it recomputes
 /// after marks are saved and the screen is revisited.
-final examResultsProvider =
-    FutureProvider.autoDispose.family<List<StudentExamResult>, Exam>(
-  (ref, exam) async {
-    final result = await ref.watch(markRepositoryProvider).fetchExamMarks(exam.id);
-    final marks = result.getOrElse((failure) => throw failure);
+final examResultsProvider = FutureProvider.autoDispose
+    .family<List<StudentExamResult>, Exam>((ref, exam) async {
+      final result = await ref
+          .watch(markRepositoryProvider)
+          .fetchExamMarks(exam.id);
+      final marks = result.getOrElse((failure) => throw failure);
 
-    final bySubject = <String, Map<String, Mark>>{}; // studentId → subjectId → mark
-    final names = <String, String>{};
-    for (final m in marks) {
-      (bySubject[m.studentId] ??= {})[m.subjectId] = m;
-      names[m.studentId] = m.studentName;
-    }
+      final bySubject =
+          <String, Map<String, Mark>>{}; // studentId → subjectId → mark
+      final names = <String, String>{};
+      for (final m in marks) {
+        (bySubject[m.studentId] ??= {})[m.subjectId] = m;
+        names[m.studentId] = m.studentName;
+      }
 
-    return [
-      for (final studentId in bySubject.keys)
-        StudentExamResult(
-          studentId: studentId,
-          studentName: names[studentId]!,
-          scores: [
-            for (final subj in exam.subjects)
-              SubjectScore(
-                subjectName: subj.subjectName,
-                maxMarks: subj.maxMarks,
-                obtained: bySubject[studentId]?[subj.subjectId]?.marksObtained,
-              ),
-          ],
-        ),
-    ]..sort((a, b) => a.studentName.compareTo(b.studentName));
-  },
-);
+      return [
+        for (final studentId in bySubject.keys)
+          StudentExamResult(
+            studentId: studentId,
+            studentName: names[studentId]!,
+            scores: [
+              for (final subj in exam.subjects)
+                SubjectScore(
+                  subjectName: subj.subjectName,
+                  maxMarks: subj.maxMarks,
+                  obtained:
+                      bySubject[studentId]?[subj.subjectId]?.marksObtained,
+                ),
+            ],
+          ),
+      ]..sort((a, b) => a.studentName.compareTo(b.studentName));
+    });
 
 /// One student's report-card result for an exam (null if not in the exam).
 final reportCardProvider = FutureProvider.autoDispose
-    .family<StudentExamResult?, ({Exam exam, String studentId})>(
-  (ref, args) async {
-    final results = await ref.watch(examResultsProvider(args.exam).future);
-    for (final r in results) {
-      if (r.studentId == args.studentId) return r;
-    }
-    return null;
-  },
-);
+    .family<StudentExamResult?, ({Exam exam, String studentId})>((
+      ref,
+      args,
+    ) async {
+      final results = await ref.watch(examResultsProvider(args.exam).future);
+      for (final r in results) {
+        if (r.studentId == args.studentId) return r;
+      }
+      return null;
+    });
 
 /// The Student role's own exam (their class's term exam). Drives the read-only
 /// Marks & Grades and Report Card screens.
-final studentExamProvider =
-    FutureProvider.autoDispose.family<Exam?, String>((ref, studentId) async {
-  final result = await ref.watch(examRepositoryProvider).examForStudent(studentId);
+final studentExamProvider = FutureProvider.autoDispose.family<Exam?, String>((
+  ref,
+  studentId,
+) async {
+  final result = await ref
+      .watch(examRepositoryProvider)
+      .examForStudent(studentId);
   return result.getOrElse((failure) => throw failure);
 });

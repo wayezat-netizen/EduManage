@@ -31,8 +31,9 @@ final attendanceRepositoryProvider = Provider<AttendanceRepository>(
 final selectedClassProvider = StateProvider<String?>((ref) => null);
 
 /// The date currently selected on the Mark Attendance screen.
-final selectedDateProvider =
-    StateProvider<DateTime>((ref) => dateOnly(DateTime.now()));
+final selectedDateProvider = StateProvider<DateTime>(
+  (ref) => dateOnly(DateTime.now()),
+);
 
 /// The classes the signed-in teacher may mark (drives the class picker).
 final teacherClassesProvider = FutureProvider<List<ClassInfo>>((ref) async {

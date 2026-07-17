@@ -16,7 +16,8 @@ final studentRepositoryProvider = Provider<StudentRepository>(
   (ref) => InMemoryStudentRepository(),
 );
 
-class StudentDashboardController extends AsyncNotifier<StudentDashboardSummary> {
+class StudentDashboardController
+    extends AsyncNotifier<StudentDashboardSummary> {
   @override
   Future<StudentDashboardSummary> build() async {
     final result = await ref.watch(studentRepositoryProvider).dashboard();
@@ -31,10 +32,12 @@ class StudentDashboardController extends AsyncNotifier<StudentDashboardSummary> 
 
 final studentDashboardControllerProvider =
     AsyncNotifierProvider<StudentDashboardController, StudentDashboardSummary>(
-  StudentDashboardController.new,
-);
+      StudentDashboardController.new,
+    );
 
-final studentFeeChallansProvider = FutureProvider<List<FeeChallan>>((ref) async {
+final studentFeeChallansProvider = FutureProvider<List<FeeChallan>>((
+  ref,
+) async {
   final result = await ref.watch(challanRepositoryProvider).fetchChallans();
   return result
       .map((all) => all.where((c) => c.studentId == demoStudentId).toList())

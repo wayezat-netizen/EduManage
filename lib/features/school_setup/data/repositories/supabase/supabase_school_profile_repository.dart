@@ -16,7 +16,9 @@ class SupabaseSchoolProfileRepository implements SchoolProfileRepository {
         .count(CountOption.exact);
     final staffCount = await _client.from('staff').count(CountOption.exact);
     final classesCount = await _client.from('classes').count(CountOption.exact);
-    final subjectsCount = await _client.from('subjects').count(CountOption.exact);
+    final subjectsCount = await _client
+        .from('subjects')
+        .count(CountOption.exact);
 
     return SchoolProfile(
       id: school['id'] as String,
@@ -42,12 +44,15 @@ class SupabaseSchoolProfileRepository implements SchoolProfileRepository {
     String? address,
   }) async {
     final school = await _client.from('schools').select('id').limit(1).single();
-    await _client.from('schools').update({
-      'name': name,
-      'principal': principal,
-      'phone': phone,
-      'email': email,
-      'address': address,
-    }).eq('id', school['id']);
+    await _client
+        .from('schools')
+        .update({
+          'name': name,
+          'principal': principal,
+          'phone': phone,
+          'email': email,
+          'address': address,
+        })
+        .eq('id', school['id']);
   }
 }

@@ -21,43 +21,43 @@ List<ExamSubject> seedSubjects(String curriculumType) {
       ExamSubject(subjectId: id, subjectName: name, maxMarks: 100);
   return switch (curriculumType) {
     CurriculumType.board => [
-        s('phy', 'Physics'),
-        s('chem', 'Chemistry'),
-        s('bio', 'Biology'),
-        s('math', 'Mathematics'),
-        s('eng', 'English'),
-      ],
+      s('phy', 'Physics'),
+      s('chem', 'Chemistry'),
+      s('bio', 'Biology'),
+      s('math', 'Mathematics'),
+      s('eng', 'English'),
+    ],
     CurriculumType.cambridge => [
-        s('math', 'Mathematics'),
-        s('phy', 'Physics'),
-        s('cs', 'Computer Science'),
-        s('eng', 'English'),
-      ],
+      s('math', 'Mathematics'),
+      s('phy', 'Physics'),
+      s('cs', 'Computer Science'),
+      s('eng', 'English'),
+    ],
     // junior / middle share the general school subjects.
     _ => [
-        s('eng', 'English'),
-        s('urd', 'Urdu'),
-        s('math', 'Mathematics'),
-        s('sci', 'Science'),
-        s('isl', 'Islamiat'),
-      ],
+      s('eng', 'English'),
+      s('urd', 'Urdu'),
+      s('math', 'Mathematics'),
+      s('sci', 'Science'),
+      s('isl', 'Islamiat'),
+    ],
   };
 }
 
 /// One "Mid Term" exam per roster class, tagged with that class's curriculum.
 List<Exam> seedExams() => [
-      for (final c in roster.seedClasses)
-        Exam(
-          id: 'exam-${c.id}-mid',
-          schoolId: _schoolId,
-          curriculumType: c.curriculumType,
-          classId: c.id,
-          className: c.name,
-          termName: 'Term 1',
-          name: 'Mid Term Examination',
-          subjects: seedSubjects(c.curriculumType),
-        ),
-    ];
+  for (final c in roster.seedClasses)
+    Exam(
+      id: 'exam-${c.id}-mid',
+      schoolId: _schoolId,
+      curriculumType: c.curriculumType,
+      classId: c.id,
+      className: c.name,
+      termName: 'Term 1',
+      name: 'Mid Term Examination',
+      subjects: seedSubjects(c.curriculumType),
+    ),
+];
 
 /// The class a student belongs to (Phase-1 roster lookup). null if unknown.
 String? classIdForStudent(String studentId) {
@@ -70,8 +70,7 @@ String? classIdForStudent(String studentId) {
 /// Deterministic mark (out of [maxMarks]) for a student+subject — spread ~35–94%
 /// so results include a realistic mix of grades and the odd fail.
 double _mark(String studentId, String subjectId, double maxMarks) {
-  final seed =
-      (studentId + subjectId).codeUnits.fold<int>(0, (a, b) => a + b);
+  final seed = (studentId + subjectId).codeUnits.fold<int>(0, (a, b) => a + b);
   final pct = 35 + (seed % 60); // 35..94
   return (pct / 100 * maxMarks).roundToDouble();
 }

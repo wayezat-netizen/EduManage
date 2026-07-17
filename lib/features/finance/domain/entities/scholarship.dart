@@ -31,22 +31,22 @@ enum ScholarshipScope { tuitionOnly, admissionOnly, both }
 
 extension ScholarshipTypeLabel on ScholarshipType {
   String get label => switch (this) {
-        ScholarshipType.sibling => 'Sibling',
-        ScholarshipType.needBased => 'Need Based',
-        ScholarshipType.staff => 'Staff',
-        ScholarshipType.hafizQuran => 'Hafiz Quran',
-        ScholarshipType.meritBased => 'Merit Based',
-        ScholarshipType.other => 'Other',
-        ScholarshipType.sportBased => 'Sport Based',
-      };
+    ScholarshipType.sibling => 'Sibling',
+    ScholarshipType.needBased => 'Need Based',
+    ScholarshipType.staff => 'Staff',
+    ScholarshipType.hafizQuran => 'Hafiz Quran',
+    ScholarshipType.meritBased => 'Merit Based',
+    ScholarshipType.other => 'Other',
+    ScholarshipType.sportBased => 'Sport Based',
+  };
 }
 
 extension ScholarshipScopeLabel on ScholarshipScope {
   String get label => switch (this) {
-        ScholarshipScope.tuitionOnly => 'Tuition Only',
-        ScholarshipScope.admissionOnly => 'Admission Only',
-        ScholarshipScope.both => 'Both',
-      };
+    ScholarshipScope.tuitionOnly => 'Tuition Only',
+    ScholarshipScope.admissionOnly => 'Admission Only',
+    ScholarshipScope.both => 'Both',
+  };
 }
 
 @freezed
@@ -61,8 +61,10 @@ class Scholarship with _$Scholarship {
     required String className,
     required ScholarshipType type,
     required ScholarshipScope scope,
+
     /// Percentage discount (0..100). Mutually exclusive with [amount].
     double? percentage,
+
     /// Flat discount amount. Mutually exclusive with [percentage].
     double? amount,
     required String status,

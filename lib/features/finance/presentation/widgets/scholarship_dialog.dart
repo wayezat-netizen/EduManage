@@ -86,103 +86,102 @@ class _AwardScholarshipDialogState
       title: 'Award Scholarship',
       width: 420,
       content: Form(
-          key: _formKey,
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                students.when(
-                  loading: () => const LinearProgressIndicator(),
-                  error: (e, _) => Text('Could not load students: $e'),
-                  data: (list) => DropdownButtonFormField<StudentRef>(
-                    initialValue: _student,
-                    decoration: const InputDecoration(
-                      labelText: 'Student',
-                      isDense: true,
-                    ),
-                    items: [
-                      for (final s in list)
-                        DropdownMenuItem(
-                          value: s,
-                          child: Text('${s.name} — ${s.className}'),
-                        ),
-                    ],
-                    onChanged: (s) => setState(() => _student = s),
-                    validator: (v) => v == null ? 'Select a student' : null,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                DropdownButtonFormField<ScholarshipType>(
-                  initialValue: _type,
+        key: _formKey,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              students.when(
+                loading: () => const LinearProgressIndicator(),
+                error: (e, _) => Text('Could not load students: $e'),
+                data: (list) => DropdownButtonFormField<StudentRef>(
+                  initialValue: _student,
                   decoration: const InputDecoration(
-                    labelText: 'Type',
+                    labelText: 'Student',
                     isDense: true,
                   ),
                   items: [
-                    for (final t in ScholarshipType.values)
-                      DropdownMenuItem(value: t, child: Text(t.label)),
+                    for (final s in list)
+                      DropdownMenuItem(
+                        value: s,
+                        child: Text('${s.name} — ${s.className}'),
+                      ),
                   ],
-                  onChanged: (t) => setState(() => _type = t!),
+                  onChanged: (s) => setState(() => _student = s),
+                  validator: (v) => v == null ? 'Select a student' : null,
                 ),
-                const SizedBox(height: 12),
-                DropdownButtonFormField<ScholarshipScope>(
-                  initialValue: _scope,
-                  decoration: const InputDecoration(
-                    labelText: 'Applies to',
-                    isDense: true,
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<ScholarshipType>(
+                initialValue: _type,
+                decoration: const InputDecoration(
+                  labelText: 'Type',
+                  isDense: true,
+                ),
+                items: [
+                  for (final t in ScholarshipType.values)
+                    DropdownMenuItem(value: t, child: Text(t.label)),
+                ],
+                onChanged: (t) => setState(() => _type = t!),
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<ScholarshipScope>(
+                initialValue: _scope,
+                decoration: const InputDecoration(
+                  labelText: 'Applies to',
+                  isDense: true,
+                ),
+                items: [
+                  for (final s in ScholarshipScope.values)
+                    DropdownMenuItem(value: s, child: Text(s.label)),
+                ],
+                onChanged: (s) => setState(() => _scope = s!),
+              ),
+              const SizedBox(height: 16),
+              SegmentedButton<_AwardMode>(
+                segments: const [
+                  ButtonSegment(
+                    value: _AwardMode.percentage,
+                    label: Text('Percentage'),
+                    icon: Icon(Icons.percent_rounded),
                   ),
-                  items: [
-                    for (final s in ScholarshipScope.values)
-                      DropdownMenuItem(value: s, child: Text(s.label)),
-                  ],
-                  onChanged: (s) => setState(() => _scope = s!),
-                ),
-                const SizedBox(height: 16),
-                SegmentedButton<_AwardMode>(
-                  segments: const [
-                    ButtonSegment(
-                      value: _AwardMode.percentage,
-                      label: Text('Percentage'),
-                      icon: Icon(Icons.percent_rounded),
-                    ),
-                    ButtonSegment(
-                      value: _AwardMode.amount,
-                      label: Text('Flat Amount'),
-                      icon: Icon(Icons.payments_rounded),
-                    ),
-                  ],
-                  selected: {_mode},
-                  onSelectionChanged: (s) => setState(() => _mode = s.first),
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: _value,
-                  decoration: InputDecoration(
-                    labelText: _mode == _AwardMode.percentage
-                        ? 'Percentage'
-                        : 'Amount',
-                    prefixText:
-                        _mode == _AwardMode.amount ? 'Rs ' : null,
-                    suffixText:
-                        _mode == _AwardMode.percentage ? '%' : null,
-                    isDense: true,
+                  ButtonSegment(
+                    value: _AwardMode.amount,
+                    label: Text('Flat Amount'),
+                    icon: Icon(Icons.payments_rounded),
                   ),
-                  keyboardType:
-                      const TextInputType.numberWithOptions(decimal: true),
-                  validator: (v) {
-                    final n = double.tryParse((v ?? '').trim());
-                    if (n == null || n <= 0) return 'Enter a valid value';
-                    if (_mode == _AwardMode.percentage && n > 100) {
-                      return 'Max 100%';
-                    }
-                    return null;
-                  },
+                ],
+                selected: {_mode},
+                onSelectionChanged: (s) => setState(() => _mode = s.first),
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _value,
+                decoration: InputDecoration(
+                  labelText: _mode == _AwardMode.percentage
+                      ? 'Percentage'
+                      : 'Amount',
+                  prefixText: _mode == _AwardMode.amount ? 'Rs ' : null,
+                  suffixText: _mode == _AwardMode.percentage ? '%' : null,
+                  isDense: true,
                 ),
-              ],
-            ),
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                validator: (v) {
+                  final n = double.tryParse((v ?? '').trim());
+                  if (n == null || n <= 0) return 'Enter a valid value';
+                  if (_mode == _AwardMode.percentage && n > 100) {
+                    return 'Max 100%';
+                  }
+                  return null;
+                },
+              ),
+            ],
           ),
         ),
+      ),
       actions: [
         AppButton(
           label: 'Cancel',

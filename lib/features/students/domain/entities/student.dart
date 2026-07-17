@@ -54,6 +54,7 @@ class Student with _$Student {
     // ── Admission / entry test ─────────────────────────────────────────────
     DateTime? admissionDate,
     DateTime? entryTestDate,
+
     /// PASS / FAIL.
     String? entryTestResult,
     double? marksPercent,
@@ -73,11 +74,13 @@ class Student with _$Student {
     @Default(false) bool credentialSet,
     // ── Lifecycle ──────────────────────────────────────────────────────────
     required String status,
+
     /// Free-text reason captured on Expel/Left (audit §B.2).
     String? expulsionReason,
     String? freezeReason,
     DateTime? freezeDate,
     int? graduationYear,
+
     /// Legacy exam-history note (Old Student Registration, audit §B.8).
     String? legacyHistoryNote,
   }) = _Student;

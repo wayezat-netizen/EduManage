@@ -1,4 +1,4 @@
-﻿import '../entities/term.dart';
+import '../entities/term.dart';
 
 abstract class TermRepository {
   Future<List<Term>> getTerms();

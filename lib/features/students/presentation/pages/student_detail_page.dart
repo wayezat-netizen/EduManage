@@ -1,4 +1,4 @@
-﻿/// Student Detail — read-only view of a single student's full record.
+/// Student Detail — read-only view of a single student's full record.
 /// Every field shown here maps 1:1 to the [Student] entity (see
 /// domain/entities/student.dart), which is the same entity populated by the
 /// Add/Edit Student form (students_page.dart). Reached by tapping a
@@ -44,9 +44,11 @@ class StudentDetailPage extends StatelessWidget {
                 _row('Class', s.className),
                 _row('Section', s.sectionName),
                 _row('Status', s.status),
-                if (s.status == 'expelled') _row('Expulsion Reason', s.expulsionReason),
+                if (s.status == 'expelled')
+                  _row('Expulsion Reason', s.expulsionReason),
                 if (s.status == 'frozen') _row('Freeze Reason', s.freezeReason),
-                if (s.status == 'graduated') _row('Graduation Year', s.graduationYear?.toString()),
+                if (s.status == 'graduated')
+                  _row('Graduation Year', s.graduationYear?.toString()),
               ],
             ),
             const SizedBox(height: 16),
@@ -128,7 +130,8 @@ class _SectionCard extends StatelessWidget {
             style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 12),
-          for (final (label, value) in rows) _FieldRow(label: label, value: value),
+          for (final (label, value) in rows)
+            _FieldRow(label: label, value: value),
         ],
       ),
     );
@@ -150,7 +153,13 @@ class _FieldRow extends StatelessWidget {
         children: [
           SizedBox(
             width: 160,
-            child: Text(label, style: const TextStyle(color: Colors.grey, fontWeight: FontWeight.w600)),
+            child: Text(
+              label,
+              style: const TextStyle(
+                color: Colors.grey,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
           ),
           Expanded(child: Text(value)),
         ],

@@ -35,12 +35,18 @@ class AppButton extends StatelessWidget {
     // with the blue accent — enterprise primary action.
     final (bg, bgActive, fg, border) = switch (variant) {
       AppButtonVariant.primary => (t.royal, t.royalHover, Colors.white, null),
-      AppButtonVariant.destructive => (t.red, _darken(t.red), Colors.white, null),
+      AppButtonVariant.destructive => (
+        t.red,
+        _darken(t.red),
+        Colors.white,
+        null,
+      ),
       AppButtonVariant.ghost => (t.surface, t.bg2, t.text, t.border2),
       AppButtonVariant.text => (Colors.transparent, t.blueLt, t.royal, null),
     };
 
-    final spinnerColor = variant == AppButtonVariant.ghost || variant == AppButtonVariant.text
+    final spinnerColor =
+        variant == AppButtonVariant.ghost || variant == AppButtonVariant.text
         ? t.royal
         : Colors.white;
 
@@ -48,7 +54,10 @@ class AppButton extends StatelessWidget {
         ? SizedBox(
             width: 16,
             height: 16,
-            child: CircularProgressIndicator(strokeWidth: 2, color: spinnerColor),
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              color: spinnerColor,
+            ),
           )
         : Row(
             mainAxisSize: MainAxisSize.min,
@@ -62,7 +71,8 @@ class AppButton extends StatelessWidget {
           );
 
     Color? resolveBg(Set<WidgetState> states) {
-      if (states.contains(WidgetState.disabled)) return bg.withValues(alpha: 0.5);
+      if (states.contains(WidgetState.disabled))
+        return bg.withValues(alpha: 0.5);
       if (states.contains(WidgetState.pressed) ||
           states.contains(WidgetState.hovered) ||
           states.contains(WidgetState.focused)) {
@@ -76,7 +86,8 @@ class AppButton extends StatelessWidget {
       style: ButtonStyle(
         backgroundColor: WidgetStateProperty.resolveWith(resolveBg),
         foregroundColor: WidgetStateProperty.resolveWith(
-          (s) => s.contains(WidgetState.disabled) ? fg.withValues(alpha: 0.7) : fg,
+          (s) =>
+              s.contains(WidgetState.disabled) ? fg.withValues(alpha: 0.7) : fg,
         ),
         overlayColor: const WidgetStatePropertyAll(Colors.transparent),
         elevation: const WidgetStatePropertyAll(0),

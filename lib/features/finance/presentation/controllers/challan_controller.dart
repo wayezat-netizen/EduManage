@@ -78,5 +78,5 @@ class ChallanController extends AsyncNotifier<List<FeeChallan>> {
 
 final challanControllerProvider =
     AsyncNotifierProvider<ChallanController, List<FeeChallan>>(
-  ChallanController.new,
-);
+      ChallanController.new,
+    );

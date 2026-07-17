@@ -24,8 +24,7 @@ class MarkAttendancePage extends ConsumerStatefulWidget {
   const MarkAttendancePage({super.key});
 
   @override
-  ConsumerState<MarkAttendancePage> createState() =>
-      _MarkAttendancePageState();
+  ConsumerState<MarkAttendancePage> createState() => _MarkAttendancePageState();
 }
 
 class _MarkAttendancePageState extends ConsumerState<MarkAttendancePage> {
@@ -33,8 +32,9 @@ class _MarkAttendancePageState extends ConsumerState<MarkAttendancePage> {
 
   Future<void> _save() async {
     setState(() => _saving = true);
-    final result =
-        await ref.read(markAttendanceControllerProvider.notifier).save();
+    final result = await ref
+        .read(markAttendanceControllerProvider.notifier)
+        .save();
     if (!mounted) return;
     setState(() => _saving = false);
     result.match(
@@ -83,7 +83,8 @@ class _MarkAttendancePageState extends ConsumerState<MarkAttendancePage> {
             selectedClass: selectedClass,
             date: date,
             saving: _saving,
-            canSave: selectedClass != null &&
+            canSave:
+                selectedClass != null &&
                 (roster.valueOrNull?.isNotEmpty ?? false),
             onClassChanged: (id) =>
                 ref.read(selectedClassProvider.notifier).state = id,
@@ -109,8 +110,7 @@ class _MarkAttendancePageState extends ConsumerState<MarkAttendancePage> {
               error: (error, _) => EmptyState(
                 icon: Icons.error_outline_rounded,
                 title: 'Could not load the roster',
-                message:
-                    error is Failure ? error.message : error.toString(),
+                message: error is Failure ? error.message : error.toString(),
                 action: FilledButton(
                   onPressed: () =>
                       ref.invalidate(markAttendanceControllerProvider),

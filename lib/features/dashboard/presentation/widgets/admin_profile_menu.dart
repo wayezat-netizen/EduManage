@@ -5,6 +5,8 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/utils/password_strength.dart';
+
 import '../../../../core/theme/app_tokens.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 
@@ -32,7 +34,10 @@ class AdminProfileMenu extends ConsumerWidget {
                 backgroundColor: t.royal,
                 child: Text(
                   initials,
-                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
               const SizedBox(width: 10),
@@ -41,8 +46,18 @@ class AdminProfileMenu extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(name, style: TextStyle(color: t.text, fontWeight: FontWeight.w700, fontSize: 13)),
-                    Text('Admin', style: TextStyle(color: t.gray, fontSize: 11.5)),
+                    Text(
+                      name,
+                      style: TextStyle(
+                        color: t.text,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 13,
+                      ),
+                    ),
+                    Text(
+                      'Admin',
+                      style: TextStyle(color: t.gray, fontSize: 11.5),
+                    ),
                   ],
                 ),
               ),
@@ -86,7 +101,11 @@ class AdminProfileMenu extends ConsumerWidget {
         backgroundColor: t.royal,
         child: Text(
           initials,
-          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 13),
+          style: const TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.w700,
+            fontSize: 13,
+          ),
         ),
       ),
     );
@@ -97,7 +116,9 @@ class AdminProfileMenu extends ConsumerWidget {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Sign out?'),
-        content: const Text('You will need to sign in again to access the admin panel.'),
+        content: const Text(
+          'You will need to sign in again to access the admin panel.',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(),
@@ -116,10 +137,15 @@ class AdminProfileMenu extends ConsumerWidget {
   }
 
   String _initialsOf(String name) {
-    final parts = name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
+    final parts = name
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((p) => p.isNotEmpty)
+        .toList();
     if (parts.isEmpty) return 'A';
     if (parts.length == 1) return parts.first.substring(0, 1).toUpperCase();
-    return (parts.first.substring(0, 1) + parts.last.substring(0, 1)).toUpperCase();
+    return (parts.first.substring(0, 1) + parts.last.substring(0, 1))
+        .toUpperCase();
   }
 }
 
@@ -172,7 +198,10 @@ class _EditProfileDialogState extends ConsumerState<_EditProfileDialog> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Edit Profile', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+                const Text(
+                  'Edit Profile',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                ),
                 const SizedBox(height: 4),
                 Text(
                   'Update your account details',
@@ -182,50 +211,76 @@ class _EditProfileDialogState extends ConsumerState<_EditProfileDialog> {
                 TextFormField(
                   controller: _nameCtrl,
                   decoration: const InputDecoration(labelText: 'Full name'),
-                  validator: (v) => (v == null || v.trim().isEmpty) ? 'Name is required' : null,
+                  validator: (v) => (v == null || v.trim().isEmpty)
+                      ? 'Name is required'
+                      : null,
                 ),
                 const SizedBox(height: 14),
                 TextFormField(
                   controller: _usernameCtrl,
-                  decoration: const InputDecoration(labelText: 'Username / Email'),
-                  validator: (v) => (v == null || v.trim().isEmpty) ? 'Username is required' : null,
+                  decoration: const InputDecoration(
+                    labelText: 'Username / Email',
+                  ),
+                  validator: (v) => (v == null || v.trim().isEmpty)
+                      ? 'Username is required'
+                      : null,
                 ),
                 const SizedBox(height: 8),
                 TextButton.icon(
-                  onPressed: () => setState(() => _showPasswordFields = !_showPasswordFields),
-                  icon: Icon(_showPasswordFields ? Icons.expand_less_rounded : Icons.lock_outline_rounded, size: 18),
-                  label: Text(_showPasswordFields ? 'Cancel password change' : 'Change password'),
+                  onPressed: () => setState(
+                    () => _showPasswordFields = !_showPasswordFields,
+                  ),
+                  icon: Icon(
+                    _showPasswordFields
+                        ? Icons.expand_less_rounded
+                        : Icons.lock_outline_rounded,
+                    size: 18,
+                  ),
+                  label: Text(
+                    _showPasswordFields
+                        ? 'Cancel password change'
+                        : 'Change password',
+                  ),
                 ),
                 if (_showPasswordFields) ...[
                   const SizedBox(height: 6),
                   TextFormField(
                     controller: _currentPasswordCtrl,
                     obscureText: true,
-                    decoration: const InputDecoration(labelText: 'Current password'),
+                    decoration: const InputDecoration(
+                      labelText: 'Current password',
+                    ),
                     validator: (v) {
                       if (!_showPasswordFields) return null;
-                      return (v == null || v.isEmpty) ? 'Enter current password' : null;
+                      return (v == null || v.isEmpty)
+                          ? 'Enter current password'
+                          : null;
                     },
                   ),
                   const SizedBox(height: 14),
                   TextFormField(
                     controller: _newPasswordCtrl,
                     obscureText: true,
-                    decoration: const InputDecoration(labelText: 'New password'),
+                    decoration: const InputDecoration(
+                      labelText: 'New password',
+                    ),
                     validator: (v) {
                       if (!_showPasswordFields) return null;
-                      if (v == null || v.length < 6) return 'Minimum 6 characters';
-                      return null;
+                      return PasswordStrength.validate(v ?? '');
                     },
                   ),
                   const SizedBox(height: 14),
                   TextFormField(
                     controller: _confirmPasswordCtrl,
                     obscureText: true,
-                    decoration: const InputDecoration(labelText: 'Confirm new password'),
+                    decoration: const InputDecoration(
+                      labelText: 'Confirm new password',
+                    ),
                     validator: (v) {
                       if (!_showPasswordFields) return null;
-                      return v != _newPasswordCtrl.text ? 'Passwords do not match' : null;
+                      return v != _newPasswordCtrl.text
+                          ? 'Passwords do not match'
+                          : null;
                     },
                   ),
                 ],
@@ -234,7 +289,9 @@ class _EditProfileDialogState extends ConsumerState<_EditProfileDialog> {
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: [
                     TextButton(
-                      onPressed: _saving ? null : () => Navigator.of(context).pop(),
+                      onPressed: _saving
+                          ? null
+                          : () => Navigator.of(context).pop(),
                       child: const Text('Cancel'),
                     ),
                     const SizedBox(width: 8),
@@ -244,7 +301,10 @@ class _EditProfileDialogState extends ConsumerState<_EditProfileDialog> {
                           ? const SizedBox(
                               width: 16,
                               height: 16,
-                              child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
                             )
                           : const Text('Save changes'),
                     ),
@@ -262,25 +322,35 @@ class _EditProfileDialogState extends ConsumerState<_EditProfileDialog> {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _saving = true);
     try {
-      await ref.read(authControllerProvider.notifier).updateProfile(
+      await ref
+          .read(authControllerProvider.notifier)
+          .updateProfile(
             fullName: _nameCtrl.text.trim(),
             email: _usernameCtrl.text.trim(),
           );
 
-      // TODO: wire this up once you add a changePassword() method to
-      // AuthController / AuthRepository.
-      // if (_showPasswordFields) {
-      //   await ref.read(authControllerProvider.notifier).changePassword(
-      //     currentPassword: _currentPasswordCtrl.text,
-      //     newPassword: _newPasswordCtrl.text,
-      //   );
-      // }
+      if (_showPasswordFields) {
+        final failure = await ref
+            .read(authControllerProvider.notifier)
+            .changePassword(
+              oldPassword: _currentPasswordCtrl.text,
+              newPassword: _newPasswordCtrl.text,
+            );
+        if (failure != null) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text(failure.message)),
+            );
+          }
+          return;
+        }
+      }
 
       if (mounted) {
         Navigator.of(context).pop();
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Profile updated')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Profile updated')));
       }
     } finally {
       if (mounted) setState(() => _saving = false);

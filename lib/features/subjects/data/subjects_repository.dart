@@ -1,38 +1,49 @@
-import 'package:supabase_flutter/supabase_flutter.dart';
-
 import 'subject_model.dart';
 
+/// Temporary offline mock — keeps subjects in memory instead of hitting Supabase.
+/// Data resets every time the app restarts.
 class SubjectsRepository {
-  SubjectsRepository(this._client);
+  SubjectsRepository();
 
-  final SupabaseClient _client;
+  static final List<SubjectModel> _subjects = [
+    SubjectModel(
+      id: '1',
+      name: 'Mathematics',
+      status: 'active',
+      classId: 'class-1',
+      className: 'Class 1-A',
+      sectionName: 'Section A',
+      teacherId: 'teacher-1',
+      teacherName: 'Demo Teacher One',
+      createdAt: DateTime.now(),
+    ),
+  ];
 
-  static const _selectQuery = '''
-    id, name, status, class_id, teacher_id, created_at,
-    classes ( id, name, section_id, sections ( id, name ) ),
-    staff ( id, full_name )
-  ''';
+  static final List<Map<String, dynamic>> _teachers = [
+    {'id': 'teacher-1', 'full_name': 'Demo Teacher One'},
+    {'id': 'teacher-2', 'full_name': 'Demo Teacher Two'},
+  ];
+
+  static final List<Map<String, dynamic>> _classes = [
+    {
+      'id': 'class-1',
+      'name': 'Class 1-A',
+      'sections': {'name': 'Section A'},
+    },
+  ];
 
   Future<List<SubjectModel>> fetchSubjects({String? searchTerm}) async {
-    var query = _client.from('subjects').select(_selectQuery);
-
-    if (searchTerm != null && searchTerm.trim().isNotEmpty) {
-      query = query.ilike('name', '%${searchTerm.trim()}%');
+    await Future.delayed(const Duration(milliseconds: 300));
+    if (searchTerm == null || searchTerm.trim().isEmpty) {
+      return List.unmodifiable(_subjects);
     }
-
-    final response = await query.order('created_at', ascending: false);
-    return (response as List)
-        .map((row) => SubjectModel.fromMap(row as Map<String, dynamic>))
-        .toList();
+    final term = searchTerm.trim().toLowerCase();
+    return _subjects.where((s) => s.name.toLowerCase().contains(term)).toList();
   }
 
   Future<SubjectModel> fetchSubjectById(String id) async {
-    final response = await _client
-        .from('subjects')
-        .select(_selectQuery)
-        .eq('id', id)
-        .single();
-    return SubjectModel.fromMap(response);
+    await Future.delayed(const Duration(milliseconds: 300));
+    return _subjects.firstWhere((s) => s.id == id);
   }
 
   Future<void> updateSubject({
@@ -41,26 +52,38 @@ class SubjectsRepository {
     String? teacherId,
     required String status,
   }) async {
-    await _client.from('subjects').update({
-      'name': name,
-      'teacher_id': teacherId,
-      'status': status,
-      'updated_at': DateTime.now().toIso8601String(),
-    }).eq('id', id);
+    await Future.delayed(const Duration(milliseconds: 300));
+    final index = _subjects.indexWhere((s) => s.id == id);
+    if (index != -1) {
+      final existing = _subjects[index];
+      final teacherName =
+          _teachers.firstWhere(
+                (t) => t['id'] == teacherId,
+                orElse: () => const {'full_name': null},
+              )['full_name']
+              as String?;
+      _subjects[index] = SubjectModel(
+        id: existing.id,
+        name: name,
+        status: status,
+        classId: existing.classId,
+        className: existing.className,
+        sectionName: existing.sectionName,
+        teacherId: teacherId,
+        teacherName: teacherName,
+        createdAt: existing.createdAt,
+      );
+    }
   }
 
   Future<List<Map<String, dynamic>>> fetchTeachers() async {
-    final response =
-        await _client.from('staff').select('id, full_name').order('full_name');
-    return (response as List).cast<Map<String, dynamic>>();
+    await Future.delayed(const Duration(milliseconds: 200));
+    return List.unmodifiable(_teachers);
   }
 
   Future<List<Map<String, dynamic>>> fetchClasses() async {
-    final response = await _client
-        .from('classes')
-        .select('id, name, sections(name)')
-        .order('name');
-    return (response as List).cast<Map<String, dynamic>>();
+    await Future.delayed(const Duration(milliseconds: 200));
+    return List.unmodifiable(_classes);
   }
 
   Future<void> insertSubject({
@@ -69,11 +92,28 @@ class SubjectsRepository {
     String? teacherId,
     required String status,
   }) async {
-    await _client.from('subjects').insert({
-      'class_id': classId,
-      'name': name,
-      'teacher_id': teacherId,
-      'status': status,
-    });
+    await Future.delayed(const Duration(milliseconds: 300));
+    final classInfo = _classes.firstWhere((c) => c['id'] == classId);
+    final section = classInfo['sections'] as Map<String, dynamic>?;
+    final teacherName =
+        _teachers.firstWhere(
+              (t) => t['id'] == teacherId,
+              orElse: () => const {'full_name': null},
+            )['full_name']
+            as String?;
+
+    _subjects.add(
+      SubjectModel(
+        id: DateTime.now().millisecondsSinceEpoch.toString(),
+        name: name,
+        status: status,
+        classId: classId,
+        className: classInfo['name'] as String,
+        sectionName: (section?['name'] as String?) ?? '—',
+        teacherId: teacherId,
+        teacherName: teacherName,
+        createdAt: DateTime.now(),
+      ),
+    );
   }
 }

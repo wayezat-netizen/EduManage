@@ -27,7 +27,8 @@ class SupabaseStudentRepository implements StudentRepository {
         fullName: map['full_name'] as String,
         rollNumber: map['roll_number'] as String?,
         classId: map['class_id'] as String?,
-        className: (map['classes'] as Map<String, dynamic>?)?['name'] as String?,
+        className:
+            (map['classes'] as Map<String, dynamic>?)?['name'] as String?,
         sectionId: map['class_section_id'] as String?,
         sectionName:
             (map['sections'] as Map<String, dynamic>?)?['name'] as String?,
@@ -43,31 +44,31 @@ class SupabaseStudentRepository implements StudentRepository {
   }
 
   Map<String, dynamic> _payload(StudentInput input) => {
-        'full_name': input.fullName,
-        'first_name': input.firstName,
-        'last_name': input.lastName,
-        'b_form_cnic': input.bFormCnic,
-        'nationality': input.nationality,
-        'email': input.email,
-        'roll_number': input.rollNumber,
-        'registration_number': input.registrationNumber,
-        'class_id': input.classId,
-        'class_section_id': input.sectionId,
-        'gender': input.gender,
-        'date_of_birth': input.dateOfBirth?.toIso8601String().split('T').first,
-        'admission_date': input.admissionDate?.toIso8601String().split('T').first,
-        'entry_test_date': input.entryTestDate?.toIso8601String().split('T').first,
-        'entry_test_result': input.entryTestResult,
-        'marks_percent': input.marksPercent,
-        'has_scholarship': input.hasScholarship,
-        'is_hostel_student': input.isHostelStudent,
-        'father_name': input.fatherName,
-        'father_cnic': input.fatherCnic,
-        'father_job': input.fatherJob,
-        'mother_name': input.motherName,
-        'mother_job': input.motherJob,
-        'guardian_phone': input.guardianPhone,
-      };
+    'full_name': input.fullName,
+    'first_name': input.firstName,
+    'last_name': input.lastName,
+    'b_form_cnic': input.bFormCnic,
+    'nationality': input.nationality,
+    'email': input.email,
+    'roll_number': input.rollNumber,
+    'registration_number': input.registrationNumber,
+    'class_id': input.classId,
+    'class_section_id': input.sectionId,
+    'gender': input.gender,
+    'date_of_birth': input.dateOfBirth?.toIso8601String().split('T').first,
+    'admission_date': input.admissionDate?.toIso8601String().split('T').first,
+    'entry_test_date': input.entryTestDate?.toIso8601String().split('T').first,
+    'entry_test_result': input.entryTestResult,
+    'marks_percent': input.marksPercent,
+    'has_scholarship': input.hasScholarship,
+    'is_hostel_student': input.isHostelStudent,
+    'father_name': input.fatherName,
+    'father_cnic': input.fatherCnic,
+    'father_job': input.fatherJob,
+    'mother_name': input.motherName,
+    'mother_job': input.motherJob,
+    'guardian_phone': input.guardianPhone,
+  };
 
   @override
   Future<void> addStudent(StudentInput input) async {
@@ -99,19 +100,23 @@ class SupabaseStudentRepository implements StudentRepository {
     String? freezeReason,
     int? graduationYear,
   }) async {
-    await _client.from('students').update({
-      'status': status,
-      'expulsion_reason': expulsionReason,
-      'freeze_reason': freezeReason,
-      'graduation_year': graduationYear,
-    }).eq('id', id);
+    await _client
+        .from('students')
+        .update({
+          'status': status,
+          'expulsion_reason': expulsionReason,
+          'freeze_reason': freezeReason,
+          'graduation_year': graduationYear,
+        })
+        .eq('id', id);
   }
 
   @override
   Future<void> setCredentials({required String id, String? username}) async {
     await _client
         .from('students')
-        .update({'username': username, 'credential_set': true}).eq('id', id);
+        .update({'username': username, 'credential_set': true})
+        .eq('id', id);
   }
 
   @override
@@ -121,7 +126,8 @@ class SupabaseStudentRepository implements StudentRepository {
   }) async {
     await _client
         .from('students')
-        .update({'legacy_history_note': note}).eq('id', id);
+        .update({'legacy_history_note': note})
+        .eq('id', id);
   }
 
   @override

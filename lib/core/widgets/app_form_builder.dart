@@ -55,16 +55,29 @@ class MoneySpec extends AppFormFieldSpec {
 /// (renders a loading bar / error text while the options load — covers the
 /// class/section/student pickers that load from a repository).
 class DropdownSpec extends AppFormFieldSpec {
-  const DropdownSpec(super.id, super.label, {super.required, this.items, this.itemsAsync})
-      : assert(items != null || itemsAsync != null,
-            'DropdownSpec needs either items or itemsAsync');
+  const DropdownSpec(
+    super.id,
+    super.label, {
+    super.required,
+    this.items,
+    this.itemsAsync,
+  }) : assert(
+         items != null || itemsAsync != null,
+         'DropdownSpec needs either items or itemsAsync',
+       );
 
   final List<(Object, String)>? items;
   final AsyncValue<List<(Object, String)>>? itemsAsync;
 }
 
 class DateSpec extends AppFormFieldSpec {
-  const DateSpec(super.id, super.label, {super.required, this.firstDate, this.lastDate});
+  const DateSpec(
+    super.id,
+    super.label, {
+    super.required,
+    this.firstDate,
+    this.lastDate,
+  });
 
   final DateTime? firstDate;
   final DateTime? lastDate;
@@ -152,14 +165,15 @@ class AppFormBuilderState extends State<AppFormBuilder> {
 
   static String _moneyText(dynamic v) {
     if (v == null) return '';
-    if (v is num) return v == 0 ? '' : v.toStringAsFixed(v == v.roundToDouble() ? 0 : 2);
+    if (v is num)
+      return v == 0 ? '' : v.toStringAsFixed(v == v.roundToDouble() ? 0 : 2);
     return v.toString();
   }
 
   List<AppFormFieldSpec> _flatten(List<AppFormFieldSpec> specs) => [
-        for (final s in specs)
-          if (s is FieldRow) ...s.fields else s,
-      ];
+    for (final s in specs)
+      if (s is FieldRow) ...s.fields else s,
+  ];
 
   void _notifyChanged() => widget.onChanged?.call(values);
 
@@ -188,47 +202,47 @@ class AppFormBuilderState extends State<AppFormBuilder> {
     return switch (spec) {
       SectionHeader s => _SectionLabel(title: s.label),
       FieldRow r => Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            for (var i = 0; i < r.fields.length; i++) ...[
-              if (i > 0) const SizedBox(width: 12),
-              Expanded(child: _buildSpec(r.fields[i])),
-            ],
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (var i = 0; i < r.fields.length; i++) ...[
+            if (i > 0) const SizedBox(width: 12),
+            Expanded(child: _buildSpec(r.fields[i])),
           ],
-        ),
+        ],
+      ),
       TextSpec s => AppTextField(
-          label: s.label,
-          controller: _controllers[s.id],
-          required: s.required,
-          keyboardType: s.keyboardType,
-          hintText: s.hintText,
-          prefixText: s.prefixText,
-          suffixText: s.suffixText,
-          maxLines: s.maxLines,
-          obscureText: s.obscureText,
-          validator: s.validator,
-        ),
+        label: s.label,
+        controller: _controllers[s.id],
+        required: s.required,
+        keyboardType: s.keyboardType,
+        hintText: s.hintText,
+        prefixText: s.prefixText,
+        suffixText: s.suffixText,
+        maxLines: s.maxLines,
+        obscureText: s.obscureText,
+        validator: s.validator,
+      ),
       MoneySpec s => AppMoneyField(
-          label: s.label,
-          controller: _controllers[s.id],
-          allowNegative: s.allowNegative,
-        ),
+        label: s.label,
+        controller: _controllers[s.id],
+        allowNegative: s.allowNegative,
+      ),
       DropdownSpec s => AppDropdownField<Object>(
-          label: s.label,
-          value: _pickerValues[s.id] as Object?,
-          required: s.required,
-          items: s.items,
-          itemsAsync: s.itemsAsync,
-          onChanged: (v) => _setPicker(s.id, v),
-        ),
+        label: s.label,
+        value: _pickerValues[s.id] as Object?,
+        required: s.required,
+        items: s.items,
+        itemsAsync: s.itemsAsync,
+        onChanged: (v) => _setPicker(s.id, v),
+      ),
       DateSpec s => AppDateField(
-          label: s.label,
-          value: _pickerValues[s.id] as DateTime?,
-          required: s.required,
-          firstDate: s.firstDate,
-          lastDate: s.lastDate,
-          onChanged: (v) => _setPicker(s.id, v),
-        ),
+        label: s.label,
+        value: _pickerValues[s.id] as DateTime?,
+        required: s.required,
+        firstDate: s.firstDate,
+        lastDate: s.lastDate,
+        onChanged: (v) => _setPicker(s.id, v),
+      ),
     };
   }
 }
@@ -245,7 +259,11 @@ class _SectionLabel extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 2),
       child: Text(
         title,
-        style: TextStyle(color: t.navy, fontWeight: FontWeight.w700, fontSize: 13),
+        style: TextStyle(
+          color: t.navy,
+          fontWeight: FontWeight.w700,
+          fontSize: 13,
+        ),
       ),
     );
   }
@@ -337,7 +355,9 @@ class _AppFormDialogState extends State<AppFormDialog> {
         AppButton(
           label: 'Cancel',
           variant: AppButtonVariant.text,
-          onPressed: _submitting ? null : () => Navigator.of(context).pop(false),
+          onPressed: _submitting
+              ? null
+              : () => Navigator.of(context).pop(false),
         ),
         AppButton(
           label: widget.submitLabel,

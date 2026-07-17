@@ -23,12 +23,21 @@ class AuthRepositoryImpl implements AuthRepository {
   Future<Either<Failure, AppUser>> signIn({
     required String email,
     required String password,
-  }) =>
-      guard(() async => (await _remote.signIn(email, password)).toEntity());
+  }) => guard(() async => (await _remote.signIn(email, password)).toEntity());
 
   @override
   Future<Either<Failure, Unit>> signOut() =>
       guard(() => _remote.signOut().then((_) => unit));
+
+  @override
+  Future<Either<Failure, Unit>> changePassword({
+    required String oldPassword,
+    required String newPassword,
+  }) => guard(
+    () => _remote
+        .changePassword(oldPassword: oldPassword, newPassword: newPassword)
+        .then((_) => unit),
+  );
 
   @override
   Stream<bool> authStateChanges() => _remote.authStateChanges();

@@ -52,10 +52,7 @@ class WelcomeScreen extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     // Left Column: Hero branding, features, stats
-                    const Expanded(
-                      flex: 58,
-                      child: _HeroContent(),
-                    ),
+                    const Expanded(flex: 58, child: _HeroContent()),
                     const SizedBox(width: 36),
                     // Right Column: Elongated, overflow-safe Portal selection Card
                     SizedBox(
@@ -151,8 +148,11 @@ class _HeroContent extends StatelessWidget {
                 const SizedBox(height: 4),
                 Row(
                   children: [
-                    Icon(Icons.location_on_rounded,
-                        size: 14, color: Colors.white.withValues(alpha: 0.75)),
+                    Icon(
+                      Icons.location_on_rounded,
+                      size: 14,
+                      color: Colors.white.withValues(alpha: 0.75),
+                    ),
                     const SizedBox(width: 4),
                     Text(
                       'Khairpur, Pakistan',
@@ -365,7 +365,8 @@ class _InteractiveFeatureCard extends StatefulWidget {
   final String subtitle;
 
   @override
-  State<_InteractiveFeatureCard> createState() => _InteractiveFeatureCardState();
+  State<_InteractiveFeatureCard> createState() =>
+      _InteractiveFeatureCardState();
 }
 
 class _InteractiveFeatureCardState extends State<_InteractiveFeatureCard> {
@@ -382,18 +383,23 @@ class _InteractiveFeatureCardState extends State<_InteractiveFeatureCard> {
         height: 96,
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: _isHovered 
-              ? Colors.white.withValues(alpha: 0.15) 
+          color: _isHovered
+              ? Colors.white.withValues(alpha: 0.15)
               : Colors.white.withValues(alpha: 0.08),
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
-            color: _isHovered 
-                ? widget.iconColor.withValues(alpha: 0.6) 
+            color: _isHovered
+                ? widget.iconColor.withValues(alpha: 0.6)
                 : Colors.white.withValues(alpha: 0.14),
             width: _isHovered ? 1.5 : 1.0,
           ),
           boxShadow: _isHovered
-              ? [BoxShadow(color: widget.iconColor.withValues(alpha: 0.12), blurRadius: 15)]
+              ? [
+                  BoxShadow(
+                    color: widget.iconColor.withValues(alpha: 0.12),
+                    blurRadius: 15,
+                  ),
+                ]
               : const [],
         ),
         child: Row(
@@ -540,7 +546,11 @@ class _StatItem extends StatelessWidget {
                 subtitle,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 11, color: t.gray, fontWeight: FontWeight.w500),
+                style: TextStyle(
+                  fontSize: 11,
+                  color: t.gray,
+                  fontWeight: FontWeight.w500,
+                ),
               ),
             ],
           ),
@@ -559,7 +569,8 @@ class _AnimatedCountText extends StatefulWidget {
   State<_AnimatedCountText> createState() => _AnimatedCountTextState();
 }
 
-class _AnimatedCountTextState extends State<_AnimatedCountText> with SingleTickerProviderStateMixin {
+class _AnimatedCountTextState extends State<_AnimatedCountText>
+    with SingleTickerProviderStateMixin {
   late Animation<double> _animation;
   late AnimationController _controller;
 
@@ -570,9 +581,10 @@ class _AnimatedCountTextState extends State<_AnimatedCountText> with SingleTicke
       duration: const Duration(milliseconds: 1800),
       vsync: this,
     );
-    _animation = Tween<double>(begin: 0, end: widget.target.toDouble()).animate(
-      CurvedAnimation(parent: _controller, curve: Curves.easeOutExpo),
-    );
+    _animation = Tween<double>(
+      begin: 0,
+      end: widget.target.toDouble(),
+    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOutExpo));
     _controller.forward();
   }
 
@@ -651,7 +663,10 @@ class _PortalCard extends StatelessWidget {
                 height: 72,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  border: Border.all(color: t.royal.withValues(alpha: 0.15), width: 2),
+                  border: Border.all(
+                    color: t.royal.withValues(alpha: 0.15),
+                    width: 2,
+                  ),
                 ),
                 child: ClipOval(
                   child: Image.asset(
@@ -671,14 +686,21 @@ class _PortalCard extends StatelessWidget {
                   ),
                   children: [
                     const TextSpan(text: 'Welcome to '),
-                    TextSpan(text: 'EduManage', style: TextStyle(color: t.royal)),
+                    TextSpan(
+                      text: 'EduManage',
+                      style: TextStyle(color: t.royal),
+                    ),
                   ],
                 ),
               ),
               const SizedBox(height: 6),
               Text(
                 'Please select your role to continue',
-                style: TextStyle(fontSize: 13, color: t.gray, fontWeight: FontWeight.w500),
+                style: TextStyle(
+                  fontSize: 13,
+                  color: t.gray,
+                  fontWeight: FontWeight.w500,
+                ),
               ),
               const SizedBox(height: 24),
 
@@ -706,7 +728,7 @@ class _PortalCard extends StatelessWidget {
                 subtitle: 'View your progress, attendance, fees & messages.',
                 onTap: () => onSelect('student'),
               ),
-              
+
               const SizedBox(height: 20),
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -715,7 +737,11 @@ class _PortalCard extends StatelessWidget {
                   const SizedBox(width: 6),
                   Text(
                     'Each role requires its own authorized login',
-                    style: TextStyle(fontSize: 11.5, color: t.gray, fontWeight: FontWeight.w600),
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: t.gray,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ],
               ),
@@ -824,7 +850,11 @@ class _InteractiveRoleTileState extends State<_InteractiveRoleTile> {
                     const SizedBox(height: 2),
                     Text(
                       widget.subtitle,
-                      style: TextStyle(fontSize: 11.5, color: t.gray, height: 1.3),
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: t.gray,
+                        height: 1.3,
+                      ),
                     ),
                   ],
                 ),

@@ -10,14 +10,14 @@ import '../dtos/teacher_assignment_dto.dart';
 
 class StaffRemoteDataSource extends BaseRemoteDataSource<StaffDto> {
   StaffRemoteDataSource(super.client)
-      : super(table: Tables.staff, fromJson: StaffDto.fromJson);
+    : super(table: Tables.staff, fromJson: StaffDto.fromJson);
 }
 
 class TeacherAssignmentRemoteDataSource
     extends BaseRemoteDataSource<TeacherAssignmentDto> {
   TeacherAssignmentRemoteDataSource(super.client)
-      : super(
-          table: Tables.teacherAssignments,
-          fromJson: TeacherAssignmentDto.fromJson,
-        );
+    : super(
+        table: Tables.teacherAssignments,
+        fromJson: TeacherAssignmentDto.fromJson,
+      );
 }

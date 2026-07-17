@@ -44,10 +44,13 @@ class FeePlan with _$FeePlan {
     @Default(0) double sport,
     @Default(0) double exam,
     @Default(0) double other,
+
     /// Late fee / fine — audit Part-E decision 6 (the reference site had none).
     @Default(0) double lateFee,
+
     /// Class-plan only: annual fee escalation, per audit §B.4's unique field.
     double? increaseFeePercent,
+
     /// Student-plan only: number of installments the plan is split into.
     int? installments,
   }) = _FeePlan;

@@ -34,7 +34,8 @@ class StudentDashboardPage extends ConsumerWidget {
           ),
         ),
       ),
-      data: (s) => _SummaryView(summary: s, studentName: user?.fullName ?? 'Student'),
+      data: (s) =>
+          _SummaryView(summary: s, studentName: user?.fullName ?? 'Student'),
     );
   }
 }
@@ -77,7 +78,9 @@ class _SummaryView extends StatelessWidget {
           tint: t.royal,
         ),
       ],
-      tableCard: summary.nextClass == null ? null : _NextClassCard(nextClass: summary.nextClass!),
+      tableCard: summary.nextClass == null
+          ? null
+          : _NextClassCard(nextClass: summary.nextClass!),
     );
   }
 }

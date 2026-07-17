@@ -110,8 +110,10 @@ class AppDropdownField<T> extends StatelessWidget {
     this.items,
     this.itemsAsync,
     this.required = false,
-  }) : assert(items != null || itemsAsync != null,
-            'AppDropdownField needs either items or itemsAsync');
+  }) : assert(
+         items != null || itemsAsync != null,
+         'AppDropdownField needs either items or itemsAsync',
+       );
 
   final String label;
   final T? value;
@@ -136,12 +138,10 @@ class AppDropdownField<T> extends StatelessWidget {
     return DropdownButtonFormField<T>(
       initialValue: value,
       isExpanded: true,
-      decoration: InputDecoration(
-        labelText: label,
-        isDense: true,
-      ),
+      decoration: InputDecoration(labelText: label, isDense: true),
       items: [
-        for (final (v, text) in list) DropdownMenuItem(value: v, child: Text(text)),
+        for (final (v, text) in list)
+          DropdownMenuItem(value: v, child: Text(text)),
       ],
       onChanged: onChanged,
       validator: required ? (v) => v == null ? 'Required' : null : null,
@@ -151,7 +151,11 @@ class AppDropdownField<T> extends StatelessWidget {
   Widget _loadingField(BuildContext context) {
     final t = Theme.of(context).extension<AppTokens>()!;
     return InputDecorator(
-      decoration: InputDecoration(labelText: label, isDense: true, enabled: false),
+      decoration: InputDecoration(
+        labelText: label,
+        isDense: true,
+        enabled: false,
+      ),
       child: SizedBox(
         height: 3,
         child: LinearProgressIndicator(color: t.royal, backgroundColor: t.bg2),
@@ -163,7 +167,10 @@ class AppDropdownField<T> extends StatelessWidget {
     final t = Theme.of(context).extension<AppTokens>()!;
     return InputDecorator(
       decoration: InputDecoration(labelText: label, isDense: true),
-      child: Text('Could not load options', style: TextStyle(color: t.red, fontSize: 12)),
+      child: Text(
+        'Could not load options',
+        style: TextStyle(color: t.red, fontSize: 12),
+      ),
     );
   }
 }
@@ -180,43 +187,48 @@ class AppDateField extends FormField<DateTime> {
     DateTime? lastDate,
     bool required = false,
   }) : super(
-          initialValue: value,
-          validator: required ? (v) => v == null ? 'Required' : null : null,
-          builder: (state) => Builder(
-            builder: (context) {
-              final t = Theme.of(context).extension<AppTokens>()!;
-              return InkWell(
-                borderRadius: BorderRadius.circular(t.radiusSm),
-                onTap: () async {
-                  final picked = await showDatePicker(
-                    context: context,
-                    initialDate: state.value ?? DateTime.now(),
-                    firstDate: firstDate ?? DateTime(1990),
-                    lastDate: lastDate ?? DateTime.now().add(const Duration(days: 365 * 5)),
-                  );
-                  if (picked != null) {
-                    state.didChange(picked);
-                    onChanged(picked);
-                  }
-                },
-                child: InputDecorator(
-                  decoration: InputDecoration(
-                    labelText: label,
-                    errorText: state.errorText,
-                    suffixIcon: const Icon(Icons.calendar_today_rounded, size: 18),
-                    isDense: true,
-                  ),
-                  child: Text(
-                    state.value != null ? _fmtDate(state.value!) : 'Select date',
-                    style: TextStyle(
-                      color: state.value != null ? t.text : t.grayLt,
-                    ),
-                  ),
-                ),
-              );
-            },
-          ),
-        );
+         initialValue: value,
+         validator: required ? (v) => v == null ? 'Required' : null : null,
+         builder: (state) => Builder(
+           builder: (context) {
+             final t = Theme.of(context).extension<AppTokens>()!;
+             return InkWell(
+               borderRadius: BorderRadius.circular(t.radiusSm),
+               onTap: () async {
+                 final picked = await showDatePicker(
+                   context: context,
+                   initialDate: state.value ?? DateTime.now(),
+                   firstDate: firstDate ?? DateTime(1990),
+                   lastDate:
+                       lastDate ??
+                       DateTime.now().add(const Duration(days: 365 * 5)),
+                 );
+                 if (picked != null) {
+                   state.didChange(picked);
+                   onChanged(picked);
+                 }
+               },
+               child: InputDecorator(
+                 decoration: InputDecoration(
+                   labelText: label,
+                   errorText: state.errorText,
+                   suffixIcon: const Icon(
+                     Icons.calendar_today_rounded,
+                     size: 18,
+                   ),
+                   isDense: true,
+                 ),
+                 child: Text(
+                   state.value != null ? _fmtDate(state.value!) : 'Select date',
+                   style: TextStyle(
+                     color: state.value != null ? t.text : t.grayLt,
+                   ),
+                 ),
+               ),
+             );
+           },
+         ),
+       );
 }
 
 String _fmtDate(DateTime d) =>

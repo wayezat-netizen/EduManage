@@ -28,6 +28,7 @@ class SupabaseClassRepository implements ClassRepository {
     int? totalWeekDays,
     int? capacity,
     String? description,
+    String? department,
   }) async {
     await _client.from('classes').insert({
       'name': name,
@@ -50,17 +51,22 @@ class SupabaseClassRepository implements ClassRepository {
     int? totalWeekDays,
     int? capacity,
     String? description,
+    String? department,
+    String? status,
   }) async {
-    await _client.from('classes').update({
-      'name': name,
-      'section_id': sectionId,
-      'class_type': classType,
-      'teacher_id': teacherId,
-      'total_week_days': totalWeekDays,
-      'capacity': capacity,
-      'description': description,
-      'updated_at': DateTime.now().toIso8601String(),
-    }).eq('id', id);
+    await _client
+        .from('classes')
+        .update({
+          'name': name,
+          'section_id': sectionId,
+          'class_type': classType,
+          'teacher_id': teacherId,
+          'total_week_days': totalWeekDays,
+          'capacity': capacity,
+          'description': description,
+          'updated_at': DateTime.now().toIso8601String(),
+        })
+        .eq('id', id);
   }
 
   @override

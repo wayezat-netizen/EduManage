@@ -14,8 +14,7 @@ class InMemoryTeacherRepository implements TeacherRepository {
   @override
   Future<Either<Failure, TeacherDashboardSummary>> dashboard() async {
     final classes = seedClasses;
-    final students =
-        classes.fold<int>(0, (sum, c) => sum + c.studentCount);
+    final students = classes.fold<int>(0, (sum, c) => sum + c.studentCount);
     return Right(
       TeacherDashboardSummary(
         studentsCount: students,

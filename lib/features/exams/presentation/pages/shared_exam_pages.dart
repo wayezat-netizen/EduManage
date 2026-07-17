@@ -63,10 +63,13 @@ class SubjectCatalogPage extends ConsumerWidget {
       submitLabel: 'Add',
       successMessage: 'Subject added.',
       onSubmit: (values) async {
-        await ref.read(subjectCatalogRepositoryProvider).addSubject(
+        await ref
+            .read(subjectCatalogRepositoryProvider)
+            .addSubject(
               curriculumType: curriculumType,
               name: (values['name'] as String).trim(),
-              maxMarks: double.tryParse(values['maxMarks'] as String? ?? '') ?? 100,
+              maxMarks:
+                  double.tryParse(values['maxMarks'] as String? ?? '') ?? 100,
             );
         ref.invalidate(subjectCatalogProvider(curriculumType));
       },
@@ -76,34 +79,36 @@ class SubjectCatalogPage extends ConsumerWidget {
 
 /// Aggregate annual result for one curriculum: averages each student's
 /// percentage across every exam in the curriculum.
-final _annualProvider = FutureProvider.family<List<_AnnualRow>, String>(
-  (ref, curriculum) async {
-    final examsRes =
-        await ref.watch(examRepositoryProvider).fetchExams(curriculum);
-    final exams = examsRes.getOrElse((f) => throw f);
-    final byStudent = <String, ({String name, double sum, int n})>{};
-    for (final exam in exams) {
-      final results = await ref.watch(examResultsProvider(exam).future);
-      for (final r in results) {
-        final prev = byStudent[r.studentId];
-        byStudent[r.studentId] = (
-          name: r.studentName,
-          sum: (prev?.sum ?? 0) + r.percentage,
-          n: (prev?.n ?? 0) + 1,
-        );
-      }
+final _annualProvider = FutureProvider.family<List<_AnnualRow>, String>((
+  ref,
+  curriculum,
+) async {
+  final examsRes = await ref
+      .watch(examRepositoryProvider)
+      .fetchExams(curriculum);
+  final exams = examsRes.getOrElse((f) => throw f);
+  final byStudent = <String, ({String name, double sum, int n})>{};
+  for (final exam in exams) {
+    final results = await ref.watch(examResultsProvider(exam).future);
+    for (final r in results) {
+      final prev = byStudent[r.studentId];
+      byStudent[r.studentId] = (
+        name: r.studentName,
+        sum: (prev?.sum ?? 0) + r.percentage,
+        n: (prev?.n ?? 0) + 1,
+      );
     }
-    final rows = [
-      for (final e in byStudent.entries)
-        _AnnualRow(
-          studentName: e.value.name,
-          examCount: e.value.n,
-          averagePercent: e.value.n == 0 ? 0 : e.value.sum / e.value.n,
-        ),
-    ]..sort((a, b) => b.averagePercent.compareTo(a.averagePercent));
-    return rows;
-  },
-);
+  }
+  final rows = [
+    for (final e in byStudent.entries)
+      _AnnualRow(
+        studentName: e.value.name,
+        examCount: e.value.n,
+        averagePercent: e.value.n == 0 ? 0 : e.value.sum / e.value.n,
+      ),
+  ]..sort((a, b) => b.averagePercent.compareTo(a.averagePercent));
+  return rows;
+});
 
 class _AnnualRow {
   const _AnnualRow({
@@ -136,7 +141,11 @@ class AnnualResultsPage extends ConsumerWidget {
           rows: list,
           columns: [
             AppColumn(label: 'Student', cell: (r) => Text(r.studentName)),
-            AppColumn(label: 'Exams', numeric: true, cell: (r) => Text('${r.examCount}')),
+            AppColumn(
+              label: 'Exams',
+              numeric: true,
+              cell: (r) => Text('${r.examCount}'),
+            ),
             AppColumn(
               label: 'Average %',
               numeric: true,

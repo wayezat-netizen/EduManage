@@ -15,14 +15,16 @@ import 'finance_providers.dart';
 // ── Directory (read-only roster) ─────────────────────────────────────────────
 
 final classesProvider = FutureProvider<List<ClassRef>>((ref) async {
-  final result =
-      await ref.watch(financeDirectoryRepositoryProvider).fetchClasses();
+  final result = await ref
+      .watch(financeDirectoryRepositoryProvider)
+      .fetchClasses();
   return result.getOrElse((failure) => throw failure);
 });
 
 final studentsProvider = FutureProvider<List<StudentRef>>((ref) async {
-  final result =
-      await ref.watch(financeDirectoryRepositoryProvider).fetchStudents();
+  final result = await ref
+      .watch(financeDirectoryRepositoryProvider)
+      .fetchStudents();
   return result.getOrElse((failure) => throw failure);
 });
 
@@ -31,8 +33,7 @@ final studentsProvider = FutureProvider<List<StudentRef>>((ref) async {
 class ClassFeePlanController extends AsyncNotifier<List<FeePlan>> {
   @override
   Future<List<FeePlan>> build() async {
-    final result =
-        await ref.watch(feePlanRepositoryProvider).fetchClassPlans();
+    final result = await ref.watch(feePlanRepositoryProvider).fetchClassPlans();
     return result.getOrElse((failure) => throw failure);
   }
 
@@ -48,8 +49,7 @@ class ClassFeePlanController extends AsyncNotifier<List<FeePlan>> {
 
   Future<void> _reload() async {
     state = const AsyncLoading();
-    final result =
-        await ref.read(feePlanRepositoryProvider).fetchClassPlans();
+    final result = await ref.read(feePlanRepositoryProvider).fetchClassPlans();
     state = result.match(
       (failure) => AsyncError(failure, StackTrace.current),
       AsyncData.new,
@@ -59,8 +59,8 @@ class ClassFeePlanController extends AsyncNotifier<List<FeePlan>> {
 
 final classFeePlanControllerProvider =
     AsyncNotifierProvider<ClassFeePlanController, List<FeePlan>>(
-  ClassFeePlanController.new,
-);
+      ClassFeePlanController.new,
+    );
 
 /// Classes that still need a class-level fee plan (New Classes work queue).
 final classesWithoutPlanProvider = FutureProvider<List<ClassRef>>((ref) async {
@@ -75,8 +75,9 @@ final classesWithoutPlanProvider = FutureProvider<List<ClassRef>>((ref) async {
 class StudentFeePlanController extends AsyncNotifier<List<FeePlan>> {
   @override
   Future<List<FeePlan>> build() async {
-    final result =
-        await ref.watch(feePlanRepositoryProvider).fetchStudentPlans();
+    final result = await ref
+        .watch(feePlanRepositoryProvider)
+        .fetchStudentPlans();
     return result.getOrElse((failure) => throw failure);
   }
 
@@ -95,8 +96,9 @@ class StudentFeePlanController extends AsyncNotifier<List<FeePlan>> {
 
   Future<void> _reload() async {
     state = const AsyncLoading();
-    final result =
-        await ref.read(feePlanRepositoryProvider).fetchStudentPlans();
+    final result = await ref
+        .read(feePlanRepositoryProvider)
+        .fetchStudentPlans();
     state = result.match(
       (failure) => AsyncError(failure, StackTrace.current),
       AsyncData.new,
@@ -106,12 +108,13 @@ class StudentFeePlanController extends AsyncNotifier<List<FeePlan>> {
 
 final studentFeePlanControllerProvider =
     AsyncNotifierProvider<StudentFeePlanController, List<FeePlan>>(
-  StudentFeePlanController.new,
-);
+      StudentFeePlanController.new,
+    );
 
 /// Students that still need a per-student fee plan (New Admission work queue).
-final studentsWithoutPlanProvider =
-    FutureProvider<List<StudentRef>>((ref) async {
+final studentsWithoutPlanProvider = FutureProvider<List<StudentRef>>((
+  ref,
+) async {
   final students = await ref.watch(studentsProvider.future);
   final plans = await ref.watch(studentFeePlanControllerProvider.future);
   final planned = plans.map((p) => p.studentId).whereType<String>().toSet();

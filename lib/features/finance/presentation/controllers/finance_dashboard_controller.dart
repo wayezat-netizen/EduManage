@@ -20,5 +20,5 @@ class FinanceDashboardController extends AsyncNotifier<FinanceSummary> {
 
 final financeDashboardControllerProvider =
     AsyncNotifierProvider<FinanceDashboardController, FinanceSummary>(
-  FinanceDashboardController.new,
-);
+      FinanceDashboardController.new,
+    );

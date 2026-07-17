@@ -71,7 +71,10 @@ class AuthController extends AsyncNotifier<AppUser?> {
   /// Call that BEFORE updating local `state` below, and surface any Failure
   /// to the caller so the dialog can show an error instead of "Profile
   /// updated".
-  Future<void> updateProfile({required String fullName, required String email}) async {
+  Future<void> updateProfile({
+    required String fullName,
+    required String email,
+  }) async {
     final current = state.valueOrNull;
     if (current == null) return;
     state = AsyncData(current.copyWith(fullName: fullName, email: email));
@@ -81,7 +84,19 @@ class AuthController extends AsyncNotifier<AppUser?> {
     await ref.read(authRepositoryProvider).signOut();
     state = const AsyncData(null);
   }
+
+  Future<Failure?> changePassword({
+    required String oldPassword,
+    required String newPassword,
+  }) async {
+    final result = await ref.read(authRepositoryProvider).changePassword(
+      oldPassword: oldPassword,
+      newPassword: newPassword,
+    );
+    return result.match((failure) => failure, (_) => null);
+  }
 }
 
-final authControllerProvider =
-    AsyncNotifierProvider<AuthController, AppUser?>(AuthController.new);
+final authControllerProvider = AsyncNotifierProvider<AuthController, AppUser?>(
+  AuthController.new,
+);

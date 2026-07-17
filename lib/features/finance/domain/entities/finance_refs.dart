@@ -16,10 +16,8 @@ part 'finance_refs.freezed.dart';
 
 @freezed
 class ClassRef with _$ClassRef {
-  const factory ClassRef({
-    required String id,
-    required String name,
-  }) = _ClassRef;
+  const factory ClassRef({required String id, required String name}) =
+      _ClassRef;
 }
 
 @freezed

@@ -75,7 +75,10 @@ class PageScaffold extends StatelessWidget {
           else
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
-              children: [Expanded(child: heading), action!],
+              children: [
+                Expanded(child: heading),
+                action!,
+              ],
             ),
           const SizedBox(height: 24),
           child,

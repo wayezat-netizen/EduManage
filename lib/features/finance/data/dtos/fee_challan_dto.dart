@@ -35,16 +35,16 @@ class FeeChallanDto with _$FeeChallanDto {
       _$FeeChallanDtoFromJson(json);
 
   FeeChallan toEntity() => FeeChallan(
-        id: id,
-        schoolId: schoolId,
-        studentId: studentId,
-        studentName: studentName ?? '—',
-        className: className ?? '—',
-        title: title,
-        amount: amount.toDouble(),
-        issueDate: issueDate,
-        dueDate: dueDate,
-        status: status,
-        paidDate: paidDate,
-      );
+    id: id,
+    schoolId: schoolId,
+    studentId: studentId,
+    studentName: studentName ?? '—',
+    className: className ?? '—',
+    title: title,
+    amount: amount.toDouble(),
+    issueDate: issueDate,
+    dueDate: dueDate,
+    status: status,
+    paidDate: paidDate,
+  );
 }

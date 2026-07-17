@@ -113,11 +113,7 @@ class _MyClassesCard extends StatelessWidget {
             title: 'No classes assigned',
           )
         else
-          Column(
-            children: [
-              for (final c in classes) _ClassRow(info: c),
-            ],
-          ),
+          Column(children: [for (final c in classes) _ClassRow(info: c)]),
       ],
     );
   }

@@ -32,7 +32,8 @@ class InMemoryNoticeRepository implements NoticeRepository {
         id: 'ntc-02',
         schoolId: 'demo-school',
         title: 'Mid-Term Exams Schedule',
-        body: 'Mid-term examinations begin next Monday. Datesheet on the board.',
+        body:
+            'Mid-term examinations begin next Monday. Datesheet on the board.',
         publishedAt: ago(3),
         audience: 'students',
       ),
@@ -40,7 +41,8 @@ class InMemoryNoticeRepository implements NoticeRepository {
         id: 'ntc-03',
         schoolId: 'demo-school',
         title: 'Fee Submission Reminder',
-        body: 'July fee challans are due by the 10th. Kindly clear dues on time.',
+        body:
+            'July fee challans are due by the 10th. Kindly clear dues on time.',
         publishedAt: ago(5),
       ),
       Notice(
@@ -55,7 +57,8 @@ class InMemoryNoticeRepository implements NoticeRepository {
 
   @override
   Future<Either<Failure, List<Notice>>> fetchNotices() async {
-    final list = [..._notices]..sort((a, b) {
+    final list = [..._notices]
+      ..sort((a, b) {
         if (a.pinned != b.pinned) return a.pinned ? -1 : 1;
         return b.publishedAt.compareTo(a.publishedAt);
       });

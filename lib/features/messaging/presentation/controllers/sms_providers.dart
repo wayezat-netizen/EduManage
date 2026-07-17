@@ -22,7 +22,9 @@ class SmsController extends AsyncNotifier<List<SmsMessage>> {
     required String message,
     required int recipientCount,
   }) async {
-    await ref.read(smsRepositoryProvider).send(
+    await ref
+        .read(smsRepositoryProvider)
+        .send(
           recipientGroup: recipientGroup,
           category: category,
           message: message,

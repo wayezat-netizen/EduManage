@@ -22,9 +22,9 @@ class ChallanRepositoryImpl implements ChallanRepository {
 
   @override
   Future<Either<Failure, List<FeeChallan>>> fetchChallans() => guard(() async {
-        final rows = await _remote.fetchAll(size: 200);
-        return rows.map((dto) => dto.toEntity()).toList();
-      });
+    final rows = await _remote.fetchAll(size: 200);
+    return rows.map((dto) => dto.toEntity()).toList();
+  });
 
   @override
   Future<Either<Failure, FeeChallan>> markPaid(String challanId) =>

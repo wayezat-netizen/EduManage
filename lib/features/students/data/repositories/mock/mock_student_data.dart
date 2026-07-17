@@ -27,17 +27,37 @@ class StudentStatus {
 
 /// A curriculum-based "section" (top-level grouping over classes).
 class SectionRef {
-  const SectionRef({required this.id, required this.name, required this.curriculum});
+  const SectionRef({
+    required this.id,
+    required this.name,
+    required this.curriculum,
+  });
   final String id;
   final String name;
   final String curriculum;
 }
 
 const seedSections = <SectionRef>[
-  SectionRef(id: 'sec-junior', name: 'Junior', curriculum: CurriculumType.junior),
-  SectionRef(id: 'sec-middle', name: 'Middle', curriculum: CurriculumType.middle),
-  SectionRef(id: 'sec-board', name: 'Board (SSC)', curriculum: CurriculumType.board),
-  SectionRef(id: 'sec-cambridge', name: 'Cambridge', curriculum: CurriculumType.cambridge),
+  SectionRef(
+    id: 'sec-junior',
+    name: 'Junior',
+    curriculum: CurriculumType.junior,
+  ),
+  SectionRef(
+    id: 'sec-middle',
+    name: 'Middle',
+    curriculum: CurriculumType.middle,
+  ),
+  SectionRef(
+    id: 'sec-board',
+    name: 'Board (SSC)',
+    curriculum: CurriculumType.board,
+  ),
+  SectionRef(
+    id: 'sec-cambridge',
+    name: 'Cambridge',
+    curriculum: CurriculumType.cambridge,
+  ),
 ];
 
 String _sectionIdForCurriculum(String curriculum) =>
@@ -49,9 +69,24 @@ String _sectionNameForCurriculum(String curriculum) =>
 // A tiny deterministic guardian-name generator (Father Name), so the roster
 // students get consistent guardian data without hand-writing 18 entries.
 const _fathers = [
-  'Khan', 'Noor', 'Raza', 'Ali', 'Ahmed', 'Sheikh', 'Malik', 'Tariq',
-  'Javed', 'Iqbal', 'Nadeem', 'Anwar', 'Aslam', 'Bashir', 'Yousuf', 'Zafar',
-  'Hussain', 'Saleem',
+  'Khan',
+  'Noor',
+  'Raza',
+  'Ali',
+  'Ahmed',
+  'Sheikh',
+  'Malik',
+  'Tariq',
+  'Javed',
+  'Iqbal',
+  'Nadeem',
+  'Anwar',
+  'Aslam',
+  'Bashir',
+  'Yousuf',
+  'Zafar',
+  'Hussain',
+  'Saleem',
 ];
 
 /// The full student list: enrolled (from the roster) + exited (local history).

@@ -56,10 +56,7 @@ class AcademicYearPage extends ConsumerWidget {
       title: 'Add Academic Year',
       fields: const [
         TextSpec('label', 'Label', required: true, hintText: 'e.g. 2026–2027'),
-        FieldRow([
-          DateSpec('start', 'Start'),
-          DateSpec('end', 'End'),
-        ]),
+        FieldRow([DateSpec('start', 'Start'), DateSpec('end', 'End')]),
       ],
       initialValues: {
         'label': '',
@@ -69,7 +66,9 @@ class AcademicYearPage extends ConsumerWidget {
       submitLabel: 'Add',
       successMessage: 'Academic year added.',
       onSubmit: (values) async {
-        await ref.read(academicCalendarRepositoryProvider).addYear(
+        await ref
+            .read(academicCalendarRepositoryProvider)
+            .addYear(
               label: (values['label'] as String).trim(),
               start: values['start'] as DateTime,
               end: values['end'] as DateTime,
@@ -89,7 +88,8 @@ class TermsPage extends ConsumerWidget {
     final years = ref.watch(academicYearsProvider);
     return PageScaffold(
       title: 'Terms',
-      subtitle: 'School-wide terms — the "Start Term Examination" gate references these.',
+      subtitle:
+          'School-wide terms — the "Start Term Examination" gate references these.',
       action: FilledButton.icon(
         onPressed: () => _add(context, ref, years.valueOrNull ?? const []),
         icon: const Icon(Icons.add_rounded),
@@ -110,7 +110,8 @@ class TermsPage extends ConsumerWidget {
               AppColumn(label: 'Term', cell: (t) => Text(t.name)),
               AppColumn(
                 label: 'Academic Year',
-                cell: (t) => Text(yearLabels[t.academicYearId] ?? t.academicYearId),
+                cell: (t) =>
+                    Text(yearLabels[t.academicYearId] ?? t.academicYearId),
               ),
               AppColumn(label: 'Start', cell: (t) => Text(_d(t.startDate))),
               AppColumn(label: 'End', cell: (t) => Text(_d(t.endDate))),
@@ -139,10 +140,7 @@ class TermsPage extends ConsumerWidget {
           required: true,
           items: [for (final y in years) (y.id, y.label)],
         ),
-        const FieldRow([
-          DateSpec('start', 'Start'),
-          DateSpec('end', 'End'),
-        ]),
+        const FieldRow([DateSpec('start', 'Start'), DateSpec('end', 'End')]),
       ],
       initialValues: {
         'name': '',
@@ -153,7 +151,9 @@ class TermsPage extends ConsumerWidget {
       submitLabel: 'Add',
       successMessage: 'Term added.',
       onSubmit: (values) async {
-        await ref.read(academicCalendarRepositoryProvider).addTerm(
+        await ref
+            .read(academicCalendarRepositoryProvider)
+            .addTerm(
               academicYearId: values['academicYearId'] as String,
               name: (values['name'] as String).trim(),
               start: values['start'] as DateTime,

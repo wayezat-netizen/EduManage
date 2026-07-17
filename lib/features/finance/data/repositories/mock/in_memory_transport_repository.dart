@@ -10,8 +10,8 @@ import 'mock_finance_data.dart';
 
 class InMemoryTransportRepository implements TransportRepository {
   InMemoryTransportRepository()
-      : _routes = seedTransportRoutes().toList(),
-        _assignments = seedTransportAssignments().toList();
+    : _routes = seedTransportRoutes().toList(),
+      _assignments = seedTransportAssignments().toList();
 
   final List<TransportRoute> _routes;
   final List<TransportAssignment> _assignments;
@@ -22,9 +22,10 @@ class InMemoryTransportRepository implements TransportRepository {
       Right(List.unmodifiable(_routes));
 
   @override
-  Future<Either<Failure, TransportRoute>> saveRoute(TransportRoute route) async {
-    final saved =
-        route.id.isEmpty ? route.copyWith(id: 'rt-${++_seq}') : route;
+  Future<Either<Failure, TransportRoute>> saveRoute(
+    TransportRoute route,
+  ) async {
+    final saved = route.id.isEmpty ? route.copyWith(id: 'rt-${++_seq}') : route;
     final i = _routes.indexWhere((r) => r.id == saved.id);
     if (i == -1) {
       _routes.add(saved);
@@ -45,11 +46,7 @@ class InMemoryTransportRepository implements TransportRepository {
   Future<Either<Failure, List<TransportAssignment>>> fetchAssignments(
     String routeId,
   ) async =>
-      Right(
-        List.unmodifiable(
-          _assignments.where((a) => a.routeId == routeId),
-        ),
-      );
+      Right(List.unmodifiable(_assignments.where((a) => a.routeId == routeId)));
 
   @override
   Future<Either<Failure, TransportAssignment>> assign(
@@ -62,9 +59,7 @@ class InMemoryTransportRepository implements TransportRepository {
           a.studentId == assignment.studentId,
     );
     if (exists) {
-      return const Left(
-        ValidationFailure('Student is already on this route.'),
-      );
+      return const Left(ValidationFailure('Student is already on this route.'));
     }
     final saved = assignment.id.isEmpty
         ? assignment.copyWith(id: 'asg-${++_seq}')

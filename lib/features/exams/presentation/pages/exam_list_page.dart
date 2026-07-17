@@ -80,8 +80,10 @@ class ExamListPage extends ConsumerWidget {
     if (!context.mounted) return;
     result.match(
       (failure) => AppSnackbar.error(context, failure.message),
-      (created) =>
-          AppSnackbar.success(context, 'Started $termName for ${created.length} class(es).'),
+      (created) => AppSnackbar.success(
+        context,
+        'Started $termName for ${created.length} class(es).',
+      ),
     );
   }
 }
@@ -101,7 +103,8 @@ class _StartTermDialogState extends ConsumerState<_StartTermDialog> {
     // The term list is the real audit gate — it comes from the school-wide
     // Terms defined under School Setup, not a hardcoded list.
     final terms = ref.watch(termsProvider);
-    final names = terms.valueOrNull?.map((t) => t.name).toList() ??
+    final names =
+        terms.valueOrNull?.map((t) => t.name).toList() ??
         const ['Term 1', 'Term 2', 'Final Term'];
     _term ??= names.isEmpty ? null : names.first;
     return AppDialog(
@@ -119,8 +122,7 @@ class _StartTermDialogState extends ConsumerState<_StartTermDialog> {
             initialValue: _term,
             decoration: const InputDecoration(labelText: 'Term', isDense: true),
             items: [
-              for (final n in names)
-                DropdownMenuItem(value: n, child: Text(n)),
+              for (final n in names) DropdownMenuItem(value: n, child: Text(n)),
             ],
             onChanged: (v) => setState(() => _term = v),
           ),
@@ -134,7 +136,9 @@ class _StartTermDialogState extends ConsumerState<_StartTermDialog> {
         ),
         AppButton(
           label: 'Start',
-          onPressed: _term == null ? null : () => Navigator.of(context).pop(_term),
+          onPressed: _term == null
+              ? null
+              : () => Navigator.of(context).pop(_term),
         ),
       ],
     );

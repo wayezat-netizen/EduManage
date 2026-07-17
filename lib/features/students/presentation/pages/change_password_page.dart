@@ -14,8 +14,7 @@ class ChangePasswordPage extends ConsumerStatefulWidget {
   const ChangePasswordPage({super.key});
 
   @override
-  ConsumerState<ChangePasswordPage> createState() =>
-      _ChangePasswordPageState();
+  ConsumerState<ChangePasswordPage> createState() => _ChangePasswordPageState();
 }
 
 class _ChangePasswordPageState extends ConsumerState<ChangePasswordPage> {
@@ -37,8 +36,7 @@ class _ChangePasswordPageState extends ConsumerState<ChangePasswordPage> {
     final students = await ref.read(studentsProvider.future);
     if (!mounted) return;
     final roll = _roll.text.trim();
-    final match =
-        students.where((s) => s.rollNumber == roll).toList();
+    final match = students.where((s) => s.rollNumber == roll).toList();
     if (match.isEmpty) {
       AppSnackbar.error(context, 'No student found with roll number "$roll".');
       return;
@@ -61,7 +59,8 @@ class _ChangePasswordPageState extends ConsumerState<ChangePasswordPage> {
   Widget build(BuildContext context) {
     return PageScaffold(
       title: 'Change Password',
-      subtitle: 'Reset a student login by roll number (no old password needed).',
+      subtitle:
+          'Reset a student login by roll number (no old password needed).',
       child: AppCard(
         child: SizedBox(
           width: 380,
@@ -89,8 +88,9 @@ class _ChangePasswordPageState extends ConsumerState<ChangePasswordPage> {
                 TextFormField(
                   controller: _confirm,
                   obscureText: true,
-                  decoration:
-                      const InputDecoration(labelText: 'Confirm Password'),
+                  decoration: const InputDecoration(
+                    labelText: 'Confirm Password',
+                  ),
                   validator: (v) =>
                       v != _pass.text ? 'Passwords do not match' : null,
                 ),

@@ -12,14 +12,14 @@ import 'exam_providers.dart';
 /// Identifies which grid to load (value-equal, so it works as a family arg).
 typedef MarksGridArgs = ({String examId, String classId, String subjectId});
 
-final marksGridProvider =
-    FutureProvider.autoDispose.family<List<Mark>, MarksGridArgs>(
-  (ref, args) async {
-    final result = await ref.watch(markRepositoryProvider).fetchGrid(
-          examId: args.examId,
-          classId: args.classId,
-          subjectId: args.subjectId,
-        );
-    return result.getOrElse((failure) => throw failure);
-  },
-);
+final marksGridProvider = FutureProvider.autoDispose
+    .family<List<Mark>, MarksGridArgs>((ref, args) async {
+      final result = await ref
+          .watch(markRepositoryProvider)
+          .fetchGrid(
+            examId: args.examId,
+            classId: args.classId,
+            subjectId: args.subjectId,
+          );
+      return result.getOrElse((failure) => throw failure);
+    });

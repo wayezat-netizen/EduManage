@@ -44,11 +44,15 @@ class _PromotionPageState extends ConsumerState<PromotionPage> {
                     initialValue: _curriculum,
                     isExpanded: true,
                     decoration: const InputDecoration(
-                        labelText: 'Curriculum', isDense: true),
+                      labelText: 'Curriculum',
+                      isDense: true,
+                    ),
                     items: [
                       for (final c in examCurricula)
                         DropdownMenuItem(
-                            value: c, child: Text(curriculumLabel(c))),
+                          value: c,
+                          child: Text(curriculumLabel(c)),
+                        ),
                     ],
                     onChanged: (c) => setState(() {
                       _curriculum = c!;
@@ -64,8 +68,10 @@ class _PromotionPageState extends ConsumerState<PromotionPage> {
                     data: (list) => DropdownButtonFormField<Exam>(
                       initialValue: _exam,
                       isExpanded: true,
-                      decoration:
-                          const InputDecoration(labelText: 'Exam', isDense: true),
+                      decoration: const InputDecoration(
+                        labelText: 'Exam',
+                        isDense: true,
+                      ),
                       hint: const Text('Select exam'),
                       items: [
                         for (final e in list)
@@ -169,6 +175,9 @@ class _PromotionPanel extends ConsumerWidget {
       confirmLabel: 'Promote',
     );
     if (!ok || !context.mounted) return;
-    AppSnackbar.success(context, '${exam.className}: $passing student(s) promoted.');
+    AppSnackbar.success(
+      context,
+      '${exam.className}: $passing student(s) promoted.',
+    );
   }
 }

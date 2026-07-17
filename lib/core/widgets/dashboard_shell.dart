@@ -68,10 +68,7 @@ class DashboardShell extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _header(context),
-          if (banner != null) ...[
-            const SizedBox(height: 12),
-            banner!,
-          ],
+          if (banner != null) ...[const SizedBox(height: 12), banner!],
           const SizedBox(height: 16),
           Expanded(
             child: SingleChildScrollView(
@@ -95,7 +92,11 @@ class DashboardShell extends StatelessWidget {
             children: [
               Text(
                 greeting,
-                style: TextStyle(color: t.text, fontSize: 22, fontWeight: FontWeight.w800),
+                style: TextStyle(
+                  color: t.text,
+                  fontSize: 22,
+                  fontWeight: FontWeight.w800,
+                ),
               ),
               const SizedBox(height: 2),
               Text(subtitle, style: TextStyle(color: t.gray, fontSize: 13)),
@@ -121,18 +122,17 @@ class DashboardShell extends StatelessWidget {
           SizedBox(
             height: _chartHeight,
             child: LayoutBuilder(
-              builder: (context, c) => _responsivePair(c, [?primaryChart, ?secondaryChart]),
+              builder: (context, c) =>
+                  _responsivePair(c, [?primaryChart, ?secondaryChart]),
             ),
           ),
         ],
-        if (feature != null) ...[
-          const SizedBox(height: 12),
-          feature!,
-        ],
+        if (feature != null) ...[const SizedBox(height: 12), feature!],
         if (tableCard != null || feedCard != null) ...[
           const SizedBox(height: 12),
           LayoutBuilder(
-            builder: (context, c) => _responsivePair(c, [?tableCard, ?feedCard]),
+            builder: (context, c) =>
+                _responsivePair(c, [?tableCard, ?feedCard]),
           ),
         ],
       ],
@@ -160,11 +160,7 @@ class DashboardShell extends StatelessWidget {
         if (!twoCol) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              mainColumn,
-              const SizedBox(height: 14),
-              railColumn,
-            ],
+            children: [mainColumn, const SizedBox(height: 14), railColumn],
           );
         }
         // No CrossAxisAlignment.stretch here on purpose: stretch would force
@@ -194,18 +190,13 @@ class DashboardShell extends StatelessWidget {
           SizedBox(
             height: _chartHeight,
             child: LayoutBuilder(
-              builder: (context, c) => _responsivePair(c, [?primaryChart, ?secondaryChart]),
+              builder: (context, c) =>
+                  _responsivePair(c, [?primaryChart, ?secondaryChart]),
             ),
           ),
         ],
-        if (feature != null) ...[
-          const SizedBox(height: 12),
-          feature!,
-        ],
-        if (tableCard != null) ...[
-          const SizedBox(height: 12),
-          tableCard!,
-        ],
+        if (feature != null) ...[const SizedBox(height: 12), feature!],
+        if (tableCard != null) ...[const SizedBox(height: 12), tableCard!],
       ],
     );
   }
@@ -233,17 +224,16 @@ class DashboardShell extends StatelessWidget {
   /// sizes itself to the tallest one — works whether the parent gives a
   /// fixed height (chart pair, via the SizedBox above) or an unbounded one
   /// (inside the outer SingleChildScrollView).
-  static Widget _responsivePair(BoxConstraints constraints, List<Widget> children) {
+  static Widget _responsivePair(
+    BoxConstraints constraints,
+    List<Widget> children,
+  ) {
     if (children.isEmpty) return const SizedBox.shrink();
     if (children.length == 1) return children.first;
     final wide = constraints.maxWidth >= 760;
     if (!wide) {
       return Column(
-        children: [
-          children[0],
-          const SizedBox(height: 12),
-          children[1],
-        ],
+        children: [children[0], const SizedBox(height: 12), children[1]],
       );
     }
     return Row(

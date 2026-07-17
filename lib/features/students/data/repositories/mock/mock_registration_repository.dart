@@ -157,8 +157,9 @@ class MockRegistrationRepository implements RegistrationRepository {
     if (i == -1) return;
     _registrations[i] = _registrations[i].copyWith(
       status: status,
-      rejectionReason:
-          clearReason ? null : (reason ?? _registrations[i].rejectionReason),
+      rejectionReason: clearReason
+          ? null
+          : (reason ?? _registrations[i].rejectionReason),
     );
   }
 }

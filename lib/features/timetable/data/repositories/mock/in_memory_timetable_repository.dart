@@ -21,11 +21,41 @@ class InMemoryTimetableRepository implements TimetableRepository {
       ('11:30', '12:15'),
     ];
     const grid = <int, List<(String, String)>>{
-      1: [('Mathematics', 'Mr. Aslam'), ('English', 'Ms. Farah'), ('Science', 'Mr. Kamran'), ('Urdu', 'Ms. Nida'), ('Islamiat', 'Mr. Tariq')],
-      2: [('English', 'Ms. Farah'), ('Mathematics', 'Mr. Aslam'), ('Computer', 'Ms. Sana'), ('Science', 'Mr. Kamran'), ('Art', 'Ms. Hina')],
-      3: [('Science', 'Mr. Kamran'), ('Urdu', 'Ms. Nida'), ('Mathematics', 'Mr. Aslam'), ('English', 'Ms. Farah'), ('PE', 'Mr. Bilal')],
-      4: [('Computer', 'Ms. Sana'), ('Science', 'Mr. Kamran'), ('English', 'Ms. Farah'), ('Mathematics', 'Mr. Aslam'), ('Urdu', 'Ms. Nida')],
-      5: [('Islamiat', 'Mr. Tariq'), ('Mathematics', 'Mr. Aslam'), ('Art', 'Ms. Hina'), ('Science', 'Mr. Kamran'), ('English', 'Ms. Farah')],
+      1: [
+        ('Mathematics', 'Mr. Aslam'),
+        ('English', 'Ms. Farah'),
+        ('Science', 'Mr. Kamran'),
+        ('Urdu', 'Ms. Nida'),
+        ('Islamiat', 'Mr. Tariq'),
+      ],
+      2: [
+        ('English', 'Ms. Farah'),
+        ('Mathematics', 'Mr. Aslam'),
+        ('Computer', 'Ms. Sana'),
+        ('Science', 'Mr. Kamran'),
+        ('Art', 'Ms. Hina'),
+      ],
+      3: [
+        ('Science', 'Mr. Kamran'),
+        ('Urdu', 'Ms. Nida'),
+        ('Mathematics', 'Mr. Aslam'),
+        ('English', 'Ms. Farah'),
+        ('PE', 'Mr. Bilal'),
+      ],
+      4: [
+        ('Computer', 'Ms. Sana'),
+        ('Science', 'Mr. Kamran'),
+        ('English', 'Ms. Farah'),
+        ('Mathematics', 'Mr. Aslam'),
+        ('Urdu', 'Ms. Nida'),
+      ],
+      5: [
+        ('Islamiat', 'Mr. Tariq'),
+        ('Mathematics', 'Mr. Aslam'),
+        ('Art', 'Ms. Hina'),
+        ('Science', 'Mr. Kamran'),
+        ('English', 'Ms. Farah'),
+      ],
     };
 
     final slots = <TimetableSlot>[];

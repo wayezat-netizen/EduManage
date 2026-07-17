@@ -37,13 +37,34 @@ class _MiniCalendarCardState extends State<MiniCalendarCard> {
   // TODO: replace with a real school-calendar provider once that module
   // exists; keys are 'yyyy-MM-dd'.
   static final Map<String, SchoolCalendarEvent> _events = {
-    '2026-07-20': const SchoolCalendarEvent(title: 'Mid-Term Exams Begin', type: SchoolEventType.exam),
-    '2026-07-28': const SchoolCalendarEvent(title: 'Sports Day Trials', type: SchoolEventType.sports),
-    '2026-08-14': const SchoolCalendarEvent(title: 'Independence Day Holiday', type: SchoolEventType.holiday),
-    '2026-09-10': const SchoolCalendarEvent(title: 'Annual Sports Day', type: SchoolEventType.sports),
-    '2026-09-25': const SchoolCalendarEvent(title: 'Parent-Teacher Meeting', type: SchoolEventType.meeting),
-    '2026-10-05': const SchoolCalendarEvent(title: 'Final Term Exams Begin', type: SchoolEventType.exam),
-    '2026-12-20': const SchoolCalendarEvent(title: 'Winter Break Begins', type: SchoolEventType.holiday),
+    '2026-07-20': const SchoolCalendarEvent(
+      title: 'Mid-Term Exams Begin',
+      type: SchoolEventType.exam,
+    ),
+    '2026-07-28': const SchoolCalendarEvent(
+      title: 'Sports Day Trials',
+      type: SchoolEventType.sports,
+    ),
+    '2026-08-14': const SchoolCalendarEvent(
+      title: 'Independence Day Holiday',
+      type: SchoolEventType.holiday,
+    ),
+    '2026-09-10': const SchoolCalendarEvent(
+      title: 'Annual Sports Day',
+      type: SchoolEventType.sports,
+    ),
+    '2026-09-25': const SchoolCalendarEvent(
+      title: 'Parent-Teacher Meeting',
+      type: SchoolEventType.meeting,
+    ),
+    '2026-10-05': const SchoolCalendarEvent(
+      title: 'Final Term Exams Begin',
+      type: SchoolEventType.exam,
+    ),
+    '2026-12-20': const SchoolCalendarEvent(
+      title: 'Winter Break Begins',
+      type: SchoolEventType.holiday,
+    ),
   };
 
   @override
@@ -80,22 +101,38 @@ class _MiniCalendarCardState extends State<MiniCalendarCard> {
   Widget build(BuildContext context) {
     final t = Theme.of(context).extension<AppTokens>()!;
     const monthNames = [
-      'January', 'February', 'March', 'April', 'May', 'June',
-      'July', 'August', 'September', 'October', 'November', 'December',
+      'January',
+      'February',
+      'March',
+      'April',
+      'May',
+      'June',
+      'July',
+      'August',
+      'September',
+      'October',
+      'November',
+      'December',
     ];
     final firstOfMonth = DateTime(_visibleMonth.year, _visibleMonth.month, 1);
-    final daysInMonth = DateTime(_visibleMonth.year, _visibleMonth.month + 1, 0).day;
+    final daysInMonth = DateTime(
+      _visibleMonth.year,
+      _visibleMonth.month + 1,
+      0,
+    ).day;
     // DateTime.weekday: Mon=1..Sun=7 — shift so the grid starts on Sunday.
     final leadingBlanks = firstOfMonth.weekday % 7;
     final today = DateTime.now();
-    final selected = _selectedEventDay != null ? _events[_key(_selectedEventDay!)] : null;
+    final selected = _selectedEventDay != null
+        ? _events[_key(_selectedEventDay!)]
+        : null;
 
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: t.surface,
         borderRadius: BorderRadius.circular(t.radius),
-        border: Border.all(color: Colors.black. withValues(alpha: 0.06)),
+        border: Border.all(color: Colors.black.withValues(alpha: 0.06)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -106,43 +143,71 @@ class _MiniCalendarCardState extends State<MiniCalendarCard> {
               Expanded(
                 child: Text(
                   '${monthNames[_visibleMonth.month - 1]} ${_visibleMonth.year}',
-                  style: TextStyle(color: t.text, fontSize: 13.5, fontWeight: FontWeight.w700),
+                  style: TextStyle(
+                    color: t.text,
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
-              _NavButton(icon: Icons.chevron_left_rounded, onTap: () => _shift(-1)),
+              _NavButton(
+                icon: Icons.chevron_left_rounded,
+                onTap: () => _shift(-1),
+              ),
               const SizedBox(width: 6),
-              _NavButton(icon: Icons.chevron_right_rounded, onTap: () => _shift(1)),
+              _NavButton(
+                icon: Icons.chevron_right_rounded,
+                onTap: () => _shift(1),
+              ),
             ],
           ),
           const SizedBox(height: 10),
           Row(
             children: const ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa']
-                .map((d) => Expanded(
-                      child: Center(
-                        child: Text(d,
-                            style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Colors.grey)),
+                .map(
+                  (d) => Expanded(
+                    child: Center(
+                      child: Text(
+                        d,
+                        style: const TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.grey,
+                        ),
                       ),
-                    ))
+                    ),
+                  ),
+                )
                 .toList(),
           ),
           const SizedBox(height: 2),
           GridView.builder(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 7),
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 7,
+            ),
             itemCount: leadingBlanks + daysInMonth,
             itemBuilder: (context, index) {
               if (index < leadingBlanks) return const SizedBox.shrink();
               final day = index - leadingBlanks + 1;
-              final date = DateTime(_visibleMonth.year, _visibleMonth.month, day);
+              final date = DateTime(
+                _visibleMonth.year,
+                _visibleMonth.month,
+                day,
+              );
               final key = _key(date);
               final event = _events[key];
               final isToday =
-                  date.year == today.year && date.month == today.month && date.day == today.day;
+                  date.year == today.year &&
+                  date.month == today.month &&
+                  date.day == today.day;
 
               return InkWell(
                 borderRadius: BorderRadius.circular(8),
-                onTap: event != null ? () => setState(() => _selectedEventDay = date) : null,
+                onTap: event != null
+                    ? () => setState(() => _selectedEventDay = date)
+                    : null,
                 child: Container(
                   margin: const EdgeInsets.all(2),
                   decoration: BoxDecoration(
@@ -157,7 +222,9 @@ class _MiniCalendarCardState extends State<MiniCalendarCard> {
                         '$day',
                         style: TextStyle(
                           fontSize: 11.5,
-                          fontWeight: isToday || event != null ? FontWeight.w700 : FontWeight.w400,
+                          fontWeight: isToday || event != null
+                              ? FontWeight.w700
+                              : FontWeight.w400,
                           color: isToday ? Colors.white : t.text,
                         ),
                       ),
@@ -166,7 +233,10 @@ class _MiniCalendarCardState extends State<MiniCalendarCard> {
                           width: 5,
                           height: 5,
                           margin: const EdgeInsets.only(top: 1),
-                          decoration: BoxDecoration(color: _colorFor(event.type, t), shape: BoxShape.circle),
+                          decoration: BoxDecoration(
+                            color: _colorFor(event.type, t),
+                            shape: BoxShape.circle,
+                          ),
                         ),
                     ],
                   ),
@@ -196,7 +266,11 @@ class _MiniCalendarCardState extends State<MiniCalendarCard> {
               ),
               child: Text(
                 '${_key(_selectedEventDay!)} — ${selected.title}',
-                style: TextStyle(color: t.royal, fontSize: 11.5, fontWeight: FontWeight.w600),
+                style: TextStyle(
+                  color: t.royal,
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
           ],
@@ -220,7 +294,10 @@ class _NavButton extends StatelessWidget {
       child: Container(
         width: 22,
         height: 22,
-        decoration: BoxDecoration(color: t.royal.withOpacity(0.08), borderRadius: BorderRadius.circular(7)),
+        decoration: BoxDecoration(
+          color: t.royal.withOpacity(0.08),
+          borderRadius: BorderRadius.circular(7),
+        ),
         child: Icon(icon, size: 15, color: t.royal),
       ),
     );
@@ -237,7 +314,11 @@ class _LegendChip extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Container(width: 7, height: 7, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+        Container(
+          width: 7,
+          height: 7,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
         const SizedBox(width: 4),
         Text(label, style: const TextStyle(fontSize: 10.5, color: Colors.grey)),
       ],
