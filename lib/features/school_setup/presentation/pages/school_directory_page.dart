@@ -1,285 +1,453 @@
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/widgets.dart';
 
+/// Session-scoped school record. Persisting this belongs to the School Setup
+/// API; until then the values survive navigation but not a restart.
 final schoolDirectoryProvider =
-    StateNotifierProvider<_SchoolDirectory, _SchoolRecord>(
+    StateNotifierProvider<_SchoolDirectory, Map<String, String>>(
       (ref) => _SchoolDirectory(),
     );
 
-class _SchoolRecord {
-  const _SchoolRecord(this.values);
-  final Map<String, String> values;
-  _SchoolRecord copy(Map<String, String> next) =>
-      _SchoolRecord({...values, ...next});
-}
-
-class _SchoolDirectory extends StateNotifier<_SchoolRecord> {
+class _SchoolDirectory extends StateNotifier<Map<String, String>> {
   _SchoolDirectory()
-    : super(
-        const _SchoolRecord({
-          'name': 'EduManage Demo School',
-          'description': 'A modern learning community.',
-          'email': 'info@edumanage.edu',
-          'phone': '+92 300 1234567',
-          'fax': '',
-          'currency': 'PKR',
-          'website': 'www.edumanage.edu',
-          'address': 'Main Campus Road',
-          'state': 'Punjab',
-          'city': 'Lahore',
-          'postalCode': '54000',
-          'country': 'Pakistan',
-          'logo': 'No file selected',
-          'financialStart': '01 Jul 2026',
-          'financialEnd': '30 Jun 2027',
-          'admissionStart': '01 Feb 2026',
-        }),
-      );
-  void update(Map<String, String> values) => state = state.copy(values);
+    : super(const {
+        'name': 'EduManage Demo School',
+        'description': 'A modern learning community.',
+        'email': 'info@edumanage.edu',
+        'phone': '+92 300 1234567',
+        'fax': '',
+        'currency': 'PKR',
+        'website': 'www.edumanage.edu',
+        'address': 'Main Campus Road',
+        'state': 'Punjab',
+        'city': 'Lahore',
+        'postalCode': '54000',
+        'country': 'Pakistan',
+        'logo': '',
+        'financialStart': '01 Jul 2026',
+        'financialEnd': '30 Jun 2027',
+        'admissionStart': '01 Feb 2026',
+      });
+
+  void update(Map<String, String> values) => state = {...state, ...values};
 }
 
+/// School Profile — the school's own identity record: who it is, how to reach
+/// it, where it is, and the financial/admission calendar the rest of the
+/// product dates against.
+///
+/// Presented as a profile, not a one-row table: there is only ever a single
+/// school, so a table with one row and a horizontal scrollbar was the wrong
+/// shape for the data.
 class SchoolDirectoryPage extends ConsumerWidget {
   const SchoolDirectoryPage({super.key});
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final school = ref.watch(schoolDirectoryProvider).values;
+    final school = ref.watch(schoolDirectoryProvider);
+
     return PageScaffold(
-      title: 'Schools',
-      subtitle: 'School profile, contact details, and financial-year settings.',
-      child: AppCard(
-        child: SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: DataTable(
-            columns: const [
-              DataColumn(label: Text('School Name')),
-              DataColumn(label: Text('Financial Year')),
-              DataColumn(label: Text('Phone / Email')),
-              DataColumn(label: Text('Admission Start')),
-              DataColumn(label: Text('Actions')),
-            ],
-            rows: [
-              DataRow(
-                cells: [
-                  DataCell(
-                    Text(
-                      school['name']!,
-                      style: const TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                  ),
-                  DataCell(
-                    Text(
-                      '${school['financialStart']} – ${school['financialEnd']}',
-                    ),
-                  ),
-                  DataCell(Text('${school['phone']}\n${school['email']}')),
-                  DataCell(Text(school['admissionStart']!)),
-                  DataCell(
-                    Row(
-                      children: [
-                        TextButton(
-                          onPressed: () => _openForm(context, ref),
-                          child: const Text('Edit'),
-                        ),
-                        TextButton(
-                          onPressed: () => _view(context, school),
-                          child: const Text('View'),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
+      title: 'School Profile',
+      subtitle:
+          'Identity, contact details and the financial year every module dates against.',
+      breadcrumbs: const ['School Setup', 'School Profile'],
+      icon: Icons.business_rounded,
+      action: FilledButton.icon(
+        onPressed: () => _edit(context, ref, school),
+        icon: const Icon(Icons.edit_outlined, size: 18),
+        label: const Text('Edit Profile'),
       ),
-    );
-  }
-
-  void _view(BuildContext context, Map<String, String> values) =>
-      showDialog<void>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: Text(values['name']!),
-          content: SizedBox(
-            width: 620,
-            child: SingleChildScrollView(
-              child: Wrap(
-                spacing: 32,
-                runSpacing: 18,
-                children: [
-                  for (final entry in _labels.entries)
-                    SizedBox(
-                      width: 250,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            entry.value,
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          const SizedBox(height: 3),
-                          Text(
-                            values[entry.key]!.isEmpty
-                                ? '—'
-                                : values[entry.key]!,
-                          ),
-                        ],
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Close'),
-            ),
-          ],
-        ),
-      );
-
-  Future<void> _openForm(BuildContext context, WidgetRef ref) async {
-    final original = ref.read(schoolDirectoryProvider).values;
-    final controllers = {
-      for (final key in _labels.keys)
-        key: TextEditingController(text: original[key]),
-    };
-    final result = await showDialog<Map<String, String>>(
-      context: context,
-      builder: (context) => _SchoolEditDialog(controllers: controllers),
-    );
-    if (result != null)
-      ref.read(schoolDirectoryProvider.notifier).update(result);
-    for (final c in controllers.values) {
-      c.dispose();
-    }
-  }
-}
-
-const _labels = <String, String>{
-  'name': 'School Name',
-  'description': 'Description',
-  'email': 'Email',
-  'phone': 'Phone',
-  'fax': 'Fax',
-  'currency': 'Currency',
-  'website': 'Website',
-  'address': 'Address',
-  'state': 'State',
-  'city': 'City',
-  'postalCode': 'Postal Code',
-  'country': 'Country',
-  'logo': 'Logo',
-  'financialStart': 'Financial Year Start',
-  'financialEnd': 'Financial Year End',
-  'admissionStart': 'Admission Start Date',
-};
-
-class _SchoolEditDialog extends StatefulWidget {
-  const _SchoolEditDialog({required this.controllers});
-  final Map<String, TextEditingController> controllers;
-  @override
-  State<_SchoolEditDialog> createState() => _SchoolEditDialogState();
-}
-
-class _SchoolEditDialogState extends State<_SchoolEditDialog> {
-  Future<void> _date(String key) async {
-    final picked = await showDatePicker(
-      context: context,
-      firstDate: DateTime(2000),
-      lastDate: DateTime(2100),
-      initialDate: DateTime.now(),
-    );
-    if (picked != null)
-      setState(
-        () => widget.controllers[key]!.text =
-            '${picked.day.toString().padLeft(2, '0')} ${const ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][picked.month - 1]} ${picked.year}',
-      );
-  }
-
-  @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Edit School Information'),
-    content: SizedBox(
-      width: 760,
-      child: SingleChildScrollView(
-        child: Wrap(
-          spacing: 16,
-          runSpacing: 12,
-          children: [
-            for (final entry in _labels.entries)
-              SizedBox(
-                width: entry.key == 'description' || entry.key == 'address'
-                    ? 700
-                    : 340,
-                child: _field(entry.key, entry.value),
-              ),
-          ],
-        ),
-      ),
-    ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('Cancel'),
-      ),
-      FilledButton(
-        onPressed: () => Navigator.pop(context, {
-          for (final e in widget.controllers.entries)
-            e.key: e.value.text.trim(),
-        }),
-        child: const Text('Update School Detail'),
-      ),
-    ],
-  );
-  Widget _field(String key, String label) {
-    if (key == 'logo')
-      return Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(
-            child: TextField(
-              controller: widget.controllers[key],
-              readOnly: true,
-              decoration: InputDecoration(labelText: label),
-            ),
-          ),
-          TextButton.icon(
-            onPressed: () async {
-              final result = await FilePicker.platform.pickFiles(
-                type: FileType.image,
+          _IdentityCard(school: school),
+          const SizedBox(height: 24),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final contact = _DetailCard(
+                title: 'Contact',
+                icon: Icons.contact_phone_outlined,
+                entries: [
+                  ('Phone', school['phone']),
+                  ('Email', school['email']),
+                  ('Website', school['website']),
+                  ('Fax', school['fax']),
+                ],
               );
-              if (result?.files.single.name case final name?)
-                setState(() => widget.controllers[key]!.text = name);
+              final address = _DetailCard(
+                title: 'Address',
+                icon: Icons.location_on_outlined,
+                entries: [
+                  ('Street', school['address']),
+                  ('City', school['city']),
+                  ('State / Province', school['state']),
+                  ('Postal Code', school['postalCode']),
+                  ('Country', school['country']),
+                ],
+              );
+              final calendar = _DetailCard(
+                title: 'Financial Year & Admissions',
+                icon: Icons.event_note_outlined,
+                entries: [
+                  ('Financial Year Start', school['financialStart']),
+                  ('Financial Year End', school['financialEnd']),
+                  ('Admission Start', school['admissionStart']),
+                  ('Currency', school['currency']),
+                ],
+              );
+
+              // Two columns of cards on desktop, one stacked column below.
+              if (constraints.maxWidth < 900) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    contact,
+                    const SizedBox(height: 16),
+                    address,
+                    const SizedBox(height: 16),
+                    calendar,
+                  ],
+                );
+              }
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [contact, const SizedBox(height: 16), calendar],
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(child: address),
+                ],
+              );
             },
-            icon: const Icon(Icons.attach_file),
-            label: const Text('Choose file'),
           ),
         ],
-      );
-    if (key == 'financialStart' ||
-        key == 'financialEnd' ||
-        key == 'admissionStart')
-      return TextField(
-        controller: widget.controllers[key],
-        readOnly: true,
-        onTap: () => _date(key),
-        decoration: InputDecoration(
-          labelText: label,
-          suffixIcon: const Icon(Icons.calendar_today_outlined),
+      ),
+    );
+  }
+
+  Future<void> _edit(
+    BuildContext context,
+    WidgetRef ref,
+    Map<String, String> school,
+  ) async {
+    await AppFormPage.push(
+      context,
+      title: 'Edit School Profile',
+      subtitle: 'These details appear on challans, report cards and letters.',
+      icon: Icons.business_rounded,
+      breadcrumbs: const ['School Setup', 'School Profile'],
+      submitLabel: 'Save Profile',
+      successMessage: 'School profile updated.',
+      fields: const [
+        SectionHeader(
+          'Identity',
+          subtitle: 'How the school is named across the product.',
         ),
-      );
-    return TextField(
-      controller: widget.controllers[key],
-      maxLines: key == 'description' || key == 'address' ? 2 : 1,
-      decoration: InputDecoration(labelText: label),
+        TextSpec('name', 'School Name', required: true),
+        TextSpec('description', 'Description', maxLines: 2),
+        FileSpec('logo', 'School Logo'),
+        SectionHeader('Contact', subtitle: 'How families reach the school.'),
+        FieldRow([
+          TextSpec('phone', 'Phone', keyboardType: TextInputType.phone),
+          TextSpec('email', 'Email', keyboardType: TextInputType.emailAddress),
+        ]),
+        FieldRow([
+          TextSpec('website', 'Website'),
+          TextSpec('fax', 'Fax'),
+        ]),
+        SectionHeader('Address', subtitle: 'The campus postal address.'),
+        TextSpec('address', 'Street Address', maxLines: 2),
+        FieldRow([
+          TextSpec('city', 'City'),
+          TextSpec('state', 'State / Province'),
+        ]),
+        FieldRow([
+          TextSpec('postalCode', 'Postal Code'),
+          TextSpec('country', 'Country'),
+        ]),
+        SectionHeader(
+          'Financial year & admissions',
+          subtitle: 'Drives fee cycles, reports and the admission window.',
+        ),
+        FieldRow([
+          TextSpec(
+            'financialStart',
+            'Financial Year Start',
+            hintText: 'e.g. 01 Jul 2026',
+          ),
+          TextSpec(
+            'financialEnd',
+            'Financial Year End',
+            hintText: 'e.g. 30 Jun 2027',
+          ),
+        ]),
+        FieldRow([
+          TextSpec(
+            'admissionStart',
+            'Admission Start Date',
+            hintText: 'e.g. 01 Feb 2026',
+          ),
+          TextSpec('currency', 'Currency', hintText: 'e.g. PKR'),
+        ]),
+      ],
+      initialValues: {...school},
+      onSubmit: (values) async {
+        ref
+            .read(schoolDirectoryProvider.notifier)
+            .update({
+              for (final entry in values.entries)
+                entry.key: (entry.value as String?)?.trim() ?? '',
+            });
+      },
+    );
+  }
+}
+
+/// The hero band: crest, school name, description and the at-a-glance contact
+/// chips an administrator most often needs to read off the screen.
+class _IdentityCard extends StatelessWidget {
+  const _IdentityCard({required this.school});
+
+  final Map<String, String> school;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).extension<AppTokens>()!;
+    final narrow = MediaQuery.sizeOf(context).width < 700;
+    final name = school['name'] ?? '';
+    final initials = name
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((w) => w.isNotEmpty)
+        .take(2)
+        .map((w) => w[0].toUpperCase())
+        .join();
+
+    final crest = Container(
+      width: 68,
+      height: 68,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: t.accentGradientDeep,
+        ),
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Text(
+        initials.isEmpty ? '?' : initials,
+        style: const TextStyle(
+          color: Colors.white,
+          fontSize: 24,
+          fontWeight: FontWeight.w800,
+        ),
+      ),
+    );
+
+    final details = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          name.isEmpty ? 'Unnamed school' : name,
+          style: TextStyle(
+            fontSize: narrow ? 20 : 23,
+            fontWeight: FontWeight.w700,
+            letterSpacing: -0.4,
+            color: t.text,
+          ),
+        ),
+        if (school['description']?.trim().isNotEmpty ?? false) ...[
+          const SizedBox(height: 5),
+          Text(
+            school['description']!,
+            style: TextStyle(fontSize: 13.5, color: t.gray, height: 1.45),
+          ),
+        ],
+        const SizedBox(height: 14),
+        Wrap(
+          spacing: 10,
+          runSpacing: 10,
+          children: [
+            _Chip(icon: Icons.place_outlined, label: _location()),
+            if (school['phone']?.trim().isNotEmpty ?? false)
+              _Chip(icon: Icons.phone_outlined, label: school['phone']!),
+            if (school['email']?.trim().isNotEmpty ?? false)
+              _Chip(icon: Icons.mail_outline_rounded, label: school['email']!),
+            if (school['website']?.trim().isNotEmpty ?? false)
+              _Chip(icon: Icons.language_rounded, label: school['website']!),
+            if (school['logo']?.trim().isNotEmpty ?? false)
+              _Chip(icon: Icons.image_outlined, label: school['logo']!),
+          ],
+        ),
+      ],
+    );
+
+    return AppCard(
+      padding: EdgeInsets.all(narrow ? 20 : 26),
+      child: narrow
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [crest, const SizedBox(height: 16), details],
+            )
+          : Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                crest,
+                const SizedBox(width: 20),
+                Expanded(child: details),
+              ],
+            ),
+    );
+  }
+
+  String _location() {
+    final parts = [
+      school['city'],
+      school['country'],
+    ].where((p) => p != null && p.trim().isNotEmpty).cast<String>();
+    return parts.isEmpty ? 'Location not set' : parts.join(', ');
+  }
+}
+
+class _Chip extends StatelessWidget {
+  const _Chip({required this.icon, required this.label});
+
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).extension<AppTokens>()!;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+      decoration: BoxDecoration(
+        color: t.bg2,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: t.border),
+      ),
+      // A long value (an email, a full website) must ellipsize rather than
+      // push the chip past the width Wrap allows it on a phone.
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 14, color: t.gray),
+          const SizedBox(width: 7),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 12.5,
+                color: t.text,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A titled group of label/value rows.
+class _DetailCard extends StatelessWidget {
+  const _DetailCard({
+    required this.title,
+    required this.icon,
+    required this.entries,
+  });
+
+  final String title;
+  final IconData icon;
+  final List<(String, String?)> entries;
+
+  static Widget _label(String label, AppTokens t) =>
+      Text(label, style: TextStyle(fontSize: 12.5, color: t.gray));
+
+  static Widget _value(String? value, AppTokens t) {
+    final empty = value?.trim().isEmpty ?? true;
+    return Text(
+      empty ? '—' : value!.trim(),
+      style: TextStyle(
+        fontSize: 13.5,
+        fontWeight: FontWeight.w500,
+        color: empty ? t.grayLt : t.text,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).extension<AppTokens>()!;
+    return AppCard(
+      padding: const EdgeInsets.fromLTRB(22, 20, 22, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(icon, size: 18, color: t.royal),
+              const SizedBox(width: 10),
+              // A long group title ("Financial Year & Admissions") has to wrap
+              // rather than run off the card on a phone.
+              Expanded(
+                child: Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w700,
+                    color: t.text,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          // Label beside value where there's room; stacked once the card is too
+          // narrow to give both a readable column.
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final stacked = constraints.maxWidth < 380;
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (final (label, value) in entries)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 14),
+                      child: stacked
+                          ? Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                _label(label, t),
+                                const SizedBox(height: 3),
+                                _value(value, t),
+                              ],
+                            )
+                          : Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                SizedBox(width: 150, child: _label(label, t)),
+                                const SizedBox(width: 12),
+                                Expanded(child: _value(value, t)),
+                              ],
+                            ),
+                    ),
+                ],
+              );
+            },
+          ),
+        ],
+      ),
     );
   }
 }

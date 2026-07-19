@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/widgets.dart';
-import '../controllers/academic_year_providers.dart';
 import '../../domain/entities/academic_year.dart';
-import '../widgets/pretty_card.dart';
+import '../controllers/academic_year_providers.dart';
+import '../controllers/term_providers.dart';
 
+
+/// Academic Years — the sessions every term, exam and fee cycle is filed under.
+/// Exactly one year is "current" at a time; the page leads with which one that
+/// is, because it drives defaults everywhere else in the product.
 class AcademicYearsPage extends ConsumerStatefulWidget {
   const AcademicYearsPage({super.key});
 
@@ -16,123 +19,205 @@ class AcademicYearsPage extends ConsumerStatefulWidget {
 }
 
 class _AcademicYearsPageState extends ConsumerState<AcademicYearsPage> {
+  String _query = '';
+
   @override
   Widget build(BuildContext context) {
-    final t = Theme.of(context).extension<AppTokens>()!;
     final yearsAsync = ref.watch(academicYearsProvider);
+    final terms = ref.watch(termsProvider).valueOrNull ?? const [];
 
-    return Scaffold(
-      backgroundColor: t.bg,
-      appBar: AppBar(title: const Text('Academic Years')),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: PrettyCard(
-          title: 'Academic Years',
-          subtitle: 'Manage school years and mark the active one',
-          action: FilledButton.icon(
-            onPressed: () => _showYearDialog(context),
-            icon: const Icon(Icons.add, size: 18),
-            label: const Text('Add Year'),
-            style: FilledButton.styleFrom(backgroundColor: t.royal),
-          ),
-          child: yearsAsync.when(
-            loading: () => const Padding(
-              padding: EdgeInsets.symmetric(vertical: 40),
-              child: Center(child: CircularProgressIndicator()),
-            ),
-            error: (e, _) => Padding(
-              padding: const EdgeInsets.symmetric(vertical: 24),
-              child: Text('Error: $e', style: TextStyle(color: t.red)),
-            ),
-            data: (years) {
-              if (years.isEmpty) {
-                return Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 40),
-                  child: Center(
-                    child: Text(
-                      'No academic years yet.',
-                      style: TextStyle(color: t.gray),
+    return PageScaffold(
+      title: 'Academic Years',
+      subtitle: 'Define school sessions and mark the one currently running.',
+      breadcrumbs: const ['School Setup', 'Academic Year'],
+      icon: Icons.calendar_today_rounded,
+      action: FilledButton.icon(
+        onPressed: () => _openForm(),
+        icon: const Icon(Icons.add_rounded, size: 18),
+        label: const Text('Add Year'),
+      ),
+      child: AsyncView<List<AcademicYear>>(
+        value: yearsAsync,
+        refresh: academicYearsProvider,
+        emptyIcon: Icons.calendar_today_outlined,
+        emptyTitle: 'No academic years yet',
+        emptyMessage:
+            'Create a session (e.g. 2026-2027) before adding terms or exams.',
+        builder: (years) {
+          int termsIn(AcademicYear y) =>
+              terms.where((t) => t.academicYearId == y.id).length;
+
+          final filtered = years
+              .where((y) => y.name.toLowerCase().contains(_query))
+              .toList();
+
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _summary(years, terms.length),
+              const SizedBox(height: 24),
+              PageSection(
+                title: 'All academic years',
+                subtitle:
+                    'Setting a year as current updates defaults across the app.',
+                child: AppDataTable<AcademicYear>(
+                  rows: filtered,
+                  rowsPerPage: 12,
+                  initialSortColumn: 0,
+                  initialSortAscending: false,
+                  emptyIcon: Icons.filter_alt_off_rounded,
+                  emptyTitle: 'No matching years',
+                  emptyMessage: 'No academic year matches your search.',
+                  header: AppToolbar(
+                    search: AppSearchField(
+                      hintText: 'Search academic years…',
+                      onChanged: (v) =>
+                          setState(() => _query = v.trim().toLowerCase()),
                     ),
+                    trailing: [
+                      AppResultCount(
+                        shown: filtered.length,
+                        total: years.length,
+                        noun: 'year',
+                      ),
+                    ],
                   ),
-                );
-              }
-
-              return SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: DataTable(
-                  headingRowColor: WidgetStatePropertyAll(t.bg2),
-                  columns: const [
-                    DataColumn(label: Text('Name')),
-                    DataColumn(label: Text('Start')),
-                    DataColumn(label: Text('End')),
-                    DataColumn(label: Text('Status')),
-                    DataColumn(label: Text('Actions')),
+                  columns: [
+                    AppColumn(
+                      label: 'Academic Year',
+                      sortBy: (y) => y.name,
+                      cell: (y) => NameCell(
+                        y.name,
+                        subtitle: y.isCurrent ? 'Active session' : null,
+                        icon: Icons.calendar_today_rounded,
+                      ),
+                    ),
+                    AppColumn(
+                      label: 'Starts',
+                      sortBy: (y) =>
+                          y.startDate ?? DateTime.fromMillisecondsSinceEpoch(0),
+                      cell: (y) => DateCell(y.startDate),
+                    ),
+                    AppColumn(
+                      label: 'Ends',
+                      sortBy: (y) =>
+                          y.endDate ?? DateTime.fromMillisecondsSinceEpoch(0),
+                      cell: (y) => DateCell(y.endDate),
+                    ),
+                    AppColumn(
+                      label: 'Terms',
+                      numeric: true,
+                      sortBy: termsIn,
+                      cell: (y) => CountCell(termsIn(y)),
+                    ),
+                    AppColumn(
+                      label: 'Status',
+                      sortBy: (y) => y.isCurrent ? 0 : 1,
+                      cell: (y) => y.isCurrent
+                          ? const StatusBadge('Current', tone: BadgeTone.info)
+                          : const StatusBadge(
+                              'Inactive',
+                              tone: BadgeTone.neutral,
+                            ),
+                    ),
+                    AppColumn(
+                      label: 'Actions',
+                      cell: (y) => RowActions([
+                        if (!y.isCurrent)
+                          RowAction(
+                            icon: Icons.flag_outlined,
+                            tooltip: 'Set as current year',
+                            onPressed: () => _setCurrent(y),
+                          ),
+                        RowAction(
+                          icon: Icons.edit_outlined,
+                          tooltip: 'Edit year',
+                          onPressed: () => _openForm(existing: y),
+                        ),
+                        RowAction(
+                          icon: Icons.delete_outline_rounded,
+                          tooltip: 'Delete year',
+                          danger: true,
+                          onPressed: () => _confirmDelete(y),
+                        ),
+                      ]),
+                    ),
                   ],
-                  rows: years.map((y) {
-                    return DataRow(
-                      cells: [
-                        DataCell(
-                          Text(
-                            y.name,
-                            style: const TextStyle(fontWeight: FontWeight.w700),
-                          ),
-                        ),
-                        DataCell(Text(_fmt(y.startDate))),
-                        DataCell(Text(_fmt(y.endDate))),
-                        DataCell(_CurrentBadge(isCurrent: y.isCurrent, t: t)),
-                        DataCell(
-                          Row(
-                            children: [
-                              if (!y.isCurrent)
-                                IconButton(
-                                  icon: Icon(
-                                    Icons.check_circle_outline,
-                                    size: 18,
-                                    color: t.royal,
-                                  ),
-                                  tooltip: 'Set as Current',
-                                  onPressed: () => _setCurrent(context, y),
-                                ),
-                              IconButton(
-                                icon: const Icon(Icons.edit, size: 18),
-                                tooltip: 'Edit',
-                                onPressed: () =>
-                                    _showYearDialog(context, existing: y),
-                              ),
-                              IconButton(
-                                icon: Icon(
-                                  Icons.delete,
-                                  size: 18,
-                                  color: t.red,
-                                ),
-                                tooltip: 'Delete',
-                                onPressed: () => _confirmDelete(context, y),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    );
-                  }).toList(),
                 ),
-              );
-            },
-          ),
-        ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
 
-  String _fmt(DateTime? d) =>
-      d == null ? '-' : DateFormat('dd MMM yyyy').format(d);
+  Widget _summary(List<AcademicYear> years, int totalTerms) {
+    final t = Theme.of(context).extension<AppTokens>()!;
+    final current = years.where((y) => y.isCurrent).toList();
+    final now = DateTime.now();
+    final upcoming = years
+        .where((y) => y.startDate != null && y.startDate!.isAfter(now))
+        .length;
 
-  void _showYearDialog(BuildContext context, {AcademicYear? existing}) {
-    final isEditing = existing != null;
-    AppFormPage.push(
+    return StatCardGrid(
+      children: [
+        StatCard(
+          label: 'Current Session',
+          value: current.isEmpty ? '—' : current.first.name,
+          icon: Icons.flag_rounded,
+          tint: t.green,
+          caption: current.isEmpty ? 'None marked current' : 'Active now',
+        ),
+        StatCard(
+          label: 'Total Years',
+          value: '${years.length}',
+          icon: Icons.calendar_today_rounded,
+          caption: 'Sessions on record',
+        ),
+        StatCard(
+          label: 'Terms Defined',
+          value: '$totalTerms',
+          icon: Icons.date_range_rounded,
+          tint: t.violet,
+          caption: 'Across all sessions',
+        ),
+        StatCard(
+          label: 'Upcoming',
+          value: '$upcoming',
+          icon: Icons.upcoming_outlined,
+          tint: t.amber,
+          caption: 'Yet to start',
+        ),
+      ],
+    );
+  }
+
+  Future<void> _openForm({AcademicYear? existing}) async {
+    final editing = existing != null;
+    await AppFormPage.push(
       context,
-      title: isEditing ? 'Edit Academic Year' : 'Add Academic Year',
+      title: editing ? 'Edit Academic Year' : 'Add Academic Year',
+      subtitle: editing
+          ? 'Update the ${existing.name} session.'
+          : 'Sessions group every term, exam and fee cycle.',
+      icon: Icons.calendar_today_rounded,
+      breadcrumbs: const ['School Setup', 'Academic Year'],
+      submitLabel: editing ? 'Save Changes' : 'Create Year',
+      successMessage: editing
+          ? 'Academic year updated.'
+          : 'Academic year added.',
       fields: const [
-        TextSpec('name', 'Name', required: true, hintText: 'e.g. 2026-2027'),
+        SectionHeader(
+          'Session details',
+          subtitle: 'Name the session and set the dates it covers.',
+        ),
+        TextSpec(
+          'name',
+          'Name',
+          required: true,
+          hintText: 'e.g. 2026-2027',
+        ),
         FieldRow([
           DateSpec('startDate', 'Start Date'),
           DateSpec('endDate', 'End Date'),
@@ -143,24 +228,26 @@ class _AcademicYearsPageState extends ConsumerState<AcademicYearsPage> {
         'startDate': existing?.startDate,
         'endDate': existing?.endDate,
       },
-      submitLabel: isEditing ? 'Update' : 'Add',
-      successMessage: isEditing
-          ? 'Academic year updated.'
-          : 'Academic year added.',
       onSubmit: (values) async {
         final repo = ref.read(academicYearRepositoryProvider);
-        if (isEditing) {
+        final name = (values['name'] as String).trim();
+        final start = values['startDate'] as DateTime?;
+        final end = values['endDate'] as DateTime?;
+        if (start != null && end != null && end.isBefore(start)) {
+          throw Exception('End date must be after the start date');
+        }
+        if (editing) {
           await repo.updateAcademicYear(
             id: existing.id,
-            name: (values['name'] as String).trim(),
-            startDate: values['startDate'] as DateTime?,
-            endDate: values['endDate'] as DateTime?,
+            name: name,
+            startDate: start,
+            endDate: end,
           );
         } else {
           await repo.addAcademicYear(
-            name: (values['name'] as String).trim(),
-            startDate: values['startDate'] as DateTime?,
-            endDate: values['endDate'] as DateTime?,
+            name: name,
+            startDate: start,
+            endDate: end,
           );
         }
         ref.invalidate(academicYearsProvider);
@@ -168,16 +255,17 @@ class _AcademicYearsPageState extends ConsumerState<AcademicYearsPage> {
     );
   }
 
-  Future<void> _setCurrent(BuildContext context, AcademicYear y) async {
+  Future<void> _setCurrent(AcademicYear y) async {
     try {
       await ref.read(academicYearRepositoryProvider).setCurrent(y.id);
       ref.invalidate(academicYearsProvider);
+      if (mounted) AppSnackbar.success(context, '${y.name} is now current.');
     } catch (e) {
-      if (context.mounted) AppSnackbar.error(context, 'Failed: $e');
+      if (mounted) AppSnackbar.error(context, 'Could not update: $e');
     }
   }
 
-  Future<void> _confirmDelete(BuildContext context, AcademicYear y) async {
+  Future<void> _confirmDelete(AcademicYear y) async {
     final confirmed = await ConfirmDialog.show(
       context,
       title: 'Delete Academic Year',
@@ -190,35 +278,9 @@ class _AcademicYearsPageState extends ConsumerState<AcademicYearsPage> {
     try {
       await ref.read(academicYearRepositoryProvider).deleteAcademicYear(y.id);
       ref.invalidate(academicYearsProvider);
+      if (mounted) AppSnackbar.success(context, 'Academic year deleted.');
     } catch (e) {
-      if (context.mounted) AppSnackbar.error(context, 'Failed: $e');
+      if (mounted) AppSnackbar.error(context, 'Could not delete: $e');
     }
-  }
-}
-
-class _CurrentBadge extends StatelessWidget {
-  const _CurrentBadge({required this.isCurrent, required this.t});
-  final bool isCurrent;
-  final AppTokens t;
-
-  @override
-  Widget build(BuildContext context) {
-    if (!isCurrent) return const SizedBox.shrink();
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: t.royal.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: t.royal, width: 1),
-      ),
-      child: Text(
-        'Current',
-        style: TextStyle(
-          color: t.royal,
-          fontWeight: FontWeight.w600,
-          fontSize: 12,
-        ),
-      ),
-    );
   }
 }

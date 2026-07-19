@@ -65,6 +65,16 @@ dependencies:
   image_picker: ^1.1.2
   shared_preferences: ^2.3.2
 
+  # Local persistence (offline device DB) — survives app close/reopen when no
+  # Supabase backend is wired. Web-backed by IndexedDB, native by a local file.
+  hive: ^2.2.3
+  hive_flutter: ^1.1.0
+
+  # Challan Print / Download-PDF (recommended package set §13). `printing`
+  # provides cross-platform print + PDF share/download (incl. web).
+  pdf: ^3.11.1
+  printing: ^5.13.4
+
 dev_dependencies:
   flutter_test:
     sdk: flutter

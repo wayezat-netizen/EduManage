@@ -5,9 +5,12 @@
 /// newly-admitted student shows up immediately.
 library;
 
+import '../../../../../core/persistence/hive_boxes.dart';
+import '../../../../../core/persistence/json_box_store.dart';
 import '../../../domain/entities/registration.dart';
 import '../../../domain/repositories/registration_repository.dart';
 import '../../../domain/repositories/student_repository.dart';
+import '../../persistence/student_json.dart';
 
 List<Registration> _seed() {
   final now = DateTime(2026, 6);
@@ -70,9 +73,23 @@ List<Registration> _seed() {
 }
 
 class MockRegistrationRepository implements RegistrationRepository {
-  MockRegistrationRepository() : _registrations = _seed();
+  MockRegistrationRepository()
+    : _store = JsonBoxStore<Registration>(
+        HiveBoxes.registrations,
+        encode: registrationToJson,
+        decode: registrationFromJson,
+        idOf: (r) => r.id,
+      ) {
+    if (_store.isEmpty) {
+      _registrations = _seed();
+      _store.putAll(_registrations);
+    } else {
+      _registrations = _store.readAll();
+    }
+  }
 
-  final List<Registration> _registrations;
+  final JsonBoxStore<Registration> _store;
+  late final List<Registration> _registrations;
   var _seq = 100;
 
   @override
@@ -81,27 +98,27 @@ class MockRegistrationRepository implements RegistrationRepository {
 
   @override
   Future<void> submitRegistration(RegistrationInput input) async {
-    _registrations.add(
-      Registration(
-        id: 'reg-${++_seq}',
-        schoolId: 'demo-school',
-        bFormCnic: input.bFormCnic,
-        firstName: input.firstName,
-        lastName: input.lastName,
-        nationality: input.nationality,
-        gender: input.gender,
-        dateOfBirth: input.dateOfBirth,
-        email: input.email,
-        fatherName: input.fatherName,
-        fatherCnic: input.fatherCnic,
-        sectionId: input.sectionId,
-        classId: input.classId,
-        address: input.address,
-        entryTestDate: input.entryTestDate,
-        status: RegistrationStatus.pending,
-        createdDate: DateTime.now(),
-      ),
+    final reg = Registration(
+      id: 'reg-${++_seq}',
+      schoolId: 'demo-school',
+      bFormCnic: input.bFormCnic,
+      firstName: input.firstName,
+      lastName: input.lastName,
+      nationality: input.nationality,
+      gender: input.gender,
+      dateOfBirth: input.dateOfBirth,
+      email: input.email,
+      fatherName: input.fatherName,
+      fatherCnic: input.fatherCnic,
+      sectionId: input.sectionId,
+      classId: input.classId,
+      address: input.address,
+      entryTestDate: input.entryTestDate,
+      status: RegistrationStatus.pending,
+      createdDate: DateTime.now(),
     );
+    _registrations.add(reg);
+    await _store.put(reg);
   }
 
   @override
@@ -130,29 +147,27 @@ class MockRegistrationRepository implements RegistrationRepository {
       ),
     );
     _registrations[i] = r.copyWith(status: RegistrationStatus.approved);
+    await _store.put(_registrations[i]);
   }
 
   @override
-  Future<void> reject(String id, {String? reason}) async {
-    _update(id, RegistrationStatus.rejected, reason: reason);
-  }
+  Future<void> reject(String id, {String? reason}) =>
+      _update(id, RegistrationStatus.rejected, reason: reason);
 
   @override
-  Future<void> reconsider(String id) async {
-    _update(id, RegistrationStatus.reconsider);
-  }
+  Future<void> reconsider(String id) =>
+      _update(id, RegistrationStatus.reconsider);
 
   @override
-  Future<void> reopen(String id) async {
-    _update(id, RegistrationStatus.pending, reason: null, clearReason: true);
-  }
+  Future<void> reopen(String id) =>
+      _update(id, RegistrationStatus.pending, reason: null, clearReason: true);
 
-  void _update(
+  Future<void> _update(
     String id,
     String status, {
     String? reason,
     bool clearReason = false,
-  }) {
+  }) async {
     final i = _registrations.indexWhere((r) => r.id == id);
     if (i == -1) return;
     _registrations[i] = _registrations[i].copyWith(
@@ -161,5 +176,6 @@ class MockRegistrationRepository implements RegistrationRepository {
           ? null
           : (reason ?? _registrations[i].rejectionReason),
     );
+    await _store.put(_registrations[i]);
   }
 }

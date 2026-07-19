@@ -23,12 +23,6 @@ import '../../domain/entities/monthly_fee_point.dart';
 import '../controllers/admin_dashboard_controller.dart';
 import '../controllers/dashboard_providers.dart';
 import '../widgets/admin_profile_menu.dart';
-import '../../../school_setup/presentation/controllers/section_providers.dart';
-import '../../../school_setup/presentation/controllers/class_providers.dart';
-import '../../../subjects/data/subjects_repository.dart';
-
-final _dashboardSubjectsProvider = FutureProvider<int>((ref) async =>
-    (await SubjectsRepository().fetchSubjects()).length);
 
 class DashboardPage extends ConsumerWidget {
   const DashboardPage({super.key});
@@ -67,166 +61,126 @@ class _AdminDashboardView extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final admissions = ref.watch(recentAdmissionsProvider);
+    final t = Theme.of(context).extension<AppTokens>()!;
+
+    // Decorative sparkline for the Fees card, derived from the real monthly
+    // collection series (normalized 0..1). The other cards use small static
+    // trends since the summary model doesn't expose their history yet.
+    final feeSpark = _normalize([
+      for (final p in summary.feeCollectionSeries) p.collectedAmount,
+    ]);
 
     return DashboardShell(
       greeting: 'Good morning, $adminName',
       subtitle: "Here's what's happening across your campus today.",
+      search: const _DashboardSearchField(),
       actions: [
-        AppButton(
-          label: 'Export',
-          icon: Icons.download_rounded,
-          variant: AppButtonVariant.ghost,
-          onPressed: () =>
-              AppSnackbar.info(context, 'Export is coming in a later phase.'),
-        ),
         AppButton(
           label: 'New Admission',
           icon: Icons.add_rounded,
           onPressed: () => context.go('/admin/registration'),
         ),
-        const SizedBox(width: 8),
-        const NotificationBell(),
         const SizedBox(width: 4),
+        const NotificationBell(),
+        const SizedBox(width: 2),
         // Avatar + dropdown: Edit Profile (opens a dialog) / Sign out.
         const AdminProfileMenu(),
       ],
-      // Solid-color KPI cards matching the reference design — always exactly
-      // 4, always one row (DashboardShell._kpiRow keeps them from wrapping).
+      // Four calm, light KPI tiles (shared [StatCard]) — icon badge, big
+      // number, growth pill, caption and a sparkline. Always exactly 4, always
+      // one row (DashboardShell._kpiRow keeps them from wrapping).
       //
-      // NOTE on trend fields (trendText / trendUp): AdminDashboardSummary
-      // doesn't have real "vs last month" numbers yet, so these are
-      // placeholders matching the reference screenshot's shape. Swap them for
-      // real computed values once the backend/summary model exposes them.
-      //
-      // fallbackIcon: the reference design uses small illustrated icons
-      // (graduation cap, staff, card, calendar). SolidStatCard renders these
-      // as a big, low-opacity white watermark bleeding off the card's
-      // top-right corner (see the class below) rather than a small emoji
-      // badge — closer to the premium mockup look. Swap for a real PNG/SVG
-      // via `watermarkAsset` later if you want bespoke illustrations instead
-      // of Material icons.
+      // NOTE on delta fields: AdminDashboardSummary doesn't expose real "vs
+      // last month" numbers yet, so these are placeholders matching the
+      // reference's shape. Swap them for computed values once the summary model
+      // carries history. The Fees card's sparkline IS real (derived from the
+      // monthly collection series); the others are static decorative trends.
       kpis: [
-        SolidStatCard(
+        StatCard(
           label: 'Total Students',
-          value: summary.totalStudents.toString(),
-          fallbackIcon: Icons.school_rounded,
-          color: const Color(0xFF2F6BFF),
-          trendText: '3.2% vs last month',
-          trendUp: true,
-          footerLabel: 'See all students',
+          value: _thousands(summary.totalStudents),
+          icon: Icons.school_rounded,
+          delta: '3.2%',
+          caption: 'vs last month',
+          sparkline: const [0.2, 0.35, 0.28, 0.5, 0.44, 0.66, 0.6, 0.82],
           onTap: () => context.go('/admin/students'),
         ),
-        SolidStatCard(
-          label: 'Total Staff',
-          value: summary.totalStaff.toString(),
-          fallbackIcon: Icons.groups_rounded,
-          color: const Color(0xFF6D4EF0),
-          trendText: '2 vs last month',
-          trendUp: true,
-          footerLabel: 'See all staff',
-          // Routes to the combined Staff Dashboard (teaching + non-teaching,
-          // i.e. teachers, librarians, etc.), not the filtered
-          // StaffView.teaching-only list — see app_router.dart's
+        StatCard(
+          label: 'Teaching & Staff',
+          value: _thousands(summary.totalStaff),
+          icon: Icons.groups_rounded,
+          delta: '2',
+          caption: 'vs last month',
+          sparkline: const [0.4, 0.32, 0.5, 0.42, 0.62, 0.5, 0.72, 0.66],
+          // Routes to the combined Staff Dashboard (teaching + non-teaching),
+          // not the filtered StaffView.teaching-only list — see app_router.dart's
           // (AppRole.admin, 'staff-dashboard') route.
           onTap: () => context.go('/admin/staff-dashboard'),
         ),
-        SolidStatCard(
-          label: 'Fees Collected',
+        StatCard(
+          label: 'Fees Collected (July)',
           value: _pkr(summary.feesCollected),
-          fallbackIcon: Icons.credit_card_rounded,
-          color: const Color(0xFF1DA96C),
-          trendText: '11.0% vs last month',
-          trendUp: true,
-          footerLabel: 'View fee report',
-          // '/admin/finance/fees' doesn't exist in app_router.dart — the
-          // real route for a fee report view is 'reports-complete'
-          // (CompleteFeeReportsPage), shared between finance and admin roles.
+          icon: Icons.payments_rounded,
+          delta: '11%',
+          caption: 'vs last month',
+          sparkline: feeSpark,
+          // '/admin/finance/fees' doesn't exist — the real fee-report route is
+          // 'reports-complete' (CompleteFeeReportsPage), shared with finance.
           onTap: () => context.go('/admin/reports-complete'),
         ),
-        SolidStatCard(
+        StatCard(
           label: 'Attendance Today',
           value: '${(summary.attendanceTodayPct * 100).round()}%',
-          fallbackIcon: Icons.calendar_today_rounded,
-          color: const Color(0xFFEE9A2B),
-          trendText: '1.4% vs yesterday',
-          trendUp: false,
-          footerLabel: 'View attendance',
-          // '/admin/attendance' doesn't exist for the admin role in
-          // app_router.dart (that bare path is the student view). The real
-          // admin route for a report-style attendance view is
-          // 'attendance-reports' (AttendanceReportsPage).
+          icon: Icons.fact_check_rounded,
+          delta: '1.4%',
+          deltaPositive: false,
+          caption: 'vs yesterday',
+          sparkline: const [0.6, 0.5, 0.7, 0.44, 0.62, 0.4, 0.58, 0.46],
+          // '/admin/attendance' is the student view; the admin report-style
+          // route is 'attendance-reports' (AttendanceReportsPage).
           onTap: () => context.go('/admin/attendance-reports'),
         ),
       ],
       primaryChart: _FeeCollectionCard(series: summary.feeCollectionSeries),
       secondaryChart: _FeeStatusCard(breakdown: summary.feeStatusBreakdown),
-      // Dark hero strip — the mockup's "Transport — live monitoring".
-      feature: Column(
-        children: [
-          _CampusDirectoryCard(
-            students: summary.totalStudents,
-            staff: summary.totalStaff,
-          ),
-          const SizedBox(height: 12),
-          FeatureCard(
-            title: 'Transport — live monitoring',
-            subtitle:
-                '7 routes active · 312 students on board · Route 7 running 15 min late.',
-            leadingIcon: Icons.directions_bus_rounded,
-            actions: [
-              FeatureAction(
-                icon: Icons.place_rounded,
-                label: 'Live buses',
-                onTap: () => context.go('/admin/transport'),
-              ),
-              FeatureAction(
-                icon: Icons.event_seat_rounded,
-                label: 'Bookings',
-                onTap: () => context.go('/admin/transport'),
-              ),
-            ],
-          ),
-        ],
-      ),
       tableCard: _RecentAdmissionsCard(admissions: admissions),
-      // Right rail — compact calendar restored to match the prototype,
-      // followed by today's schedule.
+      // Right rail: compact calendar on top, then today's schedule as the
+      // flexible member that fills the remaining rail height.
       rail: [
         const CalendarCard(),
-        const SizedBox(height: 16),
-        Builder(
-          builder: (context) {
-            final t = Theme.of(context).extension<AppTokens>()!;
-            return ScheduleCard(
-              title: "Today's Schedule",
-              entries: [
-                ScheduleEntry(
-                  initials: 'SM',
-                  title: 'Staff sync — Exams',
-                  time: '09:00 – 10:00 AM',
-                  color: t.green,
-                ),
-                ScheduleEntry(
-                  initials: 'AK',
-                  title: 'Fee committee review',
-                  time: '11:30 – 12:30 PM',
-                  color: t.violet,
-                ),
-                ScheduleEntry(
-                  initials: 'PB',
-                  title: 'Parent–Teacher meeting',
-                  time: '02:00 – 04:00 PM',
-                  color: t.amber,
-                ),
-                ScheduleEntry(
-                  initials: 'RT',
-                  title: 'Transport route audit',
-                  time: '04:30 – 05:00 PM',
-                  color: t.royal,
-                ),
-              ],
-            );
-          },
+        ScheduleCard(
+          title: "Today's Schedule",
+          onViewAll: () => context.go('/admin/timetable'),
+          entries: [
+            ScheduleEntry(
+              initials: 'SM',
+              title: 'Staff sync — Exams',
+              time: '09:00 – 10:00 AM',
+              color: t.green,
+              trailingIcon: Icons.event_note_rounded,
+            ),
+            ScheduleEntry(
+              initials: 'AK',
+              title: 'Fee committee review',
+              time: '11:30 – 12:30 PM',
+              color: t.violet,
+              trailingIcon: Icons.groups_rounded,
+            ),
+            ScheduleEntry(
+              initials: 'PB',
+              title: 'Parent–Teacher meeting',
+              time: '02:00 – 04:00 PM',
+              color: t.amber,
+              trailingIcon: Icons.timer_outlined,
+            ),
+            ScheduleEntry(
+              initials: 'RT',
+              title: 'Transport route audit',
+              time: '04:30 – 05:00 PM',
+              color: t.royal,
+              trailingIcon: Icons.schedule_rounded,
+            ),
+          ],
         ),
       ],
       banner: summary.feeStatusBreakdown.overdueCount > 0
@@ -247,391 +201,82 @@ class _AdminDashboardView extends ConsumerWidget {
   }
 }
 
-/// Quick links for the full school-management directory. Each card opens the
-/// matching list or management page rather than acting as a display-only KPI.
-class _CampusDirectoryCard extends ConsumerWidget {
-  const _CampusDirectoryCard({required this.students, required this.staff});
-
-  final int students;
-  final int staff;
+/// Header search box. Submitting jumps to the Students directory (the widest
+/// searchable list) with the query — a real destination rather than a
+/// decorative field.
+class _DashboardSearchField extends StatefulWidget {
+  const _DashboardSearchField();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final t = Theme.of(context).extension<AppTokens>()!;
-    final sectionCount = ref.watch(sectionsProvider).valueOrNull?.length ?? 0;
-    final classCount = ref.watch(classesProvider).valueOrNull?.length ?? 0;
-    final subjectCount = ref.watch(_dashboardSubjectsProvider).valueOrNull ?? 0;
-    const items = [
-      (
-        'Total Schools',
-        '1',
-        Icons.account_balance_rounded,
-        '/admin/school-profile',
-      ),
-      ('Total Terms', '3', Icons.date_range_rounded, '/admin/terms'),
-      ('Total Students', '', Icons.people_rounded, '/admin/students'),
-      ('Total Staff', '', Icons.badge_rounded, '/admin/staff-dashboard'),
-      ('Total Sections', '', Icons.category_rounded, '/admin/sections'),
-      ('Total Classes', '', Icons.class_rounded, '/admin/classes'),
-      (
-        'Total Departments',
-        '4',
-        Icons.account_tree_rounded,
-        '/admin/departments',
-      ),
-      ('Total Posts', '3', Icons.work_outline_rounded, '/admin/posts'),
-      ('Total Subjects', '', Icons.menu_book_rounded, '/admin/subjects'),
-      ('Total Exams', '0', Icons.assignment_rounded, '/admin/exam-assessments'),
-    ];
-    return AppCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Campus Directory',
-            style: TextStyle(
-              color: t.text,
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 3),
-          Text(
-            'Open any total to manage its records.',
-            style: TextStyle(color: t.gray, fontSize: 12),
-          ),
-          const SizedBox(height: 14),
-          LayoutBuilder(
-            builder: (context, c) {
-              final columns = c.maxWidth >= 760
-                  ? 5
-                  : c.maxWidth >= 480
-                  ? 3
-                  : 2;
-              return GridView.count(
-                crossAxisCount: columns,
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                crossAxisSpacing: 10,
-                mainAxisSpacing: 10,
-                childAspectRatio: 1.7,
-                children: [
-                  for (final item in items)
-                    _DirectoryTile(
-                      label: item.$1,
-                      count: item.$1 == 'Total Students'
-                          ? '$students'
-                          : item.$1 == 'Total Staff'
-                          ? '$staff'
-                          : item.$1 == 'Total Sections'
-                          ? '$sectionCount'
-                          : item.$1 == 'Total Classes'
-                          ? '$classCount'
-                          : item.$1 == 'Total Subjects'
-                          ? '$subjectCount'
-                          : item.$2,
-                      icon: item.$3,
-                      route: item.$4,
-                    ),
-                ],
-              );
-            },
-          ),
-        ],
-      ),
-    );
-  }
+  State<_DashboardSearchField> createState() => _DashboardSearchFieldState();
 }
 
-class _DirectoryTile extends StatelessWidget {
-  const _DirectoryTile({
-    required this.label,
-    required this.count,
-    required this.icon,
-    required this.route,
-  });
-  final String label, count, route;
-  final IconData icon;
+class _DashboardSearchFieldState extends State<_DashboardSearchField> {
+  final _controller = TextEditingController();
+
   @override
-  Widget build(BuildContext context) {
-    final t = Theme.of(context).extension<AppTokens>()!;
-    return Material(
-      color: t.bg2,
-      borderRadius: BorderRadius.circular(12),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: () => context.go(route),
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Row(
-            children: [
-              Icon(icon, color: t.royal, size: 22),
-              const SizedBox(width: 9),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      count,
-                      style: TextStyle(
-                        color: t.text,
-                        fontWeight: FontWeight.w800,
-                        fontSize: 19,
-                      ),
-                    ),
-                    Text(
-                      label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: t.gray, fontSize: 11),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Premium solid-color KPI card: a diagonal gradient fill (derived from a
-/// single [color]), a large low-opacity white watermark bleeding off the
-/// top-right corner (an illustrated icon or asset, clipped to the card's
-/// rounded corners), a big bold value + translucent label, a glassmorphic
-/// trend pill, a thin divider, and a centered tappable footer link. Meant to
-/// sit inside an Expanded so it fills whatever width DashboardShell gives it.
-class SolidStatCard extends StatelessWidget {
-  const SolidStatCard({
-    super.key,
-    required this.label,
-    required this.value,
-    required this.trendText,
-    required this.trendUp,
-    required this.footerLabel,
-    required this.color,
-    required this.onTap,
-    this.watermarkAsset,
-    this.fallbackIcon,
-  });
-
-  final String label;
-  final String value;
-
-  /// e.g. "3.2% vs last month" — shown inside the trend pill.
-  final String trendText;
-
-  /// Controls the pill's arrow direction.
-  final bool trendUp;
-
-  /// Footer link text, e.g. "See all students".
-  final String footerLabel;
-
-  /// The card's primary/base color. The gradient, shadow, and translucent
-  /// overlays are all derived from this single color.
-  final Color color;
-
-  final VoidCallback onTap;
-
-  /// Optional path to a PNG/SVG asset used as the top-right watermark
-  /// illustration. Takes priority over [fallbackIcon] when supplied.
-  final String? watermarkAsset;
-
-  /// Optional Flutter icon used as the watermark when no [watermarkAsset]
-  /// is supplied. If both are null, no watermark is drawn.
-  final IconData? fallbackIcon;
-
-  static const double _radius = 16;
-
-  /// Subtle diagonal gradient from a lighter tint of [color] to a slightly
-  /// deeper one, so the card reads as "premium depth" rather than a single
-  /// flat fill.
-  List<Color> _gradientStops() {
-    final lighter = Color.lerp(color, Colors.white, 0.12)!;
-    final deeper = Color.lerp(color, Colors.black, 0.10)!;
-    return [lighter, deeper];
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
   }
 
-  Widget _buildWatermark() {
-    if (watermarkAsset != null) {
-      return Opacity(
-        opacity: 0.14,
-        child: ColorFiltered(
-          // Force the asset to render as flat white so any PNG/SVG source
-          // blends into the card the same way regardless of its original
-          // colors.
-          colorFilter: const ColorFilter.mode(Colors.white, BlendMode.srcIn),
-          child: Image.asset(
-            watermarkAsset!,
-            width: 92,
-            height: 92,
-            fit: BoxFit.contain,
-          ),
-        ),
-      );
-    }
-    if (fallbackIcon != null) {
-      return Icon(
-        fallbackIcon,
-        size: 92,
-color: Colors.white.withValues(alpha: 0.14), );
-    }
-    return const SizedBox.shrink();
+  void _submit(String value) {
+    final q = value.trim();
+    if (q.isEmpty) return;
+    context.go('/admin/students?q=${Uri.encodeQueryComponent(q)}');
   }
 
   @override
   Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(_radius),
-      child: Container(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(_radius),
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: _gradientStops(),
+    final t = Theme.of(context).extension<AppTokens>()!;
+    return SizedBox(
+      height: 42,
+      child: TextField(
+        controller: _controller,
+        onSubmitted: _submit,
+        textInputAction: TextInputAction.search,
+        style: TextStyle(color: t.text, fontSize: 13.5),
+        decoration: InputDecoration(
+          isDense: true,
+          filled: true,
+          fillColor: t.surface,
+          hintText: 'Search students, staff, fees…',
+          hintStyle: TextStyle(color: t.grayLt, fontSize: 13.5),
+          prefixIcon: Icon(Icons.search_rounded, size: 18, color: t.gray),
+          prefixIconConstraints: const BoxConstraints(minWidth: 40),
+          contentPadding: const EdgeInsets.symmetric(vertical: 12),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(t.radius),
+            borderSide: BorderSide(color: t.border),
           ),
-          boxShadow: [
-            BoxShadow(
-              color: color.withOpacity(0.32),
-              blurRadius: 16,
-              offset: const Offset(0, 8),
-              spreadRadius: -4,
-            ),
-          ],
-        ),
-        child: Stack(
-          children: [
-            // Watermark illustration — overflows the top-right corner
-            // slightly; the outer ClipRRect keeps it inside the rounded
-            // card shape.
-            Positioned(top: -8, right: -8, child: _buildWatermark()),
-            Material(
-              color: Colors.transparent,
-              child: InkWell(
-                onTap: onTap,
-                borderRadius: BorderRadius.circular(_radius),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        value,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 24,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: -0.3,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        label,
-                        style: TextStyle(
-                          color: Colors.white.withOpacity(0.85),
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      // Glassmorphic trend pill.
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 3,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withOpacity(0.15),
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              trendUp
-                                  ? Icons.arrow_upward_rounded
-                                  : Icons.arrow_downward_rounded,
-                              color: Colors.white,
-                              size: 11,
-                            ),
-                            const SizedBox(width: 3),
-                            Text(
-                              trendText,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Container(
-                        decoration: BoxDecoration(
-                          border: Border(
-                            top: BorderSide(
-                              color: Colors.white.withOpacity(0.22),
-                            ),
-                          ),
-                        ),
-                        padding: const EdgeInsets.symmetric(vertical: 7),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text(
-                              footerLabel,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            const SizedBox(width: 4),
-                            const Icon(
-                              Icons.arrow_forward_rounded,
-                              color: Colors.white,
-                              size: 13,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ],
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(t.radius),
+            borderSide: BorderSide(color: t.border),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(t.radius),
+            borderSide: BorderSide(color: t.royal, width: 1.4),
+          ),
         ),
       ),
     );
   }
 }
 
-/// Fee-collection trend card. Chart area is now a fixed, compact height
-/// (rather than expanding to fill the card) so it matches the smaller
-/// reference layout instead of stretching to whatever height the grid gives
-/// it.
+/// Fee-collection trend card. The chart area expands to fill whatever height
+/// the card is given (see [build]) so the whole dashboard can compress to one
+/// screen without scrolling.
 class _FeeCollectionCard extends StatelessWidget {
   const _FeeCollectionCard({required this.series});
 
   final List<MonthlyFeePoint> series;
 
-  static const double _chartHeight = 128;
-
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).extension<AppTokens>()!;
     return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
         children: [
           Row(
             children: [
@@ -661,8 +306,9 @@ class _FeeCollectionCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 12),
-          SizedBox(
-            height: _chartHeight,
+          // Fills whatever height the card gets so the whole dashboard can
+          // compress to one screen without scrolling.
+          Expanded(
             child: AppAreaLineChart(
               primary: [
                 for (final p in series) ChartPoint(p.label, p.collectedAmount),
@@ -725,9 +371,9 @@ class _FeeStatusCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = Theme.of(context).extension<AppTokens>()!;
     return AppCard(
+      padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
         children: [
           Text(
             'Fee Status',
@@ -737,55 +383,70 @@ class _FeeStatusCard extends StatelessWidget {
               fontWeight: FontWeight.w700,
             ),
           ),
-          const SizedBox(height: 2),
-          Text(
-            'Challans issued · this term',
-            style: TextStyle(color: t.gray, fontSize: 11),
-          ),
-          const SizedBox(height: 14),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              SizedBox(
-                width: 96,
-                height: 96,
-                child: _DonutChart(
-                  values: [
-                    breakdown.paidCount.toDouble(),
-                    breakdown.pendingCount.toDouble(),
-                    breakdown.overdueCount.toDouble(),
-                  ],
-                  colors: [t.royal, t.amber, t.red],
-                  strokeWidth: 15,
-                ),
-              ),
-              const SizedBox(width: 18),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    _FeeStatusLegendRow(
-                      color: t.royal,
-                      label: 'Paid',
-                      count: breakdown.paidCount,
-                    ),
-                    const SizedBox(height: 10),
-                    _FeeStatusLegendRow(
-                      color: t.amber,
-                      label: 'Pending',
-                      count: breakdown.pendingCount,
-                    ),
-                    const SizedBox(height: 10),
-                    _FeeStatusLegendRow(
-                      color: t.red,
-                      label: 'Overdue',
-                      count: breakdown.overdueCount,
-                    ),
-                  ],
-                ),
-              ),
-            ],
+          const SizedBox(height: 8),
+          // Fill the remaining card height: the donut scales with the space it
+          // gets (so the card never looks empty when the chart pair is tall, and
+          // never overflows when it's short) and the legend is centered beside
+          // it. Bounded height comes from the Expanded chart-pair slot.
+          // Vertically-center the donut + legend cluster in whatever height the
+          // card gets. On a tall screen it sits centered (clean, intentional)
+          // rather than stretched with dead space; on a short one the donut
+          // scales down so it never overflows.
+          Expanded(
+            child: LayoutBuilder(
+              builder: (context, c) {
+                final region = c.maxHeight.isFinite ? c.maxHeight : 120.0;
+                final donut = math
+                    .min(region, c.maxWidth * 0.40)
+                    .clamp(56.0, 128.0);
+                return Center(
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      SizedBox(
+                        width: donut,
+                        height: donut,
+                        child: _DonutChart(
+                          values: [
+                            breakdown.paidCount.toDouble(),
+                            breakdown.pendingCount.toDouble(),
+                            breakdown.overdueCount.toDouble(),
+                          ],
+                          colors: [t.royal, t.amber, t.red],
+                          strokeWidth: (donut * 0.17).clamp(9.0, 18.0),
+                        ),
+                      ),
+                      const SizedBox(width: 18),
+                      Flexible(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            _FeeStatusLegendRow(
+                              color: t.royal,
+                              label: 'Paid',
+                              count: breakdown.paidCount,
+                            ),
+                            const SizedBox(height: 14),
+                            _FeeStatusLegendRow(
+                              color: t.amber,
+                              label: 'Pending',
+                              count: breakdown.pendingCount,
+                            ),
+                            const SizedBox(height: 14),
+                            _FeeStatusLegendRow(
+                              color: t.red,
+                              label: 'Overdue',
+                              count: breakdown.overdueCount,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
           ),
         ],
       ),
@@ -846,13 +507,11 @@ class _DonutChart extends StatelessWidget {
     required this.values,
     required this.colors,
     this.strokeWidth = 16,
-    this.backgroundColor,
   });
 
   final List<double> values;
   final List<Color> colors;
   final double strokeWidth;
-  final Color? backgroundColor;
 
   @override
   Widget build(BuildContext context) {
@@ -862,7 +521,7 @@ class _DonutChart extends StatelessWidget {
         values: values,
         colors: colors,
         strokeWidth: strokeWidth,
-        backgroundColor: backgroundColor ?? t.border2,
+        backgroundColor: t.border2,
       ),
     );
   }
@@ -951,76 +610,156 @@ class _RecentAdmissionsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).extension<AppTokens>()!;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          'Recent Admissions',
-          style: TextStyle(
-            color: t.text,
-            fontSize: 15,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        const SizedBox(height: 2),
-        Text(
-          'Applications awaiting review',
-          style: TextStyle(color: t.gray, fontSize: 12),
-        ),
-        const SizedBox(height: 12),
-        AsyncView<List<Registration>>(
-          value: admissions,
-          refresh: recentAdmissionsProvider,
-          emptyTitle: 'No recent admissions',
-          builder: (list) => AppDataTable<Registration>(
-            rows: list,
-            columns: [
-              AppColumn(
-                label: 'Applicant',
-                cell: (r) => Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Avatar.forName('${r.firstName} ${r.lastName}', size: 32),
-                    const SizedBox(width: 10),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          '${r.firstName} ${r.lastName}',
-                          style: TextStyle(
-                            color: t.text,
-                            fontWeight: FontWeight.w600,
-                            fontSize: 13,
-                          ),
-                        ),
-                        Text(
-                          r.className ?? '—',
-                          style: TextStyle(color: t.gray, fontSize: 11.5),
-                        ),
-                      ],
-                    ),
-                  ],
+    return AppCard(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Recent Admissions',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: t.text,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
-              AppColumn(label: 'Class', cell: (r) => Text(r.className ?? '—')),
-              AppColumn(
-                label: 'Fee',
-                numeric: true,
-                cell: (r) {
-                  final fee = feeForClassName(r.className);
-                  return Text(fee == null ? '—' : _pkr(fee));
-                },
-              ),
-              AppColumn(
-                label: 'Status',
-                cell: (r) => StatusBadge.forStatus(r.status),
+              const SizedBox(width: 8),
+              InkWell(
+                onTap: () => context.go('/admin/admission'),
+                child: Text(
+                  'View all',
+                  style: TextStyle(
+                    color: t.royal,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
               ),
             ],
           ),
-        ),
-      ],
+          const SizedBox(height: 4),
+          // Compact glance list (not the full AppDataTable, and NOT AsyncView —
+          // its loading/empty states are full-page-sized and would balloon this
+          // card). Handling the AsyncValue inline keeps the card a small, fixed
+          // height in every state so the dashboard fits one non-scrolling
+          // screen; the full sortable table is a tap away via "View all".
+          admissions.when(
+            loading: () => _admissionsPlaceholder(t, 'Loading…'),
+            error: (_, _) => _admissionsPlaceholder(t, 'Could not load'),
+            data: (list) => list.isEmpty
+                ? _admissionsPlaceholder(t, 'No recent admissions')
+                : Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (final r in list.take(4))
+                        _AdmissionRow(registration: r),
+                    ],
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _admissionsPlaceholder(AppTokens t, String label) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 18),
+    child: Center(
+      child: Text(label, style: TextStyle(color: t.gray, fontSize: 12.5)),
+    ),
+  );
+}
+
+/// One row in the dashboard's Recent Admissions glance — laid out like the
+/// design reference: avatar + name, then class · fee, a status badge, the
+/// registration date, and an overflow action.
+class _AdmissionRow extends StatelessWidget {
+  const _AdmissionRow({required this.registration});
+
+  final Registration registration;
+
+  static const _months = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).extension<AppTokens>()!;
+    final r = registration;
+    final fee = feeForClassName(r.className);
+    final classAndFee = fee != null
+        ? '${r.className ?? '—'} · ${_pkr(fee)}'
+        : (r.className ?? '—');
+    final d = r.createdDate;
+    final date = '${d.day} ${_months[d.month - 1]} ${d.year}';
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 7),
+      child: Row(
+        children: [
+          Avatar.forName('${r.firstName} ${r.lastName}', size: 30),
+          const SizedBox(width: 11),
+          Expanded(
+            flex: 3,
+            child: Text(
+              '${r.firstName} ${r.lastName}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: t.text,
+                fontWeight: FontWeight.w600,
+                fontSize: 13,
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            flex: 3,
+            child: Text(
+              classAndFee,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: t.gray, fontSize: 12),
+            ),
+          ),
+          const SizedBox(width: 12),
+          StatusBadge.forStatus(r.status),
+          const SizedBox(width: 12),
+          SizedBox(
+            width: 82,
+            child: Text(
+              date,
+              maxLines: 1,
+              textAlign: TextAlign.right,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: t.grayLt, fontSize: 11.5),
+            ),
+          ),
+          IconButton(
+            icon: Icon(Icons.more_vert_rounded, size: 17, color: t.grayLt),
+            tooltip: 'Open in Admissions',
+            visualDensity: VisualDensity.compact,
+            onPressed: () => context.go('/admin/admission'),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -1222,53 +961,33 @@ class _CalendarCardState extends State<CalendarCard> {
                 ),
               ],
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 4),
             // Fixed cell size (not width-relative aspect ratio) — each day
-            // cell is always ~34x26px regardless of how wide the parent slot
+            // cell is always ~34x22px regardless of how wide the parent slot
             // is, so there's no scenario where this grid can stretch out.
             GridView.builder(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: 7,
-                mainAxisExtent: 26,
+                mainAxisExtent: 18,
               ),
               itemCount: cells.length,
               itemBuilder: (_, i) => cells[i],
             ),
-            const SizedBox(height: 6),
-            Wrap(
-              spacing: 8,
-              runSpacing: 3,
-              children: [
-                _CalLegendDot(color: t.red, label: 'Exam'),
-                _CalLegendDot(color: t.amber, label: 'Sports'),
-                _CalLegendDot(color: t.green, label: 'Holiday'),
-                _CalLegendDot(color: t.royal, label: 'Meeting'),
-              ],
-            ),
-            const SizedBox(height: 6),
-            // Always-visible info strip for the selected day — updates as the
-            // admin taps through different dates, whether or not that date has
-            // an event.
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-              decoration: BoxDecoration(
-                color: selectedEvent != null
-                    ? t.royal.withOpacity(0.08)
-                    : t.border2.withOpacity(0.4),
-                borderRadius: BorderRadius.circular(7),
-              ),
-              child: Text(
-                selectedEvent != null
-                    ? '$selectedLabel — ${selectedEvent.title}'
-                    : '$selectedLabel — No events',
-                style: TextStyle(
-                  color: selectedEvent != null ? t.royal : t.gray,
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.w600,
-                ),
+            const SizedBox(height: 4),
+            // Compact selected-day line (no legend / boxed strip — the
+            // reference calendar is just the month grid with event dots).
+            Text(
+              selectedEvent != null
+                  ? '$selectedLabel · ${selectedEvent.title}'
+                  : '$selectedLabel · No events',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: selectedEvent != null ? t.royal : t.gray,
+                fontSize: 10.5,
+                fontWeight: FontWeight.w600,
               ),
             ),
           ],
@@ -1360,8 +1079,8 @@ class _CalNavButton extends StatelessWidget {
         height: 20,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: t.royal.withOpacity(0.10),
-          borderRadius: BorderRadius.circular(6),
+          color: t.royal.withValues(alpha: 0.10),
+          borderRadius: BorderRadius.circular(8),
         ),
         child: Icon(icon, size: 12, color: t.royal),
       ),
@@ -1369,28 +1088,16 @@ class _CalNavButton extends StatelessWidget {
   }
 }
 
-class _CalLegendDot extends StatelessWidget {
-  const _CalLegendDot({required this.color, required this.label});
 
-  final Color color;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = Theme.of(context).extension<AppTokens>()!;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: 5.5,
-          height: 5.5,
-          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-        ),
-        const SizedBox(width: 3.5),
-        Text(label, style: TextStyle(color: t.gray, fontSize: 9)),
-      ],
-    );
-  }
+/// Scales a series to 0..1 for a decorative sparkline. A flat or empty series
+/// returns a gentle mid-line so the card still shows something.
+List<double> _normalize(List<double> values) {
+  if (values.length < 2) return const [0.5, 0.5];
+  final min = values.reduce((a, b) => a < b ? a : b);
+  final max = values.reduce((a, b) => a > b ? a : b);
+  final span = max - min;
+  if (span <= 0) return List.filled(values.length, 0.5);
+  return [for (final v in values) (v - min) / span];
 }
 
 /// Compact PKR formatting with thousands separators (e.g. `Rs 27,000`).

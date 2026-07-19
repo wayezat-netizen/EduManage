@@ -1,0 +1,417 @@
+/// Add Fee Plan (spec: Students → Add Student Fee) — a drill-down that walks
+/// Department → Section → Students, then lets an admin add/edit a student's fee
+/// plan or open a fee-focused detail view (complete fee plan, scholarship, fee
+/// summary, installments, payment status). Reuses the persisted student / fee-
+/// plan / scholarship / challan repositories, so everything shown is durable.
+library;
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../../core/constants/app_constants.dart';
+import '../../../../core/theme/app_tokens.dart';
+import '../../../../core/widgets/widgets.dart';
+import '../../../finance/domain/entities/fee_challan.dart';
+import '../../../finance/domain/entities/fee_plan.dart';
+import '../../../finance/domain/entities/finance_refs.dart';
+import '../../../finance/domain/entities/scholarship.dart';
+import '../../../finance/presentation/controllers/finance_providers.dart';
+import '../../../finance/presentation/finance_format.dart';
+import '../../../finance/presentation/widgets/fee_plan_dialogs.dart';
+import '../../data/repositories/mock/mock_student_data.dart' show StudentStatus;
+import '../../domain/entities/student.dart';
+import '../controllers/student_providers.dart';
+
+class AddFeePlanPage extends ConsumerStatefulWidget {
+  const AddFeePlanPage({super.key});
+
+  @override
+  ConsumerState<AddFeePlanPage> createState() => _AddFeePlanPageState();
+}
+
+class _AddFeePlanPageState extends ConsumerState<AddFeePlanPage> {
+  String? _department; // sectionName
+  String? _section; // className
+
+  @override
+  Widget build(BuildContext context) {
+    final students = ref.watch(studentsProvider);
+    return PageScaffold(
+      title: 'Add Fee Plan',
+      subtitle: 'Select a department, then a section, to manage student fees.',
+      child: AsyncView<List<Student>>(
+        value: students,
+        refresh: studentsProvider,
+        emptyIcon: Icons.payments_rounded,
+        emptyTitle: 'No students',
+        builder: (all) {
+          final active = all
+              .where((s) => s.status == StudentStatus.active)
+              .toList();
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _Breadcrumb(
+                department: _department,
+                section: _section,
+                onReset: () => setState(() {
+                  _department = null;
+                  _section = null;
+                }),
+                onDepartment: () => setState(() => _section = null),
+              ),
+              const SizedBox(height: 16),
+              if (_department == null)
+                _pickTiles(
+                  context,
+                  label: 'Departments',
+                  values: _distinct(active.map((s) => s.sectionName)),
+                  onTap: (v) => setState(() => _department = v),
+                  icon: Icons.account_tree_rounded,
+                )
+              else if (_section == null)
+                _pickTiles(
+                  context,
+                  label: 'Sections in $_department',
+                  values: _distinct(
+                    active
+                        .where((s) => s.sectionName == _department)
+                        .map((s) => s.className),
+                  ),
+                  onTap: (v) => setState(() => _section = v),
+                  icon: Icons.class_rounded,
+                )
+              else
+                _StudentTable(
+                  students: active
+                      .where(
+                        (s) =>
+                            s.sectionName == _department &&
+                            s.className == _section,
+                      )
+                      .toList(),
+                ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  List<String> _distinct(Iterable<String?> values) {
+    final set = values.whereType<String>().where((v) => v.isNotEmpty).toSet();
+    final list = set.toList()..sort();
+    return list;
+  }
+
+  Widget _pickTiles(
+    BuildContext context, {
+    required String label,
+    required List<String> values,
+    required ValueChanged<String> onTap,
+    required IconData icon,
+  }) {
+    final t = Theme.of(context).extension<AppTokens>()!;
+    if (values.isEmpty) {
+      return const EmptyState(
+        icon: Icons.inbox_rounded,
+        title: 'Nothing to show here',
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: TextStyle(fontWeight: FontWeight.w700, color: t.text),
+        ),
+        const SizedBox(height: 12),
+        Wrap(
+          spacing: 12,
+          runSpacing: 12,
+          children: [
+            for (final v in values)
+              InkWell(
+                onTap: () => onTap(v),
+                borderRadius: BorderRadius.circular(t.radius),
+                child: Container(
+                  width: 200,
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: t.surface,
+                    border: Border.all(color: t.border),
+                    borderRadius: BorderRadius.circular(t.radius),
+                    boxShadow: t.shadow,
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(icon, color: t.royal),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          v,
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                      Icon(Icons.chevron_right_rounded, color: t.gray),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _Breadcrumb extends StatelessWidget {
+  const _Breadcrumb({
+    required this.department,
+    required this.section,
+    required this.onReset,
+    required this.onDepartment,
+  });
+
+  final String? department;
+  final String? section;
+  final VoidCallback onReset;
+  final VoidCallback onDepartment;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).extension<AppTokens>()!;
+    Widget crumb(String label, VoidCallback? onTap) => InkWell(
+      onTap: onTap,
+      child: Text(
+        label,
+        style: TextStyle(
+          color: onTap == null ? t.text : t.royal,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
+    return Row(
+      children: [
+        crumb('Departments', department == null ? null : onReset),
+        if (department != null) ...[
+          Icon(Icons.chevron_right_rounded, size: 18, color: t.gray),
+          crumb(department!, section == null ? null : onDepartment),
+        ],
+        if (section != null) ...[
+          Icon(Icons.chevron_right_rounded, size: 18, color: t.gray),
+          crumb(section!, null),
+        ],
+      ],
+    );
+  }
+}
+
+class _StudentTable extends ConsumerWidget {
+  const _StudentTable({required this.students});
+
+  final List<Student> students;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (students.isEmpty) {
+      return const EmptyState(
+        icon: Icons.people_outline_rounded,
+        title: 'No students in this section',
+      );
+    }
+    return AppDataTable<Student>(
+      rows: students,
+      columns: [
+        AppColumn(label: 'Student Name', cell: (s) => Text(s.fullName)),
+        AppColumn(label: 'Roll #', cell: (s) => Text(s.rollNumber ?? '—')),
+        AppColumn(label: 'Class', cell: (s) => Text(s.className ?? '—')),
+        AppColumn(label: 'Father Name', cell: (s) => Text(s.fatherName ?? '—')),
+        AppColumn(
+          label: 'Details',
+          cell: (s) => TextButton.icon(
+            onPressed: () => _showFeeDetails(context, ref, s),
+            icon: const Icon(Icons.visibility_rounded, size: 18),
+            label: const Text('View Student Details'),
+          ),
+        ),
+        AppColumn(
+          label: 'Action',
+          cell: (s) => FilledButton.tonalIcon(
+            onPressed: () async {
+              await showStudentPlanDialog(
+                context,
+                forStudent: StudentRef(
+                  id: s.id,
+                  name: s.fullName,
+                  className: s.className ?? '—',
+                ),
+              );
+            },
+            icon: const Icon(Icons.add_rounded, size: 18),
+            label: const Text('Add Fee Plan'),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// A fee-focused detail view: complete fee plan, scholarship, fee summary,
+/// installments and payment status — all read from the persisted repositories.
+Future<void> _showFeeDetails(
+  BuildContext context,
+  WidgetRef ref,
+  Student s,
+) async {
+  final plansRes = await ref.read(feePlanRepositoryProvider).fetchStudentPlans();
+  final schRes = await ref.read(scholarshipRepositoryProvider).fetchScholarships();
+  final chalRes = await ref.read(challanRepositoryProvider).fetchChallans();
+  if (!context.mounted) return;
+
+  final plan = plansRes.fold(
+    (_) => null,
+    (list) => list.cast<FeePlan?>().firstWhere(
+      (p) => p?.studentId == s.id,
+      orElse: () => null,
+    ),
+  );
+  final scholarship = schRes.fold(
+    (_) => null,
+    (list) => list.cast<Scholarship?>().firstWhere(
+      (x) => x?.studentId == s.id,
+      orElse: () => null,
+    ),
+  );
+  final challans = chalRes.fold(
+    (_) => <FeeChallan>[],
+    (list) => list.where((c) => c.studentId == s.id).toList(),
+  );
+
+  final paid = challans.where((c) => c.status == FeeStatus.paid).length;
+  final paymentStatus = challans.isEmpty
+      ? 'No challans issued'
+      : (paid == challans.length
+            ? 'Fully Paid'
+            : '$paid of ${challans.length} installments paid');
+
+  double discount = 0;
+  if (plan != null && scholarship?.percentage != null) {
+    final base = switch (scholarship!.scope) {
+      ScholarshipScope.tuitionOnly => plan.tuition,
+      ScholarshipScope.admissionOnly => plan.admission,
+      ScholarshipScope.both => plan.tuition + plan.admission,
+    };
+    discount = base * scholarship.percentage! / 100;
+  } else if (scholarship?.amount != null) {
+    discount = scholarship!.amount!;
+  }
+
+  await AppDialog.show<void>(
+    context,
+    title: '${s.fullName} — Fee Details',
+    width: 460,
+    content: SingleChildScrollView(
+      child: _FeeDetailsBody(
+        plan: plan,
+        scholarship: scholarship,
+        discount: discount,
+        paymentStatus: paymentStatus,
+      ),
+    ),
+    actions: [
+      AppButton(
+        label: 'Close',
+        variant: AppButtonVariant.text,
+        onPressed: () => Navigator.pop(context),
+      ),
+    ],
+  );
+}
+
+class _FeeDetailsBody extends StatelessWidget {
+  const _FeeDetailsBody({
+    required this.plan,
+    required this.scholarship,
+    required this.discount,
+    required this.paymentStatus,
+  });
+
+  final FeePlan? plan;
+  final Scholarship? scholarship;
+  final double discount;
+  final String paymentStatus;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).extension<AppTokens>()!;
+    final total = plan?.baseTotal ?? 0;
+
+    Widget section(String title) => Padding(
+      padding: const EdgeInsets.only(top: 14, bottom: 6),
+      child: Text(
+        title,
+        style: TextStyle(fontWeight: FontWeight.w700, color: t.text),
+      ),
+    );
+    Widget kv(String k, String v, {bool strong = false}) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(k, style: TextStyle(color: t.gray, fontSize: 13)),
+          Text(
+            v,
+            style: TextStyle(
+              fontWeight: strong ? FontWeight.w800 : FontWeight.w600,
+              color: strong ? t.royal : t.text,
+              fontSize: 13,
+            ),
+          ),
+        ],
+      ),
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        section('Complete Fee Plan'),
+        if (plan == null)
+          Text('No fee plan yet.', style: TextStyle(color: t.gray))
+        else ...[
+          kv('Admission Fee', formatPkr(plan!.admission)),
+          kv('Annual Fee', formatPkr(plan!.annual)),
+          kv('Security Fee', formatPkr(plan!.security)),
+          kv('Tuition Fee', formatPkr(plan!.tuition)),
+          kv('Lab Fee', formatPkr(plan!.lab)),
+          kv('Sport Fee', formatPkr(plan!.sport)),
+          kv('Exam Fee', formatPkr(plan!.exam)),
+          kv('Other Fee', formatPkr(plan!.other)),
+        ],
+        section('Scholarship Details'),
+        if (scholarship == null)
+          Text('No scholarship.', style: TextStyle(color: t.gray))
+        else ...[
+          kv('Type', scholarship!.type.label),
+          kv('On', scholarship!.scope.label),
+          kv(
+            'Value',
+            scholarship!.percentage != null
+                ? '${scholarship!.percentage!.toStringAsFixed(0)}%'
+                : formatPkr(scholarship!.amount ?? 0),
+          ),
+          kv('Status', scholarship!.status),
+        ],
+        section('Fee Summary'),
+        kv('Total Fee', formatPkr(total)),
+        kv('Discount', '- ${formatPkr(discount)}'),
+        kv('Net Payable', formatPkr(total - discount), strong: true),
+        section('Installments'),
+        kv('Number of Installments', '${plan?.installments ?? '—'}'),
+        section('Payment Status'),
+        kv('Status', paymentStatus),
+      ],
+    );
+  }
+}

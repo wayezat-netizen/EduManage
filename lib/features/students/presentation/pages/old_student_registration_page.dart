@@ -1,15 +1,21 @@
-/// Old Student Registration (audit §B.8: "Pre System Students Registration,
-/// Board & Cambridge Only") — legacy-data backfill for a student's exam history
-/// predating this system. NOT re-enrollment: it attaches a free-text legacy
-/// history note to an existing student.
+/// Old Student Registration (audit §B.8, extended per spec) — register a
+/// pre-system student together with the multi-year academic history (the
+/// examination years + classes whose results are to be entered). The student is
+/// created through the persisted student repository (so it survives restart and
+/// shows up in Students), and the full academic history is stored on the record.
 library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/widgets.dart';
 import '../../domain/entities/student.dart';
+import '../../domain/repositories/student_repository.dart';
 import '../controllers/student_providers.dart';
+
+const _oldPrefix = 'OLD-';
+const _historyRows = 5;
 
 class OldStudentRegistrationPage extends ConsumerStatefulWidget {
   const OldStudentRegistrationPage({super.key});
@@ -21,90 +27,283 @@ class OldStudentRegistrationPage extends ConsumerStatefulWidget {
 
 class _OldStudentRegistrationPageState
     extends ConsumerState<OldStudentRegistrationPage> {
-  String? _studentId;
-  final _note = TextEditingController();
+  final _formKey = GlobalKey<FormState>();
+  final _firstName = TextEditingController();
+  final _lastName = TextEditingController();
+
+  // Five (Academic Year, Class) pairs.
+  final _years = List<String?>.filled(_historyRows, null);
+  final _classes = List<String?>.filled(_historyRows, null);
+  bool _busy = false;
+
+  List<String> get _yearOptions {
+    final y = DateTime.now().year;
+    return [for (var i = 10; i >= 0; i--) '${y - i}-${y - i + 1}'];
+  }
 
   @override
   void dispose() {
-    _note.dispose();
+    _firstName.dispose();
+    _lastName.dispose();
     super.dispose();
   }
 
-  Future<void> _save() async {
-    final id = _studentId;
-    if (id == null || _note.text.trim().isEmpty) return;
-    await ref
-        .read(studentRepositoryProvider)
-        .setLegacyHistory(id: id, note: _note.text.trim());
-    ref.invalidate(studentsProvider);
-    if (!mounted) return;
-    _note.clear();
-    setState(() => _studentId = null);
-    AppSnackbar.success(context, 'Legacy exam history saved.');
+  Future<void> _register(List<Map<String, dynamic>> classOptions) async {
+    if (!_formKey.currentState!.validate()) return;
+    if (_years[0] == null || _classes[0] == null) {
+      AppSnackbar.error(context, 'Academic Year 1 and Class 1 are required.');
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      final repo = ref.read(studentRepositoryProvider);
+      String classNameOf(String? id) => classOptions.firstWhere(
+        (c) => c['id'] == id,
+        orElse: () => const {'name': ''},
+      )['name'] as String;
+
+      // Build the academic-history lines from the filled rows.
+      final historyLines = <String>[];
+      for (var i = 0; i < _historyRows; i++) {
+        if (_years[i] != null && _classes[i] != null) {
+          historyLines.add(
+            'Year ${i + 1}: ${_years[i]} — ${classNameOf(_classes[i])}',
+          );
+        }
+      }
+      // The most recent class becomes the student's current placement.
+      final lastFilled = _classes.lastIndexWhere((c) => c != null);
+      final regNo = '$_oldPrefix${DateTime.now().millisecondsSinceEpoch}';
+      final fullName = '${_firstName.text.trim()} ${_lastName.text.trim()}';
+
+      await repo.addStudent(
+        StudentInput(
+          fullName: fullName,
+          firstName: _firstName.text.trim(),
+          lastName: _lastName.text.trim(),
+          registrationNumber: regNo,
+          classId: _classes[lastFilled],
+          admissionDate: DateTime.now(),
+        ),
+      );
+      // Persist the academic history on the new record.
+      final created = (await repo.getStudents()).firstWhere(
+        (s) => s.registrationNumber == regNo,
+      );
+      await repo.setLegacyHistory(
+        id: created.id,
+        note: historyLines.join('\n'),
+      );
+      ref.invalidate(studentsProvider);
+      if (!mounted) return;
+      _firstName.clear();
+      _lastName.clear();
+      setState(() {
+        for (var i = 0; i < _historyRows; i++) {
+          _years[i] = null;
+          _classes[i] = null;
+        }
+      });
+      AppSnackbar.success(context, '$fullName registered with academic history.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    final t = Theme.of(context).extension<AppTokens>()!;
+    final classesAsync = ref.watch(classesListProvider);
     final students = ref.watch(studentsProvider);
+
     return PageScaffold(
       title: 'Old Student Registration',
-      subtitle:
-          'Board & Cambridge only — backfill a student\'s pre-system exam history.',
-      child: AppCard(
-        child: students.when(
-          loading: () => const LinearProgressIndicator(),
-          error: (e, _) => Text('Could not load students: $e'),
-          data: (all) {
-            final board = all
-                .where(
-                  (s) =>
-                      s.status == 'active' &&
-                      (s.sectionId == 'sec-board' ||
-                          s.sectionId == 'sec-cambridge'),
-                )
-                .toList();
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                DropdownButtonFormField<String>(
-                  initialValue: _studentId,
-                  isExpanded: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Student (Board / Cambridge)',
-                    isDense: true,
-                  ),
-                  items: [
-                    for (final Student s in board)
-                      DropdownMenuItem(
-                        value: s.id,
-                        child: Text('${s.fullName} — ${s.sectionName ?? ''}'),
+      subtitle: 'Register a pre-system student with their examination history.',
+      child: classesAsync.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (e, _) => Text('Could not load classes: $e'),
+        data: (classOptions) => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // The mandatory instruction, verbatim, in red.
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: t.redLt,
+                borderRadius: BorderRadius.circular(t.radiusSm),
+                border: Border.all(color: t.red.withValues(alpha: 0.4)),
+              ),
+              child: Text(
+                'NOTE: Please select Academic Year 1 and Class 1 (first examination '
+                'year in which the student took the exam), then select the respective '
+                'Academic Years and Classes for all subsequent years. Add complete '
+                'information for every academic year and class whose examination '
+                'results are to be entered before registering the student.',
+                style: TextStyle(
+                  color: t.red,
+                  fontWeight: FontWeight.w600,
+                  height: 1.4,
+                ),
+              ),
+            ),
+            const SizedBox(height: 20),
+            AppCard(
+              child: Form(
+                key: _formKey,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Wrap(
+                      spacing: 12,
+                      runSpacing: 12,
+                      children: [
+                        SizedBox(
+                          width: 260,
+                          child: AppTextField(
+                            label: 'First Name',
+                            controller: _firstName,
+                            required: true,
+                            validator: (v) =>
+                                v.trim().isEmpty ? 'Required' : null,
+                          ),
+                        ),
+                        SizedBox(
+                          width: 260,
+                          child: AppTextField(
+                            label: 'Last Name',
+                            controller: _lastName,
+                            required: true,
+                            validator: (v) =>
+                                v.trim().isEmpty ? 'Required' : null,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 20),
+                    Text(
+                      'Academic History',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: t.text,
                       ),
+                    ),
+                    const SizedBox(height: 12),
+                    for (var i = 0; i < _historyRows; i++)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: Wrap(
+                          spacing: 12,
+                          runSpacing: 12,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            SizedBox(
+                              width: 40,
+                              child: Text(
+                                '${i + 1}.',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  color: t.gray,
+                                ),
+                              ),
+                            ),
+                            SizedBox(
+                              width: 220,
+                              child: DropdownButtonFormField<String>(
+                                initialValue: _years[i],
+                                isExpanded: true,
+                                decoration: InputDecoration(
+                                  labelText: 'Academic Year ${i + 1}',
+                                  isDense: true,
+                                ),
+                                items: [
+                                  for (final y in _yearOptions)
+                                    DropdownMenuItem(value: y, child: Text(y)),
+                                ],
+                                onChanged: (v) => setState(() => _years[i] = v),
+                              ),
+                            ),
+                            SizedBox(
+                              width: 220,
+                              child: DropdownButtonFormField<String>(
+                                initialValue: _classes[i],
+                                isExpanded: true,
+                                decoration: InputDecoration(
+                                  labelText: 'Class ${i + 1}',
+                                  isDense: true,
+                                ),
+                                items: [
+                                  for (final c in classOptions)
+                                    DropdownMenuItem(
+                                      value: c['id'] as String,
+                                      child: Text(c['name'] as String),
+                                    ),
+                                ],
+                                onChanged: (v) =>
+                                    setState(() => _classes[i] = v),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    const SizedBox(height: 8),
+                    AppButton(
+                      label: 'Register Student',
+                      icon: Icons.how_to_reg_rounded,
+                      loading: _busy,
+                      onPressed: _busy ? null : () => _register(classOptions),
+                    ),
                   ],
-                  onChanged: (v) => setState(() => _studentId = v),
                 ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _note,
-                  maxLines: 4,
-                  decoration: const InputDecoration(
-                    labelText: 'Legacy exam history',
-                    hintText:
-                        'e.g. Matric 2018 — 82%, board roll #12345 (pre-system)',
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: AppButton(
-                    label: 'Save History',
-                    icon: Icons.save_rounded,
-                    onPressed: _studentId == null ? null : _save,
-                  ),
-                ),
-              ],
-            );
-          },
+              ),
+            ),
+            const SizedBox(height: 24),
+            Text(
+              'Registered Old Students',
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+                color: t.text,
+              ),
+            ),
+            const SizedBox(height: 12),
+            students.when(
+              loading: () => const LinearProgressIndicator(),
+              error: (e, _) => Text('Could not load: $e'),
+              data: (all) {
+                final old = all
+                    .where(
+                      (s) =>
+                          (s.registrationNumber ?? '').startsWith(_oldPrefix),
+                    )
+                    .toList();
+                if (old.isEmpty) {
+                  return const EmptyState(
+                    icon: Icons.history_edu_rounded,
+                    title: 'No old students registered yet',
+                  );
+                }
+                return AppDataTable<Student>(
+                  rows: old,
+                  columns: [
+                    AppColumn(label: 'Name', cell: (s) => Text(s.fullName)),
+                    AppColumn(
+                      label: 'Current Class',
+                      cell: (s) => Text(s.className ?? '—'),
+                    ),
+                    AppColumn(
+                      label: 'Academic History',
+                      cell: (s) => Text(
+                        (s.legacyHistoryNote ?? '').replaceAll('\n', '  •  '),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+          ],
         ),
       ),
     );

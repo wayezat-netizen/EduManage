@@ -112,6 +112,7 @@ class _AppSidebarNavState extends State<AppSidebarNav> {
         children: [
           for (final entry in AppNav.forRole(widget.role))
             switch (entry) {
+              NavHeading(:final label) => _NavHeadingLabel(label: label),
               NavLeaf(:final item) => _NavTile(
                 base: widget.base,
                 location: widget.location,
@@ -126,6 +127,74 @@ class _AppSidebarNavState extends State<AppSidebarNav> {
               ),
             },
         ],
+      ),
+    );
+  }
+}
+
+/// The shared nav-row surface: a rounded pill that fills with the brand blue
+/// gradient (plus a soft glow) when it owns the active route, and is otherwise
+/// transparent so only the hover tint shows. Both the section headers and the
+/// leaf tiles use this — the active look is defined exactly once.
+class _NavPill extends StatelessWidget {
+  const _NavPill({required this.active, required this.child});
+
+  final bool active;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).extension<AppTokens>()!;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(12),
+        gradient: active
+            ? LinearGradient(
+                begin: Alignment.centerLeft,
+                end: Alignment.centerRight,
+                colors: [t.royal, t.royalLight],
+              )
+            : null,
+        boxShadow: active
+            ? [
+                BoxShadow(
+                  color: t.royal.withValues(alpha: 0.35),
+                  blurRadius: 14,
+                  offset: const Offset(0, 4),
+                  spreadRadius: -4,
+                ),
+              ]
+            : null,
+      ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(12),
+        child: child,
+      ),
+    );
+  }
+}
+
+/// A small uppercase category label that divides the nav into bands
+/// (Management · Academics · Finance · Communication · System).
+class _NavHeadingLabel extends StatelessWidget {
+  const _NavHeadingLabel({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).extension<AppTokens>()!;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(26, 18, 26, 7),
+      child: Text(
+        label.toUpperCase(),
+        style: TextStyle(
+          color: t.sidebarTextLt,
+          fontSize: 9.5,
+          fontWeight: FontWeight.w700,
+          letterSpacing: 1.1,
+        ),
       ),
     );
   }
@@ -164,9 +233,8 @@ class _ExpandableSection extends StatelessWidget {
       children: [
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
-          child: Material(
-            color: isOn ? t.sidebarActiveBg : Colors.transparent,
-            borderRadius: BorderRadius.circular(12),
+          child: _NavPill(
+            active: isOn,
             child: InkWell(
               borderRadius: BorderRadius.circular(12),
               hoverColor: t.sidebarHover,
@@ -194,7 +262,7 @@ class _ExpandableSection extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: 15,
+                          fontSize: 13.5,
                           color: isOn ? t.sidebarActiveColor : t.sidebarText,
                           fontWeight: FontWeight.w600,
                         ),
@@ -265,9 +333,8 @@ class _NavTile extends StatelessWidget {
     final active = location == fullPath;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
-      child: Material(
-        color: active ? t.sidebarActiveBg : Colors.transparent,
-        borderRadius: BorderRadius.circular(12),
+      child: _NavPill(
+        active: active,
         child: InkWell(
           borderRadius: BorderRadius.circular(12),
           hoverColor: t.sidebarHover,
@@ -301,7 +368,7 @@ class _NavTile extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: dense ? 13.5 : 15,
+                      fontSize: dense ? 12.5 : 13.5,
                       color: active ? t.sidebarActiveColor : t.sidebarText,
                       fontWeight: active ? FontWeight.w600 : FontWeight.w500,
                     ),

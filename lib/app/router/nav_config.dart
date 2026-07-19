@@ -47,6 +47,13 @@ class NavSection extends NavEntry {
   final NavGroup group;
 }
 
+/// A non-interactive category divider in the sidebar (e.g. `MANAGEMENT`).
+/// Purely visual — it owns no route and is skipped by [AppNav.leavesFor].
+class NavHeading extends NavEntry {
+  const NavHeading(this.label);
+  final String label;
+}
+
 class AppNav {
   const AppNav._();
 
@@ -299,6 +306,11 @@ class AppNav {
       ),
     ),
 
+    // Category dividers below mirror the design reference's sidebar: four
+    // labelled bands (Management · Academics · Finance · Communication) so a
+    // long admin menu stays scannable. Headings are visual only.
+    NavHeading('Management'),
+
     // School Setup — audit §2 ("Sidebar → School: Sections, Classes, Subjects,
     // Terms, Academic Year") + §4.1 (Terms/Academic Year live under School, NOT
     // under Examination). Subject catalogues for every curriculum track
@@ -476,6 +488,8 @@ class AppNav {
       ]),
     ),
 
+    NavHeading('Academics'),
+
     // Attendance — audit §6: "Attendance (report builder), Attendance
     // (Marking), Edit Attendance, Holidays". The reference site has two sidebar
     // items both literally labelled "Attendance"; disambiguated here via the
@@ -537,6 +551,8 @@ class AppNav {
       ),
     ),
 
+    NavHeading('Finance'),
+
     // Fees & Finance — audit §5 (Finance + Finance Reports). Admin has full
     // access, so the whole finance surface is exposed here as one collapsible
     // section, reusing the shared finance item lists.
@@ -548,6 +564,8 @@ class AppNav {
         ..._financeReportItems,
       ]),
     ),
+
+    NavHeading('Communication'),
 
     // Notice Board — audit §7: "Notice, Saved Notice, Add Notice, Student
     // Notice" (one-way broadcast).
@@ -603,6 +621,8 @@ class AppNav {
         ),
       ]),
     ),
+
+    NavHeading('System'),
 
     NavLeaf(
       NavItem(
@@ -796,6 +816,7 @@ class AppNav {
         (e) => switch (e) {
           NavLeaf(:final item) => [item],
           NavSection(:final group) => group.items,
+          NavHeading() => const <NavItem>[],
         },
       )
       .toList();

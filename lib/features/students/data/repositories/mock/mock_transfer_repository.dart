@@ -2,9 +2,12 @@
 /// outbound transfer so both list views are demoable.
 library;
 
+import '../../../../../core/persistence/hive_boxes.dart';
+import '../../../../../core/persistence/json_box_store.dart';
 import '../../../domain/entities/student_transfer.dart';
 import '../../../domain/repositories/student_repository.dart';
 import '../../../domain/repositories/transfer_repository.dart';
+import '../../persistence/student_json.dart';
 
 List<StudentTransfer> _seed() => [
   StudentTransfer(
@@ -28,9 +31,23 @@ List<StudentTransfer> _seed() => [
 ];
 
 class MockTransferRepository implements TransferRepository {
-  MockTransferRepository() : _transfers = _seed();
+  MockTransferRepository()
+    : _store = JsonBoxStore<StudentTransfer>(
+        HiveBoxes.transfers,
+        encode: transferToJson,
+        decode: transferFromJson,
+        idOf: (t) => t.id,
+      ) {
+    if (_store.isEmpty) {
+      _transfers = _seed();
+      _store.putAll(_transfers);
+    } else {
+      _transfers = _store.readAll();
+    }
+  }
 
-  final List<StudentTransfer> _transfers;
+  final JsonBoxStore<StudentTransfer> _store;
+  late final List<StudentTransfer> _transfers;
   var _seq = 100;
 
   @override
@@ -46,18 +63,18 @@ class MockTransferRepository implements TransferRepository {
     required DateTime transferDate,
     String? notes,
   }) async {
-    _transfers.add(
-      StudentTransfer(
-        id: 'trf-out-${++_seq}',
-        studentId: studentId,
-        studentName: studentName,
-        direction: TransferDirection.outbound,
-        branchName: branchName,
-        transferDate: transferDate,
-        className: className,
-        notes: notes,
-      ),
+    final t = StudentTransfer(
+      id: 'trf-out-${++_seq}',
+      studentId: studentId,
+      studentName: studentName,
+      direction: TransferDirection.outbound,
+      branchName: branchName,
+      transferDate: transferDate,
+      className: className,
+      notes: notes,
     );
+    _transfers.add(t);
+    await _store.put(t);
   }
 
   @override
@@ -68,18 +85,18 @@ class MockTransferRepository implements TransferRepository {
     String? className,
     String? notes,
   }) async {
-    _transfers.add(
-      StudentTransfer(
-        id: 'trf-in-${++_seq}',
-        studentName: studentName,
-        direction: TransferDirection.inbound,
-        branchName: branchName,
-        transferDate: transferDate,
-        className: className,
-        notes: notes,
-        finalized: false,
-      ),
+    final t = StudentTransfer(
+      id: 'trf-in-${++_seq}',
+      studentName: studentName,
+      direction: TransferDirection.inbound,
+      branchName: branchName,
+      transferDate: transferDate,
+      className: className,
+      notes: notes,
+      finalized: false,
     );
+    _transfers.add(t);
+    await _store.put(t);
   }
 
   @override
@@ -100,5 +117,6 @@ class MockTransferRepository implements TransferRepository {
       ),
     );
     _transfers[i] = t.copyWith(finalized: true);
+    await _store.put(_transfers[i]);
   }
 }

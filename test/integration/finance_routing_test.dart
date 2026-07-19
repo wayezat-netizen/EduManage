@@ -64,7 +64,7 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     await tester.pumpAndSettle();
     _drainOverflow(tester);
-    expect(find.text('Sign out'), findsOneWidget); // inside the admin shell
+    expect(find.text('School Portal'), findsOneWidget); // inside the admin shell
 
     // Expand the "Fees & Finance" accordion, then open each child in turn.
     // Each entry: (sidebar label, a line unique to that page).

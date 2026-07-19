@@ -40,7 +40,8 @@ class _AppCardState extends State<AppCard> {
       transform: Matrix4.translationValues(0, lifted ? -2 : 0, 0),
       decoration: BoxDecoration(
         color: t.surface,
-        borderRadius: BorderRadius.circular(t.radius),
+        // radiusLg (16) — one card radius everywhere in the app.
+        borderRadius: BorderRadius.circular(t.radiusLg),
         border: Border.all(color: lifted ? t.royal : t.border),
         boxShadow: t.shadowMd,
       ),

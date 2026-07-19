@@ -7,15 +7,32 @@ import 'package:fpdart/fpdart.dart';
 
 import '../../../../../core/constants/app_constants.dart';
 import '../../../../../core/error/failure.dart';
+import '../../../../../core/persistence/hive_boxes.dart';
+import '../../../../../core/persistence/json_box_store.dart';
 import '../../../domain/entities/fee_challan.dart';
 import '../../../domain/entities/fee_plan.dart';
 import '../../../domain/repositories/challan_repository.dart';
+import '../../persistence/finance_json.dart';
 import 'mock_finance_data.dart';
 
 class InMemoryChallanRepository implements ChallanRepository {
-  InMemoryChallanRepository() : _challans = seedChallans();
+  InMemoryChallanRepository()
+    : _store = JsonBoxStore<FeeChallan>(
+        HiveBoxes.challans,
+        encode: challanToJson,
+        decode: challanFromJson,
+        idOf: (c) => c.id,
+      ) {
+    if (_store.isEmpty) {
+      _challans = seedChallans();
+      _store.putAll(_challans);
+    } else {
+      _challans = _store.readAll();
+    }
+  }
 
-  final List<FeeChallan> _challans;
+  final JsonBoxStore<FeeChallan> _store;
+  late final List<FeeChallan> _challans;
   var _seq = 100;
 
   @override
@@ -33,6 +50,7 @@ class InMemoryChallanRepository implements ChallanRepository {
       paidDate: DateTime.now(),
     );
     _challans[i] = updated;
+    await _store.put(updated);
     return Right(updated);
   }
 
@@ -43,6 +61,7 @@ class InMemoryChallanRepository implements ChallanRepository {
       return const Left(ServerFailure('Challan not found.'));
     }
     _challans[i] = challan;
+    await _store.put(challan);
     return Right(challan);
   }
 
@@ -71,12 +90,17 @@ class InMemoryChallanRepository implements ChallanRepository {
 
     // Idempotent re-issue: drop any prior installment challans for this student
     // + plan title before re-creating them.
-    _challans.removeWhere(
-      (c) =>
-          c.studentId == studentId &&
-          c.title == title &&
-          c.installmentNumber != null,
-    );
+    final removedIds = [
+      for (final c in _challans)
+        if (c.studentId == studentId &&
+            c.title == title &&
+            c.installmentNumber != null)
+          c.id,
+    ];
+    _challans.removeWhere((c) => removedIds.contains(c.id));
+    for (final id in removedIds) {
+      await _store.delete(id);
+    }
 
     final now = DateTime.now();
     final created = <FeeChallan>[];
@@ -105,6 +129,7 @@ class InMemoryChallanRepository implements ChallanRepository {
       );
     }
     _challans.addAll(created);
+    await _store.putAll(created);
     return Right(created);
   }
 
@@ -142,6 +167,7 @@ class InMemoryChallanRepository implements ChallanRepository {
       );
     });
     _challans.addAll(created);
+    await _store.putAll(created);
     return Right(created);
   }
 }

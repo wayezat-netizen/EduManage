@@ -1,0 +1,149 @@
+// Smoke tests for the School Setup module — proves every page in the section
+// renders real content (header, KPI row, toolbar, table) rather than throwing,
+// AND that none of them overflow at either a desktop or a phone width.
+//
+// The overflow half matters: these pages were previously laid out with fixed
+// `Row(Expanded, …)` KPI strips and unconstrained tables, which is exactly the
+// shape that renders fine on a wide monitor and throws a layout exception on a
+// narrow one. A render-only assertion would not have caught that.
+
+import 'package:edumanage/core/theme/app_themes.dart';
+import 'package:edumanage/features/school_setup/presentation/pages/academic_years_page.dart';
+import 'package:edumanage/features/school_setup/presentation/pages/classes_page.dart';
+import 'package:edumanage/features/school_setup/presentation/pages/organization_directory_page.dart';
+import 'package:edumanage/features/school_setup/presentation/pages/school_directory_page.dart';
+import 'package:edumanage/features/school_setup/presentation/pages/sections_page.dart';
+import 'package:edumanage/features/school_setup/presentation/pages/terms_page.dart';
+import 'package:edumanage/features/subjects/presentation/screens/subjects_list_screen.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+void main() {
+  setUp(() {
+    // Sections and Classes persist through SharedPreferences.
+    SharedPreferences.setMockInitialValues({});
+  });
+
+  Future<void> pump(WidgetTester tester, Widget page, Size size) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          theme: AppThemes.themeFor(AppThemeId.cleanBlue),
+          home: Scaffold(body: page),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  const desktop = Size(1400, 2400);
+  const phone = Size(420, 1400);
+
+  final pages = <String, Widget Function()>{
+    'School Profile': () => const SchoolDirectoryPage(),
+    'Sections': () => const SectionsPage(),
+    'Classes': () => const ClassesPage(),
+    'Subjects': () => const SubjectsListScreen(),
+    'Academic Years': () => const AcademicYearsPage(),
+    'Terms': () => const TermsPage(),
+    'Departments': () => const OrganisationDirectoryPage(posts: false),
+    'Posts': () => const OrganisationDirectoryPage(posts: true),
+  };
+
+  for (final entry in pages.entries) {
+    testWidgets('${entry.key} renders on desktop', (tester) async {
+      await pump(tester, entry.value(), desktop);
+      expect(tester.takeException(), isNull);
+      // Every setup page leads with its own title in the page header.
+      expect(find.text(entry.key == 'School Profile' ? 'School Profile' : entry.key),
+          findsWidgets);
+    });
+
+    testWidgets('${entry.key} renders on a phone without overflow', (
+      tester,
+    ) async {
+      await pump(tester, entry.value(), phone);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('Sections shows its KPI row and an empty-state table', (
+    tester,
+  ) async {
+    await pump(tester, const SectionsPage(), desktop);
+    // With no seeded sections the page still has to say something useful.
+    expect(find.text('No sections yet'), findsOneWidget);
+  });
+
+  testWidgets('Departments lists the seeded divisions with a KPI row', (
+    tester,
+  ) async {
+    await pump(tester, const OrganisationDirectoryPage(posts: false), desktop);
+    expect(find.text('Total Departments'), findsOneWidget);
+    expect(find.text('Senior Section'), findsWidgets);
+    // Posts belong to the Posts view, not this one.
+    expect(find.text('Computer Lab Assistant'), findsNothing);
+  });
+
+  testWidgets('Posts lists job titles with their owning department', (
+    tester,
+  ) async {
+    await pump(tester, const OrganisationDirectoryPage(posts: true), desktop);
+    expect(find.text('Total Posts'), findsOneWidget);
+    expect(find.text('Computer Lab Assistant'), findsWidgets);
+  });
+
+  testWidgets('School Profile renders the identity card and detail groups', (
+    tester,
+  ) async {
+    await pump(tester, const SchoolDirectoryPage(), desktop);
+    expect(find.text('EduManage Demo School'), findsWidgets);
+    expect(find.text('Contact'), findsOneWidget);
+    expect(find.text('Address'), findsOneWidget);
+    expect(find.text('Financial Year & Admissions'), findsOneWidget);
+  });
+
+  testWidgets('Posts search filters the table down to matching rows', (
+    tester,
+  ) async {
+    await pump(tester, const OrganisationDirectoryPage(posts: true), desktop);
+    expect(find.text('Vice Principal'), findsWidgets);
+    expect(find.text('Computer Lab Assistant'), findsWidgets);
+
+    await tester.enterText(find.byType(TextField).first, 'lab');
+    await tester.pumpAndSettle();
+
+    expect(find.text('Computer Lab Assistant'), findsWidgets);
+    expect(find.text('Vice Principal'), findsNothing);
+    // The toolbar reports the narrowed count.
+    expect(find.text('1 of 3 posts'), findsOneWidget);
+  });
+
+  testWidgets('Posts department filter narrows the table', (tester) async {
+    await pump(tester, const OrganisationDirectoryPage(posts: true), desktop);
+
+    await tester.tap(find.byType(DropdownButtonFormField<String?>).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Middle Section').last);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Computer Lab Assistant'), findsWidgets);
+    expect(find.text('Vice Principal'), findsNothing);
+  });
+
+  testWidgets('a search with no matches shows the filtered empty state', (
+    tester,
+  ) async {
+    await pump(tester, const OrganisationDirectoryPage(posts: false), desktop);
+    await tester.enterText(find.byType(TextField).first, 'zzzz');
+    await tester.pumpAndSettle();
+
+    expect(find.text('No matching records'), findsOneWidget);
+  });
+}

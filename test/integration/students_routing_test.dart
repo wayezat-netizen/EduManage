@@ -56,7 +56,7 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     await tester.pumpAndSettle();
     _drain(tester);
-    expect(find.text('Sign out'), findsOneWidget);
+    expect(find.text('School Portal'), findsOneWidget);
 
     // Expand the Students section (header is the first 'Students' match).
     await _tap(tester, 'Students');

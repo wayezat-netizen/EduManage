@@ -14,9 +14,15 @@ double responsiveDialogWidth(BuildContext context, [double max = 520]) {
   return w < max + 48 ? (w - 48).clamp(280.0, max) : max;
 }
 
-/// Standard page chrome for a module screen: a scrollable page with a
-/// title/subtitle header and an optional trailing action. Used across modules
-/// (Finance, Examination, …) so every management screen has one layout.
+/// The widest a management page's content is allowed to grow. Beyond this the
+/// column is centred, so tables/forms don't stretch into unreadable 2000px
+/// lines on an ultrawide monitor.
+const double kPageMaxWidth = 1440;
+
+/// Standard page chrome for a module screen: a scrollable page with an optional
+/// breadcrumb trail, a title/subtitle header and trailing action(s). Used across
+/// modules (School Setup, Finance, Examination, …) so every management screen
+/// has one layout, one set of gutters and one max content width.
 class PageScaffold extends StatelessWidget {
   const PageScaffold({
     super.key,
@@ -24,12 +30,30 @@ class PageScaffold extends StatelessWidget {
     required this.subtitle,
     required this.child,
     this.action,
-  });
+    this.actions,
+    this.breadcrumbs,
+    this.icon,
+  }) : assert(
+         action == null || actions == null,
+         'Pass either action or actions, not both',
+       );
 
   final String title;
   final String subtitle;
   final Widget child;
+
+  /// Single trailing action. Prefer [actions] when there is more than one.
   final Widget? action;
+
+  /// Trailing actions, laid out right-aligned and wrapping on narrow screens.
+  final List<Widget>? actions;
+
+  /// Ancestor trail shown above the title, e.g. `['School Setup', 'Classes']`.
+  /// The last entry renders as the current (non-muted) crumb.
+  final List<String>? breadcrumbs;
+
+  /// Optional tinted glyph beside the title — the module identity cue.
+  final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
@@ -37,53 +61,194 @@ class PageScaffold extends StatelessWidget {
     final width = MediaQuery.sizeOf(context).width;
     final narrow = width < 600;
 
-    final heading = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    final trailing = actions ?? (action == null ? const <Widget>[] : [action!]);
+
+    final titleRow = Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        Text(
-          title,
-          style: TextStyle(
-            fontSize: narrow ? 21 : 24,
-            fontWeight: FontWeight.w700,
-            color: t.text,
+        if (icon != null && !narrow) ...[
+          Container(
+            width: 42,
+            height: 42,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: t.royal.withValues(alpha: 0.10),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(icon, color: t.royal, size: 21),
+          ),
+          const SizedBox(width: 14),
+        ],
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                title,
+                style: TextStyle(
+                  fontSize: narrow ? 21 : 25,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -0.4,
+                  color: t.text,
+                ),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                subtitle,
+                style: TextStyle(color: t.gray, fontSize: 13.5, height: 1.4),
+              ),
+            ],
           ),
         ),
-        const SizedBox(height: 4),
-        Text(subtitle, style: TextStyle(color: t.gray)),
       ],
     );
 
     return SingleChildScrollView(
       // Tighter gutters on phones, comfortable on desktop.
-      padding: EdgeInsets.all(narrow ? 16 : 24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // On narrow screens the action drops below the heading so a long
-          // title + button never overflow; on wide screens they share a row.
-          if (action == null)
-            heading
-          else if (narrow)
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                heading,
-                const SizedBox(height: 12),
-                Align(alignment: Alignment.centerLeft, child: action),
-              ],
-            )
-          else
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(child: heading),
-                action!,
-              ],
-            ),
-          const SizedBox(height: 24),
-          child,
-        ],
+      padding: EdgeInsets.fromLTRB(
+        narrow ? 16 : 28,
+        narrow ? 16 : 24,
+        narrow ? 16 : 28,
+        narrow ? 24 : 36,
       ),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: kPageMaxWidth),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (breadcrumbs != null && breadcrumbs!.isNotEmpty) ...[
+                _Breadcrumbs(crumbs: breadcrumbs!),
+                const SizedBox(height: 12),
+              ],
+              // On narrow screens the actions drop below the heading so a long
+              // title + button never overflow; on wide screens they share a row.
+              if (trailing.isEmpty)
+                titleRow
+              else if (narrow)
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    titleRow,
+                    const SizedBox(height: 14),
+                    Wrap(spacing: 10, runSpacing: 10, children: trailing),
+                  ],
+                )
+              else
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Expanded(child: titleRow),
+                    const SizedBox(width: 16),
+                    Wrap(spacing: 10, runSpacing: 10, children: trailing),
+                  ],
+                ),
+              SizedBox(height: narrow ? 20 : 26),
+              child,
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// `School Setup › Classes` trail. Purely informational — the sidebar owns
+/// navigation, so crumbs are not tappable and never mislead about where a tap
+/// would land.
+class _Breadcrumbs extends StatelessWidget {
+  const _Breadcrumbs({required this.crumbs});
+
+  final List<String> crumbs;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).extension<AppTokens>()!;
+    return Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        for (var i = 0; i < crumbs.length; i++) ...[
+          if (i > 0)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              child: Icon(
+                Icons.chevron_right_rounded,
+                size: 15,
+                color: t.grayLt,
+              ),
+            ),
+          Text(
+            crumbs[i],
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: i == crumbs.length - 1
+                  ? FontWeight.w600
+                  : FontWeight.w500,
+              color: i == crumbs.length - 1 ? t.text : t.gray,
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// Groups related cards under a small titled band — the "proper sectioning"
+/// that keeps a long setup page from reading as a stack of loose boxes.
+class PageSection extends StatelessWidget {
+  const PageSection({
+    super.key,
+    required this.title,
+    required this.child,
+    this.subtitle,
+    this.trailing,
+  });
+
+  final String title;
+  final String? subtitle;
+  final Widget child;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).extension<AppTokens>()!;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    title.toUpperCase(),
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.7,
+                      color: t.gray,
+                    ),
+                  ),
+                  if (subtitle != null) ...[
+                    const SizedBox(height: 3),
+                    Text(
+                      subtitle!,
+                      style: TextStyle(fontSize: 13, color: t.grayLt),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            ?trailing,
+          ],
+        ),
+        const SizedBox(height: 12),
+        child,
+      ],
     );
   }
 }

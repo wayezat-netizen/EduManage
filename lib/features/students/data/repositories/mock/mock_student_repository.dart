@@ -1,18 +1,35 @@
-/// Phase-1 in-memory [StudentRepository] — seeded from the shared roster, no
-/// backend. Replaces the Supabase impl for offline/demo (which threw when no
-/// Supabase client was initialised). Swapped for Supabase in Phase 2.
+/// Offline [StudentRepository] — seeded from the shared roster on first launch,
+/// then durably persisted to a Hive box so data survives closing/reopening the
+/// app (no Supabase backend). Swapped for Supabase in Phase 2.
 library;
 
+import '../../../../../core/persistence/hive_boxes.dart';
+import '../../../../../core/persistence/json_box_store.dart';
 import '../../../../attendance/data/repositories/mock/mock_attendance_data.dart'
     as roster;
 import '../../../domain/entities/student.dart';
 import '../../../domain/repositories/student_repository.dart';
+import '../../persistence/student_json.dart';
 import 'mock_student_data.dart';
 
 class MockStudentRepository implements StudentRepository {
-  MockStudentRepository() : _students = seedStudents().toList();
+  MockStudentRepository()
+    : _store = JsonBoxStore<Student>(
+        HiveBoxes.students,
+        encode: studentToJson,
+        decode: studentFromJson,
+        idOf: (s) => s.id,
+      ) {
+    if (_store.isEmpty) {
+      _students = seedStudents().toList();
+      _store.putAll(_students);
+    } else {
+      _students = _store.readAll();
+    }
+  }
 
-  final List<Student> _students;
+  final JsonBoxStore<Student> _store;
+  late final List<Student> _students;
   var _seq = 100;
 
   String? _className(String? classId) {
@@ -36,13 +53,13 @@ class MockStudentRepository implements StudentRepository {
 
   @override
   Future<void> addStudent(StudentInput input) async {
-    _students.add(
-      _fromInput(
-        id: 'std-new-${++_seq}',
-        input: input,
-        status: StudentStatus.active,
-      ),
+    final student = _fromInput(
+      id: 'std-new-${++_seq}',
+      input: input,
+      status: StudentStatus.active,
     );
+    _students.add(student);
+    await _store.put(student);
   }
 
   @override
@@ -65,6 +82,7 @@ class MockStudentRepository implements StudentRepository {
       graduationYear: existing.graduationYear,
       legacyHistoryNote: existing.legacyHistoryNote,
     );
+    await _store.put(_students[i]);
   }
 
   @override
@@ -93,6 +111,7 @@ class MockStudentRepository implements StudentRepository {
           ? (graduationYear ?? DateTime.now().year)
           : _students[i].graduationYear,
     );
+    await _store.put(_students[i]);
   }
 
   @override
@@ -103,6 +122,7 @@ class MockStudentRepository implements StudentRepository {
       username: username ?? _students[i].username,
       credentialSet: true,
     );
+    await _store.put(_students[i]);
   }
 
   @override
@@ -113,11 +133,13 @@ class MockStudentRepository implements StudentRepository {
     final i = _students.indexWhere((s) => s.id == id);
     if (i == -1) return;
     _students[i] = _students[i].copyWith(legacyHistoryNote: note);
+    await _store.put(_students[i]);
   }
 
   @override
   Future<void> deleteStudent(String id) async {
     _students.removeWhere((s) => s.id == id);
+    await _store.delete(id);
   }
 
   Student _fromInput({

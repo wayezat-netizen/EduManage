@@ -3,451 +3,257 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/theme/app_tokens.dart';
+import '../../../../core/widgets/widgets.dart';
 import '../../domain/entities/section.dart';
-import '../controllers/section_providers.dart';
 import '../controllers/class_providers.dart';
-import 'package:intl/intl.dart';
+import '../controllers/section_providers.dart';
 
-class SectionsPage extends ConsumerWidget {
+
+/// Sections — the top level of the school's academic structure. Classes hang
+/// off a section, so this page leads with the counts an administrator checks
+/// first (how many sections, how many are open, how much of the school they
+/// cover) before the table itself.
+class SectionsPage extends ConsumerStatefulWidget {
   const SectionsPage({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final t = Theme.of(context).extension<AppTokens>()!;
+  ConsumerState<SectionsPage> createState() => _SectionsPageState();
+}
+
+class _SectionsPageState extends ConsumerState<SectionsPage> {
+  String _query = '';
+  String? _status;
+  String? _group;
+
+  @override
+  Widget build(BuildContext context) {
     final sectionsAsync = ref.watch(sectionsProvider);
     final classes = ref.watch(classesProvider).valueOrNull ?? const [];
 
-    return ListView(
-      padding: const EdgeInsets.all(24),
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Sections',
-                  style: TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.bold,
-                    color: t.text,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Manage sections, review classes and student counts',
-                  style: TextStyle(color: t.gray),
-                ),
-              ],
-            ),
-            FilledButton.icon(
-              onPressed: () => context.push('/admin/sections/add'),
-              icon: const Icon(Icons.add, size: 18),
-              label: const Text('Add Section'),
-            ),
-          ],
-        ),
-        const SizedBox(height: 20),
-        sectionsAsync.when(
-          loading: () => const SizedBox(
-            height: 246,
-            child: Center(child: CircularProgressIndicator()),
-          ),
-          error: (error, _) => SizedBox(
-            height: 246,
-            child: Center(
-              child: Text(
-                'Failed to load sections: $error',
-                style: TextStyle(color: t.red),
-              ),
-            ),
-          ),
-          data: (sections) => _SummaryCards(sections: sections, t: t),
-        ),
-        const SizedBox(height: 24),
-        sectionsAsync.when(
-          loading: () => const Center(child: CircularProgressIndicator()),
-          error: (error, _) => Center(
-            child: Text(
-              'Failed to load sections: $error',
-              style: TextStyle(color: t.red),
-            ),
-          ),
-          data: (sections) {
-            if (sections.isEmpty)
-              return Center(
-                child: Text(
-                  'No sections yet. Tap "Add Section" to create one.',
-                  style: TextStyle(color: t.gray),
-                ),
-              );
+    return PageScaffold(
+      title: 'Sections',
+      subtitle: 'Group classes under a section and assign its vice principal.',
+      breadcrumbs: const ['School Setup', 'Sections'],
+      icon: Icons.category_rounded,
+      action: FilledButton.icon(
+        onPressed: () => context.push('/admin/sections/add'),
+        icon: const Icon(Icons.add_rounded, size: 18),
+        label: const Text('Add Section'),
+      ),
+      child: AsyncView<List<Section>>(
+        value: sectionsAsync,
+        refresh: sectionsProvider,
+        emptyIcon: Icons.category_outlined,
+        emptyTitle: 'No sections yet',
+        emptyMessage:
+            'Sections are the top level of your school structure. Create one to '
+            'start adding classes.',
+        builder: (sections) {
+          int classesIn(Section s) =>
+              classes.where((c) => c.sectionId == s.id).length;
 
-            // No nested ListView: section rows remain on the main page.
-            return Column(
-              children: [
-                for (final section in sections) ...[
-                  _SectionCard(
-                    section: section,
-                    classCount: classes.where((c) => c.sectionId == section.id).length,
-                    onToggleLock: () async {
-                      await ref.read(sectionRepositoryProvider).updateSection(
-                        id: section.id, name: section.name,
-                        description: section.description ?? '',
-                        status: section.isLocked ? 'active' : 'locked',
-                        vicePrincipalId: section.vicePrincipalId,
-                        vicePrincipalName: section.vicePrincipalName,
-                        groupType: section.groupType,
-                        createdAt: section.createdAt,
-                      );
-                      ref.invalidate(sectionsProvider);
-                    },
-                  ),
-                  if (section != sections.last) const SizedBox(height: 12),
-                ],
-              ],
-            );
-          },
-        ),
-      ],
-    );
-  }
-}
+          final groups = {
+            for (final s in sections)
+              if (s.groupType case final g? when g.isNotEmpty) g,
+          }.toList()..sort();
 
-class _SummaryCards extends StatelessWidget {
-  const _SummaryCards({required this.sections, required this.t});
-  final List<Section> sections;
-  final AppTokens t;
+          final filtered = sections.where((s) {
+            final haystack = [
+              s.name,
+              s.description ?? '',
+              s.vicePrincipalName ?? '',
+              s.groupType ?? '',
+            ].join(' ').toLowerCase();
+            if (!haystack.contains(_query)) return false;
+            if (_status != null && s.status != _status) return false;
+            if (_group != null && s.groupType != _group) return false;
+            return true;
+          }).toList();
 
-  @override
-  Widget build(BuildContext context) {
-    final active = sections.where((section) => !section.isLocked).length;
-    final locked = sections.where((section) => section.isLocked).length;
-    return Row(
-      children: [
-        Expanded(
-          child: _StatCard(
-            icon: Icons.layers_outlined,
-            value: sections.length,
-            label: 'Total Sections',
-            detail: 'All registered sections',
-            color: t.royal,
-            background: t.blueLt,
-            t: t,
-          ),
-        ),
-        const SizedBox(width: 16),
-        Expanded(
-          child: _StatCard(
-            icon: Icons.check_circle_outline,
-            value: active,
-            label: 'Active',
-            detail: 'Sections currently open',
-            color: t.green,
-            background: t.greenLt,
-            t: t,
-          ),
-        ),
-        const SizedBox(width: 16),
-        Expanded(
-          child: _StatCard(
-            icon: Icons.lock_outline,
-            value: locked,
-            label: 'Locked',
-            detail: 'Sections currently locked',
-            color: t.red,
-            background: t.redLt,
-            t: t,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _StatCard extends StatefulWidget {
-  const _StatCard({
-    required this.icon,
-    required this.value,
-    required this.label,
-    required this.detail,
-    required this.color,
-    required this.background,
-    required this.t,
-  });
-  final IconData icon;
-  final int value;
-  final String label;
-  final String detail;
-  final Color color;
-  final Color background;
-  final AppTokens t;
-
-  @override
-  State<_StatCard> createState() => _StatCardState();
-}
-
-class _StatCardState extends State<_StatCard> {
-  bool _hovered = false;
-
-  Color _darken(Color color, [double amount = .22]) {
-    final hsl = HSLColor.fromColor(color);
-    return hsl
-        .withLightness((hsl.lightness - amount).clamp(0.0, 1.0))
-        .toColor();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final card = widget;
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      child: AnimatedScale(
-        duration: const Duration(milliseconds: 180),
-        curve: Curves.easeOutCubic,
-        scale: _hovered ? 1.012 : 1,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          curve: Curves.easeOutCubic,
-          transform: Matrix4.translationValues(0, _hovered ? -3 : 0, 0),
-          clipBehavior: Clip.antiAlias,
-          decoration: BoxDecoration(
-            color: card.t.surface,
-            borderRadius: BorderRadius.circular(card.t.radiusLg),
-            border: Border.all(
-              color: _hovered ? card.color.withOpacity(.35) : card.t.border,
-            ),
-            boxShadow: _hovered
-                ? [
-                    BoxShadow(
-                      color: card.color.withOpacity(.22),
-                      blurRadius: 22,
-                      spreadRadius: 2,
-                      offset: const Offset(0, 8),
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _summary(sections, classes.length),
+              const SizedBox(height: 24),
+              PageSection(
+                title: 'All sections',
+                subtitle: 'Search, filter and manage every section.',
+                child: AppDataTable<Section>(
+                  rows: filtered,
+                  rowsPerPage: 12,
+                  initialSortColumn: 0,
+                  emptyIcon: Icons.filter_alt_off_rounded,
+                  emptyTitle: 'No matching sections',
+                  emptyMessage:
+                      'No section matches your search or filters. Try clearing '
+                      'them to see everything.',
+                  header: AppToolbar(
+                    search: AppSearchField(
+                      hintText: 'Search sections, vice principals…',
+                      onChanged: (v) =>
+                          setState(() => _query = v.trim().toLowerCase()),
                     ),
-                  ]
-                : card.t.shadow,
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(card.t.radiusLg - 1),
-            child: Column(
-              children: [
-                // The accent is inside the card, so it is never clipped.
-                Container(
-                  height: 4,
-                  width: double.infinity,
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.centerLeft,
-                      end: Alignment.centerRight,
-                      colors: [
-                        _darken(card.color),
-                        card.color.withOpacity(.55),
-                      ],
-                    ),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.all(18),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: card.background,
-                          borderRadius: BorderRadius.circular(13),
-                        ),
-                        child: Icon(card.icon, color: card.color, size: 22),
+                    filters: [
+                      AppFilterDropdown<String>(
+                        label: 'Status',
+                        value: _status,
+                        allLabel: 'All statuses',
+                        items: const [('active', 'Active'), ('locked', 'Locked')],
+                        onChanged: (v) => setState(() => _status = v),
                       ),
-                      const SizedBox(height: 10),
-                      Text(
-                        '${card.value}',
-                        style: TextStyle(
-                          fontSize: 32,
-                          height: 1,
-                          fontWeight: FontWeight.w700,
-                          color: card.t.text,
+                      if (groups.isNotEmpty)
+                        AppFilterDropdown<String>(
+                          label: 'Group',
+                          value: _group,
+                          allLabel: 'All groups',
+                          items: [for (final g in groups) (g, g)],
+                          onChanged: (v) => setState(() => _group = v),
                         ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        card.label,
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                          color: card.t.text,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        card.detail,
-                        style: TextStyle(fontSize: 12, color: card.t.gray),
+                    ],
+                    trailing: [
+                      AppResultCount(
+                        shown: filtered.length,
+                        total: sections.length,
+                        noun: 'section',
                       ),
                     ],
                   ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _SectionCard extends StatefulWidget {
-  const _SectionCard({required this.section, required this.classCount, required this.onToggleLock});
-  final Section section;
-  final int classCount;
-  final Future<void> Function() onToggleLock;
-
-  @override
-  State<_SectionCard> createState() => _SectionCardState();
-}
-
-class _SectionCardState extends State<_SectionCard> {
-  bool _hovered = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = Theme.of(context).extension<AppTokens>()!;
-    final section = widget.section;
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        curve: Curves.easeOutCubic,
-        width: double.infinity,
-        padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(
-          color: t.surface,
-          borderRadius: BorderRadius.circular(t.radius),
-          border: Border.all(
-            color: _hovered ? t.royal.withOpacity(.65) : t.border,
-            width: _hovered ? 1.5 : 1,
-          ),
-          boxShadow: _hovered
-              ? [
-                  BoxShadow(
-                    color: t.royal.withOpacity(.16),
-                    blurRadius: 18,
-                    spreadRadius: 1,
-                    offset: const Offset(0, 6),
-                  ),
-                ]
-              : t.shadow,
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              flex: 3,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    section.name,
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                      color: t.text,
+                  columns: [
+                    AppColumn(
+                      label: 'Section',
+                      sortBy: (s) => s.name.toLowerCase(),
+                      cell: (s) => NameCell(
+                        s.name,
+                        subtitle: s.description,
+                        icon: Icons.category_rounded,
+                      ),
                     ),
-                  ),
-                  if ((section.description ?? '').isNotEmpty) ...[
-                    const SizedBox(height: 4),
-                    Text(
-                      section.description!,
-                      style: TextStyle(fontSize: 12, color: t.gray),
+                    AppColumn(
+                      label: 'Group',
+                      sortBy: (s) => s.groupType ?? '',
+                      cell: (s) => ValueCell(s.groupType),
+                    ),
+                    AppColumn(
+                      label: 'Vice Principal',
+                      sortBy: (s) => s.vicePrincipalName ?? '',
+                      cell: (s) => ValueCell(s.vicePrincipalName),
+                    ),
+                    AppColumn(
+                      label: 'Classes',
+                      numeric: true,
+                      sortBy: classesIn,
+                      cell: (s) => CountCell(classesIn(s)),
+                    ),
+                    AppColumn(
+                      label: 'Students',
+                      numeric: true,
+                      sortBy: (s) => s.students,
+                      cell: (s) => CountCell(s.students),
+                    ),
+                    AppColumn(
+                      label: 'Created',
+                      sortBy: (s) => s.createdAt,
+                      cell: (s) => DateCell(s.createdAt),
+                    ),
+                    AppColumn(
+                      label: 'Status',
+                      sortBy: (s) => s.status,
+                      cell: (s) => StatusBadge.forStatus(s.status),
+                    ),
+                    AppColumn(
+                      label: 'Actions',
+                      cell: (s) => RowActions([
+                        RowAction(
+                          icon: Icons.edit_outlined,
+                          tooltip: 'Edit section',
+                          onPressed: () => context.push(
+                            '/admin/sections/edit/${s.id}',
+                            extra: s,
+                          ),
+                        ),
+                        RowAction(
+                          icon: s.isLocked
+                              ? Icons.lock_open_rounded
+                              : Icons.lock_outline_rounded,
+                          tooltip: s.isLocked
+                              ? 'Unlock section'
+                              : 'Lock section',
+                          onPressed: () => _toggleLock(s),
+                        ),
+                      ]),
                     ),
                   ],
-                  const SizedBox(height: 6),
-                  Text('Group: ${section.groupType ?? '-'}  •  Vice Principal: ${section.vicePrincipalName ?? '-'}', style: TextStyle(fontSize: 12, color: t.gray)),
-                  const SizedBox(height: 3),
-                  Text('Added: ${DateFormat('dd MMM yyyy, h:mm a').format(section.createdAt)}', style: TextStyle(fontSize: 12, color: t.gray)),
-                ],
-              ),
-            ),
-            Expanded(
-              child: _MiniStat(
-                label: 'Students',
-                value: '${section.students}',
-                t: t,
-              ),
-            ),
-            Expanded(
-              child: _MiniStat(
-                label: 'Classes',
-                value: '${widget.classCount}',
-                t: t,
-              ),
-            ),
-            Expanded(child: _StatusPill(status: section.status)),
-            Align(
-              alignment: Alignment.centerRight,
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                IconButton(
-                  tooltip: section.isLocked ? 'Unlock section' : 'Lock section',
-                  onPressed: widget.onToggleLock,
-                  icon: Icon(section.isLocked ? Icons.lock_open_outlined : Icons.lock_outline),
                 ),
-                FilledButton.icon(
-                  onPressed: () => context.push(
-                    '/admin/sections/edit/${section.id}',
-                    extra: section,
-                  ),
-                  icon: const Icon(Icons.edit_outlined, size: 16),
-                  label: const Text('Edit'),
-                ),
-              ]),
-            ),
-          ],
-        ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
-}
 
-class _MiniStat extends StatelessWidget {
-  const _MiniStat({required this.label, required this.value, required this.t});
-  final String label;
-  final String value;
-  final AppTokens t;
-  @override
-  Widget build(BuildContext context) => Column(
-    children: [
-      Text(
-        value,
-        style: TextStyle(fontWeight: FontWeight.w600, color: t.text),
-      ),
-      Text(label, style: TextStyle(fontSize: 11, color: t.gray)),
-    ],
-  );
-}
-
-class _StatusPill extends StatelessWidget {
-  const _StatusPill({required this.status});
-  final String status;
-  @override
-  Widget build(BuildContext context) {
+  Widget _summary(List<Section> sections, int totalClasses) {
     final t = Theme.of(context).extension<AppTokens>()!;
-    final active = status == 'active';
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: active ? t.greenLt : t.redLt,
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Text(
-        active ? 'Active' : 'Locked',
-        style: TextStyle(
-          color: active ? t.green : t.red,
-          fontWeight: FontWeight.w600,
+    final active = sections.where((s) => !s.isLocked).length;
+    final locked = sections.length - active;
+    final students = sections.fold<int>(0, (sum, s) => sum + s.students);
+
+    return StatCardGrid(
+      children: [
+        StatCard(
+          label: 'Total Sections',
+          value: '${sections.length}',
+          icon: Icons.category_rounded,
+          caption: 'Across the school',
         ),
-      ),
+        StatCard(
+          label: 'Active',
+          value: '$active',
+          icon: Icons.check_circle_outline_rounded,
+          tint: t.green,
+          caption: locked == 0 ? 'All sections open' : '$locked locked',
+        ),
+        StatCard(
+          label: 'Classes',
+          value: '$totalClasses',
+          icon: Icons.class_rounded,
+          tint: t.violet,
+          caption: 'Assigned to sections',
+        ),
+        StatCard(
+          label: 'Students',
+          value: '$students',
+          icon: Icons.people_alt_rounded,
+          tint: t.amber,
+          caption: 'Enrolled across sections',
+        ),
+      ],
     );
+  }
+
+  Future<void> _toggleLock(Section s) async {
+    try {
+      await ref
+          .read(sectionRepositoryProvider)
+          .updateSection(
+            id: s.id,
+            name: s.name,
+            description: s.description ?? '',
+            status: s.isLocked ? 'active' : 'locked',
+            vicePrincipalId: s.vicePrincipalId,
+            vicePrincipalName: s.vicePrincipalName,
+            groupType: s.groupType,
+            createdAt: s.createdAt,
+          );
+      ref.invalidate(sectionsProvider);
+      if (mounted) {
+        AppSnackbar.success(
+          context,
+          s.isLocked ? '${s.name} unlocked.' : '${s.name} locked.',
+        );
+      }
+    } catch (e) {
+      if (mounted) AppSnackbar.error(context, 'Could not update section: $e');
+    }
   }
 }

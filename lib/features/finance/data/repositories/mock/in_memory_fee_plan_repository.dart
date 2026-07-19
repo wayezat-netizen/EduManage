@@ -5,17 +5,39 @@ library;
 import 'package:fpdart/fpdart.dart';
 
 import '../../../../../core/error/failure.dart';
+import '../../../../../core/persistence/hive_boxes.dart';
+import '../../../../../core/persistence/json_box_store.dart';
 import '../../../domain/entities/fee_plan.dart';
 import '../../../domain/repositories/fee_plan_repository.dart';
+import '../../persistence/finance_json.dart';
 import 'mock_finance_data.dart';
 
 class InMemoryFeePlanRepository implements FeePlanRepository {
   InMemoryFeePlanRepository()
-    : _classPlans = seedClassPlans().toList(),
+    : _store = JsonBoxStore<FeePlan>(
+        HiveBoxes.feePlans,
+        encode: feePlanToJson,
+        decode: feePlanFromJson,
+        idOf: (p) => p.id,
+      ) {
+    if (_store.isEmpty) {
+      _classPlans = seedClassPlans().toList();
       _studentPlans = seedStudentPlans().toList();
+      _store
+        ..putAll(_classPlans)
+        ..putAll(_studentPlans);
+    } else {
+      final all = _store.readAll();
+      _classPlans = all.where((p) => p.scope == PlanScope.classPlan).toList();
+      _studentPlans = all
+          .where((p) => p.scope == PlanScope.studentPlan)
+          .toList();
+    }
+  }
 
-  final List<FeePlan> _classPlans;
-  final List<FeePlan> _studentPlans;
+  final JsonBoxStore<FeePlan> _store;
+  late final List<FeePlan> _classPlans;
+  late final List<FeePlan> _studentPlans;
   var _seq = 100;
 
   List<FeePlan> _listFor(PlanScope scope) =>
@@ -37,9 +59,11 @@ class InMemoryFeePlanRepository implements FeePlanRepository {
       // New plan — assign an id if the caller left it blank.
       final saved = plan.id.isEmpty ? plan.copyWith(id: 'fp-${++_seq}') : plan;
       list.add(saved);
+      await _store.put(saved);
       return Right(saved);
     }
     list[i] = plan;
+    await _store.put(plan);
     return Right(plan);
   }
 
@@ -47,6 +71,7 @@ class InMemoryFeePlanRepository implements FeePlanRepository {
   Future<Either<Failure, Unit>> deletePlan(String id) async {
     _classPlans.removeWhere((p) => p.id == id);
     _studentPlans.removeWhere((p) => p.id == id);
+    await _store.delete(id);
     return const Right(unit);
   }
 }

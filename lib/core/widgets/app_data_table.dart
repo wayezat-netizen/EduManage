@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_tokens.dart';
 import 'app_card.dart';
+import 'empty_state.dart';
 
 /// One column of an [AppDataTable]. [cell] builds the content for a given row;
 /// if [sortBy] is non-null the column header becomes clickable and sorts on the
@@ -37,6 +38,11 @@ class AppDataTable<T> extends StatefulWidget {
     this.rowsPerPage = 10,
     this.initialSortColumn,
     this.initialSortAscending = true,
+    this.header,
+    this.emptyTitle = 'Nothing here yet',
+    this.emptyMessage,
+    this.emptyIcon = Icons.inbox_outlined,
+    this.emptyAction,
   });
 
   final List<T> rows;
@@ -46,6 +52,18 @@ class AppDataTable<T> extends StatefulWidget {
   /// Index into [columns] to sort by on first build (must have a [AppColumn.sortBy]).
   final int? initialSortColumn;
   final bool initialSortAscending;
+
+  /// Optional toolbar (search/filters) rendered inside the card, above the
+  /// column headings — so filters read as part of the table, not as a
+  /// detached box floating above it.
+  final Widget? header;
+
+  /// Shown in place of the column headings when [rows] is empty. Without this
+  /// an empty table renders as a bare heading band over dead space.
+  final String emptyTitle;
+  final String? emptyMessage;
+  final IconData emptyIcon;
+  final Widget? emptyAction;
 
   @override
   State<AppDataTable<T>> createState() => _AppDataTableState<T>();
@@ -99,6 +117,25 @@ class _AppDataTableState<T> extends State<AppDataTable<T>> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (widget.header != null)
+            Container(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+              decoration: BoxDecoration(
+                border: Border(bottom: BorderSide(color: t.border)),
+              ),
+              child: widget.header,
+            ),
+          if (widget.rows.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 20),
+              child: EmptyState(
+                icon: widget.emptyIcon,
+                title: widget.emptyTitle,
+                message: widget.emptyMessage,
+                action: widget.emptyAction,
+              ),
+            )
+          else
           // The table is stretched to at least the container width so the
           // heading band (and every row's hover/divider) fills the whole card
           // instead of stopping at the intrinsic text width and leaving a dead

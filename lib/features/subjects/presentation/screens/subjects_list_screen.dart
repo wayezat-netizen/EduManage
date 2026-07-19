@@ -2,9 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/theme/app_tokens.dart';
+import '../../../../core/widgets/widgets.dart';
+
 import '../../data/subject_model.dart';
 import '../../data/subjects_repository.dart';
 
+/// Subjects — the catalogue of what is taught, per class. Search runs against
+/// the loaded list rather than re-querying, so filtering is instant and the
+/// table never flashes a spinner while you type.
 class SubjectsListScreen extends StatefulWidget {
   const SubjectsListScreen({super.key});
 
@@ -13,201 +18,237 @@ class SubjectsListScreen extends StatefulWidget {
 }
 
 class _SubjectsListScreenState extends State<SubjectsListScreen> {
-  late final SubjectsRepository _repo = SubjectsRepository();
+  final SubjectsRepository _repo = SubjectsRepository();
 
-  final _searchController = TextEditingController();
-  late Future<List<SubjectModel>> _future;
+  late Future<List<SubjectModel>> _future = _repo.fetchSubjects();
+  String _query = '';
+  String? _status;
+  String? _className;
 
-  @override
-  void initState() {
-    super.initState();
-    _future = _repo.fetchSubjects();
-  }
-
-  void _reload({String? search}) {
-    setState(() => _future = _repo.fetchSubjects(searchTerm: search));
-  }
-
-  void _goToEdit(SubjectModel subject) {
-    context.go('/admin/subjects/edit/${subject.id}', extra: subject);
-  }
-
-  void _goToAdd() {
-    context.go('/admin/subjects/add');
-  }
+  void _reload() => setState(() => _future = _repo.fetchSubjects());
 
   @override
   Widget build(BuildContext context) {
-    final t = Theme.of(context).extension<AppTokens>()!;
-
-    return Scaffold(
-      backgroundColor: t.bg2,
-      body: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  'Subjects',
-                  style: TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.w800,
-                    color: t.text,
-                  ),
-                ),
-                ElevatedButton.icon(
-                  onPressed: _goToAdd,
-                  icon: const Icon(Icons.add, size: 18),
-                  label: const Text('Add Subject'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: t.royal,
-                    foregroundColor: Colors.white,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            SizedBox(
-              width: 320,
-              child: TextField(
-                controller: _searchController,
-                onSubmitted: (v) => _reload(search: v),
-                decoration: InputDecoration(
-                  hintText: 'Search subjects...',
-                  prefixIcon: const Icon(Icons.search),
-                  filled: true,
-                  fillColor: t.surface,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
-                    borderSide: BorderSide(color: t.border),
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 20),
-            Expanded(
-              child: FutureBuilder<List<SubjectModel>>(
-                future: _future,
-                builder: (context, snapshot) {
-                  if (snapshot.connectionState == ConnectionState.waiting) {
-                    return const Center(child: CircularProgressIndicator());
-                  }
-                  if (snapshot.hasError) {
-                    return Center(
-                      child: Text(
-                        'Error loading subjects: ${snapshot.error}',
-                        style: TextStyle(color: t.text),
-                      ),
-                    );
-                  }
-                  final subjects = snapshot.data ?? [];
-                  if (subjects.isEmpty) {
-                    return Center(
-                      child: Text(
-                        'No subjects found',
-                        style: TextStyle(color: t.gray),
-                      ),
-                    );
-                  }
-                  return _SubjectsTable(subjects: subjects, onEdit: _goToEdit);
-                },
-              ),
-            ),
-          ],
+    return PageScaffold(
+      title: 'Subjects',
+      subtitle: 'The catalogue of subjects taught in each class.',
+      breadcrumbs: const ['School Setup', 'Subjects'],
+      icon: Icons.menu_book_rounded,
+      actions: [
+        OutlinedButton.icon(
+          onPressed: _reload,
+          icon: const Icon(Icons.refresh_rounded, size: 18),
+          label: const Text('Refresh'),
         ),
-      ),
-    );
-  }
-}
-
-class _SubjectsTable extends StatelessWidget {
-  const _SubjectsTable({required this.subjects, required this.onEdit});
-
-  final List<SubjectModel> subjects;
-  final ValueChanged<SubjectModel> onEdit;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = Theme.of(context).extension<AppTokens>()!;
-
-    return Container(
-      decoration: BoxDecoration(
-        color: t.surface,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: t.border),
-      ),
-      child: SingleChildScrollView(
-        child: DataTable(
-          headingRowColor: WidgetStatePropertyAll(t.bg2),
-          columns: const [
-            DataColumn(label: Text('Subject Name')),
-            DataColumn(label: Text('Class')),
-            DataColumn(label: Text('Section')),
-            DataColumn(label: Text('Teacher')),
-            DataColumn(label: Text('Status')),
-            DataColumn(label: Text('Action')),
-          ],
-          rows: subjects.map((s) {
-            return DataRow(
-              cells: [
-                DataCell(
-                  Text(
-                    s.name,
-                    style: TextStyle(
-                      fontWeight: FontWeight.w700,
-                      color: t.text,
-                    ),
-                  ),
-                ),
-                DataCell(Text(s.className, style: TextStyle(color: t.text))),
-                DataCell(Text(s.sectionName, style: TextStyle(color: t.text))),
-                DataCell(
-                  Text(s.teacherName ?? '—', style: TextStyle(color: t.text)),
-                ),
-                DataCell(_StatusChip(status: s.status)),
-                DataCell(
-                  TextButton(
-                    onPressed: () => onEdit(s),
-                    child: Text('Edit', style: TextStyle(color: t.royal)),
-                  ),
-                ),
-              ],
+        FilledButton.icon(
+          onPressed: () async {
+            await context.push('/admin/subjects/add');
+            if (mounted) _reload();
+          },
+          icon: const Icon(Icons.add_rounded, size: 18),
+          label: const Text('Add Subject'),
+        ),
+      ],
+      child: FutureBuilder<List<SubjectModel>>(
+        future: _future,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Padding(
+              padding: EdgeInsets.only(top: 80),
+              child: Center(child: CircularProgressIndicator()),
             );
-          }).toList(),
-        ),
+          }
+          if (snapshot.hasError) {
+            return EmptyState(
+              icon: Icons.error_outline_rounded,
+              title: 'Could not load subjects',
+              message: '${snapshot.error}',
+              action: FilledButton.icon(
+                onPressed: _reload,
+                icon: const Icon(Icons.refresh_rounded, size: 18),
+                label: const Text('Retry'),
+              ),
+            );
+          }
+
+          final subjects = snapshot.data ?? const <SubjectModel>[];
+          final classes = {for (final s in subjects) s.className}.toList()
+            ..sort();
+
+          final filtered = subjects.where((s) {
+            final haystack =
+                '${s.name} ${s.className} ${s.sectionName} ${s.teacherName ?? ''}'
+                    .toLowerCase();
+            if (!haystack.contains(_query)) return false;
+            if (_status != null && s.status.toLowerCase() != _status) {
+              return false;
+            }
+            if (_className != null && s.className != _className) return false;
+            return true;
+          }).toList();
+
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _summary(subjects, classes.length),
+              const SizedBox(height: 24),
+              PageSection(
+                title: 'Subject catalogue',
+                subtitle: 'Search by subject, class, section or teacher.',
+                child: AppDataTable<SubjectModel>(
+                  rows: filtered,
+                  rowsPerPage: 12,
+                  initialSortColumn: 0,
+                  emptyIcon: subjects.isEmpty
+                      ? Icons.menu_book_outlined
+                      : Icons.filter_alt_off_rounded,
+                  emptyTitle: subjects.isEmpty
+                      ? 'No subjects yet'
+                      : 'No matching subjects',
+                  emptyMessage: subjects.isEmpty
+                      ? 'Add a subject to a class to start building the catalogue.'
+                      : 'Nothing matches your search or filters.',
+                  emptyAction: subjects.isEmpty
+                      ? FilledButton.icon(
+                          onPressed: () async {
+                            await context.push('/admin/subjects/add');
+                            if (mounted) _reload();
+                          },
+                          icon: const Icon(Icons.add_rounded, size: 18),
+                          label: const Text('Add Subject'),
+                        )
+                      : null,
+                  header: AppToolbar(
+                    search: AppSearchField(
+                      hintText: 'Search subjects, classes, teachers…',
+                      onChanged: (v) =>
+                          setState(() => _query = v.trim().toLowerCase()),
+                    ),
+                    filters: [
+                      if (classes.isNotEmpty)
+                        AppFilterDropdown<String>(
+                          label: 'Class',
+                          value: _className,
+                          allLabel: 'All classes',
+                          items: [for (final c in classes) (c, c)],
+                          onChanged: (v) => setState(() => _className = v),
+                        ),
+                      AppFilterDropdown<String>(
+                        label: 'Status',
+                        value: _status,
+                        allLabel: 'All statuses',
+                        items: const [
+                          ('active', 'Active'),
+                          ('inactive', 'Inactive'),
+                        ],
+                        onChanged: (v) => setState(() => _status = v),
+                      ),
+                    ],
+                    trailing: [
+                      AppResultCount(
+                        shown: filtered.length,
+                        total: subjects.length,
+                        noun: 'subject',
+                      ),
+                    ],
+                  ),
+                  columns: [
+                    AppColumn(
+                      label: 'Subject',
+                      sortBy: (s) => s.name.toLowerCase(),
+                      cell: (s) =>
+                          NameCell(s.name, icon: Icons.menu_book_rounded),
+                    ),
+                    AppColumn(
+                      label: 'Class',
+                      sortBy: (s) => s.className.toLowerCase(),
+                      cell: (s) => ValueCell(s.className),
+                    ),
+                    AppColumn(
+                      label: 'Section',
+                      sortBy: (s) => s.sectionName.toLowerCase(),
+                      cell: (s) => ValueCell(s.sectionName),
+                    ),
+                    AppColumn(
+                      label: 'Teacher',
+                      sortBy: (s) => s.teacherName ?? '',
+                      cell: (s) => ValueCell(s.teacherName),
+                    ),
+                    AppColumn(
+                      label: 'Added',
+                      sortBy: (s) => s.createdAt,
+                      cell: (s) => DateCell(s.createdAt),
+                    ),
+                    AppColumn(
+                      label: 'Status',
+                      sortBy: (s) => s.status,
+                      cell: (s) => StatusBadge.forStatus(s.status),
+                    ),
+                    AppColumn(
+                      label: 'Actions',
+                      cell: (s) => RowActions([
+                        RowAction(
+                          icon: Icons.edit_outlined,
+                          tooltip: 'Edit subject',
+                          onPressed: () async {
+                            await context.push(
+                              '/admin/subjects/edit/${s.id}',
+                              extra: s,
+                            );
+                            if (mounted) _reload();
+                          },
+                        ),
+                      ]),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
-}
 
-class _StatusChip extends StatelessWidget {
-  const _StatusChip({required this.status});
-
-  final String status;
-
-  @override
-  Widget build(BuildContext context) {
+  Widget _summary(List<SubjectModel> subjects, int classCount) {
     final t = Theme.of(context).extension<AppTokens>()!;
-    final isActive = status.toLowerCase() == 'active';
-    final color = isActive ? t.green : Colors.redAccent;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: color.withValues(alpha: 0.4)),
-      ),
-      child: Text(
-        status,
-        style: TextStyle(
-          color: color,
-          fontWeight: FontWeight.w700,
-          fontSize: 12,
+    final active = subjects
+        .where((s) => s.status.toLowerCase() == 'active')
+        .length;
+    final unassigned = subjects.where((s) => s.teacherId == null).length;
+
+    return StatCardGrid(
+      children: [
+        StatCard(
+          label: 'Total Subjects',
+          value: '${subjects.length}',
+          icon: Icons.menu_book_rounded,
+          caption: 'In the catalogue',
         ),
-      ),
+        StatCard(
+          label: 'Active',
+          value: '$active',
+          icon: Icons.check_circle_outline_rounded,
+          tint: t.green,
+          caption: '${subjects.length - active} inactive',
+        ),
+        StatCard(
+          label: 'Classes Covered',
+          value: '$classCount',
+          icon: Icons.class_rounded,
+          tint: t.violet,
+          caption: 'With at least one subject',
+        ),
+        StatCard(
+          label: 'Unassigned',
+          value: '$unassigned',
+          icon: Icons.person_off_outlined,
+          tint: t.amber,
+          caption: unassigned == 0
+              ? 'Every subject has a teacher'
+              : 'Awaiting a teacher',
+        ),
+      ],
     );
   }
 }

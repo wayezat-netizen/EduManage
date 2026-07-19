@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../theme/app_tokens.dart';
 import 'app_button.dart';
+import 'app_card.dart';
 import 'app_dialog.dart';
 import 'app_snackbar.dart';
 import 'app_text_field.dart';
@@ -70,6 +71,49 @@ class DropdownSpec extends AppFormFieldSpec {
   final AsyncValue<List<(Object, String)>>? itemsAsync;
 }
 
+/// A single-choice row rendered as inline radios — for short option sets
+/// (Gender, Marital Status) where a dropdown would hide the choices behind a
+/// tap. Value type is `String?`.
+class RadioSpec extends AppFormFieldSpec {
+  const RadioSpec(
+    super.id,
+    super.label, {
+    required this.options,
+    super.required,
+  });
+
+  final List<String> options;
+}
+
+/// A single boolean with an optional explanatory sub-label. Value type is
+/// `bool`. Set [mustBeTrue] for consent-style gates that block submission.
+class CheckboxSpec extends AppFormFieldSpec {
+  const CheckboxSpec(
+    super.id,
+    super.label, {
+    this.subtitle,
+    this.mustBeTrue = false,
+    this.requiredMessage = 'This must be confirmed',
+  });
+
+  final String? subtitle;
+  final bool mustBeTrue;
+  final String requiredMessage;
+}
+
+/// A file chooser. The stored value is the picked file's name — actual upload
+/// happens when the backing API exists.
+class FileSpec extends AppFormFieldSpec {
+  const FileSpec(
+    super.id,
+    super.label, {
+    super.required,
+    this.emptyText = 'No file selected',
+  });
+
+  final String emptyText;
+}
+
 class DateSpec extends AppFormFieldSpec {
   const DateSpec(
     super.id,
@@ -113,12 +157,24 @@ class AppFormBuilder extends StatefulWidget {
     required this.initialValues,
     required this.formKey,
     this.onChanged,
+    this.maxColumns = 1,
+    this.sectionKeys,
   });
 
   final List<AppFormFieldSpec> fields;
   final Map<String, dynamic> initialValues;
   final GlobalKey<FormState> formKey;
   final ValueChanged<Map<String, dynamic>>? onChanged;
+
+  /// Upper bound on how many fields sit side by side. `1` keeps the classic
+  /// one-field-per-row column; higher values let a wide form flow into a grid
+  /// so a 50-field record doesn't become an eight-screen scroll. The actual
+  /// count is reduced on narrow viewports.
+  final int maxColumns;
+
+  /// Optional keys attached to each [SectionHeader], in order, so an owner can
+  /// scroll a section into view (see [AppFormView]'s section jump bar).
+  final List<GlobalKey>? sectionKeys;
 
   @override
   State<AppFormBuilder> createState() => AppFormBuilderState();
@@ -190,16 +246,85 @@ class AppFormBuilderState extends State<AppFormBuilder> {
   Widget build(BuildContext context) {
     return Form(
       key: widget.formKey,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          for (final spec in widget.fields) ...[
-            _buildSpec(spec),
-            const SizedBox(height: 14),
-          ],
-        ],
-      ),
+      child: widget.maxColumns <= 1 ? _stacked() : _grid(),
     );
+  }
+
+  /// Classic one-field-per-row column — right for short forms.
+  Widget _stacked() {
+    var section = 0;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final spec in widget.fields) ...[
+          KeyedSubtree(
+            key: spec is SectionHeader ? _sectionKey(section++) : null,
+            child: _buildSpec(spec),
+          ),
+          const SizedBox(height: 14),
+        ],
+      ],
+    );
+  }
+
+  /// Flows fields into as many columns as the width allows, so a long record
+  /// form fills the screen instead of running down a narrow 820px ribbon.
+  ///
+  /// A [SectionHeader] always takes a full row (which is what starts a new
+  /// visual band), multi-line text spans two cells, and a [FieldRow]'s children
+  /// are flattened into individual cells — the grid already handles pairing, so
+  /// keeping the explicit row would waste the rest of the line.
+  Widget _grid() {
+    const gap = 16.0;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // ~300px is the narrowest a labelled input stays readable at.
+        final columns = (constraints.maxWidth / 300)
+            .floor()
+            .clamp(1, widget.maxColumns);
+        if (columns <= 1) return _stacked();
+
+        final cell = (constraints.maxWidth - gap * (columns - 1)) / columns;
+        double widthFor(int span) => cell * span + gap * (span - 1);
+
+        // Section keys are assigned in source order, headers only.
+        var section = 0;
+        final children = <Widget>[];
+        for (final spec in widget.fields) {
+          final key = spec is SectionHeader ? _sectionKey(section++) : null;
+          for (final (child, span) in _cellsFor(spec, columns)) {
+            children.add(
+              SizedBox(key: key, width: widthFor(span), child: child),
+            );
+          }
+        }
+
+        return Wrap(spacing: gap, runSpacing: 16, children: children);
+      },
+    );
+  }
+
+  /// One spec → the grid cells it occupies, as `(widget, columnSpan)`.
+  List<(Widget, int)> _cellsFor(AppFormFieldSpec spec, int columns) {
+    switch (spec) {
+      case SectionHeader():
+        return [(_buildSpec(spec), columns)];
+      case FieldRow(:final fields):
+        return [
+          for (final f in fields) ..._cellsFor(f, columns),
+        ];
+      // Textareas get double width so the extra lines are actually usable.
+      case TextSpec(maxLines: final lines) when lines > 1:
+        return [(_buildSpec(spec), columns < 2 ? 1 : 2)];
+      default:
+        return [(_buildSpec(spec), 1)];
+    }
+  }
+
+  /// The nth section header's key, when the owner supplied a list.
+  Key? _sectionKey(int index) {
+    final keys = widget.sectionKeys;
+    return (keys != null && index < keys.length) ? keys[index] : null;
   }
 
   Widget _buildSpec(AppFormFieldSpec spec) {
@@ -239,6 +364,28 @@ class AppFormBuilderState extends State<AppFormBuilder> {
         itemsAsync: s.itemsAsync,
         onChanged: (v) => _setPicker(s.id, v),
       ),
+      RadioSpec s => AppRadioField(
+        label: s.label,
+        options: s.options,
+        value: _pickerValues[s.id] as String?,
+        required: s.required,
+        onChanged: (v) => _setPicker(s.id, v),
+      ),
+      CheckboxSpec s => AppCheckboxField(
+        label: s.label,
+        subtitle: s.subtitle,
+        value: _pickerValues[s.id] as bool? ?? false,
+        mustBeTrue: s.mustBeTrue,
+        requiredMessage: s.requiredMessage,
+        onChanged: (v) => _setPicker(s.id, v),
+      ),
+      FileSpec s => AppFileField(
+        label: s.label,
+        value: _pickerValues[s.id] as String?,
+        required: s.required,
+        emptyText: s.emptyText,
+        onChanged: (v) => _setPicker(s.id, v),
+      ),
       DateSpec s => AppDateField(
         label: s.label,
         value: _pickerValues[s.id] as DateTime?,
@@ -264,14 +411,32 @@ class _SectionLabel extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = Theme.of(context).extension<AppTokens>()!;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 2),
-      child: Text(
-        title,
-        style: TextStyle(
-          color: t.navy,
-          fontWeight: FontWeight.w700,
-          fontSize: 13,
-        ),
+      padding: const EdgeInsets.only(top: 6, bottom: 2),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Text(
+                title,
+                style: TextStyle(
+                  color: t.navy,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 13,
+                ),
+              ),
+              const SizedBox(width: 12),
+              // Hairline that fills the rest of the row — the visual break
+              // between form sections.
+              Expanded(child: Divider(height: 1, color: t.border)),
+            ],
+          ),
+          if (subtitle case final s?) ...[
+            const SizedBox(height: 4),
+            Text(s, style: TextStyle(color: t.gray, fontSize: 12.5)),
+          ],
+        ],
       ),
     );
   }
@@ -366,40 +531,346 @@ class _AppFormDialogState extends State<AppFormDialog> {
       onPressed: _submitting ? null : _submit,
     );
 
-    if (!widget.asPage) {
-      return AppDialog(
-        title: widget.title,
-        content: SingleChildScrollView(child: form),
-        actions: [cancel, submit],
-      );
-    }
+    return AppDialog(
+      title: widget.title,
+      content: SingleChildScrollView(child: form),
+      actions: [cancel, submit],
+    );
+  }
+}
 
+/// The full-page counterpart to [AppFormDialog]: same schema, same
+/// submitting/disabled state and [AppSnackbar] success/failure handling, but
+/// rendered as a routed [Scaffold] instead of a modal. CLAUDE.md / the
+/// "forms as pages" convention requires admin add/edit forms to be full pages
+/// rather than pop-ups — use [AppFormPage.push] for that flow. Resolves `true`
+/// if the save succeeded, `false` otherwise.
+class AppFormPage extends StatefulWidget {
+  const AppFormPage({
+    super.key,
+    required this.title,
+    required this.fields,
+    required this.initialValues,
+    required this.onSubmit,
+    this.submitLabel = 'Save',
+    this.successMessage = 'Saved.',
+    this.subtitle,
+    this.icon,
+    this.breadcrumbs,
+  });
+
+  final String title;
+  final List<AppFormFieldSpec> fields;
+  final Map<String, dynamic> initialValues;
+  final Future<void> Function(Map<String, dynamic> values) onSubmit;
+  final String submitLabel;
+  final String successMessage;
+
+  /// One-line explanation of what the form creates/changes.
+  final String? subtitle;
+
+  /// Glyph for the form card header — usually the module's nav icon.
+  final IconData? icon;
+  final List<String>? breadcrumbs;
+
+  static Future<bool> push(
+    BuildContext context, {
+    required String title,
+    required List<AppFormFieldSpec> fields,
+    required Map<String, dynamic> initialValues,
+    required Future<void> Function(Map<String, dynamic> values) onSubmit,
+    String submitLabel = 'Save',
+    String successMessage = 'Saved.',
+    String? subtitle,
+    IconData? icon,
+    List<String>? breadcrumbs,
+  }) async {
+    final result = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => AppFormPage(
+          title: title,
+          fields: fields,
+          initialValues: initialValues,
+          onSubmit: onSubmit,
+          submitLabel: submitLabel,
+          successMessage: successMessage,
+          subtitle: subtitle,
+          icon: icon,
+          breadcrumbs: breadcrumbs,
+        ),
+      ),
+    );
+    return result ?? false;
+  }
+
+  @override
+  State<AppFormPage> createState() => _AppFormPageState();
+}
+
+class _AppFormPageState extends State<AppFormPage> {
+  @override
+  Widget build(BuildContext context) {
     final t = Theme.of(context).extension<AppTokens>()!;
     return Scaffold(
       backgroundColor: t.bg,
-      appBar: AppBar(title: Text(widget.title)),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(24, 24, 24, 32),
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 900),
-            child: form,
-          ),
+      body: SafeArea(
+        child: AppFormView(
+          title: widget.title,
+          subtitle: widget.subtitle,
+          icon: widget.icon,
+          breadcrumbs: widget.breadcrumbs,
+          fields: widget.fields,
+          initialValues: widget.initialValues,
+          onSubmit: widget.onSubmit,
+          submitLabel: widget.submitLabel,
+          successMessage: widget.successMessage,
+          onCancel: () => Navigator.of(context).pop(false),
+          onSaved: () => Navigator.of(context).pop(true),
         ),
       ),
-      bottomNavigationBar: Container(
-        decoration: BoxDecoration(
-          color: t.surface,
-          border: Border(top: BorderSide(color: t.border)),
-        ),
-        child: SafeArea(
-          minimum: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [cancel, const SizedBox(width: 12), submit],
+    );
+  }
+}
+
+/// The form body itself — header, card, schema and footer actions — with no
+/// `Scaffold` of its own.
+///
+/// [AppFormPage] wraps this for forms pushed as their own route; screens that
+/// are already routed *inside* the app shell (so they keep the sidebar) use it
+/// directly. Both therefore share one layout and one submit/validation path,
+/// instead of an in-shell form having to re-implement the whole thing.
+class AppFormView extends StatefulWidget {
+  const AppFormView({
+    super.key,
+    required this.title,
+    required this.fields,
+    required this.initialValues,
+    required this.onSubmit,
+    this.onSaved,
+    this.onCancel,
+    this.submitLabel = 'Save',
+    this.successMessage = 'Saved.',
+    this.subtitle,
+    this.icon,
+    this.breadcrumbs,
+    this.sectionLabel = 'Details',
+    this.loading = false,
+    this.dense = false,
+  });
+
+  final String title;
+  final String? subtitle;
+  final IconData? icon;
+  final List<String>? breadcrumbs;
+  final List<AppFormFieldSpec> fields;
+  final Map<String, dynamic> initialValues;
+  final Future<void> Function(Map<String, dynamic> values) onSubmit;
+
+  /// Turns on the layout for long record forms: the card fills the available
+  /// width and fields flow into a multi-column grid, a jump bar links straight
+  /// to each section, and the Save/Cancel bar is pinned so it never has to be
+  /// scrolled to. Leave `false` for short forms, which read better as one
+  /// narrow column.
+  final bool dense;
+
+  /// Runs after a successful save — usually navigation away from the form.
+  final VoidCallback? onSaved;
+
+  /// Back/Cancel handler. Both the header arrow and the Cancel button use it.
+  final VoidCallback? onCancel;
+
+  final String submitLabel;
+  final String successMessage;
+
+  /// Heading shown beside [icon] at the top of the form card.
+  final String sectionLabel;
+
+  /// Renders a spinner in place of the form — for screens still fetching the
+  /// dropdown options the schema depends on.
+  final bool loading;
+
+  @override
+  State<AppFormView> createState() => _AppFormViewState();
+}
+
+class _AppFormViewState extends State<AppFormView> {
+  final _formKey = GlobalKey<FormState>();
+  final _builderKey = GlobalKey<AppFormBuilderState>();
+  var _submitting = false;
+
+  Future<void> _submit() async {
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+    setState(() => _submitting = true);
+    try {
+      await widget.onSubmit(_builderKey.currentState!.values);
+      if (!mounted) return;
+      AppSnackbar.success(context, widget.successMessage);
+      widget.onSaved?.call();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _submitting = false);
+      AppSnackbar.error(context, 'Could not save: $e');
+    }
+  }
+
+  void _cancel() {
+    if (_submitting) return;
+    widget.onCancel?.call();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).extension<AppTokens>()!;
+    final narrow = MediaQuery.sizeOf(context).width < 600;
+
+    final cancel = AppButton(
+      label: 'Cancel',
+      variant: AppButtonVariant.text,
+      onPressed: _submitting || widget.onCancel == null ? null : _cancel,
+    );
+    final submit = AppButton(
+      label: widget.submitLabel,
+      loading: _submitting,
+      onPressed: _submitting ? null : _submit,
+    );
+
+    // Forms read best in a single readable column — narrower than the list
+    // pages' full width, so labels and inputs stay close together.
+    return SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(narrow ? 16 : 24, 20, narrow ? 16 : 24, 36),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 820),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  if (widget.onCancel != null) ...[
+                    IconButton(
+                      onPressed: _submitting ? null : _cancel,
+                      icon: const Icon(Icons.arrow_back_rounded, size: 20),
+                      tooltip: 'Back',
+                      style: IconButton.styleFrom(
+                        foregroundColor: t.text,
+                        side: BorderSide(color: t.border),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(t.radiusSm),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                  ],
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (widget.breadcrumbs case final crumbs?
+                            when crumbs.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 4),
+                            child: Text(
+                              crumbs.join('  ›  '),
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: t.gray,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ),
+                        Text(
+                          widget.title,
+                          style: TextStyle(
+                            fontSize: narrow ? 20 : 23,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: -0.4,
+                            color: t.text,
+                          ),
+                        ),
+                        if (widget.subtitle case final s?) ...[
+                          const SizedBox(height: 3),
+                          Text(
+                            s,
+                            style: TextStyle(fontSize: 13.5, color: t.gray),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 22),
+              AppCard(
+                padding: EdgeInsets.fromLTRB(
+                  narrow ? 18 : 26,
+                  narrow ? 20 : 24,
+                  narrow ? 18 : 26,
+                  narrow ? 20 : 26,
+                ),
+                child: widget.loading
+                    ? const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 60),
+                        child: Center(child: CircularProgressIndicator()),
+                      )
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (widget.icon case final icon?) ...[
+                            Row(
+                              children: [
+                                Container(
+                                  width: 38,
+                                  height: 38,
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(
+                                    color: t.royal.withValues(alpha: 0.10),
+                                    borderRadius: BorderRadius.circular(11),
+                                  ),
+                                  child: Icon(icon, color: t.royal, size: 19),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Text(
+                                    widget.sectionLabel,
+                                    style: TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w700,
+                                      color: t.text,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 20),
+                            Divider(height: 1, color: t.border),
+                            const SizedBox(height: 20),
+                          ],
+                          AppFormBuilder(
+                            key: _builderKey,
+                            formKey: _formKey,
+                            fields: widget.fields,
+                            initialValues: widget.initialValues,
+                          ),
+                          const SizedBox(height: 6),
+                          Divider(height: 1, color: t.border),
+                          const SizedBox(height: 18),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.end,
+                            children: [
+                              cancel,
+                              const SizedBox(width: 12),
+                              submit,
+                            ],
+                          ),
+                        ],
+                      ),
+              ),
+            ],
           ),
         ),
       ),
     );
   }
 }
+

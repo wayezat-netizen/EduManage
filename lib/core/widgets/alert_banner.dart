@@ -60,37 +60,60 @@ class AlertBanner extends ConsumerWidget {
             Container(width: 3, color: t.royal),
             Expanded(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(13, 14, 12, 14),
+                padding: const EdgeInsets.fromLTRB(14, 9, 8, 9),
                 child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(icon, color: t.royal, size: 20),
-                    const SizedBox(width: 14),
+                    Icon(icon, color: t.royal, size: 19),
+                    const SizedBox(width: 12),
+                    // Title + message on a single line (message truncates) so
+                    // the banner stays one compact row and doesn't eat the
+                    // vertical budget the one-screen dashboard needs.
                     Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            title,
-                            style: TextStyle(
-                              color: t.text,
-                              fontWeight: FontWeight.w700,
-                              fontSize: 13.5,
+                      child: narrow
+                          ? Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  title,
+                                  style: TextStyle(
+                                    color: t.text,
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 13,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  message,
+                                  style: TextStyle(color: t.gray, fontSize: 12),
+                                ),
+                              ],
+                            )
+                          : Row(
+                              children: [
+                                Text(
+                                  title,
+                                  style: TextStyle(
+                                    color: t.text,
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 13,
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    message,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: t.gray,
+                                      fontSize: 12.5,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
-                          ),
-                          const SizedBox(height: 3),
-                          Text(
-                            message,
-                            style: TextStyle(color: t.gray, fontSize: 12.5),
-                          ),
-                          if (narrow && ctaLabel != null) ...[
-                            const SizedBox(height: 12),
-                            AppButton(label: ctaLabel!, onPressed: onCta),
-                          ],
-                        ],
-                      ),
                     ),
-                    if (!narrow && ctaLabel != null) ...[
+                    if (ctaLabel != null) ...[
                       const SizedBox(width: 12),
                       AppButton(label: ctaLabel!, onPressed: onCta),
                     ],
@@ -101,6 +124,7 @@ class AlertBanner extends ConsumerWidget {
                           size: 18,
                           color: t.grayLt,
                         ),
+                        visualDensity: VisualDensity.compact,
                         tooltip: 'Dismiss',
                         onPressed: () =>
                             ref

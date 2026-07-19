@@ -58,7 +58,7 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     await tester.pumpAndSettle();
     _drain(tester);
-    expect(find.text('Sign out'), findsOneWidget);
+    expect(find.text('School Portal'), findsOneWidget);
 
     // Expand the Junior curriculum section, then open each screen.
     await _tap(tester, 'Junior');

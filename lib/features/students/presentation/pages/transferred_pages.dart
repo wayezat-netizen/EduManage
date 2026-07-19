@@ -7,8 +7,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/widgets/widgets.dart';
+import '../../domain/entities/student.dart';
 import '../../domain/entities/student_transfer.dart';
 import '../controllers/student_providers.dart';
+import '../widgets/student_detail_dialog.dart';
 
 String _fmt(DateTime d) => '${d.day}/${d.month}/${d.year}';
 
@@ -115,40 +117,110 @@ class TransferredInPage extends ConsumerWidget {
   }
 }
 
-class TransferredOutPage extends ConsumerWidget {
+class TransferredOutPage extends ConsumerStatefulWidget {
   const TransferredOutPage({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<TransferredOutPage> createState() => _TransferredOutPageState();
+}
+
+class _TransferredOutPageState extends ConsumerState<TransferredOutPage> {
+  final _search = TextEditingController();
+  String _query = '';
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  Future<void> _viewProfile(StudentTransfer t) async {
+    final students = await ref.read(studentRepositoryProvider).getStudents();
+    final match = students.cast<Student?>().firstWhere(
+      (s) => s?.id == t.studentId || s?.fullName == t.studentName,
+      orElse: () => null,
+    );
+    if (!mounted) return;
+    if (match == null) {
+      AppSnackbar.error(context, 'Full profile not available for this record.');
+      return;
+    }
+    await showStudentDetail(context, match);
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final transfers = ref.watch(transfersProvider);
     return PageScaffold(
       title: 'Transferred (Out)',
-      subtitle: 'Students transferred to other branches (read-only log).',
-      child: AsyncView<List<StudentTransfer>>(
-        value: transfers,
-        refresh: transfersProvider,
-        emptyIcon: Icons.logout_rounded,
-        emptyTitle: 'No outgoing transfers',
-        builder: (all) {
-          final rows = all
-              .where((t) => t.direction == TransferDirection.outbound)
-              .toList();
-          if (rows.isEmpty) {
-            return const EmptyState(
-              icon: Icons.logout_rounded,
-              title: 'No outgoing transfers',
-            );
-          }
-          return AppDataTable<StudentTransfer>(
-            rows: rows,
-            columns: [
-              AppColumn(label: 'Student', cell: (t) => Text(t.studentName)),
-              AppColumn(label: 'To Branch', cell: (t) => Text(t.branchName)),
-              AppColumn(label: 'Class', cell: (t) => Text(t.className ?? '—')),
-              AppColumn(label: 'Date', cell: (t) => Text(_fmt(t.transferDate))),
-            ],
-          );
-        },
+      subtitle: 'Students transferred to other branches. Search and view profile.',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 360,
+            child: AppTextField(
+              label: 'Search by roll number or student name',
+              controller: _search,
+              onChanged: (v) => setState(() => _query = v.trim().toLowerCase()),
+            ),
+          ),
+          const SizedBox(height: 16),
+          AsyncView<List<StudentTransfer>>(
+            value: transfers,
+            refresh: transfersProvider,
+            emptyIcon: Icons.logout_rounded,
+            emptyTitle: 'No outgoing transfers',
+            builder: (all) {
+              final rows = all
+                  .where((t) => t.direction == TransferDirection.outbound)
+                  .where(
+                    (t) =>
+                        _query.isEmpty ||
+                        t.studentName.toLowerCase().contains(_query) ||
+                        (t.studentId ?? '').toLowerCase().contains(_query),
+                  )
+                  .toList();
+              if (rows.isEmpty) {
+                return const EmptyState(
+                  icon: Icons.logout_rounded,
+                  title: 'No matching outgoing transfers',
+                );
+              }
+              return AppDataTable<StudentTransfer>(
+                rows: rows,
+                columns: [
+                  AppColumn(label: 'Student', cell: (t) => Text(t.studentName)),
+                  AppColumn(
+                    label: 'Roll / ID',
+                    cell: (t) => Text(t.studentId ?? '—'),
+                  ),
+                  AppColumn(label: 'To Branch', cell: (t) => Text(t.branchName)),
+                  AppColumn(
+                    label: 'Class',
+                    cell: (t) => Text(t.className ?? '—'),
+                  ),
+                  AppColumn(
+                    label: 'Transfer Date',
+                    cell: (t) => Text(_fmt(t.transferDate)),
+                  ),
+                  AppColumn(
+                    label: 'Status',
+                    cell: (_) => StatusBadge.forStatus('transferred'),
+                  ),
+                  AppColumn(
+                    label: '',
+                    cell: (t) => TextButton.icon(
+                      onPressed: () => _viewProfile(t),
+                      icon: const Icon(Icons.person_search_rounded, size: 18),
+                      label: const Text('View Profile'),
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+        ],
       ),
     );
   }

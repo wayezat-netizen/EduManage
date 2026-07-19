@@ -1,3 +1,4 @@
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -233,3 +234,236 @@ class AppDateField extends FormField<DateTime> {
 
 String _fmtDate(DateTime d) =>
     '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+/// A file chooser presented as a form field. Stores the picked file's *name*
+/// (uploads land with the School Setup API), and matches the height and
+/// decoration of every other field so a form row stays aligned.
+class AppFileField extends FormField<String> {
+  AppFileField({
+    super.key,
+    required String label,
+    String? value,
+    required ValueChanged<String> onChanged,
+    FileType type = FileType.image,
+    String emptyText = 'No file selected',
+    bool required = false,
+  }) : super(
+         initialValue: value,
+         validator: required
+             ? (v) => (v == null || v.isEmpty) ? 'Required' : null
+             : null,
+         builder: (state) => Builder(
+           builder: (context) {
+             final t = Theme.of(context).extension<AppTokens>()!;
+             final chosen = state.value != null && state.value!.isNotEmpty;
+             return InputDecorator(
+               decoration: InputDecoration(
+                 labelText: label,
+                 errorText: state.errorText,
+                 isDense: true,
+               ),
+               child: Row(
+                 children: [
+                   Icon(
+                     chosen
+                         ? Icons.insert_drive_file_outlined
+                         : Icons.upload_file_outlined,
+                     size: 17,
+                     color: chosen ? t.royal : t.grayLt,
+                   ),
+                   const SizedBox(width: 9),
+                   Expanded(
+                     child: Text(
+                       chosen ? state.value! : emptyText,
+                       maxLines: 1,
+                       overflow: TextOverflow.ellipsis,
+                       style: TextStyle(color: chosen ? t.text : t.grayLt),
+                     ),
+                   ),
+                   TextButton(
+                     onPressed: () async {
+                       final result = await FilePicker.platform.pickFiles(
+                         type: type,
+                       );
+                       if (result?.files.single.name case final name?) {
+                         state.didChange(name);
+                         onChanged(name);
+                       }
+                     },
+                     child: Text(chosen ? 'Change' : 'Choose file'),
+                   ),
+                 ],
+               ),
+             );
+           },
+         ),
+       );
+}
+
+/// A single-choice radio row presented as a form field, so short option sets
+/// (Gender, Marital Status) stay visible instead of hiding behind a dropdown.
+/// Wraps onto multiple lines rather than overflowing on a phone.
+class AppRadioField extends FormField<String> {
+  AppRadioField({
+    super.key,
+    required String label,
+    required List<String> options,
+    String? value,
+    required ValueChanged<String?> onChanged,
+    bool required = false,
+  }) : super(
+         initialValue: value,
+         validator: required ? (v) => v == null ? 'Required' : null : null,
+         builder: (state) => Builder(
+           builder: (context) {
+             final t = Theme.of(context).extension<AppTokens>()!;
+             return Column(
+               crossAxisAlignment: CrossAxisAlignment.start,
+               children: [
+                 Text(
+                   required ? '$label *' : label,
+                   style: TextStyle(fontSize: 13.5, color: t.gray),
+                 ),
+                 const SizedBox(height: 6),
+                 RadioGroup<String>(
+                   groupValue: state.value,
+                   onChanged: (v) {
+                     state.didChange(v);
+                     onChanged(v);
+                   },
+                   child: Wrap(
+                     spacing: 4,
+                     runSpacing: 4,
+                     children: [
+                       for (final o in options)
+                         InkWell(
+                           borderRadius: BorderRadius.circular(t.radiusSm),
+                           onTap: () {
+                             state.didChange(o);
+                             onChanged(o);
+                           },
+                           child: Padding(
+                             padding: const EdgeInsets.only(right: 10),
+                             child: Row(
+                               mainAxisSize: MainAxisSize.min,
+                               children: [
+                                 Radio<String>(value: o),
+                                 Text(
+                                   o,
+                                   style: TextStyle(
+                                     fontSize: 13.5,
+                                     color: t.text,
+                                   ),
+                                 ),
+                               ],
+                             ),
+                           ),
+                         ),
+                     ],
+                   ),
+                 ),
+                 if (state.hasError)
+                   Padding(
+                     padding: const EdgeInsets.only(top: 4),
+                     child: Text(
+                       state.errorText!,
+                       style: TextStyle(color: t.red, fontSize: 12),
+                     ),
+                   ),
+               ],
+             );
+           },
+         ),
+       );
+}
+
+/// A single checkbox with an optional sub-label, as a form field so a required
+/// consent gate ("NOC provided") validates with the rest of the form instead of
+/// being checked ad hoc at submit time.
+class AppCheckboxField extends FormField<bool> {
+  AppCheckboxField({
+    super.key,
+    required String label,
+    String? subtitle,
+    bool value = false,
+    required ValueChanged<bool> onChanged,
+    bool mustBeTrue = false,
+    String requiredMessage = 'This must be confirmed',
+  }) : super(
+         initialValue: value,
+         validator: mustBeTrue
+             ? (v) => (v ?? false) ? null : requiredMessage
+             : null,
+         builder: (state) => Builder(
+           builder: (context) {
+             final t = Theme.of(context).extension<AppTokens>()!;
+             return Column(
+               crossAxisAlignment: CrossAxisAlignment.start,
+               children: [
+                 InkWell(
+                   borderRadius: BorderRadius.circular(t.radiusSm),
+                   onTap: () {
+                     final next = !(state.value ?? false);
+                     state.didChange(next);
+                     onChanged(next);
+                   },
+                   child: Padding(
+                     padding: const EdgeInsets.symmetric(vertical: 4),
+                     child: Row(
+                       crossAxisAlignment: CrossAxisAlignment.start,
+                       children: [
+                         Checkbox(
+                           value: state.value ?? false,
+                           onChanged: (v) {
+                             state.didChange(v ?? false);
+                             onChanged(v ?? false);
+                           },
+                         ),
+                         const SizedBox(width: 4),
+                         Expanded(
+                           child: Column(
+                             crossAxisAlignment: CrossAxisAlignment.start,
+                             mainAxisSize: MainAxisSize.min,
+                             children: [
+                               Padding(
+                                 padding: const EdgeInsets.only(top: 10),
+                                 child: Text(
+                                   label,
+                                   style: TextStyle(
+                                     fontSize: 13.5,
+                                     color: t.text,
+                                     fontWeight: FontWeight.w500,
+                                   ),
+                                 ),
+                               ),
+                               if (subtitle != null) ...[
+                                 const SizedBox(height: 2),
+                                 Text(
+                                   subtitle,
+                                   style: TextStyle(
+                                     fontSize: 12,
+                                     color: t.gray,
+                                   ),
+                                 ),
+                               ],
+                             ],
+                           ),
+                         ),
+                       ],
+                     ),
+                   ),
+                 ),
+                 if (state.hasError)
+                   Padding(
+                     padding: const EdgeInsets.only(left: 12, top: 2),
+                     child: Text(
+                       state.errorText!,
+                       style: TextStyle(color: t.red, fontSize: 12),
+                     ),
+                   ),
+               ],
+             );
+           },
+         ),
+       );
+}

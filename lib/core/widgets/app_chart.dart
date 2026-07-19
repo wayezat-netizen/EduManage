@@ -52,7 +52,9 @@ class AppAreaLineChart extends StatelessWidget {
     final peak = allValues.isEmpty
         ? 1.0
         : allValues.reduce((a, b) => a > b ? a : b);
-    final maxY = peak <= 0 ? 1.0 : peak * 1.2;
+    // Modest headroom so the series fills the plot area instead of hugging the
+    // bottom with a big empty band above it.
+    final maxY = peak <= 0 ? 1.0 : peak * 1.08;
 
     return SizedBox(
       height: height,
@@ -80,13 +82,20 @@ class AppAreaLineChart extends StatelessWidget {
             bottomTitles: AxisTitles(
               sideTitles: SideTitles(
                 showTitles: true,
-                reservedSize: 26,
+                interval: 1,
+                reservedSize: 22,
                 getTitlesWidget: (value, meta) {
                   final i = value.round();
                   if (i < 0 || i >= primary.length)
                     return const SizedBox.shrink();
+                  // Collapse repeated consecutive labels (e.g. a series with two
+                  // points per month) so the axis reads "Feb Mar Apr …" once
+                  // each instead of "Feb Mar Mar Apr Apr …".
+                  if (i > 0 && primary[i].label == primary[i - 1].label) {
+                    return const SizedBox.shrink();
+                  }
                   return Padding(
-                    padding: const EdgeInsets.only(top: 8),
+                    padding: const EdgeInsets.only(top: 6),
                     child: Text(
                       primary[i].label,
                       style: TextStyle(color: t.grayLt, fontSize: 11),

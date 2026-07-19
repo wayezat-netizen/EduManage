@@ -55,7 +55,7 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     await tester.pumpAndSettle();
     _drain(tester);
-    expect(find.text('Sign out'), findsOneWidget);
+    expect(find.text('School Portal'), findsOneWidget);
 
     // Staff group → Staff Dashboard.
     await _tap(tester, 'Staff');

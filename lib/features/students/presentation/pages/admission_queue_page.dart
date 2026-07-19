@@ -7,6 +7,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/widgets.dart';
@@ -136,6 +137,12 @@ class _RowActions extends ConsumerWidget {
             child: const Text('Re-Open'),
           )
         else ...[
+          FilledButton.tonal(
+            onPressed: () =>
+                context.push('/admin/admission/process', extra: reg),
+            child: const Text('Process'),
+          ),
+          const SizedBox(width: 4),
           TextButton(
             onPressed: () => _approve(context, ref),
             child: const Text('Approve'),

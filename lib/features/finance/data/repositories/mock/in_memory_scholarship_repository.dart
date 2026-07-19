@@ -4,14 +4,31 @@ library;
 import 'package:fpdart/fpdart.dart';
 
 import '../../../../../core/error/failure.dart';
+import '../../../../../core/persistence/hive_boxes.dart';
+import '../../../../../core/persistence/json_box_store.dart';
 import '../../../domain/entities/scholarship.dart';
 import '../../../domain/repositories/scholarship_repository.dart';
+import '../../persistence/finance_json.dart';
 import 'mock_finance_data.dart';
 
 class InMemoryScholarshipRepository implements ScholarshipRepository {
-  InMemoryScholarshipRepository() : _items = seedScholarships();
+  InMemoryScholarshipRepository()
+    : _store = JsonBoxStore<Scholarship>(
+        HiveBoxes.scholarships,
+        encode: scholarshipToJson,
+        decode: scholarshipFromJson,
+        idOf: (s) => s.id,
+      ) {
+    if (_store.isEmpty) {
+      _items = seedScholarships();
+      _store.putAll(_items);
+    } else {
+      _items = _store.readAll();
+    }
+  }
 
-  final List<Scholarship> _items;
+  final JsonBoxStore<Scholarship> _store;
+  late final List<Scholarship> _items;
   var _seq = 100;
 
   @override
@@ -24,6 +41,7 @@ class InMemoryScholarshipRepository implements ScholarshipRepository {
         ? scholarship.copyWith(id: 'sch-${++_seq}')
         : scholarship;
     _items.add(saved);
+    await _store.put(saved);
     return Right(saved);
   }
 
@@ -38,6 +56,7 @@ class InMemoryScholarshipRepository implements ScholarshipRepository {
     }
     final updated = _items[i].copyWith(status: status);
     _items[i] = updated;
+    await _store.put(updated);
     return Right(updated);
   }
 }

@@ -66,8 +66,10 @@ class AppThemes {
     goldLight: Color(0xFF3B82F6),
     goldDark: Color(0xFF1D4ED8),
     goldGlow: Color(0x1F2563EB),
-    bg: Color(0xFFF8FAFC),
-    bg2: Color(0xFFF1F5F9),
+    // Page canvas is pure white; bg2 is the very subtle blue-tinted surface
+    // used for inner tiles/chips inside cards.
+    bg: Color(0xFFFFFFFF),
+    bg2: Color(0xFFF8FAFC),
     white: Color(0xFFFFFFFF),
     surface: Color(0xFFFFFFFF),
     text: Color(0xFF0F172A),
@@ -92,12 +94,14 @@ class AppThemes {
     shadowLg: _shadowLg,
 
     // --- Sidebar: refined slate-900 chrome, near-flat, blue active pill ---
-    sidebarBg: Color(0xFF0F172A),
-    sidebarGradient: [Color(0xFF111C31), Color(0xFF0B1220)],
+    sidebarBg: Color(0xFF18294A),
+    sidebarGradient: [Color(0xFF1D3159), Color(0xFF152442)],
     sidebarBorder: Color(0x14FFFFFF),
     sidebarText: Color(0xFFCBD5E1),
     sidebarTextLt: Color(0xFF94A3B8),
-    sidebarHover: Color(0x0FFFFFFF),
+    // Hover pill = brand indigo (#1E3A8A) at partial alpha over the slate-900
+    // chrome — a clear but quiet "this row is live" cue.
+    sidebarHover: Color(0x991E3A8A),
     sidebarActiveBg: Color(0x332563EB),
     sidebarActiveColor: Color(0xFFFFFFFF),
     sidebarActiveBar: Color(0xFF3B82F6),

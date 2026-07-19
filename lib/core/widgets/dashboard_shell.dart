@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_tokens.dart';
+import '../theme/app_typography.dart';
 
 /// The shared role-dashboard layout: a greeting header with optional actions,
 /// a responsive KPI row, an optional chart pair, an optional table/feed pair,
@@ -14,12 +15,12 @@ class DashboardShell extends StatelessWidget {
     required this.subtitle,
     required this.kpis,
     this.actions,
+    this.search,
     this.primaryChart,
     this.secondaryChart,
     this.tableCard,
     this.feedCard,
     this.banner,
-    this.feature,
     this.rail,
   });
 
@@ -27,15 +28,15 @@ class DashboardShell extends StatelessWidget {
   final String subtitle;
   final List<Widget> kpis;
   final List<Widget>? actions;
+
+  /// Optional search field rendered in the header, between the greeting and the
+  /// actions (collapses out of the way on narrow screens).
+  final Widget? search;
   final Widget? primaryChart;
   final Widget? secondaryChart;
   final Widget? tableCard;
   final Widget? feedCard;
   final Widget? banner;
-
-  /// A full-width "hero" card (e.g. the dark Transport strip) placed in the
-  /// main column beneath the charts. Bold-layout only.
-  final Widget? feature;
 
   /// Right-rail cards (calendar, today's schedule, …). When non-null the shell
   /// switches to the bold two-column dashboard layout from the design mockup;
@@ -44,6 +45,21 @@ class DashboardShell extends StatelessWidget {
 
   /// Width of the right rail on wide screens (matches the mockup's 320px).
   static const double _railWidth = 320;
+
+  /// Widest the dashboard content column ever gets; beyond this it centers
+  /// inside the available space instead of stretching.
+  static const double _maxContentWidth = 1680;
+
+  /// Minimum body height the bold layout needs to lay everything out on one
+  /// screen without scrolling. The admin front page was restructured to three
+  /// main-column rows (KPIs · charts · Transport+Admissions side by side) with
+  /// height-adaptive charts and a rail whose agenda fills the remaining space,
+  /// so it now lays out cleanly in ~557px of body height (measured) — down from
+  /// ~690px. That lets the fixed, non-scrolling one-screen layout engage on
+  /// essentially any real laptop/desktop window at 100% zoom, even with the
+  /// overdue-fees banner showing. Below this — an unusually short window or
+  /// heavy OS display scaling — we still fall back to a graceful scroll.
+  static const double _boldFixedMinHeight = 540;
 
   /// Fixed chart-pair height. Charts need *some* bounded height to render
   /// (the line chart inside is Expanded internally), and giving them a fixed
@@ -62,52 +78,91 @@ class DashboardShell extends StatelessWidget {
     // (that crash came from wrapping Expanded-heavy content in
     // IntrinsicHeight, which can't compute intrinsic size for flex children —
     // we don't do that anymore).
-    return Padding(
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _header(context),
-          if (banner != null) ...[const SizedBox(height: 12), banner!],
-          const SizedBox(height: 16),
-          Expanded(
-            child: SingleChildScrollView(
-              physics: const ClampingScrollPhysics(),
-              child: rail != null ? _boldBody(context) : _classicBody(context),
-            ),
+    // Desktop gutters + a centered, capped content column so the dashboard
+    // doesn't stretch into unreadable line lengths on ultra-wide monitors.
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: _maxContentWidth),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 20, 24, 20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _header(context),
+              if (banner != null) ...[const SizedBox(height: 14), banner!],
+              const SizedBox(height: 20),
+          // Bold (admin front page) fills the viewport and never scrolls — the
+          // flexible sections (charts, rail schedule) absorb slack and compress
+          // so the whole dashboard stays on one screen at 100% zoom. Every
+          // other role keeps the classic single-column scrolling layout.
+              Expanded(
+                child: rail != null
+                    ? _boldBodyFixed(context)
+                    : SingleChildScrollView(
+                        physics: const ClampingScrollPhysics(),
+                        child: _classicBody(context),
+                      ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
 
   Widget _header(BuildContext context) {
     final t = Theme.of(context).extension<AppTokens>()!;
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.end,
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                greeting,
-                style: TextStyle(
-                  color: t.text,
-                  fontSize: 22,
-                  fontWeight: FontWeight.w800,
-                ),
+    return LayoutBuilder(
+      builder: (context, c) {
+        // The search field only earns its place once the header is wide enough
+        // for the greeting + actions to keep breathing room around it.
+        final showSearch = search != null && c.maxWidth >= 1100;
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    greeting,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppFont.display(
+                      TextStyle(
+                        color: t.text,
+                        fontSize: 24,
+                        letterSpacing: -0.5,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: t.gray, fontSize: 13.5),
+                  ),
+                ],
               ),
-              const SizedBox(height: 2),
-              Text(subtitle, style: TextStyle(color: t.gray, fontSize: 13)),
+            ),
+            if (showSearch) ...[
+              const SizedBox(width: 24),
+              SizedBox(width: 320, child: search!),
             ],
-          ),
-        ),
-        if (actions != null) ...[
-          const SizedBox(width: 16),
-          Wrap(spacing: 10, runSpacing: 10, children: actions!),
-        ],
-      ],
+            if (actions != null) ...[
+              const SizedBox(width: 16),
+              Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: actions!,
+              ),
+            ],
+          ],
+        );
+      },
     );
   }
 
@@ -127,9 +182,8 @@ class DashboardShell extends StatelessWidget {
             ),
           ),
         ],
-        if (feature != null) ...[const SizedBox(height: 12), feature!],
         if (tableCard != null || feedCard != null) ...[
-          const SizedBox(height: 12),
+          const SizedBox(height: 16),
           LayoutBuilder(
             builder: (context, c) =>
                 _responsivePair(c, [?tableCard, ?feedCard]),
@@ -140,47 +194,129 @@ class DashboardShell extends StatelessWidget {
   }
 
   // ---- Bold two-column layout with a right rail (Admin front page) ----
-  Widget _boldBody(BuildContext context) {
+  //
+  // Non-scrolling: the Row is stretched to the full available height, both
+  // columns fill it, and their flexible members (the chart pair on the left,
+  // the last rail card on the right) expand/compress so nothing overflows and
+  // the page never scrolls at 100% zoom. Below a narrow breakpoint we can't
+  // honour "one screen, side by side", so we fall back to a stacked scroll.
+  Widget _boldBodyFixed(BuildContext context) {
     return LayoutBuilder(
       builder: (context, c) {
-        // Only used to decide side-by-side vs stacked — no longer used to
-        // force a matching height between the two columns.
         final twoCol = c.maxWidth >= 1040;
-        final mainColumn = _mainColumn();
-        final railColumn = Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            for (var i = 0; i < rail!.length; i++) ...[
-              if (i > 0) const SizedBox(height: 14),
-              rail![i],
-            ],
-          ],
-        );
+        final tallEnough = c.maxHeight >= _boldFixedMinHeight;
 
-        if (!twoCol) {
-          return Column(
+        // Fixed, non-scrolling one-screen layout — the requested behaviour when
+        // there's a normal desktop's worth of height. Row stretch gives both
+        // columns the full height; each distributes it internally with Expanded.
+        if (twoCol && tallEnough) {
+          return Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [mainColumn, const SizedBox(height: 14), railColumn],
+            children: [
+              Expanded(child: _mainColumnFixed()),
+              const SizedBox(width: 16),
+              SizedBox(width: _railWidth, child: _railColumnFixed()),
+            ],
           );
         }
-        // No CrossAxisAlignment.stretch here on purpose: stretch would force
-        // Row to need a bounded height to match both columns — exactly the
-        // thing that breaks once this whole body sits inside a
-        // SingleChildScrollView. Expanded below is only doing WIDTH (main
-        // axis) work, which is always safe regardless of height.
-        return Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(child: mainColumn),
-            const SizedBox(width: 16),
-            SizedBox(width: _railWidth, child: railColumn),
-          ],
+
+        // Fallback for windows too short (or too narrow) to fit everything at
+        // once: scroll with natural heights rather than clipping content.
+        return SingleChildScrollView(
+          physics: const ClampingScrollPhysics(),
+          child: twoCol
+              ? Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: _mainColumnScroll()),
+                    const SizedBox(width: 16),
+                    SizedBox(width: _railWidth, child: _railColumnScroll()),
+                  ],
+                )
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _mainColumnScroll(),
+                    const SizedBox(height: 16),
+                    _railColumnScroll(),
+                  ],
+                ),
         );
       },
     );
   }
 
-  Widget _mainColumn() {
+  /// Right rail with natural card heights for the scrolling fallback (no
+  /// Expanded, since the parent height is unbounded here).
+  Widget _railColumnScroll() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (var i = 0; i < rail!.length; i++) ...[
+          if (i > 0) const SizedBox(height: 12),
+          rail![i],
+        ],
+      ],
+    );
+  }
+
+  /// Left column for the non-scrolling bold layout: fixed KPI row on top, the
+  /// chart pair as the single flexible member (it absorbs slack and compresses
+  /// so the column always fits), then the table card. Keeping the main column
+  /// to three rows (KPIs · charts · table) is what lets the whole dashboard fit
+  /// one screen without scrolling.
+  Widget _mainColumnFixed() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _kpiRow(),
+        if (primaryChart != null || secondaryChart != null) ...[
+          const SizedBox(height: 16),
+          Expanded(child: _boldChartPair()),
+        ],
+        if (tableCard != null) ...[const SizedBox(height: 16), tableCard!],
+      ],
+    );
+  }
+
+  /// Right rail for the non-scrolling bold layout. Every card takes its natural
+  /// height except the last, which expands to fill whatever height is left so
+  /// the rail always reaches the bottom without overflowing.
+  Widget _railColumnFixed() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (var i = 0; i < rail!.length; i++) ...[
+          if (i > 0) const SizedBox(height: 8),
+          if (i == rail!.length - 1)
+            Expanded(child: rail![i])
+          else
+            rail![i],
+        ],
+      ],
+    );
+  }
+
+  /// Chart pair sized to fill the height it's given (unlike [_responsivePair],
+  /// which stays stretch-free for the unbounded classic/table cases). Cards are
+  /// stretched so their internal `Expanded` chart areas fill the row.
+  Widget _boldChartPair() {
+    final children = <Widget>[?primaryChart, ?secondaryChart];
+    if (children.isEmpty) return const SizedBox.shrink();
+    if (children.length == 1) return children.first;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(flex: 3, child: children[0]),
+        const SizedBox(width: 12),
+        Expanded(flex: 2, child: children[1]),
+      ],
+    );
+  }
+
+  /// Left column used only in the narrow stacked fallback (still scrolls). Uses
+  /// the fixed chart height so it lays out with an unbounded parent height.
+  Widget _mainColumnScroll() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -190,13 +326,17 @@ class DashboardShell extends StatelessWidget {
           SizedBox(
             height: _chartHeight,
             child: LayoutBuilder(
-              builder: (context, c) =>
-                  _responsivePair(c, [?primaryChart, ?secondaryChart]),
+              builder: (context, c) => c.maxWidth >= 760
+                  // Bounded height here, so stretch both cards to equal height
+                  // (the wider chart + the donut card fill the row together)
+                  // instead of letting the short donut card float with dead
+                  // space beside the tall chart.
+                  ? _boldChartPair()
+                  : _responsivePair(c, [?primaryChart, ?secondaryChart]),
             ),
           ),
         ],
-        if (feature != null) ...[const SizedBox(height: 12), feature!],
-        if (tableCard != null) ...[const SizedBox(height: 12), tableCard!],
+        if (tableCard != null) ...[const SizedBox(height: 16), tableCard!],
       ],
     );
   }

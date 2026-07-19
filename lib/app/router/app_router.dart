@@ -64,9 +64,13 @@ import '../../features/school_setup/presentation/pages/school_directory_page.dar
 import '../../features/school_setup/presentation/pages/organization_directory_page.dart';
 import '../../features/students/data/repositories/mock/mock_student_data.dart'
     show StudentStatus;
+import '../../features/students/domain/entities/registration.dart';
 import '../../features/students/presentation/pages/students_overview_page.dart';
 import '../../features/students/presentation/pages/registration_page.dart';
 import '../../features/students/presentation/pages/admission_queue_page.dart';
+import '../../features/students/presentation/pages/admission_flow_page.dart';
+import '../../features/students/presentation/pages/add_fee_plan_page.dart';
+import '../../features/students/presentation/pages/graduated_students_page.dart';
 import '../../features/students/presentation/pages/change_password_page.dart';
 import '../../features/students/presentation/pages/old_student_registration_page.dart';
 import '../../features/students/presentation/pages/transferred_pages.dart';
@@ -163,6 +167,14 @@ ShellRoute _shellRouteFor(Ref ref, AppRole role) {
             initial: state.extra as Staff?,
           ),
         ),
+      // Guided Admission flow (Challan → Approval → Fee Plan → Scholarship),
+      // launched from the Admission queue with the Registration passed via extra.
+      if (role == AppRole.admin)
+        GoRoute(
+          path: '$base/admission/process',
+          builder: (context, state) =>
+              AdmissionFlowPage(registration: state.extra as Registration),
+        ),
       if (role == AppRole.admin)
         GoRoute(
           path: '$base/sections/add',
@@ -192,7 +204,7 @@ Widget _pageFor(AppRole role, NavItem item) => switch ((role, item.path)) {
   // (stage 2, approve/reject/reconsider).
   (AppRole.admin, 'registration') => const RegistrationPage(),
   (AppRole.admin, 'admission') => const AdmissionQueuePage(),
-  (AppRole.admin, 'add-student-fee') => const StudentFeePlanPage(),
+  (AppRole.admin, 'add-student-fee') => const AddFeePlanPage(),
   (AppRole.admin, 'change-password') => const ChangePasswordPage(),
   (AppRole.admin, 'old-student-registration') =>
     const OldStudentRegistrationPage(),
@@ -205,9 +217,7 @@ Widget _pageFor(AppRole role, NavItem item) => switch ((role, item.path)) {
   (AppRole.admin, 'expelled-left') => const StudentsOverviewPage(
     statusFilter: StudentStatus.expelled,
   ),
-  (AppRole.admin, 'graduated') => const StudentsOverviewPage(
-    statusFilter: StudentStatus.graduated,
-  ),
+  (AppRole.admin, 'graduated') => const GraduatedStudentsPage(),
   (AppRole.admin, 'freezed') => const StudentsOverviewPage(
     statusFilter: StudentStatus.frozen,
   ),

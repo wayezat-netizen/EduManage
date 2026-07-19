@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/widgets.dart';
 import '../../data/subjects_repository.dart';
 
+/// Add Subject — routed inside the app shell, so it uses [AppFormView] rather
+/// than a pushed [AppFormPage]: the sidebar stays visible and the form matches
+/// every other School Setup form exactly.
 class AddSubjectScreen extends StatefulWidget {
   const AddSubjectScreen({super.key});
 
@@ -13,18 +15,11 @@ class AddSubjectScreen extends StatefulWidget {
 }
 
 class _AddSubjectScreenState extends State<AddSubjectScreen> {
-  late final SubjectsRepository _repo = SubjectsRepository();
+  final SubjectsRepository _repo = SubjectsRepository();
 
-  final _formKey = GlobalKey<FormState>();
-  final _nameController = TextEditingController();
-
-  List<Map<String, dynamic>> _classes = [];
-  List<Map<String, dynamic>> _teachers = [];
-  String? _selectedClassId;
-  String? _selectedTeacherId;
-  String _status = 'active';
-  bool _loadingOptions = true;
-  bool _saving = false;
+  List<Map<String, dynamic>> _classes = const [];
+  List<Map<String, dynamic>> _teachers = const [];
+  bool _loading = true;
 
   @override
   void initState() {
@@ -39,189 +34,82 @@ class _AddSubjectScreenState extends State<AddSubjectScreen> {
     setState(() {
       _classes = classes;
       _teachers = teachers;
-      _loadingOptions = false;
+      _loading = false;
     });
   }
 
-  String _classLabel(Map<String, dynamic> c) {
-    final section = c['sections'] as Map<String, dynamic>?;
-    final sectionName = section?['name'] as String?;
-    return sectionName != null
-        ? '${c['name']} ($sectionName)'
-        : c['name'] as String;
+  static String _classLabel(Map<String, dynamic> c) {
+    final section = (c['sections'] as Map<String, dynamic>?)?['name'] as String?;
+    return section == null ? c['name'] as String : '${c['name']} ($section)';
   }
 
-  Future<void> _save() async {
-    if (!_formKey.currentState!.validate()) return;
-    if (_selectedClassId == null) {
-      AppSnackbar.error(context, 'Please select a class');
-      return;
-    }
-    setState(() => _saving = true);
-    try {
-      await _repo.insertSubject(
-        classId: _selectedClassId!,
-        name: _nameController.text.trim(),
-        teacherId: _selectedTeacherId,
-        status: _status,
-      );
-      if (mounted) {
-        AppSnackbar.success(context, 'Subject added successfully');
-        context.go('/admin/subjects');
-      }
-    } catch (e) {
-      if (mounted) AppSnackbar.error(context, 'Failed to add subject: $e');
-    } finally {
-      if (mounted) setState(() => _saving = false);
-    }
-  }
-
-  InputDecoration _inputDecoration(AppTokens t) {
-    return InputDecoration(
-      filled: true,
-      fillColor: t.bg2,
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
-        borderSide: BorderSide(color: t.border),
-      ),
-    );
-  }
+  void _close() => context.go('/admin/subjects');
 
   @override
   Widget build(BuildContext context) {
-    final t = Theme.of(context).extension<AppTokens>()!;
-
-    return Scaffold(
-      backgroundColor: t.bg2,
-      appBar: AppBar(
-        title: const Text('Add Subject'),
-        backgroundColor: t.surface,
-        foregroundColor: t.text,
-        elevation: 0,
+    return AppFormView(
+      title: 'Add Subject',
+      subtitle: 'Add a subject to a class and assign who teaches it.',
+      icon: Icons.menu_book_rounded,
+      breadcrumbs: const ['School Setup', 'Subjects', 'Add Subject'],
+      sectionLabel: 'Subject details',
+      loading: _loading,
+      submitLabel: 'Create Subject',
+      successMessage: 'Subject added.',
+      onCancel: _close,
+      onSaved: _close,
+      fields: [
+        const SectionHeader(
+          'What is taught',
+          subtitle: 'Name the subject and the class it belongs to.',
+        ),
+        DropdownSpec(
+          'classId',
+          'Class',
+          required: true,
+          items: [
+            for (final c in _classes) (c['id'] as String, _classLabel(c)),
+          ],
+        ),
+        const TextSpec(
+          'name',
+          'Subject Name',
+          required: true,
+          hintText: 'e.g. Mathematics',
+        ),
+        const SectionHeader(
+          'Assignment',
+          subtitle: 'Who delivers it, and whether it is currently offered.',
+        ),
+        FieldRow([
+          DropdownSpec(
+            'teacherId',
+            'Teacher',
+            items: [
+              for (final t in _teachers)
+                (t['id'] as String, t['full_name'] as String),
+            ],
+          ),
+          const DropdownSpec(
+            'status',
+            'Status',
+            required: true,
+            items: [('active', 'Active'), ('inactive', 'Inactive')],
+          ),
+        ]),
+      ],
+      initialValues: const {
+        'classId': null,
+        'name': '',
+        'teacherId': null,
+        'status': 'active',
+      },
+      onSubmit: (v) => _repo.insertSubject(
+        classId: v['classId'] as String,
+        name: (v['name'] as String).trim(),
+        teacherId: v['teacherId'] as String?,
+        status: v['status'] as String? ?? 'active',
       ),
-      body: _loadingOptions
-          ? const Center(child: CircularProgressIndicator())
-          : Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 520),
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(24),
-                  child: Container(
-                    padding: const EdgeInsets.all(28),
-                    decoration: BoxDecoration(
-                      color: t.surface,
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: t.border),
-                      boxShadow: t.shadowLg,
-                    ),
-                    child: Form(
-                      key: _formKey,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Class *',
-                            style: TextStyle(
-                              fontWeight: FontWeight.w700,
-                              color: t.text,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          DropdownButtonFormField<String>(
-                            initialValue: _selectedClassId,
-                            decoration: _inputDecoration(t),
-                            hint: const Text('Select class'),
-                            items: _classes
-                                .map(
-                                  (c) => DropdownMenuItem(
-                                    value: c['id'] as String,
-                                    child: Text(_classLabel(c)),
-                                  ),
-                                )
-                                .toList(),
-                            onChanged: (v) =>
-                                setState(() => _selectedClassId = v),
-                            validator: (v) => v == null ? 'Required' : null,
-                          ),
-                          const SizedBox(height: 20),
-                          Text(
-                            'Subject Name *',
-                            style: TextStyle(
-                              fontWeight: FontWeight.w700,
-                              color: t.text,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          TextFormField(
-                            controller: _nameController,
-                            validator: (v) => (v == null || v.trim().isEmpty)
-                                ? 'Required'
-                                : null,
-                            decoration: _inputDecoration(t),
-                          ),
-                          const SizedBox(height: 20),
-                          Text(
-                            'Teacher',
-                            style: TextStyle(
-                              fontWeight: FontWeight.w700,
-                              color: t.text,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          DropdownButtonFormField<String>(
-                            initialValue: _selectedTeacherId,
-                            decoration: _inputDecoration(t),
-                            hint: const Text('Select teacher (optional)'),
-                            items: _teachers
-                                .map(
-                                  (tch) => DropdownMenuItem(
-                                    value: tch['id'] as String,
-                                    child: Text(tch['full_name'] as String),
-                                  ),
-                                )
-                                .toList(),
-                            onChanged: (v) =>
-                                setState(() => _selectedTeacherId = v),
-                          ),
-                          const SizedBox(height: 20),
-                          Text(
-                            'Status',
-                            style: TextStyle(
-                              fontWeight: FontWeight.w700,
-                              color: t.text,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          DropdownButtonFormField<String>(
-                            initialValue: _status,
-                            decoration: _inputDecoration(t),
-                            items: const [
-                              DropdownMenuItem(
-                                value: 'active',
-                                child: Text('Active'),
-                              ),
-                              DropdownMenuItem(
-                                value: 'inactive',
-                                child: Text('Inactive'),
-                              ),
-                            ],
-                            onChanged: (v) =>
-                                setState(() => _status = v ?? 'active'),
-                          ),
-                          const SizedBox(height: 28),
-                          AppButton(
-                            label: 'SAVE SUBJECT',
-                            loading: _saving,
-                            expand: true,
-                            onPressed: _saving ? null : _save,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
     );
   }
 }

@@ -1,17 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/widgets.dart';
+
 
 /// Local management surface for organisation data until these records are
 /// backed by the School Setup API. Changes remain available for this session.
 final organisationDirectoryProvider =
-    StateNotifierProvider<_OrganisationDirectory, List<_OrganisationItem>>(
+    StateNotifierProvider<_OrganisationDirectory, List<OrganisationItem>>(
       (ref) => _OrganisationDirectory(),
     );
 
-class _OrganisationItem {
-  const _OrganisationItem({
+class OrganisationItem {
+  const OrganisationItem({
     required this.id,
     required this.name,
     required this.description,
@@ -23,13 +25,16 @@ class _OrganisationItem {
   final String name;
   final String description;
   final DateTime addedAt;
+
+  /// Non-null marks this record as a *post* (a job title) owned by the named
+  /// department; null marks it as a department itself.
   final String? department;
 
-  _OrganisationItem copyWith({
+  OrganisationItem copyWith({
     String? name,
     String? description,
     String? department,
-  }) => _OrganisationItem(
+  }) => OrganisationItem(
     id: id,
     name: name ?? this.name,
     description: description ?? this.description,
@@ -38,48 +43,48 @@ class _OrganisationItem {
   );
 }
 
-class _OrganisationDirectory extends StateNotifier<List<_OrganisationItem>> {
+class _OrganisationDirectory extends StateNotifier<List<OrganisationItem>> {
   _OrganisationDirectory()
     : super([
-        _OrganisationItem(
+        OrganisationItem(
           id: 'department-senior',
           name: 'Senior Section',
           description: 'Grades 9 to 12',
           addedAt: DateTime(2026, 1, 4),
         ),
-        _OrganisationItem(
+        OrganisationItem(
           id: 'department-middle',
           name: 'Middle Section',
           description: 'Grades 6 to 8',
           addedAt: DateTime(2026, 1, 4),
         ),
-        _OrganisationItem(
+        OrganisationItem(
           id: 'department-junior',
           name: 'Junior Section',
           description: 'Pre-primary to Grade 5',
           addedAt: DateTime(2026, 1, 4),
         ),
-        _OrganisationItem(
+        OrganisationItem(
           id: 'department-cambridge',
           name: 'Cambridge',
           description: 'Cambridge programme',
           addedAt: DateTime(2026, 1, 4),
         ),
-        _OrganisationItem(
+        OrganisationItem(
           id: 'post-teacher',
           name: 'Teacher',
           department: 'Senior Section',
           description: 'Teaching and learning',
           addedAt: DateTime(2026, 1, 5),
         ),
-        _OrganisationItem(
+        OrganisationItem(
           id: 'post-vp',
           name: 'Vice Principal',
           department: 'Senior Section',
           description: 'Academic leadership',
           addedAt: DateTime(2026, 1, 5),
         ),
-        _OrganisationItem(
+        OrganisationItem(
           id: 'post-lab',
           name: 'Computer Lab Assistant',
           department: 'Middle Section',
@@ -88,250 +93,369 @@ class _OrganisationDirectory extends StateNotifier<List<_OrganisationItem>> {
         ),
       ]);
 
-  void update(_OrganisationItem item) => state = [
+  void update(OrganisationItem item) => state = [
     for (final current in state)
       if (current.id == item.id) item else current,
   ];
 
-  void add(_OrganisationItem item) => state = [...state, item];
+  void add(OrganisationItem item) => state = [...state, item];
+
+  void remove(String id) => state = [
+    for (final current in state)
+      if (current.id != id) current,
+  ];
 }
 
-class OrganisationDirectoryPage extends ConsumerWidget {
+/// Departments and Posts are the same record shape viewed two ways — a post is
+/// a department-owned job title — so one screen serves both routes, keyed by
+/// [posts]. Splitting them would duplicate the whole CRUD surface.
+class OrganisationDirectoryPage extends ConsumerStatefulWidget {
   const OrganisationDirectoryPage({super.key, required this.posts});
+
   final bool posts;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final entries = ref
-        .watch(organisationDirectoryProvider)
-        .where(
-          (entry) =>
-              posts ? entry.department != null : entry.department == null,
-        )
-        .toList();
-    final title = posts ? 'Posts' : 'Departments';
-    return PageScaffold(
-      title: title,
-      subtitle: posts
-          ? 'Define job posts and their owning departments.'
-          : 'Manage school divisions such as Senior, Middle, Junior, and Cambridge.',
-      action: FilledButton.icon(
-        onPressed: () => posts ? _addPost(context, ref) : _addDepartment(context, ref),
-        icon: const Icon(Icons.add_rounded),
-        label: Text(posts ? 'Add New Post' : 'Add Department'),
-      ),
-      child: AppDataTable<_OrganisationItem>(
-        rows: entries,
-        columns: [
-          AppColumn(
-            label: posts ? 'Post Name' : 'Department Name',
-            cell: (e) => Text(e.name),
-            sortBy: (e) => e.name,
-          ),
-          if (posts)
-            AppColumn(
-              label: 'Department',
-              cell: (e) => Text(e.department ?? '—'),
-            ),
-          AppColumn(label: 'Description', cell: (e) => Text(e.description)),
-          AppColumn(label: 'Added Date', cell: (e) => Text(_date(e.addedAt))),
-          AppColumn(
-            label: 'Actions',
-            cell: (e) => TextButton.icon(
-              onPressed: () => _edit(context, ref, e, posts),
-              icon: const Icon(Icons.edit_outlined, size: 16),
-              label: const Text('Edit'),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  ConsumerState<OrganisationDirectoryPage> createState() =>
+      _OrganisationDirectoryPageState();
+}
 
-  Future<void> _addPost(BuildContext context, WidgetRef ref) async {
-    final name = TextEditingController();
-    final description = TextEditingController();
-    var department = 'Senior Section';
-    final saved = await showDialog<bool>(
-      context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setState) => AlertDialog(
-          title: const Text('Add New Post'),
-          content: SizedBox(
-            width: 420,
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              TextField(
-                controller: name,
-                autofocus: true,
-                decoration: const InputDecoration(
-                  labelText: 'Post Name',
-                  hintText: 'e.g. Science Teacher',
-                ),
-              ),
-              DropdownButtonFormField<String>(
-                initialValue: department,
-                decoration: const InputDecoration(labelText: 'Department'),
-                items: const [
-                  'Senior Section',
-                  'Middle Section',
-                  'Junior Section',
-                  'Cambridge',
-                ].map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(),
-                onChanged: (v) => setState(() => department = v ?? department),
-              ),
-              TextField(
-                controller: description,
-                maxLines: 3,
-                decoration: const InputDecoration(
-                  labelText: 'Description',
-                  hintText: 'Brief responsibilities for this post',
-                ),
-              ),
-            ]),
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-            FilledButton(
-              onPressed: () {
-                if (name.text.trim().isNotEmpty) {
-                  Navigator.pop(context, true);
-                }
-              },
-              child: const Text('Add Post'),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (saved == true) {
-      ref.read(organisationDirectoryProvider.notifier).add(_OrganisationItem(
-        id: 'post-${DateTime.now().microsecondsSinceEpoch}',
-        name: name.text.trim(),
-        department: department,
-        description: description.text.trim(),
-        addedAt: DateTime.now(),
-      ));
+class _OrganisationDirectoryPageState
+    extends ConsumerState<OrganisationDirectoryPage> {
+  String _query = '';
+  String? _department;
+
+  bool get _posts => widget.posts;
+
+  @override
+  void didUpdateWidget(covariant OrganisationDirectoryPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // The same State survives when the router swaps Departments ↔ Posts, so a
+    // filter left behind on one view must not silently apply to the other.
+    if (oldWidget.posts != widget.posts) {
+      _query = '';
+      _department = null;
     }
-    name.dispose();
-    description.dispose();
   }
 
-  Future<void> _addDepartment(BuildContext context, WidgetRef ref) async {
-    final name = TextEditingController();
-    final description = TextEditingController();
-    final saved = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Add Department'),
-        content: SizedBox(width: 420, child: Column(mainAxisSize: MainAxisSize.min, children: [
-          TextField(controller: name, autofocus: true, decoration: const InputDecoration(labelText: 'Department Name', hintText: 'e.g. Junior')),
-          TextField(controller: description, maxLines: 3, decoration: const InputDecoration(labelText: 'Description')),
-        ])),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(context, name.text.trim().isNotEmpty), child: const Text('Add Department')),
-        ],
+  @override
+  Widget build(BuildContext context) {
+    final all = ref.watch(organisationDirectoryProvider);
+    final departments = all.where((e) => e.department == null).toList();
+    final entries = all
+        .where((e) => _posts ? e.department != null : e.department == null)
+        .toList();
+
+    final filtered = entries.where((e) {
+      final haystack = '${e.name} ${e.description} ${e.department ?? ''}'
+          .toLowerCase();
+      if (!haystack.contains(_query)) return false;
+      if (_department != null && e.department != _department) return false;
+      return true;
+    }).toList();
+
+    return PageScaffold(
+      title: _posts ? 'Posts' : 'Departments',
+      subtitle: _posts
+          ? 'Define the job posts staff can be appointed to, and who owns them.'
+          : 'Divide the school into departments such as Senior, Middle and Cambridge.',
+      breadcrumbs: ['School Setup', _posts ? 'Posts' : 'Departments'],
+      icon: _posts ? Icons.work_outline_rounded : Icons.account_tree_rounded,
+      action: FilledButton.icon(
+        onPressed: () => _openForm(departments),
+        icon: const Icon(Icons.add_rounded, size: 18),
+        label: Text(_posts ? 'Add Post' : 'Add Department'),
       ),
-    );
-    if (saved == true) ref.read(organisationDirectoryProvider.notifier).add(_OrganisationItem(
-      id: 'department-${DateTime.now().microsecondsSinceEpoch}', name: name.text.trim(),
-      description: description.text.trim(), addedAt: DateTime.now(),
-    ));
-    name.dispose();
-    description.dispose();
-  }
-
-  Future<void> _edit(
-    BuildContext context,
-    WidgetRef ref,
-    _OrganisationItem entry,
-    bool isPost,
-  ) async {
-    final name = TextEditingController(text: entry.name);
-    final description = TextEditingController(text: entry.description);
-    String department = entry.department ?? 'Senior Section';
-    final saved = await showDialog<bool>(
-      context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setState) => AlertDialog(
-          title: Text('Edit ${isPost ? 'Post' : 'Department'}'),
-          content: SizedBox(
-            width: 420,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: name,
-                  decoration: InputDecoration(
-                    labelText: isPost ? 'Post Name' : 'Department Name',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _summary(all, departments, entries),
+          const SizedBox(height: 24),
+          PageSection(
+            title: _posts ? 'All posts' : 'All departments',
+            subtitle: _posts
+                ? 'Every post, grouped by the department that owns it.'
+                : 'Every department defined for the school.',
+            child: AppDataTable<OrganisationItem>(
+              rows: filtered,
+              rowsPerPage: 12,
+              initialSortColumn: 0,
+              emptyIcon: _posts
+                  ? Icons.work_outline_rounded
+                  : Icons.account_tree_outlined,
+              emptyTitle: entries.isEmpty
+                  ? (_posts ? 'No posts yet' : 'No departments yet')
+                  : 'No matching records',
+              emptyMessage: entries.isEmpty
+                  ? (_posts
+                        ? 'Create a post so staff can be appointed to a defined role.'
+                        : 'Create a department to group classes and staff.')
+                  : 'Nothing matches your search or filters.',
+              emptyAction: entries.isEmpty
+                  ? FilledButton.icon(
+                      onPressed: () => _openForm(departments),
+                      icon: const Icon(Icons.add_rounded, size: 18),
+                      label: Text(_posts ? 'Add Post' : 'Add Department'),
+                    )
+                  : null,
+              header: AppToolbar(
+                search: AppSearchField(
+                  hintText: _posts
+                      ? 'Search posts…'
+                      : 'Search departments…',
+                  onChanged: (v) =>
+                      setState(() => _query = v.trim().toLowerCase()),
+                ),
+                filters: [
+                  if (_posts && departments.isNotEmpty)
+                    AppFilterDropdown<String>(
+                      label: 'Department',
+                      value: _department,
+                      allLabel: 'All departments',
+                      items: [for (final d in departments) (d.name, d.name)],
+                      onChanged: (v) => setState(() => _department = v),
+                    ),
+                ],
+                trailing: [
+                  AppResultCount(
+                    shown: filtered.length,
+                    total: entries.length,
+                    noun: _posts ? 'post' : 'department',
+                  ),
+                ],
+              ),
+              columns: [
+                AppColumn(
+                  label: _posts ? 'Post' : 'Department',
+                  sortBy: (e) => e.name.toLowerCase(),
+                  cell: (e) => NameCell(
+                    e.name,
+                    icon: _posts
+                        ? Icons.work_outline_rounded
+                        : Icons.account_tree_rounded,
                   ),
                 ),
-                if (isPost)
-                  DropdownButtonFormField<String>(
-                    initialValue: department,
-                    decoration: const InputDecoration(labelText: 'Department'),
-                    items:
-                        const [
-                              'Senior Section',
-                              'Middle Section',
-                              'Junior Section',
-                              'Cambridge',
-                            ]
-                            .map(
-                              (v) => DropdownMenuItem(value: v, child: Text(v)),
-                            )
-                            .toList(),
-                    onChanged: (v) =>
-                        setState(() => department = v ?? department),
+                if (_posts)
+                  AppColumn(
+                    label: 'Department',
+                    sortBy: (e) => e.department ?? '',
+                    cell: (e) => ValueCell(e.department),
                   ),
-                TextField(
-                  controller: description,
-                  decoration: const InputDecoration(labelText: 'Description'),
-                  maxLines: 3,
+                AppColumn(
+                  label: 'Description',
+                  sortBy: (e) => e.description.toLowerCase(),
+                  cell: (e) => ValueCell(e.description, maxWidth: 320),
+                ),
+                if (!_posts)
+                  AppColumn(
+                    label: 'Posts',
+                    numeric: true,
+                    sortBy: (e) => _postsIn(all, e.name),
+                    cell: (e) => CountCell(_postsIn(all, e.name)),
+                  ),
+                AppColumn(
+                  label: 'Added',
+                  sortBy: (e) => e.addedAt,
+                  cell: (e) => DateCell(e.addedAt),
+                ),
+                AppColumn(
+                  label: 'Actions',
+                  cell: (e) => RowActions([
+                    RowAction(
+                      icon: Icons.edit_outlined,
+                      tooltip: _posts ? 'Edit post' : 'Edit department',
+                      onPressed: () => _openForm(departments, existing: e),
+                    ),
+                    RowAction(
+                      icon: Icons.delete_outline_rounded,
+                      tooltip: _posts ? 'Delete post' : 'Delete department',
+                      danger: true,
+                      onPressed: () => _confirmDelete(all, e),
+                    ),
+                  ]),
                 ),
               ],
             ),
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('Update'),
-            ),
-          ],
-        ),
+        ],
       ),
     );
-    if (saved == true) {
-      ref
-          .read(organisationDirectoryProvider.notifier)
-          .update(
-            entry.copyWith(
-              name: name.text.trim(),
-              description: description.text.trim(),
-              department: isPost ? department : null,
+  }
+
+  static int _postsIn(List<OrganisationItem> all, String department) =>
+      all.where((e) => e.department == department).length;
+
+  Widget _summary(
+    List<OrganisationItem> all,
+    List<OrganisationItem> departments,
+    List<OrganisationItem> entries,
+  ) {
+    final t = Theme.of(context).extension<AppTokens>()!;
+    final posts = all.where((e) => e.department != null).toList();
+    final documented = entries.where((e) => e.description.isNotEmpty).length;
+    final empty = departments
+        .where((d) => _postsIn(all, d.name) == 0)
+        .length;
+
+    return StatCardGrid(
+      children: [
+        StatCard(
+          label: _posts ? 'Total Posts' : 'Total Departments',
+          value: '${entries.length}',
+          icon: _posts
+              ? Icons.work_outline_rounded
+              : Icons.account_tree_rounded,
+          caption: _posts ? 'Appointable roles' : 'School divisions',
+        ),
+        StatCard(
+          label: _posts ? 'Departments' : 'Posts Defined',
+          value: '${_posts ? departments.length : posts.length}',
+          icon: _posts
+              ? Icons.account_tree_rounded
+              : Icons.work_outline_rounded,
+          tint: t.violet,
+          caption: _posts ? 'Owning these posts' : 'Across all departments',
+        ),
+        StatCard(
+          label: 'Documented',
+          value: '$documented',
+          icon: Icons.notes_rounded,
+          tint: t.green,
+          caption: documented == entries.length
+              ? 'All have a description'
+              : '${entries.length - documented} missing a description',
+        ),
+        StatCard(
+          label: _posts ? 'Unassigned' : 'Empty Departments',
+          value: _posts
+              ? '${posts.where((p) => !departments.any((d) => d.name == p.department)).length}'
+              : '$empty',
+          icon: Icons.help_outline_rounded,
+          tint: t.amber,
+          caption: _posts
+              ? 'Posts with no known department'
+              : 'Departments with no posts',
+        ),
+      ],
+    );
+  }
+
+  /// Full-page create/edit, replacing the hand-built `AlertDialog`s these two
+  /// views used to carry — same schema-driven form as every other setup screen.
+  Future<void> _openForm(
+    List<OrganisationItem> departments, {
+    OrganisationItem? existing,
+  }) async {
+    final editing = existing != null;
+    final noun = _posts ? 'Post' : 'Department';
+    final options = [for (final d in departments) (d.name, d.name)];
+
+    await AppFormPage.push(
+      context,
+      title: '${editing ? 'Edit' : 'Add'} $noun',
+      subtitle: _posts
+          ? 'Posts are the job titles staff can be appointed to.'
+          : 'Departments group the classes, posts and staff beneath them.',
+      icon: _posts ? Icons.work_outline_rounded : Icons.account_tree_rounded,
+      breadcrumbs: ['School Setup', _posts ? 'Posts' : 'Departments'],
+      submitLabel: editing ? 'Save Changes' : 'Create $noun',
+      successMessage: editing ? '$noun updated.' : '$noun added.',
+      fields: [
+        SectionHeader(
+          '$noun details',
+          subtitle: _posts
+              ? 'Name the post and choose the department that owns it.'
+              : 'Name the department and describe what it covers.',
+        ),
+        TextSpec(
+          'name',
+          '$noun Name',
+          required: true,
+          hintText: _posts ? 'e.g. Science Teacher' : 'e.g. Junior Section',
+        ),
+        if (_posts && options.isNotEmpty)
+          DropdownSpec(
+            'department',
+            'Department',
+            required: true,
+            items: options,
+          ),
+        TextSpec(
+          'description',
+          'Description',
+          maxLines: 3,
+          hintText: _posts
+              ? 'Brief responsibilities for this post.'
+              : 'What this department covers.',
+        ),
+      ],
+      initialValues: {
+        'name': existing?.name ?? '',
+        'department':
+            existing?.department ??
+            (_posts && options.isNotEmpty ? options.first.$1 : null),
+        'description': existing?.description ?? '',
+      },
+      onSubmit: (v) async {
+        final name = (v['name'] as String).trim();
+        final description = (v['description'] as String? ?? '').trim();
+        final department = _posts ? v['department'] as String? : null;
+        final notifier = ref.read(organisationDirectoryProvider.notifier);
+
+        if (editing) {
+          notifier.update(
+            OrganisationItem(
+              id: existing.id,
+              name: name,
+              description: description,
+              department: department,
+              addedAt: existing.addedAt,
             ),
           );
+        } else {
+          notifier.add(
+            OrganisationItem(
+              id: '${_posts ? 'post' : 'department'}-'
+                  '${DateTime.now().microsecondsSinceEpoch}',
+              name: name,
+              description: description,
+              department: department,
+              addedAt: DateTime.now(),
+            ),
+          );
+        }
+      },
+    );
+  }
+
+  Future<void> _confirmDelete(
+    List<OrganisationItem> all,
+    OrganisationItem entry,
+  ) async {
+    // Removing a department would orphan every post pointing at it, so that
+    // case is refused rather than silently breaking those records.
+    if (!_posts) {
+      final dependents = _postsIn(all, entry.name);
+      if (dependents > 0) {
+        AppSnackbar.error(
+          context,
+          '${entry.name} still has $dependents '
+          '${dependents == 1 ? 'post' : 'posts'}. Move or delete them first.',
+        );
+        return;
+      }
     }
+
+    final noun = _posts ? 'Post' : 'Department';
+    final confirmed = await ConfirmDialog.show(
+      context,
+      title: 'Delete $noun',
+      message: 'Remove "${entry.name}"? This cannot be undone.',
+      confirmLabel: 'Delete',
+      destructive: true,
+    );
+    if (!confirmed) return;
+
+    ref.read(organisationDirectoryProvider.notifier).remove(entry.id);
+    if (mounted) AppSnackbar.success(context, '$noun deleted.');
   }
 }
-
-String _date(DateTime date) =>
-    '${date.day.toString().padLeft(2, '0')} ${_month(date.month)} ${date.year}';
-String _month(int month) => const [
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
-  'May',
-  'Jun',
-  'Jul',
-  'Aug',
-  'Sep',
-  'Oct',
-  'Nov',
-  'Dec',
-][month - 1];
