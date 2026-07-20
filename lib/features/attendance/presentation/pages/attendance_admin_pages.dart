@@ -147,10 +147,10 @@ class _AttendanceReportsPageState extends ConsumerState<AttendanceReportsPage> {
                 SizedBox(
                   width: 260,
                   child: _classId == null
-                      ? const DropdownButtonFormField<String>(
+                      ? DropdownButtonFormField<String>(
                           items: [],
                           onChanged: null,
-                          decoration: InputDecoration(labelText: 'Student (pick class first)', isDense: true),
+                          decoration: const InputDecoration(labelText: 'Student (pick class first)', isDense: true),
                         )
                       : FutureBuilder(
                           future: ref.read(attendanceRepositoryProvider).rosterForClass(
