@@ -25,19 +25,35 @@ class AttendanceReportsPage extends ConsumerStatefulWidget {
 
 class _AttendanceReportsPageState extends ConsumerState<AttendanceReportsPage> {
   String? _classId;
+  String? _studentId;
+  String? _section;
+  String? _classType;
   DateTime _date = dateOnly(DateTime.now());
   List<StudentAttendance>? _rows;
   var _loading = false;
 
   Future<void> _load() async {
-    if (_classId == null) return;
+    // Require at least a class or a student to create a meaningful report.
+    if (_classId == null && _studentId == null) return;
     setState(() => _loading = true);
-    final result = await ref
-        .read(attendanceRepositoryProvider)
-        .rosterForClass(classId: _classId!, date: _date);
+
+    List<StudentAttendance> rows = [];
+
+    if (_classId != null) {
+      final result = await ref
+          .read(attendanceRepositoryProvider)
+          .rosterForClass(classId: _classId!, date: _date);
+      rows = result.getOrElse((_) => const []);
+    }
+
+    // If a single student is selected, filter to that student only.
+    if (_studentId != null) {
+      rows = rows.where((r) => r.studentId == _studentId).toList();
+    }
+
     if (!mounted) return;
     setState(() {
-      _rows = result.getOrElse((_) => const []);
+      _rows = rows;
       _loading = false;
     });
   }
@@ -56,29 +72,113 @@ class _AttendanceReportsPageState extends ConsumerState<AttendanceReportsPage> {
         children: [
           AppCard(
             child: Wrap(
-              spacing: 16,
+              spacing: 12,
               runSpacing: 12,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
+                // Section (mock) — typical sections A/B/C in many schools.
+                SizedBox(
+                  width: 160,
+                  child: DropdownButtonFormField<String>(
+                    initialValue: _section,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Section',
+                      isDense: true,
+                    ),
+                    items: [
+                      DropdownMenuItem(value: null, child: Text('All')),
+                      DropdownMenuItem(value: 'A', child: Text('A')),
+                      DropdownMenuItem(value: 'B', child: Text('B')),
+                      DropdownMenuItem(value: 'C', child: Text('C')),
+                    ],
+                    onChanged: (v) => setState(() => _section = v),
+                  ),
+                ),
+
+                // Class type / curriculum (Junior / Middle / Board / Cambridge)
+                SizedBox(
+                  width: 200,
+                  child: DropdownButtonFormField<String>(
+                    initialValue: _classType,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Class type',
+                      isDense: true,
+                    ),
+                    items: [
+                      DropdownMenuItem(value: null, child: Text('All')),
+                      DropdownMenuItem(value: 'junior', child: Text('Junior')),
+                      DropdownMenuItem(value: 'middle', child: Text('Middle')),
+                      DropdownMenuItem(value: 'board', child: Text('Board / SSC')),
+                      DropdownMenuItem(value: 'cambridge', child: Text('Cambridge (O/A)')),
+                    ],
+                    onChanged: (v) => setState(() => _classType = v),
+                  ),
+                ),
+
+                // Class dropdown (filtered by selected class type)
                 SizedBox(
                   width: 240,
                   child: classes.maybeWhen(
-                    data: (list) => DropdownButtonFormField<String>(
-                      initialValue: _classId,
-                      isExpanded: true,
-                      decoration: const InputDecoration(
-                        labelText: 'Class',
-                        isDense: true,
-                      ),
-                      items: [
-                        for (final ClassInfo c in list)
-                          DropdownMenuItem(value: c.id, child: Text(c.name)),
-                      ],
-                      onChanged: (v) => setState(() => _classId = v),
-                    ),
+                    data: (list) {
+                      final filtered = _classType == null
+                          ? list
+                          : list.where((c) => c.curriculumType == _classType).toList();
+                      return DropdownButtonFormField<String>(
+                        initialValue: _classId,
+                        isExpanded: true,
+                        decoration: const InputDecoration(
+                          labelText: 'Class',
+                          isDense: true,
+                        ),
+                        items: [
+                          for (final ClassInfo c in filtered)
+                            DropdownMenuItem(value: c.id, child: Text(c.name)),
+                        ],
+                        onChanged: (v) => setState(() => _classId = v),
+                      );
+                    },
                     orElse: () => const LinearProgressIndicator(),
                   ),
                 ),
+
+                // Student selector — populated when a class is chosen
+                SizedBox(
+                  width: 260,
+                  child: _classId == null
+                      ? const DropdownButtonFormField<String>(
+                          items: [],
+                          onChanged: null,
+                          decoration: InputDecoration(labelText: 'Student (pick class first)', isDense: true),
+                        )
+                      : FutureBuilder(
+                          future: ref.read(attendanceRepositoryProvider).rosterForClass(
+                                classId: _classId!,
+                                date: _date,
+                              ),
+                          builder: (context, snap) {
+                            if (!snap.hasData) return const LinearProgressIndicator();
+                            final result = snap.data as dynamic; // Either
+                            final list = result.getOrElse((_) => const []);
+                            return DropdownButtonFormField<String>(
+                              initialValue: _studentId,
+                              isExpanded: true,
+                              decoration: const InputDecoration(
+                                labelText: 'Student',
+                                isDense: true,
+                              ),
+                              items: [
+                                DropdownMenuItem(value: null, child: Text('All students')),
+                                for (final StudentAttendance s in list)
+                                  DropdownMenuItem(value: s.studentId, child: Text(s.studentName)),
+                              ],
+                              onChanged: (v) => setState(() => _studentId = v),
+                            );
+                          },
+                        ),
+                ),
+
                 OutlinedButton.icon(
                   onPressed: () async {
                     final picked = await showDatePicker(
@@ -87,15 +187,15 @@ class _AttendanceReportsPageState extends ConsumerState<AttendanceReportsPage> {
                       firstDate: DateTime(2024),
                       lastDate: DateTime.now(),
                     );
-                    if (picked != null)
-                      setState(() => _date = dateOnly(picked));
+                    if (picked != null) setState(() => _date = dateOnly(picked));
                   },
                   icon: const Icon(Icons.event_rounded),
                   label: Text('${_date.day}/${_date.month}/${_date.year}'),
                 ),
+
                 FilledButton(
-                  onPressed: _classId == null ? null : _load,
-                  child: const Text('Run Report'),
+                  onPressed: (_classId == null && _studentId == null) ? null : _load,
+                  child: const Text('Create Report'),
                 ),
               ],
             ),
@@ -125,20 +225,117 @@ class _AttendanceReportsPageState extends ConsumerState<AttendanceReportsPage> {
               ],
             ),
             const SizedBox(height: 16),
-            AppDataTable<StudentAttendance>(
-              rows: _rows!,
-              columns: [
-                AppColumn(label: 'Roll', cell: (r) => Text(r.rollNo)),
-                AppColumn(label: 'Student', cell: (r) => Text(r.studentName)),
-                AppColumn(
-                  label: 'Status',
-                  cell: (r) => StatusBadge.forStatus(r.status),
-                ),
-                AppColumn(
-                  label: 'Remarks',
-                  cell: (r) => Text(r.remarks ?? '—'),
-                ),
-              ],
+
+            // Main table result for the chosen scope (class or student)
+            AppCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Report results', style: TextStyle(fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 8),
+                  AppDataTable<StudentAttendance>(
+                    rows: _rows!,
+                    columns: [
+                      AppColumn(label: 'Roll', cell: (r) => Text(r.rollNo)),
+                      AppColumn(label: 'Student', cell: (r) => Text(r.studentName)),
+                      AppColumn(
+                        label: 'Status',
+                        cell: (r) => StatusBadge.forStatus(r.status),
+                      ),
+                      AppColumn(
+                        label: 'Remarks',
+                        cell: (r) => Text(r.remarks ?? '—'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+
+            const SizedBox(height: 16),
+
+            // Single-student attendance report (simple demo of per-student breakdown)
+            AppCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Single student attendance report', style: TextStyle(fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 8),
+                  if (_studentId == null)
+                    const Text('Pick a student above to see their single-student report.')
+                  else ...[
+                    // For Phase-1 mock we only have the roster for the selected date; show that
+                    Text('Student ID: $_studentId'),
+                    const SizedBox(height: 8),
+                    AppDataTable<StudentAttendance>(
+                      rows: _rows!,
+                      columns: [
+                        AppColumn(label: 'Date', cell: (r) => Text('${_date.day}/${_date.month}/${_date.year}')),
+                        AppColumn(label: 'Status', cell: (r) => StatusBadge.forStatus(r.status)),
+                        AppColumn(label: 'Remarks', cell: (r) => Text(r.remarks ?? '—')),
+                      ],
+                    ),
+                  ],
+                ],
+              ),
+            ),
+
+            const SizedBox(height: 16),
+
+            // Section-wise attendance report — groups classes by name within chosen class type
+            AppCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Section-wise attendance report', style: TextStyle(fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 8),
+                  // Build a simple section-wise summary using the selected classType filter.
+                  FutureBuilder<List<ClassInfo>>(
+                    future: ref.read(attendanceRepositoryProvider).teacherClasses().then((e) => e.getOrElse((_) => const [])),
+                    builder: (context, snap) {
+                      if (!snap.hasData) return const LinearProgressIndicator();
+                      final classesList = snap.data!;
+                      final filtered = _classType == null
+                          ? classesList
+                          : classesList.where((c) => c.curriculumType == _classType).toList();
+
+                      // For each class, show a summary (student count + present/absent from latest run)
+                      return Column(
+                        children: [
+                          for (final c in filtered) ...[
+                            ListTile(
+                              title: Text(c.name),
+                              subtitle: Text('${c.studentCount} students'),
+                              trailing: TextButton(
+                                onPressed: () async {
+                                  // quick drill-down: load roster for this class and show counts
+                                  final res = await ref.read(attendanceRepositoryProvider).rosterForClass(classId: c.id, date: _date);
+                                  final list = res.getOrElse((_) => const []);
+                                  final present = list.where((r) => r.status == AttendanceStatus.present).length;
+                                  final absent = list.where((r) => r.status == AttendanceStatus.absent).length;
+                                  if (!mounted) return;
+                                  showDialog(
+                                    context: context,
+                                    builder: (ctx) => AlertDialog(
+                                      title: Text('Summary — ${c.name}'),
+                                      content: Text('Present: $present\nAbsent: $absent\nTotal: ${list.length}'),
+                                      actions: [
+                                        TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Close')),
+                                      ],
+                                    ),
+                                  );
+                                },
+                                child: const Text('View'),
+                              ),
+                            ),
+                            const Divider(height: 1),
+                          ],
+                        ],
+                      );
+                    },
+                  ),
+                ],
+              ),
             ),
           ],
         ],

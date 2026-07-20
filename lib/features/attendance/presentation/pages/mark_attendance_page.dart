@@ -81,6 +81,7 @@ class _MarkAttendancePageState extends ConsumerState<MarkAttendancePage> {
           _Controls(
             classesAsync: classesAsync,
             selectedClass: selectedClass,
+            selectedGroup: ref.watch(selectedGroupProvider),
             date: date,
             saving: _saving,
             canSave:
@@ -88,6 +89,7 @@ class _MarkAttendancePageState extends ConsumerState<MarkAttendancePage> {
                 (roster.valueOrNull?.isNotEmpty ?? false),
             onClassChanged: (id) =>
                 ref.read(selectedClassProvider.notifier).state = id,
+            onGroupChanged: (g) => ref.read(selectedGroupProvider.notifier).state = g,
             onPickDate: _pickDate,
             onMarkAllPresent: () => ref
                 .read(markAttendanceControllerProvider.notifier)
@@ -147,10 +149,12 @@ class _Controls extends StatelessWidget {
   const _Controls({
     required this.classesAsync,
     required this.selectedClass,
+    required this.selectedGroup,
     required this.date,
     required this.saving,
     required this.canSave,
     required this.onClassChanged,
+    required this.onGroupChanged,
     required this.onPickDate,
     required this.onMarkAllPresent,
     required this.onSave,
@@ -158,10 +162,12 @@ class _Controls extends StatelessWidget {
 
   final AsyncValue<List<dynamic>> classesAsync;
   final String? selectedClass;
+  final String? selectedGroup;
   final DateTime date;
   final bool saving;
   final bool canSave;
   final ValueChanged<String?> onClassChanged;
+  final ValueChanged<String?> onGroupChanged;
   final VoidCallback onPickDate;
   final VoidCallback onMarkAllPresent;
   final VoidCallback onSave;
@@ -175,6 +181,24 @@ class _Controls extends StatelessWidget {
         runSpacing: 12,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
+          // Group / curriculum selector (e.g. SSC, HSSC, Junior)
+          SizedBox(
+            width: 180,
+            child: DropdownButtonFormField<String>(
+              initialValue: selectedGroup,
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'Group', isDense: true),
+              items: [
+                DropdownMenuItem(value: null, child: const Text('All')),
+                DropdownMenuItem(value: 'junior', child: const Text('Junior')),
+                DropdownMenuItem(value: 'middle', child: const Text('Middle')),
+                DropdownMenuItem(value: 'board', child: const Text('Board / SSC')),
+                DropdownMenuItem(value: 'cambridge', child: const Text('Cambridge')),
+              ],
+              onChanged: onGroupChanged,
+            ),
+          ),
+
           SizedBox(
             width: 220,
             child: classesAsync.when(
@@ -183,23 +207,28 @@ class _Controls extends StatelessWidget {
                 'Failed to load classes',
                 style: TextStyle(color: t.red),
               ),
-              data: (classes) => DropdownButtonFormField<String>(
-                initialValue: selectedClass,
-                isExpanded: true,
-                decoration: const InputDecoration(
-                  labelText: 'Class',
-                  isDense: true,
-                ),
-                hint: const Text('Select class'),
-                items: [
-                  for (final c in classes)
-                    DropdownMenuItem(
-                      value: c.id as String,
-                      child: Text(c.name as String),
-                    ),
-                ],
-                onChanged: onClassChanged,
-              ),
+              data: (classes) {
+                final filtered = selectedGroup == null
+                    ? classes
+                    : classes.where((c) => (c as dynamic).curriculumType == selectedGroup).toList();
+                return DropdownButtonFormField<String>(
+                  initialValue: selectedClass,
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Class',
+                    isDense: true,
+                  ),
+                  hint: const Text('Select class'),
+                  items: [
+                    for (final c in filtered)
+                      DropdownMenuItem(
+                        value: (c as dynamic).id as String,
+                        child: Text((c as dynamic).name as String),
+                      ),
+                  ],
+                  onChanged: onClassChanged,
+                );
+              },
             ),
           ),
           OutlinedButton.icon(
