@@ -20,11 +20,14 @@ class MockStudentRepository implements StudentRepository {
         decode: studentFromJson,
         idOf: (s) => s.id,
       ) {
-    if (_store.isEmpty) {
+    final loaded = _store.readAll();
+    final hasAyesha = loaded.any((s) => s.id == 'demo-student-ayeshanaeem');
+    if (_store.isEmpty || !hasAyesha) {
+      _store.clear();
       _students = seedStudents().toList();
       _store.putAll(_students);
     } else {
-      _students = _store.readAll();
+      _students = loaded;
     }
   }
 

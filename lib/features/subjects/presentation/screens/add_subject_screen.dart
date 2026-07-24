@@ -1,59 +1,53 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/widgets/widgets.dart';
+import '../../../school_setup/presentation/controllers/class_providers.dart';
+import '../../../school_setup/presentation/controllers/section_providers.dart';
 import '../../data/subjects_repository.dart';
 
 /// Add Subject — routed inside the app shell, so it uses [AppFormView] rather
 /// than a pushed [AppFormPage]: the sidebar stays visible and the form matches
 /// every other School Setup form exactly.
-class AddSubjectScreen extends StatefulWidget {
+///
+/// Classes/teachers now come from the same providers [ClassesPage] uses, so
+/// anything added there shows up here immediately instead of a separate
+/// hardcoded list.
+class AddSubjectScreen extends ConsumerStatefulWidget {
   const AddSubjectScreen({super.key});
 
   @override
-  State<AddSubjectScreen> createState() => _AddSubjectScreenState();
+  ConsumerState<AddSubjectScreen> createState() => _AddSubjectScreenState();
 }
 
-class _AddSubjectScreenState extends State<AddSubjectScreen> {
+class _AddSubjectScreenState extends ConsumerState<AddSubjectScreen> {
   final SubjectsRepository _repo = SubjectsRepository();
-
-  List<Map<String, dynamic>> _classes = const [];
-  List<Map<String, dynamic>> _teachers = const [];
-  bool _loading = true;
-
-  @override
-  void initState() {
-    super.initState();
-    _loadOptions();
-  }
-
-  Future<void> _loadOptions() async {
-    final classes = await _repo.fetchClasses();
-    final teachers = await _repo.fetchTeachers();
-    if (!mounted) return;
-    setState(() {
-      _classes = classes;
-      _teachers = teachers;
-      _loading = false;
-    });
-  }
-
-  static String _classLabel(Map<String, dynamic> c) {
-    final section = (c['sections'] as Map<String, dynamic>?)?['name'] as String?;
-    return section == null ? c['name'] as String : '${c['name']} ($section)';
-  }
 
   void _close() => context.go('/admin/subjects');
 
   @override
   Widget build(BuildContext context) {
+    final classesAsync = ref.watch(classesProvider);
+    final classes = classesAsync.valueOrNull ?? const [];
+    final sections = ref.watch(sectionsProvider).valueOrNull ?? const [];
+    final teachers = ref.watch(classTeachersProvider).valueOrNull ?? const [];
+    final loading = classesAsync.isLoading;
+
+    String sectionName(String id) {
+      for (final s in sections) {
+        if (s.id == id) return s.name;
+      }
+      return '';
+    }
+
     return AppFormView(
       title: 'Add Subject',
       subtitle: 'Add a subject to a class and assign who teaches it.',
       icon: Icons.menu_book_rounded,
       breadcrumbs: const ['School Setup', 'Subjects', 'Add Subject'],
       sectionLabel: 'Subject details',
-      loading: _loading,
+      loading: loading,
       submitLabel: 'Create Subject',
       successMessage: 'Subject added.',
       onCancel: _close,
@@ -68,7 +62,8 @@ class _AddSubjectScreenState extends State<AddSubjectScreen> {
           'Class',
           required: true,
           items: [
-            for (final c in _classes) (c['id'] as String, _classLabel(c)),
+            for (final c in classes)
+              (c.id, '${c.name} (${sectionName(c.sectionId)})'),
           ],
         ),
         const TextSpec(
@@ -86,7 +81,7 @@ class _AddSubjectScreenState extends State<AddSubjectScreen> {
             'teacherId',
             'Teacher',
             items: [
-              for (final t in _teachers)
+              for (final t in teachers)
                 (t['id'] as String, t['full_name'] as String),
             ],
           ),
@@ -104,12 +99,26 @@ class _AddSubjectScreenState extends State<AddSubjectScreen> {
         'teacherId': null,
         'status': 'active',
       },
-      onSubmit: (v) => _repo.insertSubject(
-        classId: v['classId'] as String,
-        name: (v['name'] as String).trim(),
-        teacherId: v['teacherId'] as String?,
-        status: v['status'] as String? ?? 'active',
-      ),
+      onSubmit: (v) {
+        final selectedClass = classes.firstWhere((c) => c.id == v['classId']);
+        final teacherId = v['teacherId'] as String?;
+        final teacherName = teacherId == null
+            ? null
+            : teachers.firstWhere(
+                (t) => t['id'] == teacherId,
+                orElse: () => const {'full_name': null},
+              )['full_name'] as String?;
+
+        return _repo.insertSubject(
+          classId: selectedClass.id,
+          className: selectedClass.name,
+          sectionName: sectionName(selectedClass.sectionId),
+          name: (v['name'] as String).trim(),
+          teacherId: teacherId,
+          teacherName: teacherName,
+          status: v['status'] as String? ?? 'active',
+        );
+      },
     );
   }
 }

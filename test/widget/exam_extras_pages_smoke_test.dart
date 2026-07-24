@@ -69,8 +69,37 @@ void main() {
 
   testWidgets('Junior Point System shows the catalog', (tester) async {
     await pump(tester, const PointSystemPage());
-    expect(find.text('Honesty'), findsOneWidget);
+    expect(find.text('Homework Done'), findsOneWidget);
   });
+
+  testWidgets(
+    'Middle, Board and Cambridge load the Junior enrichment tools',
+    (tester) async {
+      for (final curriculum in const [
+        CurriculumType.middle,
+        CurriculumType.board,
+        CurriculumType.cambridge,
+      ]) {
+        await pump(tester, PointSystemPage(curriculumType: curriculum));
+        expect(find.text('Point System'), findsOneWidget);
+
+        await pump(tester, AddPointPage(curriculumType: curriculum));
+        expect(find.text('Add Point'), findsOneWidget);
+
+        await pump(
+          tester,
+          MyPerformanceDurationPage(curriculumType: curriculum),
+        );
+        expect(find.text('My Performance Duration'), findsOneWidget);
+
+        await pump(tester, ExtraClassesPage(curriculumType: curriculum));
+        expect(find.text('Extra Classes'), findsOneWidget);
+
+        await pump(tester, SyllabusPage(curriculumType: curriculum));
+        expect(find.text('Syllabus'), findsOneWidget);
+      }
+    },
+  );
 
   testWidgets('Middle Success Table renders', (tester) async {
     await pump(tester, const ClassSuccessTablePage());

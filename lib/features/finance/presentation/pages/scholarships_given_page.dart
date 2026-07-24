@@ -9,7 +9,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/widgets/widgets.dart';
 import '../../domain/entities/scholarship.dart';
+import '../../domain/entities/fee_plan.dart';
 import '../controllers/scholarship_controller.dart';
+import '../controllers/fee_plan_controllers.dart';
 import '../finance_format.dart';
 import 'scholarship_page.dart' show scholarshipValueLabel;
 
@@ -98,21 +100,29 @@ class _Table extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final plans = ref.watch(studentFeePlanControllerProvider).valueOrNull ?? [];
+    final classPlans = ref.watch(classFeePlanControllerProvider).valueOrNull ?? [];
     return AppDataTable<Scholarship>(
       rows: rows,
       initialSortColumn: 0,
       columns: [
         AppColumn(
-          label: 'Student',
+          label: 'Sr#',
+          cell: (s) => Text(_serial(s)),
+          sortBy: (s) => _serial(s),
+        ),
+        AppColumn(
+          label: 'Name',
           cell: (s) => Text(s.studentName),
           sortBy: (s) => s.studentName,
         ),
+        AppColumn(label: 'Roll No.', cell: (s) => Text('ADM-${_serial(s).padLeft(3, '0')}')),
         AppColumn(label: 'Type', cell: (s) => Text(s.type.label)),
-        AppColumn(label: 'Applies To', cell: (s) => Text(s.scope.label)),
+        AppColumn(label: 'Scholarship %', cell: (s) => Text(s.percentLabel)),
         AppColumn(
-          label: 'Value',
+          label: 'Discounted Amount',
           numeric: true,
-          cell: (s) => Text(scholarshipValueLabel(s)),
+          cell: (s) => Text(formatPkr(_discountFor(s, plans, classPlans))),
         ),
         AppColumn(
           label: 'Awarded',
@@ -124,11 +134,17 @@ class _Table extends ConsumerWidget {
           cell: (s) => StatusBadge.forStatus(s.status),
         ),
         AppColumn(
-          label: '',
-          cell: (s) => s.status == ScholarshipStatus.pending
-              ? Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
+          label: 'Actions',
+          cell: (s) => Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              IconButton(
+                tooltip: 'View details',
+                icon: const Icon(Icons.visibility_outlined, size: 18),
+                onPressed: () =>
+                    _view(context, s, _discountFor(s, plans, classPlans)),
+              ),
+              if (s.status == ScholarshipStatus.pending) ...[
                     TextButton(
                       onPressed: () =>
                           _decide(context, ref, s, ScholarshipStatus.approved),
@@ -139,9 +155,9 @@ class _Table extends ConsumerWidget {
                           _decide(context, ref, s, ScholarshipStatus.rejected),
                       child: const Text('Reject'),
                     ),
-                  ],
-                )
-              : const SizedBox.shrink(),
+              ],
+            ],
+          ),
         ),
       ],
     );
@@ -167,4 +183,60 @@ class _Table extends ConsumerWidget {
         .read(scholarshipControllerProvider.notifier)
         .updateStatus(s.id, status);
   }
+
+  String _serial(Scholarship scholarship) =>
+      (int.tryParse(scholarship.studentId.replaceAll(RegExp(r'[^0-9]'), '')) ??
+              0)
+          .toString();
+
+  double _discountFor(
+    Scholarship scholarship,
+    List<FeePlan> plans,
+    List<FeePlan> classPlans,
+  ) {
+    final plan = plans.cast<FeePlan?>().firstWhere(
+      (p) => p?.studentId == scholarship.studentId,
+      orElse: () => classPlans.cast<FeePlan?>().firstWhere(
+        (p) => p?.className == scholarship.className,
+        orElse: () => null,
+      ),
+    );
+    if (scholarship.amount != null) return scholarship.amount!;
+    final target = switch (scholarship.scope) {
+      ScholarshipScope.tuitionOnly => plan?.tuition ?? 0,
+      ScholarshipScope.admissionOnly => plan?.admission ?? 0,
+      ScholarshipScope.both => (plan?.tuition ?? 0) + (plan?.admission ?? 0),
+    };
+    return target * (scholarship.percentage ?? 0) / 100;
+  }
+
+  Future<void> _view(
+    BuildContext context,
+    Scholarship scholarship,
+    double discount,
+  ) => showDialog<void>(
+    context: context,
+    builder: (_) => AppDialog(
+      title: 'Scholarship Details',
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Student: ${scholarship.studentName}'),
+          Text('Class: ${scholarship.className}'),
+          Text('Type: ${scholarship.type.label}'),
+          Text('Scholarship on: ${scholarship.scope.label}'),
+          Text('Discounted amount: ${formatPkr(discount)}'),
+          Text('Status: ${scholarship.status}'),
+        ],
+      ),
+      actions: [
+        AppButton(
+          label: 'Close',
+          variant: AppButtonVariant.text,
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+      ],
+    ),
+  );
 }

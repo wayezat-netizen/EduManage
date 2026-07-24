@@ -4,14 +4,59 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../teachers/presentation/controllers/staff_providers.dart';
+import '../../../attendance/data/repositories/mock/mock_attendance_data.dart';
 import '../../domain/entities/school_class.dart';
 import '../../domain/repositories/class_repository.dart';
 
 class LocalClassRepository implements ClassRepository {
-  static const _key = 'school_setup.classes.v1';
+  static const _key = 'school_setup.classes.v2';
+  
+  Map<String, String>? _getTeacherForClass(String name) {
+    final match = RegExp(r'Class (\d+)').firstMatch(name);
+    if (match == null) return null;
+    final num = int.parse(match.group(1)!);
+    return switch (num) {
+      1 => {'id': 'staff-1', 'name': 'Ahmed Raza'},
+      2 => {'id': 'staff-2', 'name': 'Fatima Noor'},
+      3 => {'id': 'staff-5', 'name': 'Ayesha Khan'},
+      4 => {'id': 'staff-6', 'name': 'Wayez Ahmad'},
+      5 => {'id': 'staff-7', 'name': 'Hafsa Eman'},
+      6 => {'id': 'staff-8', 'name': 'Tariq Mahmood'},
+      7 => {'id': 'staff-9', 'name': 'Aisha Malik'},
+      8 => {'id': 'staff-10', 'name': 'Muhammad Bilal'},
+      9 => {'id': 'staff-11', 'name': 'Zainab Bibi'},
+      10 => {'id': 'staff-12', 'name': 'Khurram Shahzad'},
+      _ => null,
+    };
+  }
+
   Future<List<SchoolClass>> _read() async {
     final raw = (await SharedPreferences.getInstance()).getString(_key);
-    if (raw == null) return [];
+    if (raw == null) {
+      final list = seedClasses.map((c) {
+        final teacher = _getTeacherForClass(c.name);
+        return SchoolClass(
+          id: c.id,
+          sectionId: c.curriculumType == 'junior'
+              ? 'sec-junior'
+              : (c.curriculumType == 'middle' ? 'sec-middle' : 'sec-board'),
+          name: c.name,
+          studentCount: c.studentCount,
+          classType: c.name.split(' - ').first,
+          teacherId: teacher?['id'],
+          teacherName: teacher?['name'],
+          department: c.curriculumType == 'junior'
+              ? 'Junior'
+              : (c.curriculumType == 'middle'
+                  ? 'Middle'
+                  : (c.curriculumType == 'board' ? 'Board' : 'Cambridge')),
+          createdAt: DateTime.now(),
+          updatedAt: DateTime.now(),
+        );
+      }).toList();
+      await _write(list);
+      return list;
+    }
     return (jsonDecode(raw) as List<dynamic>).map((item) {
       final m = Map<String, dynamic>.from(item as Map);
       return SchoolClass(

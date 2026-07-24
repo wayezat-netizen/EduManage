@@ -86,8 +86,9 @@ class AppAreaLineChart extends StatelessWidget {
                 reservedSize: 22,
                 getTitlesWidget: (value, meta) {
                   final i = value.round();
-                  if (i < 0 || i >= primary.length)
+                  if (i < 0 || i >= primary.length) {
                     return const SizedBox.shrink();
+                  }
                   // Collapse repeated consecutive labels (e.g. a series with two
                   // points per month) so the axis reads "Feb Mar Apr …" once
                   // each instead of "Feb Mar Mar Apr Apr …".

@@ -71,8 +71,9 @@ class AppButton extends StatelessWidget {
           );
 
     Color? resolveBg(Set<WidgetState> states) {
-      if (states.contains(WidgetState.disabled))
+      if (states.contains(WidgetState.disabled)) {
         return bg.withValues(alpha: 0.5);
+      }
       if (states.contains(WidgetState.pressed) ||
           states.contains(WidgetState.hovered) ||
           states.contains(WidgetState.focused)) {

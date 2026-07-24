@@ -87,8 +87,9 @@ class TransferredInPage extends ConsumerWidget {
     await ref.read(transferRepositoryProvider).finalizeIncoming(t.id, students);
     ref.invalidate(transfersProvider);
     ref.invalidate(studentsProvider);
-    if (context.mounted)
+    if (context.mounted) {
       AppSnackbar.success(context, '${t.studentName} enrolled.');
+    }
   }
 
   Future<void> _addIncoming(BuildContext context, WidgetRef ref) async {

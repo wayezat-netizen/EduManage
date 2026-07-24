@@ -46,7 +46,7 @@ List<ExamSubject> seedSubjects(String curriculumType) {
 
 /// One "Mid Term" exam per roster class, tagged with that class's curriculum.
 List<Exam> seedExams() => [
-  for (final c in roster.seedClasses)
+  for (final c in roster.seedClasses) ...[
     Exam(
       id: 'exam-${c.id}-mid',
       schoolId: _schoolId,
@@ -57,6 +57,17 @@ List<Exam> seedExams() => [
       name: 'Mid Term Examination',
       subjects: seedSubjects(c.curriculumType),
     ),
+    Exam(
+      id: 'exam-${c.id}-mid-24',
+      schoolId: _schoolId,
+      curriculumType: c.curriculumType,
+      classId: c.id,
+      className: c.name,
+      termName: 'Term 1 (24-25)',
+      name: 'Mid Term Exam 2024',
+      subjects: seedSubjects(c.curriculumType),
+    ),
+  ]
 ];
 
 /// The class a student belongs to (Phase-1 roster lookup). null if unknown.

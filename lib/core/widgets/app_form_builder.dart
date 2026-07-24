@@ -225,8 +225,9 @@ class AppFormBuilderState extends State<AppFormBuilder> {
 
   static String _moneyText(dynamic v) {
     if (v == null) return '';
-    if (v is num)
+    if (v is num) {
       return v == 0 ? '' : v.toStringAsFixed(v == v.roundToDouble() ? 0 : 2);
+    }
     return v.toString();
   }
 

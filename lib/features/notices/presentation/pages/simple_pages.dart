@@ -1,12 +1,17 @@
 /// Small shared leaf pages that round out the Teacher/Student menus (audit
 /// §B.6/§B.7): Homework (a lightweight assignment list — the reference site has
 /// no standalone assignments feature, so this is a clean-slate minimal list) and
-/// Contact Teacher (one-way — the audit confirms there is NO two-way messaging).
+/// Contact Teacher (Phase 4: real two-way in-app messaging, replacing the
+/// former static office-hours placeholder).
 library;
 
 import 'package:flutter/material.dart';
-
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../../core/widgets/widgets.dart';
+import '../../../messaging/domain/entities/message.dart';
+import '../../../messaging/presentation/controllers/message_providers.dart';
+import '../../../messaging/presentation/widgets/thread_chat_view.dart';
 
 class HomeworkPage extends StatelessWidget {
   const HomeworkPage({super.key});
@@ -55,32 +60,36 @@ class HomeworkPage extends StatelessWidget {
   }
 }
 
-class ContactTeacherPage extends StatelessWidget {
+class ContactTeacherPage extends ConsumerWidget {
   const ContactTeacherPage({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return const PageScaffold(
+  Widget build(BuildContext context, WidgetRef ref) {
+    final student = ref.watch(authControllerProvider).valueOrNull;
+    if (student == null) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    final threadAsync = ref.watch(studentTeacherThreadProvider);
+
+    return PageScaffold(
       title: 'Contact Teacher',
-      subtitle: 'Reach your class teacher during school hours.',
-      child: AppCard(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Class Teacher: Ms. Ayesha Khan',
-              style: TextStyle(fontWeight: FontWeight.w700),
-            ),
-            SizedBox(height: 8),
-            Text('Office hours: Mon–Fri, 1:30 PM – 2:30 PM'),
-            Text('Front office: 042-111-222-333'),
-            SizedBox(height: 8),
-            Text(
-              'Messages are shared via school notices and SMS — there is no '
-              'two-way in-app chat.',
-              style: TextStyle(fontSize: 12),
-            ),
-          ],
+      subtitle: 'Message your class teacher directly.',
+      child: threadAsync.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (e, _) => EmptyState(
+          icon: Icons.error_outline_rounded,
+          title: 'Could not open conversation',
+          message: e.toString(),
+        ),
+        data: (thread) => SizedBox(
+          height: 560,
+          child: ThreadChatView(
+            thread: thread,
+            selfId: student.id,
+            selfName: student.fullName,
+            selfRole: SenderRole.student,
+          ),
         ),
       ),
     );

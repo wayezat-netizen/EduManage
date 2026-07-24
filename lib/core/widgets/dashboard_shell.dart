@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
-
 import '../theme/app_tokens.dart';
-import '../theme/app_typography.dart';
 
 /// The shared role-dashboard layout: a greeting header with optional actions,
 /// a responsive KPI row, an optional chart pair, an optional table/feed pair,
@@ -69,41 +67,30 @@ class DashboardShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // The body (KPIs + charts + feature + table, or the bold rail layout) no
-    // longer tries to force-fit itself into the remaining screen height via
-    // Expanded everywhere. Instead every section below uses its own natural
-    // or fixed height, and the whole thing scrolls if it doesn't fit —
-    // this is what avoids both the old overflow AND the old
-    // "BoxConstraints forces an infinite height" / IntrinsicHeight crash
-    // (that crash came from wrapping Expanded-heavy content in
-    // IntrinsicHeight, which can't compute intrinsic size for flex children —
-    // we don't do that anymore).
-    // Desktop gutters + a centered, capped content column so the dashboard
-    // doesn't stretch into unreadable line lengths on ultra-wide monitors.
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: _maxContentWidth),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 20, 24, 20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _header(context),
-              if (banner != null) ...[const SizedBox(height: 14), banner!],
-              const SizedBox(height: 20),
-          // Bold (admin front page) fills the viewport and never scrolls — the
-          // flexible sections (charts, rail schedule) absorb slack and compress
-          // so the whole dashboard stays on one screen at 100% zoom. Every
-          // other role keeps the classic single-column scrolling layout.
-              Expanded(
-                child: rail != null
-                    ? _boldBodyFixed(context)
-                    : SingleChildScrollView(
-                        physics: const ClampingScrollPhysics(),
-                        child: _classicBody(context),
-                      ),
-              ),
-            ],
+    final t = Theme.of(context).extension<AppTokens>()!;
+    return Container(
+      color: t.bg2, // Light slate-blue backdrop behind cards (Mockup 2)
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: _maxContentWidth),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(24, 20, 24, 20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _header(context),
+                if (banner != null) ...[const SizedBox(height: 14), banner!],
+                const SizedBox(height: 20),
+                Expanded(
+                  child: rail != null
+                      ? _boldBodyFixed(context)
+                      : SingleChildScrollView(
+                          physics: const ClampingScrollPhysics(),
+                          child: _classicBody(context),
+                        ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -124,20 +111,42 @@ class DashboardShell extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    greeting,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppFont.display(
-                      TextStyle(
-                        color: t.text,
-                        fontSize: 24,
-                        letterSpacing: -0.5,
-                        fontWeight: FontWeight.w800,
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                        decoration: BoxDecoration(
+                          color: t.royal.withValues(alpha: 0.06),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(
+                            color: t.royal.withValues(alpha: 0.12),
+                            width: 1,
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.sensors_rounded, // broadcast/signal icon matching ((•))
+                              color: t.royal,
+                              size: 15,
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              greeting,
+                              style: TextStyle(
+                                color: t.royal,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                letterSpacing: 0.1,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
+                    ],
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 6),
                   Text(
                     subtitle,
                     maxLines: 1,

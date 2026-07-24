@@ -25,6 +25,10 @@ import 'package:go_router/go_router.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/theme/app_tokens.dart';
 import 'nav_config.dart';
+import 'nav_bar_styles.dart';
+
+// Note: The rest of the AppSidebarNav class is unchanged.
+
 
 class AppSidebarNav extends StatefulWidget {
   const AppSidebarNav({
@@ -136,47 +140,6 @@ class _AppSidebarNavState extends State<AppSidebarNav> {
 /// gradient (plus a soft glow) when it owns the active route, and is otherwise
 /// transparent so only the hover tint shows. Both the section headers and the
 /// leaf tiles use this — the active look is defined exactly once.
-class _NavPill extends StatelessWidget {
-  const _NavPill({required this.active, required this.child});
-
-  final bool active;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = Theme.of(context).extension<AppTokens>()!;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(12),
-        gradient: active
-            ? LinearGradient(
-                begin: Alignment.centerLeft,
-                end: Alignment.centerRight,
-                colors: [t.royal, t.royalLight],
-              )
-            : null,
-        boxShadow: active
-            ? [
-                BoxShadow(
-                  color: t.royal.withValues(alpha: 0.35),
-                  blurRadius: 14,
-                  offset: const Offset(0, 4),
-                  spreadRadius: -4,
-                ),
-              ]
-            : null,
-      ),
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(12),
-        child: child,
-      ),
-    );
-  }
-}
-
-/// A small uppercase category label that divides the nav into bands
-/// (Management · Academics · Finance · Communication · System).
 class _NavHeadingLabel extends StatelessWidget {
   const _NavHeadingLabel({required this.label});
 
@@ -184,13 +147,12 @@ class _NavHeadingLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final t = Theme.of(context).extension<AppTokens>()!;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(26, 18, 26, 7),
+      padding: const EdgeInsets.fromLTRB(24, 18, 24, 7),
       child: Text(
         label.toUpperCase(),
-        style: TextStyle(
-          color: t.sidebarTextLt,
+        style: const TextStyle(
+          color: NavBarStyles.sidebarTextMutedColor,
           fontSize: 9.5,
           fontWeight: FontWeight.w700,
           letterSpacing: 1.1,
@@ -200,9 +162,7 @@ class _NavHeadingLabel extends StatelessWidget {
   }
 }
 
-/// The one reusable collapsible section: a tappable parent header (with a
-/// rotating chevron) that expands/collapses its child [_NavTile]s.
-class _ExpandableSection extends StatelessWidget {
+class _ExpandableSection extends StatefulWidget {
   const _ExpandableSection({
     required this.group,
     required this.base,
@@ -218,86 +178,108 @@ class _ExpandableSection extends StatelessWidget {
   final VoidCallback onToggle;
 
   @override
+  State<_ExpandableSection> createState() => _ExpandableSectionState();
+}
+
+class _ExpandableSectionState extends State<_ExpandableSection> {
+  bool _isHovered = false;
+
+  @override
   Widget build(BuildContext context) {
-    final t = Theme.of(context).extension<AppTokens>()!;
-    final hasActiveChild = group.items.any(
-      (i) => location == '$base/${i.path}',
+    final hasActiveChild = widget.group.items.any(
+      (i) => widget.location == '${widget.base}/${i.path}',
     );
-    // A collapsed section whose active child is hidden still signals "you are
-    // here" by tinting its header — same pill treatment as an active leaf.
-    final highlight = hasActiveChild && !expanded;
-    final isOn = highlight || expanded;
+    final highlight = hasActiveChild && !widget.expanded;
+    final isOn = highlight || widget.expanded;
+
+    const Color activeColor = Color(0xFF3B82F6); // Royal blue active text/icon (from first/last sidebar mockup)
+    const Color inactiveColor = NavBarStyles.sidebarTextColor;
+    const Color activeBg = Color(0xFF132452); // Dark slate blue active bg (Mockup 1 Leftmost/4th)
+    const Color activeBorder = Color(0xFF1E356A);
+    const Color hoverBg = Color(0xFF1E293B); // Hover bg (Mockup 4)
+
+    final Color currentColor = isOn ? activeColor : (_isHovered ? activeColor : inactiveColor);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
-          child: _NavPill(
-            active: isOn,
-            child: InkWell(
-              borderRadius: BorderRadius.circular(12),
-              hoverColor: t.sidebarHover,
-              splashColor: t.sidebarHover,
-              highlightColor: t.sidebarHover,
-              onTap: onToggle,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 13,
+          child: FocusableActionDetector(
+            onShowHoverHighlight: (v) => setState(() => _isHovered = v),
+            child: AnimatedContainer(
+              duration: NavBarStyles.hoverDuration,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(12),
+                color: isOn
+                    ? activeBg
+                    : (_isHovered ? hoverBg : Colors.transparent),
+                border: Border.all(
+                  color: isOn ? activeBorder : Colors.transparent,
+                  width: 1,
                 ),
-                child: Row(
-                  children: [
-                    Icon(
-                      group.icon,
-                      size: 22,
-                      // Same token as the label below — icon and text always
-                      // match in brightness.
-                      color: isOn ? t.sidebarActiveColor : t.sidebarText,
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Text(
-                        group.label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 13.5,
-                          color: isOn ? t.sidebarActiveColor : t.sidebarText,
-                          fontWeight: FontWeight.w600,
+              ),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(12),
+                hoverColor: Colors.transparent,
+                splashColor: activeColor.withValues(alpha: 0.1),
+                highlightColor: Colors.transparent,
+                onTap: widget.onToggle,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 13,
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        widget.group.icon,
+                        size: 22,
+                        color: currentColor,
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Text(
+                          widget.group.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            color: currentColor,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
-                    ),
-                    AnimatedRotation(
-                      turns: expanded ? 0.25 : 0,
-                      duration: const Duration(milliseconds: 180),
-                      child: Icon(
-                        Icons.chevron_right_rounded,
-                        size: 20,
-                        color: isOn ? t.sidebarActiveColor : t.sidebarText,
+                      AnimatedRotation(
+                        turns: widget.expanded ? 0.25 : 0,
+                        duration: const Duration(milliseconds: 180),
+                        child: Icon(
+                          Icons.chevron_right_rounded,
+                          size: 20,
+                          color: currentColor,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
           ),
         ),
-        // Smoothly reveal/hide the children.
         AnimatedSize(
           duration: const Duration(milliseconds: 180),
           curve: Curves.easeOut,
           alignment: Alignment.topCenter,
-          child: expanded
+          child: widget.expanded
               ? Padding(
                   padding: const EdgeInsets.only(left: 18),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      for (final item in group.items)
+                      for (final item in widget.group.items)
                         _NavTile(
-                          base: base,
-                          location: location,
+                          base: widget.base,
+                          location: widget.location,
                           item: item,
                           dense: true,
                         ),
@@ -311,9 +293,7 @@ class _ExpandableSection extends StatelessWidget {
   }
 }
 
-/// One navigable row → `context.go(path)`. Used for both top-level leaves and
-/// (in [dense] form) the children of an expanded section.
-class _NavTile extends StatelessWidget {
+class _NavTile extends StatefulWidget {
   const _NavTile({
     required this.base,
     required this.location,
@@ -327,54 +307,80 @@ class _NavTile extends StatelessWidget {
   final bool dense;
 
   @override
+  State<_NavTile> createState() => _NavTileState();
+}
+
+class _NavTileState extends State<_NavTile> {
+  bool _isHovered = false;
+
+  @override
   Widget build(BuildContext context) {
-    final t = Theme.of(context).extension<AppTokens>()!;
-    final fullPath = '$base/${item.path}';
-    final active = location == fullPath;
+    final fullPath = '${widget.base}/${widget.item.path}';
+    final active = widget.location == fullPath;
+
+    const Color activeColor = Color(0xFF3B82F6); // Royal blue active text/icon (from first/last sidebar mockup)
+    const Color inactiveColor = NavBarStyles.sidebarTextColor;
+    const Color activeBg = Color(0xFF132452); // Dark slate blue active bg (Mockup 1 Leftmost/4th)
+    const Color activeBorder = Color(0xFF1E356A);
+    const Color hoverBg = Color(0xFF1E293B); // Hover bg (Mockup 4)
+
+    final Color currentColor = active ? activeColor : (_isHovered ? activeColor : inactiveColor);
+
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
-      child: _NavPill(
-        active: active,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(12),
-          hoverColor: t.sidebarHover,
-          splashColor: t.sidebarHover,
-          highlightColor: t.sidebarHover,
-          onTap: () {
-            context.go(fullPath);
-            // Close the drawer if we're in the narrow (drawer) layout.
-            final scaffold = Scaffold.maybeOf(context);
-            if (scaffold != null && scaffold.isDrawerOpen) {
-              scaffold.closeDrawer();
-            }
-          },
-          child: Padding(
-            padding: EdgeInsets.symmetric(
-              horizontal: 14,
-              vertical: dense ? 10 : 13,
+      child: FocusableActionDetector(
+        onShowHoverHighlight: (v) => setState(() => _isHovered = v),
+        child: AnimatedContainer(
+          duration: NavBarStyles.hoverDuration,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            color: active
+                ? activeBg
+                : (_isHovered ? hoverBg : Colors.transparent),
+            border: Border.all(
+              color: active ? activeBorder : Colors.transparent,
+              width: 1,
             ),
-            child: Row(
-              children: [
-                Icon(
-                  item.icon,
-                  size: dense ? 19 : 22,
-                  // Same token as the label — no separate "dim" icon color.
-                  color: active ? t.sidebarActiveColor : t.sidebarText,
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Text(
-                    item.label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: dense ? 12.5 : 13.5,
-                      color: active ? t.sidebarActiveColor : t.sidebarText,
-                      fontWeight: active ? FontWeight.w600 : FontWeight.w500,
+          ),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(12),
+            hoverColor: Colors.transparent,
+            splashColor: activeColor.withValues(alpha: 0.1),
+            highlightColor: Colors.transparent,
+            onTap: () {
+              context.go(fullPath);
+              final scaffold = Scaffold.maybeOf(context);
+              if (scaffold != null && scaffold.isDrawerOpen) {
+                scaffold.closeDrawer();
+              }
+            },
+            child: Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: widget.dense ? 10 : 13,
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    widget.item.icon,
+                    size: widget.dense ? 19 : 22,
+                    color: currentColor,
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Text(
+                      widget.item.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: widget.dense ? 12.5 : 13.5,
+                        color: currentColor,
+                        fontWeight: active ? FontWeight.w600 : FontWeight.w500,
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -382,3 +388,4 @@ class _NavTile extends StatelessWidget {
     );
   }
 }
+

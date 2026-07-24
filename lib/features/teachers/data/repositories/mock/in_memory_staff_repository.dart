@@ -23,8 +23,8 @@ class InMemoryStaffRepository implements StaffRepository {
   final List<Staff> _staff;
   final List<TeacherAssignment> _assignments;
   var _seq = 100;
-  static const _staffKey = 'edumanage.staff.v1';
-  static const _assignmentKey = 'edumanage.staff_assignments.v1';
+  static const _staffKey = 'edumanage.staff.v2';
+  static const _assignmentKey = 'edumanage.staff_assignments.v2';
   var _loaded = false;
 
   Future<void> _ensureLoaded() async {

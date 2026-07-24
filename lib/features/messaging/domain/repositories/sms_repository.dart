@@ -11,5 +11,6 @@ abstract class SmsRepository {
     String? category,
     required String message,
     required int recipientCount,
+    String? targetDescription,
   });
 }

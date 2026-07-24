@@ -21,6 +21,7 @@ class SmsController extends AsyncNotifier<List<SmsMessage>> {
     String? category,
     required String message,
     required int recipientCount,
+    String? targetDescription,
   }) async {
     await ref
         .read(smsRepositoryProvider)
@@ -29,6 +30,7 @@ class SmsController extends AsyncNotifier<List<SmsMessage>> {
           category: category,
           message: message,
           recipientCount: recipientCount,
+          targetDescription: targetDescription,
         );
     state = const AsyncLoading();
     state = AsyncData(await ref.read(smsRepositoryProvider).fetchSent());

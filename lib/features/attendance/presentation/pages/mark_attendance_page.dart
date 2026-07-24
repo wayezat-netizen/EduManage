@@ -29,17 +29,29 @@ class MarkAttendancePage extends ConsumerStatefulWidget {
 
 class _MarkAttendancePageState extends ConsumerState<MarkAttendancePage> {
   bool _saving = false;
+  bool _isWeeklyView = false;
 
   Future<void> _save() async {
     setState(() => _saving = true);
-    final result = await ref
-        .read(markAttendanceControllerProvider.notifier)
-        .save();
+    final result = _isWeeklyView
+        ? await ref.read(weeklyAttendanceControllerProvider.notifier).save()
+        : await ref.read(markAttendanceControllerProvider.notifier).save();
     if (!mounted) return;
     setState(() => _saving = false);
     result.match(
       (failure) => _snack(failure.message, error: true),
-      (_) => _snack('Attendance saved.'),
+      (_) {
+        _snack('Attendance saved.');
+        final selectedClass = ref.read(selectedClassProvider);
+        final date = ref.read(selectedDateProvider);
+        if (selectedClass != null) {
+          final key = '${selectedClass}_${_isWeeklyView ? "weekly" : date.toIso8601String().split("T").first}';
+          ref.read(lastSavedTimeProvider.notifier).update((state) => {
+            ...state,
+            key: DateTime.now(),
+          });
+        }
+      },
     );
   }
 
@@ -58,25 +70,87 @@ class _MarkAttendancePageState extends ConsumerState<MarkAttendancePage> {
     final selectedClass = ref.watch(selectedClassProvider);
     final date = ref.watch(selectedDateProvider);
     final roster = ref.watch(markAttendanceControllerProvider);
+    final weeklyRoster = ref.watch(weeklyAttendanceControllerProvider);
+
+    final lastSavedMap = ref.watch(lastSavedTimeProvider);
+    final key = '${selectedClass}_${_isWeeklyView ? "weekly" : date.toIso8601String().split("T").first}';
+    final lastSaved = lastSavedMap[key];
+
+    final monday = date.subtract(Duration(days: date.weekday - 1));
+    final weekDays = List.generate(7, (index) => monday.add(Duration(days: index)));
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'Mark Attendance',
-            style: TextStyle(
-              fontSize: 24,
-              fontWeight: FontWeight.w700,
-              color: t.text,
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Mark Attendance',
+                    style: TextStyle(
+                      fontSize: 24,
+                      fontWeight: FontWeight.w700,
+                      color: t.text,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Select a class and record attendance.',
+                    style: TextStyle(color: t.gray),
+                  ),
+                ],
+              ),
+              // View toggle buttons: Daily View / Weekly View
+              Container(
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(
+                  color: t.bg2,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: t.border),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _ViewToggleButton(
+                      label: 'Daily View',
+                      active: !_isWeeklyView,
+                      onPressed: () => setState(() => _isWeeklyView = false),
+                    ),
+                    const SizedBox(width: 4),
+                    _ViewToggleButton(
+                      label: 'Weekly View',
+                      active: _isWeeklyView,
+                      onPressed: () => setState(() => _isWeeklyView = true),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          if (selectedClass != null) ...[
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Icon(Icons.history_toggle_off_rounded, size: 16, color: t.royal),
+                const SizedBox(width: 6),
+                Text(
+                  lastSaved != null
+                      ? 'Last saved on ${DateFormat('MMMM d, yyyy h:mm a').format(lastSaved)} (Realtime)'
+                      : 'Last saved: July 21, 2026 at 09:12 AM (Pre-recorded)',
+                  style: TextStyle(
+                    color: t.royal,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
             ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'Select a class and record today’s attendance.',
-            style: TextStyle(color: t.gray),
-          ),
+          ],
           const SizedBox(height: 20),
           _Controls(
             classesAsync: classesAsync,
@@ -84,16 +158,19 @@ class _MarkAttendancePageState extends ConsumerState<MarkAttendancePage> {
             selectedGroup: ref.watch(selectedGroupProvider),
             date: date,
             saving: _saving,
-            canSave:
-                selectedClass != null &&
-                (roster.valueOrNull?.isNotEmpty ?? false),
+            canSave: selectedClass != null &&
+                (_isWeeklyView
+                    ? (weeklyRoster.valueOrNull?.dailyRosters.isNotEmpty ?? false)
+                    : (roster.valueOrNull?.isNotEmpty ?? false)),
             onClassChanged: (id) =>
                 ref.read(selectedClassProvider.notifier).state = id,
             onGroupChanged: (g) => ref.read(selectedGroupProvider.notifier).state = g,
             onPickDate: _pickDate,
-            onMarkAllPresent: () => ref
-                .read(markAttendanceControllerProvider.notifier)
-                .markAll(AttendanceStatus.present),
+            onMarkAllPresent: _isWeeklyView
+                ? null
+                : () => ref
+                    .read(markAttendanceControllerProvider.notifier)
+                    .markAll(AttendanceStatus.present),
             onSave: _save,
           ),
           const SizedBox(height: 20),
@@ -102,6 +179,24 @@ class _MarkAttendancePageState extends ConsumerState<MarkAttendancePage> {
               icon: Icons.event_note_rounded,
               title: 'Pick a class to begin',
               message: 'Choose one of your classes to load its roster.',
+            )
+          else if (_isWeeklyView)
+            weeklyRoster.when(
+              loading: () => const Padding(
+                padding: EdgeInsets.only(top: 48),
+                child: Center(child: CircularProgressIndicator()),
+              ),
+              error: (error, _) => EmptyState(
+                icon: Icons.error_outline_rounded,
+                title: 'Could not load the weekly roster',
+                message: error is Failure ? error.message : error.toString(),
+                action: FilledButton(
+                  onPressed: () =>
+                      ref.invalidate(weeklyAttendanceControllerProvider),
+                  child: const Text('Retry'),
+                ),
+              ),
+              data: (state) => _WeeklyRosterGrid(state: state, weekDays: weekDays),
             )
           else
             roster.when(
@@ -145,6 +240,44 @@ class _MarkAttendancePageState extends ConsumerState<MarkAttendancePage> {
   }
 }
 
+class _ViewToggleButton extends StatelessWidget {
+  const _ViewToggleButton({
+    required this.label,
+    required this.active,
+    required this.onPressed,
+  });
+
+  final String label;
+  final bool active;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).extension<AppTokens>()!;
+    return SizedBox(
+      height: 32,
+      child: TextButton(
+        style: TextButton.styleFrom(
+          backgroundColor: active ? t.royal : Colors.transparent,
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(8),
+          ),
+        ),
+        onPressed: onPressed,
+        child: Text(
+          label,
+          style: TextStyle(
+            color: active ? Colors.white : t.text,
+            fontWeight: FontWeight.w600,
+            fontSize: 13,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _Controls extends StatelessWidget {
   const _Controls({
     required this.classesAsync,
@@ -169,7 +302,7 @@ class _Controls extends StatelessWidget {
   final ValueChanged<String?> onClassChanged;
   final ValueChanged<String?> onGroupChanged;
   final VoidCallback onPickDate;
-  final VoidCallback onMarkAllPresent;
+  final VoidCallback? onMarkAllPresent;
   final VoidCallback onSave;
 
   @override
@@ -181,24 +314,22 @@ class _Controls extends StatelessWidget {
         runSpacing: 12,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          // Group / curriculum selector (e.g. SSC, HSSC, Junior)
           SizedBox(
             width: 180,
             child: DropdownButtonFormField<String>(
               initialValue: selectedGroup,
               isExpanded: true,
               decoration: const InputDecoration(labelText: 'Group', isDense: true),
-              items: [
-                DropdownMenuItem(value: null, child: const Text('All')),
-                DropdownMenuItem(value: 'junior', child: const Text('Junior')),
-                DropdownMenuItem(value: 'middle', child: const Text('Middle')),
-                DropdownMenuItem(value: 'board', child: const Text('Board / SSC')),
-                DropdownMenuItem(value: 'cambridge', child: const Text('Cambridge')),
+              items: const [
+                DropdownMenuItem(value: null, child: Text('All')),
+                DropdownMenuItem(value: 'junior', child: Text('Junior')),
+                DropdownMenuItem(value: 'middle', child: Text('Middle')),
+                DropdownMenuItem(value: 'board', child: Text('Board / SSC')),
+                DropdownMenuItem(value: 'cambridge', child: Text('Cambridge')),
               ],
               onChanged: onGroupChanged,
             ),
           ),
-
           SizedBox(
             width: 220,
             child: classesAsync.when(
@@ -236,11 +367,12 @@ class _Controls extends StatelessWidget {
             icon: const Icon(Icons.calendar_today_rounded, size: 18),
             label: Text(_dateFmt.format(date)),
           ),
-          TextButton.icon(
-            onPressed: canSave ? onMarkAllPresent : null,
-            icon: const Icon(Icons.done_all_rounded, size: 18),
-            label: const Text('Mark all present'),
-          ),
+          if (onMarkAllPresent != null)
+            TextButton.icon(
+              onPressed: canSave ? onMarkAllPresent : null,
+              icon: const Icon(Icons.done_all_rounded, size: 18),
+              label: const Text('Mark all present'),
+            ),
           FilledButton.icon(
             onPressed: (canSave && !saving) ? onSave : null,
             icon: saving
@@ -307,8 +439,6 @@ class _RosterRow extends ConsumerWidget {
                 style: TextStyle(color: t.gray, fontSize: 12),
               ),
               const SizedBox(height: 8),
-              // Free-text Remarks box (audit §6): captured per student
-              // alongside the status.
               TextFormField(
                 initialValue: student.remarks ?? '',
                 style: const TextStyle(fontSize: 13),
@@ -339,8 +469,6 @@ class _RosterRow extends ConsumerWidget {
   }
 }
 
-/// Present / Absent / Late / Leave segmented selector, colored from
-/// [AppTokens]. Four states per the audit (§6).
 class _StatusSelector extends StatelessWidget {
   const _StatusSelector({required this.status, required this.onChanged});
 
@@ -407,6 +535,160 @@ class _Segment extends StatelessWidget {
           style: TextStyle(
             color: selected ? Colors.white : t.gray,
             fontWeight: FontWeight.w700,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _WeeklyRosterGrid extends ConsumerWidget {
+  const _WeeklyRosterGrid({required this.state, required this.weekDays});
+
+  final WeeklyAttendanceState state;
+  final List<DateTime> weekDays;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = Theme.of(context).extension<AppTokens>()!;
+    
+    final studentMap = <String, String>{};
+    final studentRollMap = <String, String>{};
+    for (final roster in state.dailyRosters.values) {
+      for (final s in roster) {
+        studentMap[s.studentId] = s.studentName;
+        studentRollMap[s.studentId] = s.rollNo;
+      }
+    }
+    
+    final studentIds = studentMap.keys.toList();
+    
+    if (studentIds.isEmpty) {
+      return const EmptyState(
+        icon: Icons.people_outline_rounded,
+        title: 'No students in this class',
+      );
+    }
+
+    return AppCard(
+      padding: const EdgeInsets.all(16),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: DataTable(
+          columnSpacing: 24,
+          columns: [
+            const DataColumn(label: Text('Student')),
+            for (final day in weekDays)
+              DataColumn(
+                label: Center(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        DateFormat('EEE').format(day),
+                        style: TextStyle(
+                          color: dateOnly(day) == dateOnly(DateTime.now()) ? t.royal : t.text,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      Text(
+                        DateFormat('d MMM').format(day),
+                        style: TextStyle(color: t.gray, fontSize: 11),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+          rows: [
+            for (final studentId in studentIds)
+              DataRow(
+                cells: [
+                  DataCell(
+                    Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          studentMap[studentId]!,
+                          style: TextStyle(
+                            color: t.text,
+                            fontWeight: FontWeight.w600,
+                            fontSize: 13,
+                          ),
+                        ),
+                        Text(
+                          'Roll ${studentRollMap[studentId]}',
+                          style: TextStyle(color: t.gray, fontSize: 11),
+                        ),
+                      ],
+                    ),
+                  ),
+                  for (final day in weekDays)
+                    DataCell(
+                      Builder(
+                        builder: (context) {
+                          final dayRoster = state.dailyRosters[dateOnly(day)] ?? [];
+                          final studentRecord = dayRoster.where((r) => r.studentId == studentId);
+                          final status = studentRecord.isEmpty ? AttendanceStatus.present : studentRecord.first.status;
+                          
+                          return _GridStatusCell(
+                            status: status,
+                            onTap: () {
+                              final nextStatus = switch (status) {
+                                AttendanceStatus.present => AttendanceStatus.absent,
+                                AttendanceStatus.absent => AttendanceStatus.late,
+                                AttendanceStatus.late => AttendanceStatus.leave,
+                                _ => AttendanceStatus.present,
+                              };
+                              ref.read(weeklyAttendanceControllerProvider.notifier).updateStatus(studentId, dateOnly(day), nextStatus);
+                            },
+                          );
+                        },
+                      ),
+                    ),
+                ],
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _GridStatusCell extends StatelessWidget {
+  const _GridStatusCell({required this.status, required this.onTap});
+
+  final String status;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).extension<AppTokens>()!;
+    final (label, color) = switch (status) {
+      AttendanceStatus.present => ('P', t.green),
+      AttendanceStatus.absent => ('A', t.red),
+      AttendanceStatus.late => ('Lt', t.royal),
+      _ => ('Lv', t.amber),
+    };
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(6),
+      child: Container(
+        width: 32,
+        height: 32,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(6),
+          border: Border.all(color: color, width: 1.2),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: color,
+            fontWeight: FontWeight.w800,
+            fontSize: 11,
           ),
         ),
       ),

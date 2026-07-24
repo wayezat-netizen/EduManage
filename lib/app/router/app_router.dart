@@ -12,12 +12,14 @@ import 'package:go_router/go_router.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/widgets/feature_placeholder.dart';
 import '../../features/attendance/presentation/pages/mark_attendance_page.dart';
+import '../../features/attendance/presentation/pages/student_attendance_page.dart';
 import '../../features/attendance/presentation/pages/attendance_admin_pages.dart';
 import '../../features/auth/presentation/controllers/auth_controller.dart';
 import '../../features/auth/presentation/pages/login_screen.dart';
 import '../../features/auth/presentation/pages/welcome_screen.dart';
 import '../../features/dashboard/presentation/pages/dashboard_page.dart';
 import '../../features/finance/presentation/pages/challan_page.dart';
+import '../../features/finance/presentation/pages/challan_print_page.dart';
 import '../../features/finance/presentation/pages/class_fee_plan_page.dart';
 import '../../features/finance/presentation/pages/complete_fee_reports_page.dart';
 import '../../features/finance/presentation/pages/finance_dashboard_page.dart';
@@ -35,17 +37,22 @@ import '../../features/exams/presentation/pages/promotion_page.dart';
 import '../../features/exams/presentation/pages/report_card_page.dart';
 import '../../features/exams/presentation/pages/results_page.dart';
 import '../../features/exams/presentation/pages/student_marks_page.dart';
+import '../../features/exams/presentation/pages/student_subject_marks_page.dart';
 import '../../features/exams/presentation/pages/shared_exam_pages.dart';
 import '../../features/exams/presentation/pages/board_pages.dart';
 import '../../features/exams/presentation/pages/cambridge_pages.dart';
 import '../../features/exams/presentation/pages/junior_pages.dart';
 import '../../features/exams/presentation/pages/middle_pages.dart';
+import '../../features/homework/presentation/pages/teacher_homework_page.dart';
+import '../../features/homework/presentation/pages/student_homework_page.dart';
 import '../../features/student/presentation/controllers/student_providers.dart'
     show demoStudentId;
 import '../../features/notices/presentation/pages/notices_page.dart';
 import '../../features/student/presentation/pages/student_dashboard_page.dart';
 import '../../features/student/presentation/pages/student_fee_status_page.dart';
 import '../../features/teacher/presentation/pages/teacher_dashboard_page.dart';
+import '../../features/teacher/presentation/pages/teacher_pay_page.dart';
+import '../../features/teacher/presentation/pages/teacher_classes_page.dart';
 import '../../features/teachers/presentation/pages/staff_list_page.dart';
 import '../../features/teachers/presentation/pages/staff_extra_pages.dart';
 import '../../features/teachers/presentation/pages/staff_detail_page.dart';
@@ -54,8 +61,11 @@ import '../../features/notices/presentation/pages/notice_admin_pages.dart';
 import '../../features/notices/presentation/pages/simple_pages.dart';
 import '../../features/messaging/domain/entities/sms_message.dart';
 import '../../features/messaging/presentation/pages/sms_pages.dart';
+import '../../features/messaging/presentation/pages/teacher_messages_page.dart';
+import '../../features/messaging/presentation/pages/admin_messages_page.dart';
 import '../../features/settings/presentation/pages/settings_page.dart';
 import '../../features/timetable/presentation/pages/timetable_page.dart';
+import '../../features/timetable/presentation/pages/teacher_timetable_route.dart';
 import '../../features/school_setup/presentation/pages/sections_page.dart';
 import '../../features/school_setup/presentation/pages/classes_page.dart';
 import '../../features/school_setup/presentation/pages/academic_years_page.dart';
@@ -141,6 +151,32 @@ ShellRoute _shellRouteFor(Ref ref, AppRole role) {
         GoRoute(
           path: '$base/${item.path}',
           builder: (context, state) => _pageFor(role, item),
+        ),
+      if (role == AppRole.admin || role == AppRole.finance)
+        GoRoute(
+          path: '$base/challans/print',
+          builder: (context, state) => ChallanPrintPage(
+            challanId: state.uri.queryParameters['id'],
+            className: state.uri.queryParameters['class'],
+          ),
+        ),
+      // A generated report must have a stable, full-page view instead of a
+      // dialog. The selection pages pass the computed exam result in `extra`.
+      if (role == AppRole.admin)
+        GoRoute(
+          path: '$base/report-card/view',
+          builder: (context, state) => ReportCardDetailPage(
+            data: state.extra! as ReportCardRouteData,
+          ),
+        ),
+      if (role == AppRole.admin || role == AppRole.finance)
+        GoRoute(
+          path: '$base/reports-complete/view',
+          builder: (context, state) => CompleteFeeReportsPage(
+            initialReportIndex:
+                int.tryParse(state.uri.queryParameters['report'] ?? '') ?? 0,
+            dedicatedView: true,
+          ),
         ),
       // Subjects edit/add need paths leavesFor() can't produce
       // (it only generates static paths from NavItem.path) — admin only.
@@ -267,6 +303,8 @@ Widget _pageFor(AppRole role, NavItem item) => switch ((role, item.path)) {
     recipientGroup: SmsRecipient.staff,
   ),
   (AppRole.admin, 'view-sms') => const ViewSmsPage(),
+  // Phase 4: real two-way messaging inbox with teachers.
+  (AppRole.admin, 'messages') => const AdminMessagesPage(),
   // Settings (shared).
   (AppRole.admin, 'settings') => const SettingsPage(),
   // Attendance (audit §B.5). Edit reuses the shared Mark screen (date + roster
@@ -277,24 +315,27 @@ Widget _pageFor(AppRole role, NavItem item) => switch ((role, item.path)) {
   (AppRole.admin, 'holidays') => const HolidaysPage(),
   // Teacher (Saba).
   (AppRole.teacher, 'dashboard') => const TeacherDashboardPage(),
+  (AppRole.teacher, 'pay') => const TeacherPayPage(),
   (AppRole.teacher, 'attendance') => const MarkAttendancePage(),
+  (AppRole.teacher, 'timetable') => const TeacherTimetableRoute(),
+  (AppRole.teacher, 'classes') => const TeacherClassesPage(),
+  (AppRole.teacher, 'students') => const TeacherClassesPage(),
   // Teacher enters marks across their classes (curriculum chosen in-page).
   (AppRole.teacher, 'marks') => const MarksEntryPage(),
-  (AppRole.teacher, 'homework') => const HomeworkPage(),
+  (AppRole.teacher, 'homework') => const TeacherHomeworkPage(),
+  // Phase 4: two-way messaging with students and the admin front office.
+  (AppRole.teacher, 'messages') => const TeacherMessagesPage(),
   // Student (Ayesha).
   (AppRole.student, 'dashboard') => const StudentDashboardPage(),
+  (AppRole.student, 'attendance') => const StudentAttendancePage(),
   (AppRole.student, 'notices') => const NoticeBoardPage(),
   (AppRole.student, 'timetable') => const TimetablePage(),
   (AppRole.student, 'fees') => const StudentFeeStatusPage(),
-  (AppRole.student, 'homework') => const HomeworkPage(),
+  (AppRole.student, 'homework') => const StudentHomeworkPage(),
   (AppRole.student, 'contact') => const ContactTeacherPage(),
   // Student read-only exam views (their own record).
-  (AppRole.student, 'marks') => const StudentMarksPage(
-    studentId: demoStudentId,
-  ),
-  (AppRole.student, 'reportcard') => const ReportCardPage(
-    studentId: demoStudentId,
-  ),
+  (AppRole.student, 'marks') => const StudentSubjectMarksPage(),
+  (AppRole.student, 'reportcard') => const ReportCardPage(),
   // Examination (audit Part A.4: four separate curriculum systems over one
   // shared engine). Admin owns the management screens; each nav section's path
   // prefix selects the curriculum.
@@ -350,6 +391,16 @@ Widget _pageFor(AppRole role, NavItem item) => switch ((role, item.path)) {
   ),
   // Middle reports (audit §B.3).
   (AppRole.admin, 'middle-success-table') => const ClassSuccessTablePage(),
+  (AppRole.admin, 'middle-add-point') =>
+    const AddPointPage(curriculumType: CurriculumType.middle),
+  (AppRole.admin, 'middle-performance') =>
+    const MyPerformanceDurationPage(curriculumType: CurriculumType.middle),
+  (AppRole.admin, 'middle-point-system') =>
+    const PointSystemPage(curriculumType: CurriculumType.middle),
+  (AppRole.admin, 'middle-extra-classes') =>
+    const ExtraClassesPage(curriculumType: CurriculumType.middle),
+  (AppRole.admin, 'middle-syllabus') =>
+    const SyllabusPage(curriculumType: CurriculumType.middle),
   (AppRole.admin, 'middle-fail-students') => const FailStudentsPage(),
   (AppRole.admin, 'middle-annual') => const AnnualResultsPage(
     curriculumType: CurriculumType.middle,
@@ -364,6 +415,16 @@ Widget _pageFor(AppRole role, NavItem item) => switch ((role, item.path)) {
   (AppRole.admin, 'board-annual') => const AnnualResultsPage(
     curriculumType: CurriculumType.board,
   ),
+  (AppRole.admin, 'board-add-point') =>
+    const AddPointPage(curriculumType: CurriculumType.board),
+  (AppRole.admin, 'board-performance') =>
+    const MyPerformanceDurationPage(curriculumType: CurriculumType.board),
+  (AppRole.admin, 'board-point-system') =>
+    const PointSystemPage(curriculumType: CurriculumType.board),
+  (AppRole.admin, 'board-extra-classes') =>
+    const ExtraClassesPage(curriculumType: CurriculumType.board),
+  (AppRole.admin, 'board-syllabus') =>
+    const SyllabusPage(curriculumType: CurriculumType.board),
   // Cambridge structures (audit §B.3).
   (AppRole.admin, 'cambridge-start') => const StartCambridgeExamPage(),
   (AppRole.admin, 'cambridge-add-students') => const CambridgeAddStudentsPage(),
@@ -373,6 +434,16 @@ Widget _pageFor(AppRole role, NavItem item) => switch ((role, item.path)) {
   (AppRole.admin, 'cambridge-annual') => const AnnualResultsPage(
     curriculumType: CurriculumType.cambridge,
   ),
+  (AppRole.admin, 'cambridge-add-point') =>
+    const AddPointPage(curriculumType: CurriculumType.cambridge),
+  (AppRole.admin, 'cambridge-performance') =>
+    const MyPerformanceDurationPage(curriculumType: CurriculumType.cambridge),
+  (AppRole.admin, 'cambridge-point-system') =>
+    const PointSystemPage(curriculumType: CurriculumType.cambridge),
+  (AppRole.admin, 'cambridge-extra-classes') =>
+    const ExtraClassesPage(curriculumType: CurriculumType.cambridge),
+  (AppRole.admin, 'cambridge-syllabus') =>
+    const SyllabusPage(curriculumType: CurriculumType.cambridge),
   // Finance (Wayez). The content pages are shared by the Finance role's own
   // shell AND the Admin "Fees & Finance" section — nav_config reuses the same
   // NavItems for both (build_plan §3.1: admin has full finance access), so they

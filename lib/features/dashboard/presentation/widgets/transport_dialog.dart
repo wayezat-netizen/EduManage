@@ -255,8 +255,9 @@ class _TransportDialogState extends ConsumerState<TransportDialog> {
           FilledButton(
             onPressed: () {
               if (nameCtrl.text.trim().isEmpty ||
-                  driverCtrl.text.trim().isEmpty)
+                  driverCtrl.text.trim().isEmpty) {
                 return;
+              }
               ref
                   .read(transportControllerProvider.notifier)
                   .addRoute(

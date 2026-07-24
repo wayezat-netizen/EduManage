@@ -4,6 +4,7 @@ library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../teachers/presentation/controllers/current_staff_provider.dart';
 import '../../domain/entities/teacher_dashboard_summary.dart';
 import 'teacher_providers.dart';
 
@@ -11,7 +12,10 @@ class TeacherDashboardController
     extends AsyncNotifier<TeacherDashboardSummary> {
   @override
   Future<TeacherDashboardSummary> build() async {
-    final result = await ref.watch(teacherRepositoryProvider).dashboard();
+    final staffId = ref.watch(currentStaffIdProvider);
+    final result = await ref
+        .watch(teacherRepositoryProvider)
+        .dashboard(staffId: staffId);
     return result.getOrElse((failure) => throw failure);
   }
 }

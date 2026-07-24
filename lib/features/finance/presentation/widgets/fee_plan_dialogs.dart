@@ -305,13 +305,13 @@ class _StudentPlanDialogState extends ConsumerState<_StudentPlanDialog> {
           .save(plan);
       // Saving a plan with an installment count auto-generates its challan
       // rows (audit §B.4: "each installment auto-generates its own challan row").
-      if (saved != null && saved.installments != null) {
+      if (saved != null) {
         await ref
             .read(challanControllerProvider.notifier)
             .generateInstallmentChallans(saved);
       }
       if (!mounted) return;
-      AppSnackbar.success(context, 'Fee plan saved.');
+      AppSnackbar.success(context, 'Fee plan saved and challan created.');
       Navigator.of(context).pop();
     } catch (e) {
       if (!mounted) return;

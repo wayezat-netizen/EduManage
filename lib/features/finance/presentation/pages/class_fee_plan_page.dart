@@ -32,7 +32,19 @@ class ClassFeePlanPage extends ConsumerWidget {
         emptyIcon: Icons.request_quote_rounded,
         emptyTitle: 'No class plans yet',
         emptyMessage: 'Create a class fee plan to get started.',
-        builder: (list) => _ClassPlanTable(plans: list),
+        builder: (list) => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const AppCard(
+              padding: EdgeInsets.all(14),
+              child: Text(
+                'You can select a class here, or configure a specific student from New Admission / Student Fee Plan.',
+              ),
+            ),
+            const SizedBox(height: 16),
+            _ClassPlanTable(plans: list),
+          ],
+        ),
       ),
     );
   }

@@ -23,6 +23,7 @@ mixin _$SmsMessage {
   String get message => throw _privateConstructorUsedError;
   int get recipientCount => throw _privateConstructorUsedError;
   DateTime get sentAt => throw _privateConstructorUsedError;
+  String? get targetDescription => throw _privateConstructorUsedError;
 
   /// Create a copy of SmsMessage
   /// with the given fields replaced by the non-null parameter values.
@@ -45,6 +46,7 @@ abstract class $SmsMessageCopyWith<$Res> {
     String message,
     int recipientCount,
     DateTime sentAt,
+    String? targetDescription,
   });
 }
 
@@ -69,6 +71,7 @@ class _$SmsMessageCopyWithImpl<$Res, $Val extends SmsMessage>
     Object? message = null,
     Object? recipientCount = null,
     Object? sentAt = null,
+    Object? targetDescription = freezed,
   }) {
     return _then(
       _value.copyWith(
@@ -96,6 +99,10 @@ class _$SmsMessageCopyWithImpl<$Res, $Val extends SmsMessage>
                 ? _value.sentAt
                 : sentAt // ignore: cast_nullable_to_non_nullable
                       as DateTime,
+            targetDescription: freezed == targetDescription
+                ? _value.targetDescription
+                : targetDescription // ignore: cast_nullable_to_non_nullable
+                      as String?,
           )
           as $Val,
     );
@@ -118,6 +125,7 @@ abstract class _$$SmsMessageImplCopyWith<$Res>
     String message,
     int recipientCount,
     DateTime sentAt,
+    String? targetDescription,
   });
 }
 
@@ -141,6 +149,7 @@ class __$$SmsMessageImplCopyWithImpl<$Res>
     Object? message = null,
     Object? recipientCount = null,
     Object? sentAt = null,
+    Object? targetDescription = freezed,
   }) {
     return _then(
       _$SmsMessageImpl(
@@ -168,6 +177,10 @@ class __$$SmsMessageImplCopyWithImpl<$Res>
             ? _value.sentAt
             : sentAt // ignore: cast_nullable_to_non_nullable
                   as DateTime,
+        targetDescription: freezed == targetDescription
+            ? _value.targetDescription
+            : targetDescription // ignore: cast_nullable_to_non_nullable
+                  as String?,
       ),
     );
   }
@@ -183,6 +196,7 @@ class _$SmsMessageImpl implements _SmsMessage {
     required this.message,
     required this.recipientCount,
     required this.sentAt,
+    this.targetDescription,
   });
 
   @override
@@ -197,10 +211,12 @@ class _$SmsMessageImpl implements _SmsMessage {
   final int recipientCount;
   @override
   final DateTime sentAt;
+  @override
+  final String? targetDescription;
 
   @override
   String toString() {
-    return 'SmsMessage(id: $id, recipientGroup: $recipientGroup, category: $category, message: $message, recipientCount: $recipientCount, sentAt: $sentAt)';
+    return 'SmsMessage(id: $id, recipientGroup: $recipientGroup, category: $category, message: $message, recipientCount: $recipientCount, sentAt: $sentAt, targetDescription: $targetDescription)';
   }
 
   @override
@@ -216,7 +232,9 @@ class _$SmsMessageImpl implements _SmsMessage {
             (identical(other.message, message) || other.message == message) &&
             (identical(other.recipientCount, recipientCount) ||
                 other.recipientCount == recipientCount) &&
-            (identical(other.sentAt, sentAt) || other.sentAt == sentAt));
+            (identical(other.sentAt, sentAt) || other.sentAt == sentAt) &&
+            (identical(other.targetDescription, targetDescription) ||
+                other.targetDescription == targetDescription));
   }
 
   @override
@@ -228,6 +246,7 @@ class _$SmsMessageImpl implements _SmsMessage {
     message,
     recipientCount,
     sentAt,
+    targetDescription,
   );
 
   /// Create a copy of SmsMessage
@@ -247,6 +266,7 @@ abstract class _SmsMessage implements SmsMessage {
     required final String message,
     required final int recipientCount,
     required final DateTime sentAt,
+    final String? targetDescription,
   }) = _$SmsMessageImpl;
 
   @override
@@ -261,6 +281,8 @@ abstract class _SmsMessage implements SmsMessage {
   int get recipientCount;
   @override
   DateTime get sentAt;
+  @override
+  String? get targetDescription;
 
   /// Create a copy of SmsMessage
   /// with the given fields replaced by the non-null parameter values.

@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-
+import '../../../../core/constants/app_constants.dart';
 import '../../../../core/theme/app_tokens.dart';
 import '../controllers/auth_controller.dart';
 
@@ -64,15 +64,24 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     }
   }
 
+  AppRole? _expectedRole() => switch (widget.role) {
+        'admin' => AppRole.admin,
+        'teacher' => AppRole.teacher,
+        'student' => AppRole.student,
+        _ => null,
+      };
+
   Future<void> _handleLogin() async {
     setState(() {
       isLoading = true;
       errorMessage = null;
     });
 
-    final failure = await ref
-        .read(authControllerProvider.notifier)
-        .signIn(_emailController.text, _passwordController.text);
+    final failure = await ref.read(authControllerProvider.notifier).signIn(
+          _emailController.text,
+          _passwordController.text,
+          expectedRole: _expectedRole(),
+        );
 
     if (!mounted) return;
 

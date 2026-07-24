@@ -30,7 +30,7 @@ class DemoAccount {
   final AppUser user;
 }
 
-/// The demo accounts — one per role in the 4-role model.
+/// The demo accounts — one per role in the 4-role model + additional teacher/student accounts.
 const demoAccounts = <DemoAccount>[
   DemoAccount(
     email: 'admin@edumanage.pk',
@@ -55,6 +55,39 @@ const demoAccounts = <DemoAccount>[
     ),
   ),
   DemoAccount(
+    email: 'ayesha@edumanage.pk',
+    password: 'ayesha123',
+    user: AppUser(
+      id: 'demo-teacher-ayesha',
+      schoolId: 'demo-school',
+      fullName: 'Ayesha Khan',
+      email: 'ayesha@edumanage.pk',
+      role: AppRole.teacher,
+    ),
+  ),
+  DemoAccount(
+    email: 'wayez@edumanage.pk',
+    password: 'wayez123',
+    user: AppUser(
+      id: 'demo-teacher-wayez',
+      schoolId: 'demo-school',
+      fullName: 'Wayez Ahmad',
+      email: 'wayez@edumanage.pk',
+      role: AppRole.teacher,
+    ),
+  ),
+  DemoAccount(
+    email: 'hafsa@edumanage.pk',
+    password: 'hafsa123',
+    user: AppUser(
+      id: 'demo-teacher-hafsa',
+      schoolId: 'demo-school',
+      fullName: 'Hafsa Eman',
+      email: 'hafsa@edumanage.pk',
+      role: AppRole.teacher,
+    ),
+  ),
+  DemoAccount(
     email: 'student@edumanage.pk',
     password: 'student123',
     user: AppUser(
@@ -62,6 +95,39 @@ const demoAccounts = <DemoAccount>[
       schoolId: 'demo-school',
       fullName: 'Ali Hassan',
       email: 'student@edumanage.pk',
+      role: AppRole.student,
+    ),
+  ),
+  DemoAccount(
+    email: 'ayeshanaeem@edumanage.pk',
+    password: 'ayeshanaeem123',
+    user: AppUser(
+      id: 'demo-student-ayeshanaeem',
+      schoolId: 'demo-school',
+      fullName: 'Ayesha Naeem',
+      email: 'ayeshanaeem@edumanage.pk',
+      role: AppRole.student,
+    ),
+  ),
+  DemoAccount(
+    email: 'wayezamir@edumanage.pk',
+    password: 'wayezamir123',
+    user: AppUser(
+      id: 'demo-student-wayezamir',
+      schoolId: 'demo-school',
+      fullName: 'Wayez Amir',
+      email: 'wayezamir@edumanage.pk',
+      role: AppRole.student,
+    ),
+  ),
+  DemoAccount(
+    email: 'hafsaeman@edumanage.pk',
+    password: 'hafsaeman123',
+    user: AppUser(
+      id: 'demo-student-hafsaeman',
+      schoolId: 'demo-school',
+      fullName: 'Hafsa Eman',
+      email: 'hafsaeman@edumanage.pk',
       role: AppRole.student,
     ),
   ),

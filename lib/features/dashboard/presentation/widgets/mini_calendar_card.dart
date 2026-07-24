@@ -261,7 +261,7 @@ class _MiniCalendarCardState extends State<MiniCalendarCard> {
               width: double.infinity,
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
               decoration: BoxDecoration(
-                color: t.royal.withOpacity(0.08),
+                color: t.royal.withValues(alpha: 0.08),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Text(
@@ -295,7 +295,7 @@ class _NavButton extends StatelessWidget {
         width: 22,
         height: 22,
         decoration: BoxDecoration(
-          color: t.royal.withOpacity(0.08),
+          color: t.royal.withValues(alpha: 0.08),
           borderRadius: BorderRadius.circular(7),
         ),
         child: Icon(icon, size: 15, color: t.royal),

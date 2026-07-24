@@ -2,7 +2,7 @@
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-
+import '../../../../core/constants/app_constants.dart';
 import '../../../../app/di/providers.dart';
 import '../../../../core/config/app_config.dart';
 import '../../../../core/error/failure.dart';
@@ -40,8 +40,7 @@ class AuthController extends AsyncNotifier<AppUser?> {
     final result = await repo.currentUser();
     return result.getOrElse((_) => null);
   }
-
-  Future<Failure?> signIn(String email, String password) async {
+Future<Failure?> signIn(String email, String password, {AppRole? expectedRole}) async {
     state = const AsyncLoading();
     final repo = ref.read(authRepositoryProvider);
     final result = await repo.signIn(email: email, password: password);
@@ -51,6 +50,14 @@ class AuthController extends AsyncNotifier<AppUser?> {
         return failure;
       },
       (user) {
+        // Wrong portal (e.g. student credentials on the Teacher login) — reject
+        // even though the email/password themselves were valid.
+        if (expectedRole != null && user.role != expectedRole) {
+          repo.signOut();
+          const failure = AuthFailure('Invalid email or password for this portal.');
+          state = AsyncError(failure, StackTrace.current);
+          return failure;
+        }
         state = AsyncData(user);
         return null;
       },

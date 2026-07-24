@@ -204,8 +204,9 @@ class _RowActions extends ConsumerWidget {
     if (!ok) return;
     await ref.read(registrationRepositoryProvider).reconsider(reg.id);
     ref.invalidate(registrationsProvider);
-    if (context.mounted)
+    if (context.mounted) {
       AppSnackbar.success(context, '$_name moved to reconsider.');
+    }
   }
 
   Future<void> _reopen(BuildContext context, WidgetRef ref) async {

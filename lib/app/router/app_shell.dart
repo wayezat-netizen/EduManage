@@ -17,6 +17,7 @@ import '../../features/auth/domain/entities/app_user.dart';
 import '../../features/auth/presentation/controllers/auth_controller.dart';
 import 'app_sidebar.dart';
 import 'nav_config.dart';
+import 'nav_bar_styles.dart';
 
 /// At/above this width the sidebar is always visible; below it, it's a drawer.
 const double _wideBreakpoint = 900;
@@ -59,24 +60,31 @@ class AppShell extends ConsumerWidget {
 
     if (isWide) {
       return Scaffold(
-        body: Row(
-          children: [
-            // Slight top→bottom gradient on the dark chrome (design reference)
-            // rather than a flat fill.
-            Container(
-              width: _sidebarWidth,
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: t.sidebarGradient,
+        body: Container(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: NavBarStyles.sidebarGradient,
+            ),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: _sidebarWidth,
+                color: Colors.transparent,
+                child: sidebar,
+              ),
+              Expanded(
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: t.bg,
+                  ),
+                  child: content,
                 ),
               ),
-              child: Material(color: Colors.transparent, child: sidebar),
-            ),
-            VerticalDivider(width: 1, color: t.border),
-            Expanded(child: content),
-          ],
+            ],
+          ),
         ),
       );
     }
@@ -192,67 +200,73 @@ class _SidebarContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final t = Theme.of(context).extension<AppTokens>()!;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    final String rolePortal = user.role == AppRole.admin
+        ? 'Admin Portal'
+        : user.role == AppRole.teacher
+            ? 'Teacher Portal'
+            : user.role == AppRole.student
+                ? 'Student Portal'
+                : 'Finance Portal';
+
+    return Stack(
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(18, 24, 18, 20),
-          child: Row(
-            children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [t.sidebarLogoStart, t.sidebarLogoEnd],
-                  ),
-                  borderRadius: BorderRadius.circular(13),
-                ),
-                child: Icon(
-                  Icons.school_rounded,
-                  color: t.sidebarLogoColor,
-                  size: 24,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      'EduManage',
-                      style: TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.3,
-                        color: t.sidebarBrandColor,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      'School Portal',
-                      style: TextStyle(fontSize: 10.5, color: t.sidebarTextLt),
-                    ),
-                  ],
-                ),
-              ),
-            ],
+        // Sidebar bottom waves decoration (Mockup 1 Leftmost)
+        Positioned.fill(
+          child: const CustomPaint(
+            painter: SidebarWavePainter(color: Color(0xFF3B82F6)),
           ),
         ),
-        Divider(height: 1, color: t.sidebarBorder),
-        Expanded(
-          child: AppSidebarNav(role: user.role, base: base, location: location),
-        ),
-        Divider(height: 1, color: t.sidebarBorder),
-        // Bottom profile card: who you're signed in as, with sign-out on the
-        // menu (replaces the old bare "Sign out" row).
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 12, 12, 14),
-          child: _SidebarProfileCard(user: user, onSignOut: onSignOut),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 28, 16, 20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 76,
+                    height: 76,
+                    decoration: const BoxDecoration(
+                      shape: BoxShape.circle,
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black26,
+                          blurRadius: 8,
+                          offset: Offset(0, 3),
+                        ),
+                      ],
+                      image: DecorationImage(
+                        image: AssetImage('assets/images/school_logo.png'),
+                        fit: BoxFit.cover,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    rolePortal,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 15.5,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.2,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Divider(height: 1, color: Colors.white.withOpacity(0.08)),
+            Expanded(
+              child: AppSidebarNav(role: user.role, base: base, location: location),
+            ),
+
+            // Bottom profile card
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 12, 12, 14),
+              child: _SidebarProfileCard(user: user, onSignOut: onSignOut),
+            ),
+          ],
         ),
       ],
     );
@@ -281,121 +295,125 @@ class _SidebarProfileCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final t = Theme.of(context).extension<AppTokens>()!;
     return Material(
-      color: Colors.white.withValues(alpha: 0.06),
+      color: NavBarStyles.profileBg,
       borderRadius: BorderRadius.circular(14),
-      child: PopupMenuButton<String>(
-        tooltip: '',
-        offset: const Offset(0, -8),
-        position: PopupMenuPosition.over,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
+      clipBehavior: Clip.antiAlias,
+      child: Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: NavBarStyles.profileBorder, width: 1.2),
         ),
-        onSelected: (v) {
-          if (v == 'signout') onSignOut();
-        },
-        itemBuilder: (context) => const [
-          PopupMenuItem(
-            value: 'signout',
+        child: PopupMenuButton<String>(
+          tooltip: '',
+          offset: const Offset(0, -8),
+          position: PopupMenuPosition.over,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+          onSelected: (v) {
+            if (v == 'signout') onSignOut();
+          },
+          itemBuilder: (context) => const [
+            PopupMenuItem(
+              value: 'signout',
+              child: Row(
+                children: [
+                  Icon(Icons.logout_rounded, size: 18),
+                  SizedBox(width: 10),
+                  Text('Sign out'),
+                ],
+              ),
+            ),
+          ],
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
             child: Row(
               children: [
-                Icon(Icons.logout_rounded, size: 18),
-                SizedBox(width: 10),
-                Text('Sign out'),
+                Container(
+                  width: 38,
+                  height: 38,
+                  alignment: Alignment.center,
+                  decoration: const BoxDecoration(
+                    color: Color(0xFF2563EB), // Vibrant blue avatar bg from mockup 1
+                    shape: BoxShape.circle,
+                  ),
+                  child: Text(
+                    _initials,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 11),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        user.fullName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        user.role == AppRole.admin
+                            ? 'Administrator'
+                            : '${user.role.value[0].toUpperCase()}'
+                                  '${user.role.value.substring(1)}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: NavBarStyles.sidebarTextMutedColor,
+                          fontSize: 10,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      // FIX: removed `const` from this Row — a Container has
+                      // no const constructor, so wrapping it in a const Row
+                      // caused "Cannot invoke a non-'const' constructor
+                      // where a const expression is expected."
+                      Row(
+                        children: [
+                          Container(
+                            width: 6,
+                            height: 6,
+                            decoration: const BoxDecoration(
+                              color: NavBarStyles.onlineIndicatorColor,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                          const SizedBox(width: 5),
+                          const Text(
+                            'Online',
+                            style: TextStyle(
+                              color: NavBarStyles.sidebarTextMutedColor,
+                              fontSize: 9.5,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                const Icon(
+                  Icons.keyboard_arrow_up_rounded,
+                  size: 18,
+                  color: NavBarStyles.sidebarTextMutedColor,
+                ),
               ],
             ),
-          ),
-        ],
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-          child: Row(
-            children: [
-              Container(
-                width: 36,
-                height: 36,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [t.sidebarLogoStart, t.sidebarLogoEnd],
-                  ),
-                  borderRadius: BorderRadius.circular(11),
-                ),
-                child: Text(
-                  _initials,
-                  style: TextStyle(
-                    color: t.sidebarLogoColor,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 11),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      user.fullName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: t.sidebarBrandColor,
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 1),
-                    Text(
-                      // 'admin' → 'Administrator', others title-cased.
-                      user.role == AppRole.admin
-                          ? 'Administrator'
-                          : '${user.role.value[0].toUpperCase()}'
-                                '${user.role.value.substring(1)}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: t.sidebarTextLt,
-                        fontSize: 10.5,
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Row(
-                      children: [
-                        Container(
-                          width: 6,
-                          height: 6,
-                          decoration: BoxDecoration(
-                            color: t.green,
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                        const SizedBox(width: 5),
-                        Text(
-                          'Online',
-                          style: TextStyle(
-                            color: t.sidebarTextLt,
-                            fontSize: 9.5,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              Icon(
-                // Menu opens upward from the sidebar footer.
-                Icons.keyboard_arrow_up_rounded,
-                size: 18,
-                color: t.sidebarTextLt,
-              ),
-            ],
           ),
         ),
       ),
     );
   }
-}
+}

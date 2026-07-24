@@ -16,37 +16,49 @@ class NewAdmissionPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final students = ref.watch(studentsWithoutPlanProvider);
+    final students = ref.watch(studentsProvider);
     return PageScaffold(
       title: 'New Admission',
-      subtitle: 'Newly admitted students that still need a fee plan.',
+      subtitle: 'Create, review, and edit fee details for newly admitted students.',
       child: AsyncView<List<StudentRef>>(
         value: students,
-        refresh: studentsWithoutPlanProvider,
+        refresh: studentsProvider,
         emptyIcon: Icons.check_circle_outline_rounded,
-        emptyTitle: 'Every student has a fee plan',
-        emptyMessage:
-            'Newly admitted students will appear here until they are configured.',
+        emptyTitle: 'No admissions found',
         builder: (list) => AppDataTable<StudentRef>(
           rows: list,
           initialSortColumn: 0,
           columns: [
+            AppColumn(label: 'Sr#', cell: (s) => Text(_serial(s))),
             AppColumn(
-              label: 'Student',
+              label: 'Name',
               cell: (s) => Text(s.name),
               sortBy: (s) => s.name,
             ),
+            AppColumn(label: 'Roll No.', cell: (s) => Text(_rollNo(s))),
             AppColumn(
               label: 'Class',
               cell: (s) => Text(s.className),
               sortBy: (s) => s.className,
             ),
+            AppColumn(label: 'Father Name', cell: (s) => Text(_fatherName(s))),
             AppColumn(
-              label: '',
-              cell: (s) => FilledButton.tonalIcon(
-                onPressed: () => showStudentPlanDialog(context, forStudent: s),
-                icon: const Icon(Icons.add_rounded, size: 18),
-                label: const Text('Create Plan'),
+              label: 'Actions',
+              cell: (s) => Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextButton(
+                    onPressed: () => _showStudentDetails(context, s),
+                    child: const Text('View'),
+                  ),
+                  FilledButton.tonal(
+                    onPressed: () => showStudentPlanDialog(
+                      context,
+                      forStudent: s,
+                    ),
+                    child: const Text('Edit Fee'),
+                  ),
+                ],
               ),
             ),
           ],
@@ -54,4 +66,49 @@ class NewAdmissionPage extends ConsumerWidget {
       ),
     );
   }
+
+  static String _serial(StudentRef student) =>
+      (int.tryParse(student.id.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0)
+          .toString();
+
+  static String _rollNo(StudentRef student) =>
+      'ADM-${_serial(student).padLeft(3, '0')}';
+
+  static String _fatherName(StudentRef student) {
+    const fathers = {
+      'Ayaan Khan': 'Usman Khan',
+      'Fatima Noor': 'Tariq Noor',
+      'Hassan Raza': 'Imran Raza',
+      'Zainab Ali': 'Nadeem Ali',
+      'Bilal Ahmed': 'Sajid Ahmed',
+    };
+    return fathers[student.name] ?? 'Not recorded';
+  }
+
+  static Future<void> _showStudentDetails(
+    BuildContext context,
+    StudentRef student,
+  ) => showDialog<void>(
+    context: context,
+    builder: (_) => AppDialog(
+      title: 'Admission Details',
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Name: ${student.name}'),
+          Text('Roll No.: ${_rollNo(student)}'),
+          Text('Class: ${student.className}'),
+          Text('Father Name: ${_fatherName(student)}'),
+        ],
+      ),
+      actions: [
+        AppButton(
+          label: 'Close',
+          variant: AppButtonVariant.text,
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+      ],
+    ),
+  );
 }

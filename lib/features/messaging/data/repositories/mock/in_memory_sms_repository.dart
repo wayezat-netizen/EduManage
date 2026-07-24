@@ -12,14 +12,16 @@ class InMemorySmsRepository implements SmsRepository {
       category: 'HOLIDAYS',
       message: 'School closed on 14th August for Independence Day.',
       recipientCount: 240,
-      sentAt: DateTime(2026, 8, 12),
+      sentAt: DateTime.now().subtract(const Duration(days: 2)),
+      targetDescription: 'Full Class: Grade 10 - A',
     ),
     SmsMessage(
       id: 'sms-02',
       recipientGroup: SmsRecipient.teacher,
       message: 'Staff meeting tomorrow at 8:00 AM in the conference room.',
       recipientCount: 18,
-      sentAt: DateTime(2026, 8, 10),
+      sentAt: DateTime.now().subtract(const Duration(days: 4)),
+      targetDescription: 'All Teachers',
     ),
   ];
   var _seq = 100;
@@ -36,6 +38,7 @@ class InMemorySmsRepository implements SmsRepository {
     String? category,
     required String message,
     required int recipientCount,
+    String? targetDescription,
   }) async {
     _sent.add(
       SmsMessage(
@@ -45,6 +48,7 @@ class InMemorySmsRepository implements SmsRepository {
         message: message,
         recipientCount: recipientCount,
         sentAt: DateTime.now(),
+        targetDescription: targetDescription,
       ),
     );
   }

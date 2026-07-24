@@ -10,5 +10,5 @@ import '../entities/teacher_dashboard_summary.dart';
 
 abstract class TeacherRepository {
   /// KPIs + class list for the signed-in teacher.
-  Future<Either<Failure, TeacherDashboardSummary>> dashboard();
+Future<Either<Failure, TeacherDashboardSummary>> dashboard({String? staffId});
 }

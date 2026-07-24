@@ -5,7 +5,7 @@ void main() {
   group('InMemoryTeacherRepository', () {
     test('dashboard summary derives students count from its classes', () async {
       final repo = InMemoryTeacherRepository();
-      final s = (await repo.dashboard()).getOrElse(
+      final s = (await repo.dashboard(staffId: 'staff-1')).getOrElse(
         (f) => throw StateError(f.message),
       );
 

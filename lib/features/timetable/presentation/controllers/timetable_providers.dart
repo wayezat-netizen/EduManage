@@ -1,7 +1,7 @@
 /// Shared timetable wiring + controller.
 ///
-/// ── PHASE 1: [timetableRepositoryProvider] returns the in-memory mock.
-/// ── PHASE 2: swap to a Supabase-backed impl.
+/// -- PHASE 1: [timetableRepositoryProvider] returns the in-memory mock.
+/// -- PHASE 2: swap to a Supabase-backed impl.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,23 +10,44 @@ import '../../data/repositories/mock/in_memory_timetable_repository.dart';
 import '../../domain/entities/timetable_slot.dart';
 import '../../domain/repositories/timetable_repository.dart';
 
-/// ⟵ PHASE-2 SWAP POINT.
+/// <-- PHASE-2 SWAP POINT.
 final timetableRepositoryProvider = Provider<TimetableRepository>(
   (ref) => InMemoryTimetableRepository(),
 );
 
-/// The class whose timetable is shown. Role screens set this (a student to
-/// their own class, a teacher to a selected class). Defaults to the demo class.
-final timetableClassProvider = StateProvider<String>((ref) => 'cls-6a');
+/// Which lookup the shared timetable screen performs.
+enum TimetableScope { byClass, byTeacher }
 
-/// Slots for the selected class, reloaded reactively when it changes.
+/// The active scope. Defaults to byClass to preserve existing behavior for
+/// any screen that doesn't explicitly set it (e.g. Admin/Student class view).
+final timetableScopeProvider = StateProvider<TimetableScope>(
+  (ref) => TimetableScope.byClass,
+);
+
+/// The class whose timetable is shown when scope is byClass. Defaults to the
+/// demo class so existing callers keep working unchanged.
+final timetableClassProvider = StateProvider<String>((ref) => 'class-6a');
+
+/// The teacher (staffId) whose timetable is shown when scope is byTeacher.
+final timetableTeacherProvider = StateProvider<String?>((ref) => null);
+
+/// Slots for the active scope, reloaded reactively when scope/class/teacher
+/// changes. One controller, one screen, works for every role.
 class TimetableController extends AsyncNotifier<List<TimetableSlot>> {
   @override
   Future<List<TimetableSlot>> build() async {
-    final classId = ref.watch(timetableClassProvider);
-    final result = await ref
-        .watch(timetableRepositoryProvider)
-        .slotsForClass(classId);
+    final scope = ref.watch(timetableScopeProvider);
+    final repo = ref.watch(timetableRepositoryProvider);
+
+    final result = switch (scope) {
+      TimetableScope.byClass => await repo.slotsForClass(
+          ref.watch(timetableClassProvider),
+        ),
+      TimetableScope.byTeacher => await repo.slotsForTeacher(
+          ref.watch(timetableTeacherProvider) ?? '',
+        ),
+    };
+
     return result.getOrElse((failure) => throw failure);
   }
 }

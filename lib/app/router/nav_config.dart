@@ -95,12 +95,12 @@ class AppNav {
   static const _scholarshipItems = <NavItem>[
     NavItem(
       path: 'scholarships',
-      label: 'Scholarship',
+      label: 'Student Scholarship Plan',
       icon: Icons.volunteer_activism_rounded,
     ),
     NavItem(
       path: 'scholarships-given',
-      label: 'Scholarships Given',
+      label: 'Scholarship Awarded Students',
       icon: Icons.fact_check_rounded,
     ),
   ];
@@ -191,16 +191,15 @@ class AppNav {
           label: 'Results',
           icon: Icons.grade_rounded,
         ),
+        NavItem(path: 'middle-add-point', label: 'Add Point', icon: Icons.add_task_rounded),
         NavItem(
-          path: 'middle-success-table',
-          label: 'Classes Success Table',
-          icon: Icons.table_chart_rounded,
+          path: 'middle-performance',
+          label: 'My Performance Duration',
+          icon: Icons.insights_rounded,
         ),
-        NavItem(
-          path: 'middle-fail-students',
-          label: 'Fail Students',
-          icon: Icons.report_gmailerrorred_rounded,
-        ),
+        NavItem(path: 'middle-point-system', label: 'Point System', icon: Icons.stars_rounded),
+        NavItem(path: 'middle-extra-classes', label: 'Extra Classes', icon: Icons.co_present_rounded),
+        NavItem(path: 'middle-syllabus', label: 'Syllabus', icon: Icons.menu_book_rounded),
         NavItem(
           path: 'middle-annual',
           label: 'Annual Result',
@@ -245,6 +244,15 @@ class AppNav {
           label: 'Student Results',
           icon: Icons.grade_rounded,
         ),
+        NavItem(path: 'board-add-point', label: 'Add Point', icon: Icons.add_task_rounded),
+        NavItem(
+          path: 'board-performance',
+          label: 'My Performance Duration',
+          icon: Icons.insights_rounded,
+        ),
+        NavItem(path: 'board-point-system', label: 'Point System', icon: Icons.stars_rounded),
+        NavItem(path: 'board-extra-classes', label: 'Extra Classes', icon: Icons.co_present_rounded),
+        NavItem(path: 'board-syllabus', label: 'Syllabus', icon: Icons.menu_book_rounded),
         NavItem(
           path: 'board-annual',
           label: 'Annual Result',
@@ -284,9 +292,18 @@ class AppNav {
           label: 'Results',
           icon: Icons.grade_rounded,
         ),
+        NavItem(path: 'cambridge-add-point', label: 'Add Point', icon: Icons.add_task_rounded),
+        NavItem(
+          path: 'cambridge-performance',
+          label: 'My Performance Duration',
+          icon: Icons.insights_rounded,
+        ),
+        NavItem(path: 'cambridge-point-system', label: 'Point System', icon: Icons.stars_rounded),
+        NavItem(path: 'cambridge-extra-classes', label: 'Extra Classes', icon: Icons.co_present_rounded),
+        NavItem(path: 'cambridge-syllabus', label: 'Syllabus', icon: Icons.menu_book_rounded),
         NavItem(
           path: 'cambridge-annual',
-          label: 'Annual Results',
+          label: 'Annual Result',
           icon: Icons.emoji_events_rounded,
         ),
       ]),
@@ -341,7 +358,7 @@ class AppNav {
         NavItem(path: 'terms', label: 'Terms', icon: Icons.date_range_rounded),
         NavItem(
           path: 'departments',
-          label: 'Departments',
+          label: 'Levels',
           icon: Icons.account_tree_rounded,
         ),
         NavItem(
@@ -622,6 +639,17 @@ class AppNav {
       ]),
     ),
 
+    // Messages — Phase 4: real two-way in-app messaging with teachers (the
+    // Notice Board/SMS above stay one-way broadcast; this is the new
+    // conversational channel, mirroring Teacher's own "Messages" leaf).
+    NavLeaf(
+      NavItem(
+        path: 'messages',
+        label: 'Teacher Messages',
+        icon: Icons.forum_rounded,
+      ),
+    ),
+
     NavHeading('System'),
 
     NavLeaf(
@@ -654,6 +682,13 @@ class AppNav {
     ),
     NavLeaf(
       NavItem(
+        path: 'pay',
+        label: 'Salary & Career',
+        icon: Icons.payments_rounded,
+      ),
+    ),
+    NavLeaf(
+      NavItem(
         path: 'attendance',
         label: 'Mark Attendance',
         icon: Icons.event_available_rounded,
@@ -673,11 +708,27 @@ class AppNav {
         icon: Icons.assignment_turned_in_rounded,
       ),
     ),
+    // Phase 4: two-way messaging with students (per class) and the admin
+    // front office — replaces the old one-way "Contact" convention entirely.
+    NavLeaf(
+      NavItem(
+        path: 'messages',
+        label: 'Messages',
+        icon: Icons.chat_rounded,
+      ),
+    ),
     NavLeaf(
       NavItem(
         path: 'timetable',
         label: 'My Timetable',
         icon: Icons.schedule_rounded,
+      ),
+    ),
+    NavLeaf(
+      NavItem(
+        path: 'classes',
+        label: 'My Classes',
+        icon: Icons.class_rounded,
       ),
     ),
     NavLeaf(
@@ -743,6 +794,8 @@ class AppNav {
     NavLeaf(
       NavItem(path: 'notices', label: 'Notices', icon: Icons.campaign_rounded),
     ),
+    // Phase 4: now backed by real two-way messaging (see
+    // notices/presentation/pages/simple_pages.dart → ContactTeacherPage).
     NavLeaf(
       NavItem(
         path: 'contact',

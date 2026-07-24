@@ -12,20 +12,38 @@ import '../../domain/entities/exam_result.dart';
 import '../controllers/exam_providers.dart';
 import '../exam_format.dart';
 
-class StudentMarksPage extends ConsumerWidget {
-  const StudentMarksPage({super.key, required this.studentId});
+import '../../../student/presentation/controllers/student_providers.dart';
 
-  final String studentId;
+class StudentMarksPage extends ConsumerWidget {
+  const StudentMarksPage({super.key, this.studentId});
+
+  final String? studentId;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final examAsync = ref.watch(studentExamProvider(studentId));
+    final resolvedStudentId = studentId ?? ref.watch(currentStudentIdProvider);
+
+    // If we still don't have a student id, show an empty state instead of
+    // proceeding with a null value (avoids the String? vs String errors).
+    if (resolvedStudentId == null) {
+      return const PageScaffold(
+        title: 'Marks & Grades',
+        subtitle: 'Your subject marks for the latest term exam.',
+        child: EmptyState(
+          icon: Icons.grade_rounded,
+          title: 'No student selected',
+          message: 'We could not determine which student to show marks for.',
+        ),
+      );
+    }
+
+    final examAsync = ref.watch(studentExamProvider(resolvedStudentId));
     return PageScaffold(
       title: 'Marks & Grades',
       subtitle: 'Your subject marks for the latest term exam.',
       child: AsyncView<Exam?>(
         value: examAsync,
-        refresh: studentExamProvider(studentId),
+        refresh: studentExamProvider(resolvedStudentId),
         builder: (exam) {
           if (exam == null) {
             return const EmptyState(
@@ -35,11 +53,13 @@ class StudentMarksPage extends ConsumerWidget {
             );
           }
           final card = ref.watch(
-            reportCardProvider((exam: exam, studentId: studentId)),
+            reportCardProvider((exam: exam, studentId: resolvedStudentId)),
           );
           return AsyncView<StudentExamResult?>(
             value: card,
-            refresh: reportCardProvider((exam: exam, studentId: studentId)),
+            refresh: reportCardProvider(
+              (exam: exam, studentId: resolvedStudentId),
+            ),
             builder: (result) {
               if (result == null) {
                 return const EmptyState(

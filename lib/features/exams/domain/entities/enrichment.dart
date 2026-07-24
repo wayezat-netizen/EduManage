@@ -51,6 +51,8 @@ class ExtraClassSession with _$ExtraClassSession {
     required String className,
     required DateTime date,
     required String topic,
+    String? studentName,
+    double? extraHours,
   }) = _ExtraClassSession;
 }
 
@@ -72,13 +74,25 @@ class SyllabusDocument with _$SyllabusDocument {
 class PointCatalog {
   const PointCatalog._();
   static const entries = <({String category, int points})>[
-    (category: 'Homework Done', points: 1),
-    (category: 'Cleanliness (Weekly)', points: 5),
-    (category: 'Honesty', points: 10),
-    (category: 'Discipline', points: 5),
-    (category: 'GAT 1st in Class', points: 20),
+    (category: 'Homework Done', points: 5),
+    (category: 'Project Done', points: 10),
+    (category: 'H.W Done', points: 1),
+    (category: 'H.W Done Well', points: 5),
+    (category: 'Project Done Well', points: 5),
+    (category: 'Project Position', points: 10),
+    (category: 'GAT 3rd at School', points: 5),
+    (category: 'GAT 2nd in School', points: 7),
+    (category: 'GAT 1st in School', points: 10),
+    (category: 'GAT 3rd in Country', points: 30),
+    (category: 'GAT 2nd in Country', points: 40),
     (category: 'GAT 1st in Country', points: 50),
-    (category: 'Late Homework', points: -1),
-    (category: 'Misbehaviour', points: -5),
+    (category: 'Math on Line (80 above)', points: 5),
+    (category: 'Math on Line 3rd in Country', points: 30),
+    (category: 'Math on Line 2nd in Country', points: 40),
+    (category: 'Math on Line 1st in Country', points: 50),
+    (category: 'My Performance 1st Position', points: 5),
+    (category: 'Monthly Reading 3rd', points: 10),
+    (category: 'Monthly Reading 2nd', points: 20),
+    (category: 'Monthly Reading 1st', points: 30),
   ];
 }

@@ -78,6 +78,7 @@ abstract class JuniorEnrichmentRepository {
     required String studentName,
     required String category,
     required int points,
+    DateTime? date,
   });
 
   Future<List<ExtraClassSession>> fetchExtraClasses();
@@ -88,6 +89,8 @@ abstract class JuniorEnrichmentRepository {
     required String className,
     required DateTime date,
     required String topic,
+    String? studentName,
+    double? extraHours,
   });
 
   Future<List<SyllabusDocument>> fetchSyllabus();

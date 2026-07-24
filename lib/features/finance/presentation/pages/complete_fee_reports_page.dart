@@ -9,6 +9,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/widgets.dart';
@@ -21,7 +22,15 @@ import '../finance_format.dart';
 enum _Report { complete, detailed, studentPlan }
 
 class CompleteFeeReportsPage extends ConsumerStatefulWidget {
-  const CompleteFeeReportsPage({super.key});
+  const CompleteFeeReportsPage({
+    super.key,
+    this.initialReportIndex = 0,
+    this.dedicatedView = false,
+  });
+
+  /// Kept URL-friendly so each finance report can open on its own app page.
+  final int initialReportIndex;
+  final bool dedicatedView;
 
   @override
   ConsumerState<CompleteFeeReportsPage> createState() =>
@@ -33,35 +42,64 @@ class _CompleteFeeReportsPageState
   _Report _report = _Report.complete;
 
   @override
+  void initState() {
+    super.initState();
+    if (widget.initialReportIndex >= 0 &&
+        widget.initialReportIndex < _Report.values.length) {
+      _report = _Report.values[widget.initialReportIndex];
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     return PageScaffold(
-      title: 'Complete Fee Reports',
-      subtitle: 'School-wide financial reporting.',
+      title: widget.dedicatedView ? _titleFor(_report) : 'Complete Fee Reports',
+      subtitle: widget.dedicatedView
+          ? 'Dedicated finance report view.'
+          : 'Choose a report, then open it in a dedicated view.',
+      action: widget.dedicatedView
+          ? null
+          : FilledButton.icon(
+              onPressed: () {
+                final base = GoRouterState.of(context).uri.path.startsWith(
+                  '/finance',
+                )
+                    ? '/finance'
+                    : '/admin';
+                context.push(
+                  '$base/reports-complete/view?report=${_report.index}',
+                );
+              },
+              icon: const Icon(Icons.open_in_new_rounded),
+              label: const Text('Open Report'),
+            ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SegmentedButton<_Report>(
-            segments: const [
-              ButtonSegment(
-                value: _Report.complete,
-                label: Text('Complete Finance Report'),
-                icon: Icon(Icons.summarize_rounded),
-              ),
-              ButtonSegment(
-                value: _Report.detailed,
-                label: Text('Detailed Finance Report'),
-                icon: Icon(Icons.table_rows_rounded),
-              ),
-              ButtonSegment(
-                value: _Report.studentPlan,
-                label: Text('Student Fee Plan'),
-                icon: Icon(Icons.person_rounded),
-              ),
-            ],
-            selected: {_report},
-            onSelectionChanged: (s) => setState(() => _report = s.first),
-          ),
-          const SizedBox(height: 16),
+          if (!widget.dedicatedView) ...[
+            SegmentedButton<_Report>(
+              segments: const [
+                ButtonSegment(
+                  value: _Report.complete,
+                  label: Text('Complete Finance Report'),
+                  icon: Icon(Icons.summarize_rounded),
+                ),
+                ButtonSegment(
+                  value: _Report.detailed,
+                  label: Text('Detailed Finance Report'),
+                  icon: Icon(Icons.table_rows_rounded),
+                ),
+                ButtonSegment(
+                  value: _Report.studentPlan,
+                  label: Text('Student Fee Plan'),
+                  icon: Icon(Icons.person_rounded),
+                ),
+              ],
+              selected: {_report},
+              onSelectionChanged: (s) => setState(() => _report = s.first),
+            ),
+            const SizedBox(height: 16),
+          ],
           switch (_report) {
             _Report.complete => const _CompleteReport(),
             _Report.detailed => const _DetailedReport(),
@@ -71,6 +109,12 @@ class _CompleteFeeReportsPageState
       ),
     );
   }
+
+  String _titleFor(_Report report) => switch (report) {
+    _Report.complete => 'Complete Finance Report',
+    _Report.detailed => 'Detailed Finance Report',
+    _Report.studentPlan => 'Student Fee Plan Report',
+  };
 }
 
 // ── Complete Finance Report (grand totals + installments) ─────────────────────

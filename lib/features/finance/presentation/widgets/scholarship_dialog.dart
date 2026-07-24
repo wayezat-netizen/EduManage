@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/widgets/widgets.dart';
 import '../../domain/entities/finance_refs.dart';
+import '../../domain/entities/fee_plan.dart';
 import '../../domain/entities/scholarship.dart';
 import '../controllers/fee_plan_controllers.dart';
 import '../controllers/scholarship_controller.dart';
@@ -41,6 +42,9 @@ class _AwardScholarshipDialogState
   ScholarshipScope _scope = ScholarshipScope.tuitionOnly;
   _AwardMode _mode = _AwardMode.percentage;
   var _submitting = false;
+  var _reviewing = false;
+  double _totalFee = 0;
+  double _discountedAmount = 0;
 
   @override
   void dispose() {
@@ -79,16 +83,61 @@ class _AwardScholarshipDialogState
     }
   }
 
+  Future<void> _calculate() async {
+    if (!_formKey.currentState!.validate() || _student == null) return;
+    final studentPlans = await ref.read(studentFeePlanControllerProvider.future);
+    final classPlans = await ref.read(classFeePlanControllerProvider.future);
+    // A student-specific plan overrides the class plan.  Students without an
+    // override still inherit their class fee, so their scholarship must never
+    // calculate as Rs 0 simply because no individual plan has been created.
+    final plan = studentPlans.cast<FeePlan?>().firstWhere(
+      (item) => item?.studentId == _student!.id,
+      orElse: () => classPlans.cast<FeePlan?>().firstWhere(
+        (item) => item?.className == _student!.className,
+        orElse: () => null,
+      ),
+    );
+    final total = plan?.baseTotal ?? 0;
+    final discountable = switch (_scope) {
+      ScholarshipScope.tuitionOnly => plan?.tuition ?? 0,
+      ScholarshipScope.admissionOnly => plan?.admission ?? 0,
+      ScholarshipScope.both => (plan?.tuition ?? 0) + (plan?.admission ?? 0),
+    };
+    final value = double.parse(_value.text.trim());
+    setState(() {
+      _totalFee = total;
+      _discountedAmount = _mode == _AwardMode.percentage
+          ? discountable * value / 100
+          : value.clamp(0, discountable).toDouble();
+      _reviewing = true;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final students = ref.watch(studentsProvider);
     return AppDialog(
-      title: 'Award Scholarship',
+      title: _reviewing
+          ? 'Review Scholarship Calculation'
+          : _mode == _AwardMode.percentage
+          ? 'Award Scholarship by Percentage'
+          : 'Award Scholarship by Amount',
       width: 420,
       content: Form(
         key: _formKey,
         child: SingleChildScrollView(
-          child: Column(
+          child: _reviewing
+              ? _ScholarshipReview(
+                  student: _student!,
+                  type: _type,
+                  scope: _scope,
+                  percentage: _mode == _AwardMode.percentage
+                      ? _value.text.trim()
+                      : null,
+                  totalFee: _totalFee,
+                  discountedAmount: _discountedAmount,
+                )
+              : Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -184,16 +233,67 @@ class _AwardScholarshipDialogState
       ),
       actions: [
         AppButton(
-          label: 'Cancel',
+          label: _reviewing ? 'Recalculate' : 'Cancel',
           variant: AppButtonVariant.text,
-          onPressed: _submitting ? null : () => Navigator.of(context).pop(),
+          onPressed: _submitting
+              ? null
+              : () {
+                  if (_reviewing) {
+                    setState(() => _reviewing = false);
+                  } else {
+                    Navigator.of(context).pop();
+                  }
+                },
         ),
         AppButton(
-          label: 'Award',
+          label: _reviewing ? 'Approve Award' : 'Calculate',
           loading: _submitting,
-          onPressed: _submitting ? null : _submit,
+          onPressed: _submitting ? null : (_reviewing ? _submit : _calculate),
         ),
       ],
     );
   }
+}
+
+class _ScholarshipReview extends StatelessWidget {
+  const _ScholarshipReview({
+    required this.student,
+    required this.type,
+    required this.scope,
+    required this.percentage,
+    required this.totalFee,
+    required this.discountedAmount,
+  });
+
+  final StudentRef student;
+  final ScholarshipType type;
+  final ScholarshipScope scope;
+  final String? percentage;
+  final double totalFee;
+  final double discountedAmount;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text('Student: ${student.name} — ${student.className}'),
+      Text('Scholarship type: ${type.label}'),
+      Text('Scholarship on: ${scope.label}'),
+      Text('Percentage: ${percentage ?? 'Flat amount'}'),
+      const Divider(height: 28),
+      Text('Total fee: Rs ${totalFee.toStringAsFixed(0)}'),
+      Text('Discounted amount: Rs ${discountedAmount.toStringAsFixed(0)}'),
+      Text(
+        'Net amount: Rs ${(totalFee - discountedAmount).toStringAsFixed(0)}',
+        style: const TextStyle(fontWeight: FontWeight.bold),
+      ),
+      if (totalFee == 0) ...[
+        const SizedBox(height: 12),
+        const Text(
+          'No student fee plan exists yet. Create the fee plan first so the calculation can use its total.',
+        ),
+      ],
+    ],
+  );
 }

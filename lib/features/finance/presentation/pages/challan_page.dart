@@ -5,6 +5,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../../core/error/failure.dart';
 import '../../../../core/theme/app_tokens.dart';
@@ -302,117 +303,16 @@ class _EditChallanDialog extends ConsumerWidget {
 
 // ── Print preview ────────────────────────────────────────────────────────────
 
-/// Opens an in-app printable preview of one or more challans. Real OS print /
-/// PDF export is deferred to Phase 2 (the `generate-challans` Edge Function +
-/// `pdf` package); this is the functional 3-copy layout the audit describes.
+/// Opens the supplied bank-challan artwork on its own printable page.
 Future<void> showChallanPrintPreview(
   BuildContext context,
   List<FeeChallan> challans,
-) => showDialog<void>(
-  context: context,
-  builder: (_) => _ChallanPrintPreviewDialog(challans: challans),
-);
-
-class _ChallanPrintPreviewDialog extends StatelessWidget {
-  const _ChallanPrintPreviewDialog({required this.challans});
-
-  final List<FeeChallan> challans;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = Theme.of(context).extension<AppTokens>()!;
-    return AppDialog(
-      title: challans.length == 1
-          ? 'Challan Preview'
-          : 'Class Challans (${challans.length})',
-      width: 460,
-      content: SizedBox(
-        height: 520,
-        child: challans.isEmpty
-            ? const Center(child: Text('No challans to print.'))
-            : ListView.separated(
-                itemCount: challans.length,
-                separatorBuilder: (_, _) => const SizedBox(height: 16),
-                itemBuilder: (_, i) => _ChallanSlip(challan: challans[i], t: t),
-              ),
-      ),
-      actions: [
-        AppButton(
-          label: 'Close',
-          variant: AppButtonVariant.text,
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-        AppButton(
-          label: 'Print',
-          icon: Icons.print_rounded,
-          // Web/desktop print pipeline is Phase 2; acknowledge the intent here.
-          onPressed: () => AppSnackbar.info(
-            context,
-            'Printing runs server-side in Phase 2 — preview only for now.',
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// A single 3-copy printable challan slip (School / Bank / Student copies).
-class _ChallanSlip extends StatelessWidget {
-  const _ChallanSlip({required this.challan, required this.t});
-
-  final FeeChallan challan;
-  final AppTokens t;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        border: Border.all(color: t.border),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Fee Challan  ·  ${challan.challanNo ?? challan.id}',
-            style: TextStyle(fontWeight: FontWeight.w700, color: t.text),
-          ),
-          const Divider(height: 20),
-          _row('Student', challan.studentName),
-          _row('Class', challan.className),
-          _row('Title', challan.title),
-          if (challan.installmentNumber != null)
-            _row('Installment', '#${challan.installmentNumber}'),
-          _row('Amount', formatPkr(challan.amount)),
-          _row('Due Date', formatDate(challan.dueDate)),
-          _row(
-            'Status',
-            challan.isOverdue ? 'OVERDUE' : challan.status.toUpperCase(),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'School Copy · Bank Copy · Student Copy',
-            style: TextStyle(fontSize: 11, color: t.gray),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _row(String label, String value) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 2),
-    child: Row(
-      children: [
-        SizedBox(
-          width: 110,
-          child: Text(label, style: TextStyle(color: t.gray)),
-        ),
-        Expanded(
-          child: Text(value, style: TextStyle(color: t.text)),
-        ),
-      ],
-    ),
+) {
+  if (challans.isEmpty) return Future.value();
+  final path = GoRouterState.of(context).uri.path;
+  final shell = path.startsWith('/finance') ? '/finance' : '/admin';
+  return context.push(
+    '$shell/challans/print?id=${Uri.encodeQueryComponent(challans.first.id)}',
   );
 }
 
@@ -454,11 +354,14 @@ class _PrintClassDialogState extends ConsumerState<_PrintClassDialog> {
           onPressed: _className == null
               ? null
               : () {
-                  final forClass = challans
-                      .where((c) => c.className == _className)
-                      .toList();
+                  final path = GoRouterState.of(context).uri.path;
+                  final shell = path.startsWith('/finance')
+                      ? '/finance'
+                      : '/admin';
                   Navigator.of(context).pop();
-                  showChallanPrintPreview(context, forClass);
+                  context.push(
+                    '$shell/challans/print?class=${Uri.encodeQueryComponent(_className!)}',
+                  );
                 },
         ),
       ],

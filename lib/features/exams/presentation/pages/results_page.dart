@@ -4,6 +4,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../../core/widgets/widgets.dart';
 import '../../domain/entities/exam.dart';
@@ -11,6 +12,7 @@ import '../../domain/entities/exam_result.dart';
 import '../controllers/exam_list_controller.dart';
 import '../controllers/exam_providers.dart';
 import '../exam_format.dart';
+import 'report_card_page.dart';
 
 class ResultsPage extends ConsumerStatefulWidget {
   const ResultsPage({super.key, required this.curriculumType});
@@ -129,6 +131,17 @@ class _ResultsTable extends ConsumerWidget {
             cell: (r) => StatusBadge(
               r.passed ? 'PASS' : 'FAIL',
               tone: r.passed ? BadgeTone.success : BadgeTone.danger,
+            ),
+          ),
+          AppColumn(
+            label: '',
+            cell: (r) => TextButton.icon(
+              onPressed: () => context.push(
+                '/admin/report-card/view',
+                extra: ReportCardRouteData(exam: exam, result: r),
+              ),
+              icon: const Icon(Icons.visibility_rounded, size: 18),
+              label: const Text('View Result'),
             ),
           ),
         ],

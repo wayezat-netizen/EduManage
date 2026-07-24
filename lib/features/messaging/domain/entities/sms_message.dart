@@ -43,5 +43,6 @@ class SmsMessage with _$SmsMessage {
     required String message,
     required int recipientCount,
     required DateTime sentAt,
+    String? targetDescription,
   }) = _SmsMessage;
 }

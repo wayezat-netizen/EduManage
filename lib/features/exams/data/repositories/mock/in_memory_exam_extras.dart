@@ -59,6 +59,27 @@ class InMemoryAcademicCalendarRepository implements AcademicCalendarRepository {
       startDate: DateTime(2026, 4),
       endDate: DateTime(2026, 6),
     ),
+    Term(
+      id: 'term-1-24',
+      academicYearId: 'ay-2024-25',
+      name: 'Term 1 (24-25)',
+      startDate: DateTime(2024, 8),
+      endDate: DateTime(2024, 11),
+    ),
+    Term(
+      id: 'term-2-24',
+      academicYearId: 'ay-2024-25',
+      name: 'Term 2 (24-25)',
+      startDate: DateTime(2024, 12),
+      endDate: DateTime(2025, 3),
+    ),
+    Term(
+      id: 'term-final-24',
+      academicYearId: 'ay-2024-25',
+      name: 'Final Term (24-25)',
+      startDate: DateTime(2025, 4),
+      endDate: DateTime(2025, 6),
+    ),
   ];
 
   var _seq = 0;
@@ -328,6 +349,7 @@ class InMemoryJuniorEnrichmentRepository implements JuniorEnrichmentRepository {
     required String studentName,
     required String category,
     required int points,
+    DateTime? date,
   }) async {
     _points.add(
       MeritPoint(
@@ -336,7 +358,7 @@ class InMemoryJuniorEnrichmentRepository implements JuniorEnrichmentRepository {
         studentName: studentName,
         category: category,
         points: points,
-        date: DateTime.now(),
+        date: date ?? DateTime.now(),
       ),
     );
   }
@@ -353,6 +375,8 @@ class InMemoryJuniorEnrichmentRepository implements JuniorEnrichmentRepository {
     required String className,
     required DateTime date,
     required String topic,
+    String? studentName,
+    double? extraHours,
   }) async {
     _extra.add(
       ExtraClassSession(
@@ -363,6 +387,8 @@ class InMemoryJuniorEnrichmentRepository implements JuniorEnrichmentRepository {
         className: className,
         date: date,
         topic: topic,
+        studentName: studentName,
+        extraHours: extraHours,
       ),
     );
   }

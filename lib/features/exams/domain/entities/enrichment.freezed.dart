@@ -583,6 +583,8 @@ mixin _$ExtraClassSession {
   String get className => throw _privateConstructorUsedError;
   DateTime get date => throw _privateConstructorUsedError;
   String get topic => throw _privateConstructorUsedError;
+  String? get studentName => throw _privateConstructorUsedError;
+  double? get extraHours => throw _privateConstructorUsedError;
 
   /// Create a copy of ExtraClassSession
   /// with the given fields replaced by the non-null parameter values.
@@ -606,6 +608,8 @@ abstract class $ExtraClassSessionCopyWith<$Res> {
     String className,
     DateTime date,
     String topic,
+    String? studentName,
+    double? extraHours,
   });
 }
 
@@ -631,6 +635,8 @@ class _$ExtraClassSessionCopyWithImpl<$Res, $Val extends ExtraClassSession>
     Object? className = null,
     Object? date = null,
     Object? topic = null,
+    Object? studentName = freezed,
+    Object? extraHours = freezed,
   }) {
     return _then(
       _value.copyWith(
@@ -662,6 +668,14 @@ class _$ExtraClassSessionCopyWithImpl<$Res, $Val extends ExtraClassSession>
                 ? _value.topic
                 : topic // ignore: cast_nullable_to_non_nullable
                       as String,
+            studentName: freezed == studentName
+                ? _value.studentName
+                : studentName // ignore: cast_nullable_to_non_nullable
+                      as String?,
+            extraHours: freezed == extraHours
+                ? _value.extraHours
+                : extraHours // ignore: cast_nullable_to_non_nullable
+                      as double?,
           )
           as $Val,
     );
@@ -685,6 +699,8 @@ abstract class _$$ExtraClassSessionImplCopyWith<$Res>
     String className,
     DateTime date,
     String topic,
+    String? studentName,
+    double? extraHours,
   });
 }
 
@@ -709,6 +725,8 @@ class __$$ExtraClassSessionImplCopyWithImpl<$Res>
     Object? className = null,
     Object? date = null,
     Object? topic = null,
+    Object? studentName = freezed,
+    Object? extraHours = freezed,
   }) {
     return _then(
       _$ExtraClassSessionImpl(
@@ -740,6 +758,14 @@ class __$$ExtraClassSessionImplCopyWithImpl<$Res>
             ? _value.topic
             : topic // ignore: cast_nullable_to_non_nullable
                   as String,
+        studentName: freezed == studentName
+            ? _value.studentName
+            : studentName // ignore: cast_nullable_to_non_nullable
+                  as String?,
+        extraHours: freezed == extraHours
+            ? _value.extraHours
+            : extraHours // ignore: cast_nullable_to_non_nullable
+                  as double?,
       ),
     );
   }
@@ -756,6 +782,8 @@ class _$ExtraClassSessionImpl implements _ExtraClassSession {
     required this.className,
     required this.date,
     required this.topic,
+    this.studentName,
+    this.extraHours,
   });
 
   @override
@@ -772,10 +800,14 @@ class _$ExtraClassSessionImpl implements _ExtraClassSession {
   final DateTime date;
   @override
   final String topic;
+  @override
+  final String? studentName;
+  @override
+  final double? extraHours;
 
   @override
   String toString() {
-    return 'ExtraClassSession(id: $id, teacherName: $teacherName, subject: $subject, classId: $classId, className: $className, date: $date, topic: $topic)';
+    return 'ExtraClassSession(id: $id, teacherName: $teacherName, subject: $subject, classId: $classId, className: $className, date: $date, topic: $topic, studentName: $studentName, extraHours: $extraHours)';
   }
 
   @override
@@ -791,7 +823,11 @@ class _$ExtraClassSessionImpl implements _ExtraClassSession {
             (identical(other.className, className) ||
                 other.className == className) &&
             (identical(other.date, date) || other.date == date) &&
-            (identical(other.topic, topic) || other.topic == topic));
+            (identical(other.topic, topic) || other.topic == topic) &&
+            (identical(other.studentName, studentName) ||
+                other.studentName == studentName) &&
+            (identical(other.extraHours, extraHours) ||
+                other.extraHours == extraHours));
   }
 
   @override
@@ -804,6 +840,8 @@ class _$ExtraClassSessionImpl implements _ExtraClassSession {
     className,
     date,
     topic,
+    studentName,
+    extraHours,
   );
 
   /// Create a copy of ExtraClassSession
@@ -827,6 +865,8 @@ abstract class _ExtraClassSession implements ExtraClassSession {
     required final String className,
     required final DateTime date,
     required final String topic,
+    final String? studentName,
+    final double? extraHours,
   }) = _$ExtraClassSessionImpl;
 
   @override
@@ -843,6 +883,10 @@ abstract class _ExtraClassSession implements ExtraClassSession {
   DateTime get date;
   @override
   String get topic;
+  @override
+  String? get studentName;
+  @override
+  double? get extraHours;
 
   /// Create a copy of ExtraClassSession
   /// with the given fields replaced by the non-null parameter values.

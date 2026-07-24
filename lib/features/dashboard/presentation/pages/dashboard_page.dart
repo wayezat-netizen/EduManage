@@ -6,7 +6,7 @@
 library;
 
 import 'dart:math' as math;
-
+import '../../../attendance/presentation/widgets/present_today_by_class_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -17,6 +17,9 @@ import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/widgets.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../students/domain/entities/registration.dart';
+import '../../../testing/domain/entities/test_submission.dart';
+import '../../../testing/presentation/controllers/test_submission_providers.dart';
+import '../../../exams/presentation/controllers/leaderboard_providers.dart';
 import '../../domain/entities/admin_dashboard_summary.dart';
 import '../../domain/entities/fee_status_breakdown.dart';
 import '../../domain/entities/monthly_fee_point.dart';
@@ -148,6 +151,9 @@ class _AdminDashboardView extends ConsumerWidget {
       // flexible member that fills the remaining rail height.
       rail: [
         const CalendarCard(),
+          const PresentTodayByClassCard(), 
+        const _RecentRemarksCard(),
+        const _TopStudentsCard(),
         ScheduleCard(
           title: "Today's Schedule",
           onViewAll: () => context.go('/admin/timetable'),
@@ -757,6 +763,187 @@ class _AdmissionRow extends StatelessWidget {
             tooltip: 'Open in Admissions',
             visualDensity: VisualDensity.compact,
             onPressed: () => context.go('/admin/admission'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Recent-graded-tests feed: shows the latest test submissions across the
+/// school that a teacher has marked, with student/subject/marks/remarks —
+/// a quick cross-module glance for admins.
+class _RecentRemarksCard extends ConsumerWidget {
+  const _RecentRemarksCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = Theme.of(context).extension<AppTokens>()!;
+    final gradedAsync = ref.watch(recentGradedSubmissionsProvider);
+
+    return AppCard(
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text('Recent Test Remarks',
+              style: TextStyle(
+                  color: t.text, fontSize: 13, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 10),
+          gradedAsync.when(
+            loading: () => const Padding(
+              padding: EdgeInsets.symmetric(vertical: 8),
+              child: Center(
+                  child: SizedBox(
+                      width: 16, height: 16, child: CircularProgressIndicator())),
+            ),
+            error: (_, __) => Text('Could not load',
+                style: TextStyle(color: t.gray, fontSize: 11)),
+            data: (subs) {
+              if (subs.isEmpty) {
+                return Text('No graded tests yet.',
+                    style: TextStyle(color: t.gray, fontSize: 11.5));
+              }
+              return Column(
+                children: [
+                  for (final s in subs.take(4)) _RemarkRow(s: s),
+                ],
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _RemarkRow extends StatelessWidget {
+  const _RemarkRow({required this.s});
+
+  final TestSubmission s;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).extension<AppTokens>()!;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Avatar.forName(s.studentName, size: 22),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('${s.studentName} · ${s.subjectName}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        color: t.text, fontSize: 11.5, fontWeight: FontWeight.w600)),
+                Text(
+                  '${s.marksObtained?.toStringAsFixed(0)}/${s.maxMarks.toStringAsFixed(0)}'
+                  '${s.remarks != null && s.remarks!.isNotEmpty ? " — ${s.remarks}" : ""}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: t.gray, fontSize: 10.5),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// School-wide Top Students glance card: top 5 scorers across each class's
+/// most recent exam, reusing the shared leaderboard providers.
+class _TopStudentsCard extends ConsumerWidget {
+  const _TopStudentsCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = Theme.of(context).extension<AppTokens>()!;
+    final topAsync = ref.watch(schoolTopStudentsProvider);
+
+    return AppCard(
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text('Top Students',
+              style: TextStyle(
+                  color: t.text, fontSize: 13, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 10),
+          topAsync.when(
+            loading: () => const Padding(
+              padding: EdgeInsets.symmetric(vertical: 8),
+              child: Center(
+                  child: SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator())),
+            ),
+            error: (_, __) => Text('Could not load',
+                style: TextStyle(color: t.gray, fontSize: 11)),
+            data: (entries) {
+              if (entries.isEmpty) {
+                return Text('No exam results yet.',
+                    style: TextStyle(color: t.gray, fontSize: 11.5));
+              }
+              return Column(
+                children: [
+                  for (final e in entries.take(5)) _TopStudentRow(entry: e),
+                ],
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TopStudentRow extends StatelessWidget {
+  const _TopStudentRow({required this.entry});
+
+  final LeaderboardEntry entry;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).extension<AppTokens>()!;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 20,
+            child: Text('#${entry.rank}',
+                style: TextStyle(
+                    color: t.gray, fontSize: 11, fontWeight: FontWeight.w700)),
+          ),
+          const SizedBox(width: 6),
+          Avatar.forName(entry.result.studentName, size: 22),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('${entry.result.studentName} · ${entry.className}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        color: t.text,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600)),
+                Text(
+                    '${entry.result.percentage.toStringAsFixed(0)}% · Grade ${entry.result.grade}',
+                    style: TextStyle(color: t.gray, fontSize: 10.5)),
+              ],
+            ),
           ),
         ],
       ),

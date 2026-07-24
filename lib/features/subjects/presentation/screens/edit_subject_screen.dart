@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/widgets/widgets.dart';
+import '../../../school_setup/presentation/controllers/class_providers.dart';
 import '../../data/subject_model.dart';
 import '../../data/subjects_repository.dart';
 
@@ -9,7 +11,7 @@ import '../../data/subjects_repository.dart';
 /// every other School Setup form. A subject's class is fixed once created
 /// (moving it would orphan its marks), so the class is shown as context in the
 /// header rather than offered as an editable field.
-class EditSubjectScreen extends StatefulWidget {
+class EditSubjectScreen extends ConsumerStatefulWidget {
   const EditSubjectScreen({super.key, required this.subjectId, this.initial});
 
   final String subjectId;
@@ -19,38 +21,23 @@ class EditSubjectScreen extends StatefulWidget {
   final SubjectModel? initial;
 
   @override
-  State<EditSubjectScreen> createState() => _EditSubjectScreenState();
+  ConsumerState<EditSubjectScreen> createState() => _EditSubjectScreenState();
 }
 
-class _EditSubjectScreenState extends State<EditSubjectScreen> {
+class _EditSubjectScreenState extends ConsumerState<EditSubjectScreen> {
   final SubjectsRepository _repo = SubjectsRepository();
 
   late final Future<SubjectModel> _subjectFuture = widget.initial != null
       ? Future.value(widget.initial)
       : _repo.fetchSubjectById(widget.subjectId);
 
-  List<Map<String, dynamic>> _teachers = const [];
-  bool _teachersLoaded = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _loadTeachers();
-  }
-
-  Future<void> _loadTeachers() async {
-    final teachers = await _repo.fetchTeachers();
-    if (!mounted) return;
-    setState(() {
-      _teachers = teachers;
-      _teachersLoaded = true;
-    });
-  }
-
   void _close() => context.go('/admin/subjects');
 
   @override
   Widget build(BuildContext context) {
+    final teachersAsync = ref.watch(classTeachersProvider);
+    final teachers = teachersAsync.valueOrNull ?? const [];
+
     return FutureBuilder<SubjectModel>(
       future: _subjectFuture,
       builder: (context, snapshot) {
@@ -78,7 +65,7 @@ class _EditSubjectScreenState extends State<EditSubjectScreen> {
           icon: Icons.menu_book_rounded,
           breadcrumbs: const ['School Setup', 'Subjects', 'Edit Subject'],
           sectionLabel: 'Subject details',
-          loading: !_teachersLoaded,
+          loading: teachersAsync.isLoading,
           submitLabel: 'Save Changes',
           successMessage: 'Subject updated.',
           onCancel: _close,
@@ -100,7 +87,7 @@ class _EditSubjectScreenState extends State<EditSubjectScreen> {
                 'teacherId',
                 'Teacher',
                 items: [
-                  for (final t in _teachers)
+                  for (final t in teachers)
                     (t['id'] as String, t['full_name'] as String),
                 ],
               ),
@@ -117,12 +104,23 @@ class _EditSubjectScreenState extends State<EditSubjectScreen> {
             'teacherId': subject.teacherId,
             'status': subject.status,
           },
-          onSubmit: (v) => _repo.updateSubject(
-            id: widget.subjectId,
-            name: (v['name'] as String).trim(),
-            teacherId: v['teacherId'] as String?,
-            status: v['status'] as String? ?? 'active',
-          ),
+          onSubmit: (v) {
+            final teacherId = v['teacherId'] as String?;
+            final teacherName = teacherId == null
+                ? null
+                : teachers.firstWhere(
+                    (t) => t['id'] == teacherId,
+                    orElse: () => const {'full_name': null},
+                  )['full_name'] as String?;
+
+            return _repo.updateSubject(
+              id: widget.subjectId,
+              name: (v['name'] as String).trim(),
+              teacherId: teacherId,
+              teacherName: teacherName,
+              status: v['status'] as String? ?? 'active',
+            );
+          },
         );
       },
     );

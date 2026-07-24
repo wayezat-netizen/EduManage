@@ -96,9 +96,12 @@ class _StudentsOverviewPageState extends ConsumerState<StudentsOverviewPage> {
               final rows = all.where((s) {
                 if (filter != null) return s.status == filter;
                 if (s.status != StudentStatus.active) return false;
-                if (_sectionId != null && s.sectionId != _sectionId)
+                if (_sectionId != null && s.sectionId != _sectionId) {
                   return false;
-                if (_classId != null && s.classId != _classId) return false;
+                }
+                if (_classId != null && s.classId != _classId) {
+                  return false;
+                }
                 if (_birthdayMonth != null &&
                     s.dateOfBirth?.month != _birthdayMonth) {
                   return false;
@@ -504,8 +507,9 @@ class _RowActions extends ConsumerWidget {
         .read(studentRepositoryProvider)
         .setStatus(id: student.id, status: status);
     ref.invalidate(studentsProvider);
-    if (context.mounted)
+    if (context.mounted) {
       AppSnackbar.success(context, '${student.fullName} updated.');
+    }
   }
 
   Future<void> _delete(BuildContext context, WidgetRef ref) async {
@@ -519,8 +523,9 @@ class _RowActions extends ConsumerWidget {
     if (!ok) return;
     await ref.read(studentRepositoryProvider).deleteStudent(student.id);
     ref.invalidate(studentsProvider);
-    if (context.mounted)
+    if (context.mounted) {
       AppSnackbar.success(context, '${student.fullName} deleted.');
+    }
   }
 
   Future<void> _transfer(BuildContext context, WidgetRef ref) async {

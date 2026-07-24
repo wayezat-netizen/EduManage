@@ -14,6 +14,10 @@ import '../controllers/exam_providers.dart';
 import '../exam_format.dart';
 import '../widgets/report_card_view.dart';
 
+import '../../../auth/presentation/controllers/auth_controller.dart';
+import '../../../../core/constants/app_constants.dart';
+import '../../../student/presentation/controllers/student_providers.dart';
+
 class ReportCardPage extends ConsumerStatefulWidget {
   const ReportCardPage({super.key, this.studentId});
 
@@ -31,8 +35,24 @@ class _ReportCardPageState extends ConsumerState<ReportCardPage> {
 
   @override
   Widget build(BuildContext context) {
-    if (widget.studentId != null)
-      return _StudentOwnCard(studentId: widget.studentId!);
+    final user = ref.watch(authControllerProvider).valueOrNull;
+    final isStudent = user?.role == AppRole.student;
+    if (widget.studentId != null || isStudent) {
+      final resolvedStudentId =
+          widget.studentId ?? ref.watch(currentStudentIdProvider);
+      if (resolvedStudentId == null) {
+        return const PageScaffold(
+          title: 'Report Card',
+          subtitle: 'Generate a student’s term report card.',
+          child: EmptyState(
+            icon: Icons.description_rounded,
+            title: 'No student selected',
+            message: 'We couldn’t determine which student to show.',
+          ),
+        );
+      }
+      return _StudentOwnCard(studentId: resolvedStudentId);
+    }
 
     final exams = ref.watch(examListControllerProvider(_curriculum));
     final results = _exam == null
@@ -179,6 +199,35 @@ class _StudentOwnCard extends ConsumerWidget {
           );
         },
       ),
+    );
+  }
+}
+
+class ReportCardRouteData {
+  const ReportCardRouteData({required this.exam, required this.result});
+
+  final Exam exam;
+  final StudentExamResult result;
+}
+
+class ReportCardDetailPage extends StatelessWidget {
+  const ReportCardDetailPage({super.key, required this.data});
+
+  final ReportCardRouteData data;
+
+  @override
+  Widget build(BuildContext context) {
+    return PageScaffold(
+      title: 'Report Card Detail',
+      subtitle: '${data.result.studentName} — ${data.exam.termName}',
+      breadcrumbs: const ['Exams', 'Results', 'Report Card'],
+      action: AppButton(
+        label: 'Back',
+        variant: AppButtonVariant.ghost,
+        icon: Icons.arrow_back_rounded,
+        onPressed: () => Navigator.of(context).pop(),
+      ),
+      child: ReportCardView(exam: data.exam, result: data.result),
     );
   }
 }

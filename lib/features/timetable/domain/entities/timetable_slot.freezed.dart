@@ -23,7 +23,9 @@ mixin _$TimetableSlot {
   String get startTime => throw _privateConstructorUsedError;
   String get endTime => throw _privateConstructorUsedError;
   String get subjectName => throw _privateConstructorUsedError;
+  String get teacherId => throw _privateConstructorUsedError;
   String get teacherName => throw _privateConstructorUsedError;
+  String get room => throw _privateConstructorUsedError;
 
   /// Create a copy of TimetableSlot
   /// with the given fields replaced by the non-null parameter values.
@@ -46,7 +48,9 @@ abstract class $TimetableSlotCopyWith<$Res> {
     String startTime,
     String endTime,
     String subjectName,
+    String teacherId,
     String teacherName,
+    String room,
   });
 }
 
@@ -71,7 +75,9 @@ class _$TimetableSlotCopyWithImpl<$Res, $Val extends TimetableSlot>
     Object? startTime = null,
     Object? endTime = null,
     Object? subjectName = null,
+    Object? teacherId = null,
     Object? teacherName = null,
+    Object? room = null,
   }) {
     return _then(
       _value.copyWith(
@@ -99,9 +105,17 @@ class _$TimetableSlotCopyWithImpl<$Res, $Val extends TimetableSlot>
                 ? _value.subjectName
                 : subjectName // ignore: cast_nullable_to_non_nullable
                       as String,
+            teacherId: null == teacherId
+                ? _value.teacherId
+                : teacherId // ignore: cast_nullable_to_non_nullable
+                      as String,
             teacherName: null == teacherName
                 ? _value.teacherName
                 : teacherName // ignore: cast_nullable_to_non_nullable
+                      as String,
+            room: null == room
+                ? _value.room
+                : room // ignore: cast_nullable_to_non_nullable
                       as String,
           )
           as $Val,
@@ -125,7 +139,9 @@ abstract class _$$TimetableSlotImplCopyWith<$Res>
     String startTime,
     String endTime,
     String subjectName,
+    String teacherId,
     String teacherName,
+    String room,
   });
 }
 
@@ -149,7 +165,9 @@ class __$$TimetableSlotImplCopyWithImpl<$Res>
     Object? startTime = null,
     Object? endTime = null,
     Object? subjectName = null,
+    Object? teacherId = null,
     Object? teacherName = null,
+    Object? room = null,
   }) {
     return _then(
       _$TimetableSlotImpl(
@@ -177,9 +195,17 @@ class __$$TimetableSlotImplCopyWithImpl<$Res>
             ? _value.subjectName
             : subjectName // ignore: cast_nullable_to_non_nullable
                   as String,
+        teacherId: null == teacherId
+            ? _value.teacherId
+            : teacherId // ignore: cast_nullable_to_non_nullable
+                  as String,
         teacherName: null == teacherName
             ? _value.teacherName
             : teacherName // ignore: cast_nullable_to_non_nullable
+                  as String,
+        room: null == room
+            ? _value.room
+            : room // ignore: cast_nullable_to_non_nullable
                   as String,
       ),
     );
@@ -196,7 +222,9 @@ class _$TimetableSlotImpl implements _TimetableSlot {
     required this.startTime,
     required this.endTime,
     required this.subjectName,
+    required this.teacherId,
     required this.teacherName,
+    this.room = '',
   });
 
   @override
@@ -212,11 +240,16 @@ class _$TimetableSlotImpl implements _TimetableSlot {
   @override
   final String subjectName;
   @override
+  final String teacherId;
+  @override
   final String teacherName;
+  @override
+  @JsonKey()
+  final String room;
 
   @override
   String toString() {
-    return 'TimetableSlot(id: $id, classId: $classId, weekday: $weekday, startTime: $startTime, endTime: $endTime, subjectName: $subjectName, teacherName: $teacherName)';
+    return 'TimetableSlot(id: $id, classId: $classId, weekday: $weekday, startTime: $startTime, endTime: $endTime, subjectName: $subjectName, teacherId: $teacherId, teacherName: $teacherName, room: $room)';
   }
 
   @override
@@ -232,8 +265,11 @@ class _$TimetableSlotImpl implements _TimetableSlot {
             (identical(other.endTime, endTime) || other.endTime == endTime) &&
             (identical(other.subjectName, subjectName) ||
                 other.subjectName == subjectName) &&
+            (identical(other.teacherId, teacherId) ||
+                other.teacherId == teacherId) &&
             (identical(other.teacherName, teacherName) ||
-                other.teacherName == teacherName));
+                other.teacherName == teacherName) &&
+            (identical(other.room, room) || other.room == room));
   }
 
   @override
@@ -245,7 +281,9 @@ class _$TimetableSlotImpl implements _TimetableSlot {
     startTime,
     endTime,
     subjectName,
+    teacherId,
     teacherName,
+    room,
   );
 
   /// Create a copy of TimetableSlot
@@ -265,7 +303,9 @@ abstract class _TimetableSlot implements TimetableSlot {
     required final String startTime,
     required final String endTime,
     required final String subjectName,
+    required final String teacherId,
     required final String teacherName,
+    final String room,
   }) = _$TimetableSlotImpl;
 
   @override
@@ -281,7 +321,11 @@ abstract class _TimetableSlot implements TimetableSlot {
   @override
   String get subjectName;
   @override
+  String get teacherId;
+  @override
   String get teacherName;
+  @override
+  String get room;
 
   /// Create a copy of TimetableSlot
   /// with the given fields replaced by the non-null parameter values.

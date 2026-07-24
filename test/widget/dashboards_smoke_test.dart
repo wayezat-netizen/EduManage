@@ -7,6 +7,8 @@ import 'package:edumanage/features/dashboard/presentation/pages/dashboard_page.d
 import 'package:edumanage/features/finance/presentation/pages/finance_dashboard_page.dart';
 import 'package:edumanage/features/student/presentation/pages/student_dashboard_page.dart';
 import 'package:edumanage/features/students/domain/entities/registration.dart';
+import 'package:edumanage/features/students/domain/entities/student.dart';
+import 'package:edumanage/features/students/presentation/controllers/student_providers.dart';
 import 'package:edumanage/features/teacher/presentation/pages/teacher_dashboard_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -128,8 +130,24 @@ void main() {
   });
 
   testWidgets('Teacher dashboard renders class KPIs', (tester) async {
-    await pump(tester, const TeacherDashboardPage());
-    expect(find.text('My Classes'), findsWidgets);
+    tester.view.physicalSize = const Size(1300, 2200);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          studentsProvider.overrideWith((ref) => <Student>[]),
+        ],
+        child: MaterialApp(
+          theme: AppThemes.themeFor(AppThemeId.cleanBlue),
+          home: const Scaffold(body: TeacherDashboardPage()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Submitted Tests'), findsOneWidget);
     expect(find.text('Pending Marks'), findsOneWidget);
   });
 

@@ -153,10 +153,12 @@ class _ActivityRow extends StatelessWidget {
 String _relativeTime(DateTime d) {
   final diff = DateTime.now().difference(d);
   if (diff.inMinutes < 1) return 'Just now';
-  if (diff.inMinutes < 60)
+  if (diff.inMinutes < 60) {
     return '${diff.inMinutes} minute${diff.inMinutes == 1 ? '' : 's'} ago';
-  if (diff.inHours < 24)
+  }
+  if (diff.inHours < 24) {
     return '${diff.inHours} hour${diff.inHours == 1 ? '' : 's'} ago';
+  }
   final days = diff.inDays;
   if (days == 1) return 'Yesterday';
   return '$days days ago';
