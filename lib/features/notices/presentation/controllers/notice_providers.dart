@@ -29,6 +29,18 @@ class NoticesController extends AsyncNotifier<List<Notice>> {
     required String audience,
     DateTime? scheduledFor,
     String? targetClass,
+    String noticeType = 'notice',
+    String? category,
+    String priority = 'normal',
+    DateTime? expiresAt,
+    String? attachmentName,
+    String? createdBy,
+    String createdByRole = 'admin',
+    String? targetSection,
+    String? targetStudentId,
+    String? targetTeacherId,
+    String? subject,
+    DateTime? dueDate,
   }) async {
     final result = await ref
         .read(noticeRepositoryProvider)
@@ -38,6 +50,18 @@ class NoticesController extends AsyncNotifier<List<Notice>> {
           audience: audience,
           scheduledFor: scheduledFor,
           targetClass: targetClass,
+          noticeType: noticeType,
+          category: category,
+          priority: priority,
+          expiresAt: expiresAt,
+          attachmentName: attachmentName,
+          createdBy: createdBy,
+          createdByRole: createdByRole,
+          targetSection: targetSection,
+          targetStudentId: targetStudentId,
+          targetTeacherId: targetTeacherId,
+          subject: subject,
+          dueDate: dueDate,
         );
     await result.match(
       (f) async => state = AsyncError(f, StackTrace.current),
@@ -47,6 +71,14 @@ class NoticesController extends AsyncNotifier<List<Notice>> {
 
   Future<void> toggleSaved(String noticeId) async {
     await ref.read(noticeRepositoryProvider).toggleSaved(noticeId);
+    await _reload();
+  }
+
+  /// Marks a notice read by [userId] and refreshes (Read / Unread views).
+  Future<void> markRead(String noticeId, String userId) async {
+    await ref
+        .read(noticeRepositoryProvider)
+        .markRead(noticeId: noticeId, userId: userId);
     await _reload();
   }
 

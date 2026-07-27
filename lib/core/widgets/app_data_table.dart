@@ -234,7 +234,21 @@ class _Pager extends StatelessWidget {
             '$from–$to of $total',
             style: TextStyle(color: t.gray, fontSize: 12),
           ),
-          const SizedBox(width: 12),
+          Container(
+            margin: const EdgeInsets.symmetric(horizontal: 12),
+            width: 1,
+            height: 16,
+            color: t.border,
+          ),
+          Text(
+            'Page ${page + 1} of ${maxPage + 1}',
+            style: TextStyle(
+              color: t.gray,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(width: 4),
           IconButton(
             onPressed: onPrev,
             icon: const Icon(Icons.chevron_left_rounded),

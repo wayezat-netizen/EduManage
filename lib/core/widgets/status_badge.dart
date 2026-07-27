@@ -39,10 +39,18 @@ class StatusBadge extends StatelessWidget {
       decoration: BoxDecoration(
         color: bg,
         borderRadius: BorderRadius.circular(999),
+        // A hairline of the foreground colour crisps the pill so it reads as an
+        // intentional chip (Stripe/Linear register) rather than a flat fill.
+        border: Border.all(color: fg.withValues(alpha: 0.22)),
       ),
       child: Text(
         _titleCase(label),
-        style: TextStyle(color: fg, fontSize: 12, fontWeight: FontWeight.w600),
+        style: TextStyle(
+          color: fg,
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+          letterSpacing: 0.1,
+        ),
       ),
     );
   }

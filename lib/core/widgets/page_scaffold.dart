@@ -224,20 +224,40 @@ class PageSection extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(
-                    title.toUpperCase(),
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 0.7,
-                      color: t.gray,
-                    ),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      // A short brand accent tab anchors the section label so a
+                      // long page reads as titled bands, not a loose stack.
+                      Container(
+                        width: 3,
+                        height: 13,
+                        decoration: BoxDecoration(
+                          color: t.royal,
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        title.toUpperCase(),
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.7,
+                          color: t.gray,
+                        ),
+                      ),
+                    ],
                   ),
                   if (subtitle != null) ...[
                     const SizedBox(height: 3),
-                    Text(
-                      subtitle!,
-                      style: TextStyle(fontSize: 13, color: t.grayLt),
+                    Padding(
+                      // Align the subtitle under the label text, past the bar.
+                      padding: const EdgeInsets.only(left: 11),
+                      child: Text(
+                        subtitle!,
+                        style: TextStyle(fontSize: 13, color: t.grayLt),
+                      ),
                     ),
                   ],
                 ],

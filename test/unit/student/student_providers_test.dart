@@ -13,7 +13,13 @@ void main() {
     });
 
     test('studentFeeChallans returns only this student\'s challans', () async {
-      final container = ProviderContainer();
+      // Identity comes from the authenticated user via currentStudentIdProvider
+      // — never a hardcoded fallback. Override it to a known student with dues
+      // and assert every challan returned belongs to exactly that student
+      // (data-isolation guarantee).
+      final container = ProviderContainer(
+        overrides: [currentStudentIdProvider.overrideWithValue(demoStudentId)],
+      );
       addTearDown(container.dispose);
 
       final challans = await container.read(studentFeeChallansProvider.future);
@@ -29,7 +35,9 @@ void main() {
       // Cross-module sync: the Student dashboard KPI must equal the sum of the
       // student's own unpaid challans from the shared finance repo — never a
       // static number that could drift from their Fee Status page.
-      final container = ProviderContainer();
+      final container = ProviderContainer(
+        overrides: [currentStudentIdProvider.overrideWithValue(demoStudentId)],
+      );
       addTearDown(container.dispose);
 
       final challans = await container.read(studentFeeChallansProvider.future);

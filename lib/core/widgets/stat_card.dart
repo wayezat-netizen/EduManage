@@ -100,6 +100,9 @@ class StatCard extends StatelessWidget {
                       height: 1.1,
                       letterSpacing: -0.6,
                       fontWeight: FontWeight.w800,
+                      // Even digit widths so multi-digit KPIs stay optically
+                      // aligned — the standard premium-dashboard number setting.
+                      fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
                 ),

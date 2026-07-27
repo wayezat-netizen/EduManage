@@ -26,8 +26,20 @@ class EmptyState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 48, color: t.gray),
-            const SizedBox(height: 16),
+            // The glyph sits in a soft tinted disc so an empty list reads as a
+            // finished, intentional state rather than a lone floating icon.
+            Container(
+              width: 72,
+              height: 72,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: t.bg2,
+                shape: BoxShape.circle,
+                border: Border.all(color: t.border),
+              ),
+              child: Icon(icon, size: 34, color: t.grayLt),
+            ),
+            const SizedBox(height: 18),
             Text(
               title,
               style: TextStyle(

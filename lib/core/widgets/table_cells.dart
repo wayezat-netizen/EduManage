@@ -195,6 +195,11 @@ class RowActions extends StatelessWidget {
             style: IconButton.styleFrom(
               foregroundColor: a.danger ? t.red : t.gray,
               hoverColor: (a.danger ? t.red : t.royal).withValues(alpha: 0.10),
+              // Rounded-square hover (not the default circle) — the modern
+              // table-action idiom, and it matches the app's radiusSm corners.
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(t.radiusSm),
+              ),
             ),
           ),
       ],

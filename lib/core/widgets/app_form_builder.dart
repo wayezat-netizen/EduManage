@@ -276,11 +276,12 @@ class AppFormBuilderState extends State<AppFormBuilder> {
   /// are flattened into individual cells — the grid already handles pairing, so
   /// keeping the explicit row would waste the rest of the line.
   Widget _grid() {
-    const gap = 16.0;
+    const gap = 12.0;
     return LayoutBuilder(
       builder: (context, constraints) {
-        // ~300px is the narrowest a labelled input stays readable at.
-        final columns = (constraints.maxWidth / 300)
+        // ~250px is the narrowest a labelled input stays readable at — kept
+        // tight so fields pack in and no field is wider than it needs to be.
+        final columns = (constraints.maxWidth / 250)
             .floor()
             .clamp(1, widget.maxColumns);
         if (columns <= 1) return _stacked();
@@ -300,7 +301,7 @@ class AppFormBuilderState extends State<AppFormBuilder> {
           }
         }
 
-        return Wrap(spacing: gap, runSpacing: 16, children: children);
+        return Wrap(spacing: gap, runSpacing: 12, children: children);
       },
     );
   }
@@ -419,6 +420,17 @@ class _SectionLabel extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
+              // Brand accent tab — matches the page section headers so form
+              // bands and page bands read as one system.
+              Container(
+                width: 3,
+                height: 14,
+                margin: const EdgeInsets.only(right: 9),
+                decoration: BoxDecoration(
+                  color: t.royal,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
               Text(
                 title,
                 style: TextStyle(
@@ -656,7 +668,7 @@ class AppFormView extends StatefulWidget {
     this.breadcrumbs,
     this.sectionLabel = 'Details',
     this.loading = false,
-    this.dense = false,
+    this.dense = true,
   });
 
   final String title;
@@ -667,11 +679,11 @@ class AppFormView extends StatefulWidget {
   final Map<String, dynamic> initialValues;
   final Future<void> Function(Map<String, dynamic> values) onSubmit;
 
-  /// Turns on the layout for long record forms: the card fills the available
-  /// width and fields flow into a multi-column grid, a jump bar links straight
-  /// to each section, and the Save/Cancel bar is pinned so it never has to be
-  /// scrolled to. Leave `false` for short forms, which read better as one
-  /// narrow column.
+  /// The default form layout: the card fills the available width (up to
+  /// 1400px) and fields flow into a compact multi-column grid, so a form stays
+  /// as short as possible instead of running down a narrow single column. The
+  /// heading and action bar scroll with the fields. Set `dense: false` for the
+  /// classic narrow one-field-per-row column where that reads better.
   final bool dense;
 
   /// Runs after a successful save — usually navigation away from the form.
@@ -723,6 +735,28 @@ class _AppFormViewState extends State<AppFormView> {
   Widget build(BuildContext context) {
     final t = Theme.of(context).extension<AppTokens>()!;
     final narrow = MediaQuery.sizeOf(context).width < 600;
+    final dense = widget.dense;
+
+    // How many input fields the schema has (section headers don't count, and a
+    // FieldRow's children each count). This bounds the grid so a short form
+    // never spreads into stretched, over-wide fields or empty trailing columns:
+    // the card is only ever as wide as the fields need, up to 4 across.
+    int countLeaves(List<AppFormFieldSpec> specs) {
+      var n = 0;
+      for (final s in specs) {
+        if (s is SectionHeader) {
+          continue;
+        } else if (s is FieldRow) {
+          n += countLeaves(s.fields);
+        } else {
+          n++;
+        }
+      }
+      return n;
+    }
+
+    final leafCount = countLeaves(widget.fields);
+    final columns = dense ? leafCount.clamp(1, 4) : 1;
 
     final cancel = AppButton(
       label: 'Cancel',
@@ -735,137 +769,165 @@ class _AppFormViewState extends State<AppFormView> {
       onPressed: _submitting ? null : _submit,
     );
 
-    // Forms read best in a single readable column — narrower than the list
-    // pages' full width, so labels and inputs stay close together.
+    final header = Row(
+      children: [
+        // In dense mode the pinned footer already carries a Cancel action, so
+        // the header's back arrow would be a redundant second "leave" control.
+        if (widget.onCancel != null && !dense) ...[
+          IconButton(
+            onPressed: _submitting ? null : _cancel,
+            icon: const Icon(Icons.arrow_back_rounded, size: 20),
+            tooltip: 'Back',
+            style: IconButton.styleFrom(
+              foregroundColor: t.text,
+              side: BorderSide(color: t.border),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(t.radiusSm),
+              ),
+            ),
+          ),
+          const SizedBox(width: 14),
+        ],
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (widget.breadcrumbs case final crumbs? when crumbs.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Text(
+                    crumbs.join('  ›  '),
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: t.gray,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
+              Text(
+                widget.title,
+                style: TextStyle(
+                  fontSize: narrow ? 20 : 23,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -0.4,
+                  color: t.text,
+                ),
+              ),
+              if (widget.subtitle case final s?) ...[
+                const SizedBox(height: 3),
+                Text(s, style: TextStyle(fontSize: 13.5, color: t.gray)),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+
+    final footer = Row(
+      mainAxisAlignment: MainAxisAlignment.end,
+      children: [cancel, const SizedBox(width: 12), submit],
+    );
+
+    // The card's inner column: optional icon header, the form grid, and the
+    // Save/Cancel bar at the end (it scrolls with the fields, so the layout
+    // works the same for a 2-field form and a 50-field record).
+    Widget cardBody() {
+      if (widget.loading) {
+        return const Padding(
+          padding: EdgeInsets.symmetric(vertical: 60),
+          child: Center(child: CircularProgressIndicator()),
+        );
+      }
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (widget.icon case final icon?) ...[
+            Row(
+              children: [
+                Container(
+                  width: 38,
+                  height: 38,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: t.royal.withValues(alpha: 0.10),
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                  child: Icon(icon, color: t.royal, size: 19),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    widget.sectionLabel,
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: t.text,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 18),
+            Divider(height: 1, color: t.border),
+            const SizedBox(height: 18),
+          ],
+          AppFormBuilder(
+            key: _builderKey,
+            formKey: _formKey,
+            fields: widget.fields,
+            initialValues: widget.initialValues,
+            // Fields flow into a multi-column grid so a form fills the width and
+            // stays compact instead of running down a narrow ribbon. Column
+            // count is bounded by the field count above; `dense: false` opts
+            // back into one-per-row.
+            maxColumns: columns,
+          ),
+          const SizedBox(height: 6),
+          Divider(height: 1, color: t.border),
+          const SizedBox(height: 18),
+          footer,
+        ],
+      );
+    }
+
+    final cardPadding = EdgeInsets.fromLTRB(
+      narrow ? 18 : 26,
+      narrow ? 20 : 24,
+      narrow ? 18 : 26,
+      narrow ? 20 : 26,
+    );
+
+    // One layout for every form: the heading scrolls with the fields (no pinned
+    // top bar), the fields flow into a compact multi-column grid, and the action
+    // bar sits at the end. The card is only ever as wide as its columns need —
+    // ~320px per field — so fields never stretch and short forms stay small,
+    // capped at 1400px. `dense: false` keeps the classic narrow single column.
+    const cellTarget = 320.0;
+    const gridGap = 12.0;
+    final cardPadH = (narrow ? 18.0 : 26.0) * 2;
+    final maxWidth = dense
+        ? (columns * cellTarget + (columns - 1) * gridGap + cardPadH).clamp(
+            360.0,
+            1400.0,
+          )
+        : 820.0;
+    final gutter = narrow ? 16.0 : (dense ? 28.0 : 24.0);
     return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(narrow ? 16 : 24, 20, narrow ? 16 : 24, 36),
+      padding: EdgeInsets.fromLTRB(gutter, 20, gutter, 32),
       child: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 820),
+          constraints: BoxConstraints(maxWidth: maxWidth),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(
-                children: [
-                  if (widget.onCancel != null) ...[
-                    IconButton(
-                      onPressed: _submitting ? null : _cancel,
-                      icon: const Icon(Icons.arrow_back_rounded, size: 20),
-                      tooltip: 'Back',
-                      style: IconButton.styleFrom(
-                        foregroundColor: t.text,
-                        side: BorderSide(color: t.border),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(t.radiusSm),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 14),
-                  ],
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (widget.breadcrumbs case final crumbs?
-                            when crumbs.isNotEmpty)
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 4),
-                            child: Text(
-                              crumbs.join('  ›  '),
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: t.gray,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                          ),
-                        Text(
-                          widget.title,
-                          style: TextStyle(
-                            fontSize: narrow ? 20 : 23,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: -0.4,
-                            color: t.text,
-                          ),
-                        ),
-                        if (widget.subtitle case final s?) ...[
-                          const SizedBox(height: 3),
-                          Text(
-                            s,
-                            style: TextStyle(fontSize: 13.5, color: t.gray),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 22),
-              AppCard(
-                padding: EdgeInsets.fromLTRB(
-                  narrow ? 18 : 26,
-                  narrow ? 20 : 24,
-                  narrow ? 18 : 26,
-                  narrow ? 20 : 26,
-                ),
-                child: widget.loading
-                    ? const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 60),
-                        child: Center(child: CircularProgressIndicator()),
-                      )
-                    : Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          if (widget.icon case final icon?) ...[
-                            Row(
-                              children: [
-                                Container(
-                                  width: 38,
-                                  height: 38,
-                                  alignment: Alignment.center,
-                                  decoration: BoxDecoration(
-                                    color: t.royal.withValues(alpha: 0.10),
-                                    borderRadius: BorderRadius.circular(11),
-                                  ),
-                                  child: Icon(icon, color: t.royal, size: 19),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Text(
-                                    widget.sectionLabel,
-                                    style: TextStyle(
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w700,
-                                      color: t.text,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 20),
-                            Divider(height: 1, color: t.border),
-                            const SizedBox(height: 20),
-                          ],
-                          AppFormBuilder(
-                            key: _builderKey,
-                            formKey: _formKey,
-                            fields: widget.fields,
-                            initialValues: widget.initialValues,
-                          ),
-                          const SizedBox(height: 6),
-                          Divider(height: 1, color: t.border),
-                          const SizedBox(height: 18),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.end,
-                            children: [
-                              cancel,
-                              const SizedBox(width: 12),
-                              submit,
-                            ],
-                          ),
-                        ],
-                      ),
+              header,
+              const SizedBox(height: 18),
+              // Caches the card (and its blurred shadow) as one raster layer so
+              // scrolling just translates it instead of repainting the shadow
+              // every frame — keeps big forms smooth.
+              RepaintBoundary(
+                child: AppCard(padding: cardPadding, child: cardBody()),
               ),
             ],
           ),

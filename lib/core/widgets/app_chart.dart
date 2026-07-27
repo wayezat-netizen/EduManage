@@ -294,6 +294,9 @@ class _LegendRow extends StatelessWidget {
             color: t.text,
             fontWeight: FontWeight.w700,
             fontSize: 13.5,
+            // Even digit widths so stacked legend counts line up (matches the
+            // KPI/table number treatment).
+            fontFeatures: const [FontFeature.tabularFigures()],
           ),
         ),
       ],

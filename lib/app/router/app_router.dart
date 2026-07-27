@@ -59,6 +59,7 @@ import '../../features/teachers/presentation/pages/staff_detail_page.dart';
 import '../../features/teachers/domain/entities/staff.dart';
 import '../../features/notices/presentation/pages/notice_admin_pages.dart';
 import '../../features/notices/presentation/pages/simple_pages.dart';
+import '../../features/notices/presentation/pages/teacher_notice_page.dart';
 import '../../features/messaging/domain/entities/sms_message.dart';
 import '../../features/messaging/presentation/pages/sms_pages.dart';
 import '../../features/messaging/presentation/pages/teacher_messages_page.dart';
@@ -323,6 +324,8 @@ Widget _pageFor(AppRole role, NavItem item) => switch ((role, item.path)) {
   // Teacher enters marks across their classes (curriculum chosen in-page).
   (AppRole.teacher, 'marks') => const MarksEntryPage(),
   (AppRole.teacher, 'homework') => const TeacherHomeworkPage(),
+  // Teacher notices — view staff notices + post to their own classes' students.
+  (AppRole.teacher, 'notices') => const TeacherNoticesPage(),
   // Phase 4: two-way messaging with students and the admin front office.
   (AppRole.teacher, 'messages') => const TeacherMessagesPage(),
   // Student (Ayesha).

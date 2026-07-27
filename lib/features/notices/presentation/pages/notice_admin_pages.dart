@@ -10,6 +10,7 @@ import '../../../../core/widgets/widgets.dart';
 import '../../../students/presentation/controllers/student_providers.dart';
 import '../../domain/entities/notice.dart';
 import '../controllers/notice_providers.dart';
+import '../widgets/notice_ui.dart';
 
 String _d(DateTime d) => '${d.day}/${d.month}/${d.year}';
 
@@ -45,74 +46,20 @@ class _NoticeList extends ConsumerWidget {
             title: 'Nothing here yet',
           );
         }
-        return Column(children: [for (final n in rows) _NoticeCard(notice: n)]);
+        return Column(
+          children: [
+            for (final n in rows) ...[
+              NoticeCard(
+                notice: n,
+                onToggleSaved: () => ref
+                    .read(noticesControllerProvider.notifier)
+                    .toggleSaved(n.id),
+              ),
+              const SizedBox(height: 12),
+            ],
+          ],
+        );
       },
-    );
-  }
-}
-
-class _NoticeCard extends ConsumerWidget {
-  const _NoticeCard({required this.notice});
-
-  final Notice notice;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return AppCard(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    if (notice.pinned)
-                      const Padding(
-                        padding: EdgeInsets.only(right: 6),
-                        child: Icon(Icons.push_pin_rounded, size: 15),
-                      ),
-                    Expanded(
-                      child: Text(
-                        notice.title,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w700,
-                          fontSize: 14,
-                        ),
-                      ),
-                    ),
-                    StatusBadge(
-                      notice.targetClass ?? notice.audience,
-                      tone: BadgeTone.info,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                Text(notice.body),
-                const SizedBox(height: 6),
-                Text(
-                  'Published ${_d(notice.publishedAt)}'
-                  '${notice.scheduledFor != null ? ' · scheduled ${_d(notice.scheduledFor!)}' : ''}',
-                  style: const TextStyle(fontSize: 12),
-                ),
-              ],
-            ),
-          ),
-          IconButton(
-            tooltip: notice.saved ? 'Unsave' : 'Save',
-            icon: Icon(
-              notice.saved
-                  ? Icons.bookmark_rounded
-                  : Icons.bookmark_border_rounded,
-              size: 20,
-            ),
-            onPressed: () => ref
-                .read(noticesControllerProvider.notifier)
-                .toggleSaved(notice.id),
-          ),
-        ],
-      ),
     );
   }
 }
@@ -159,123 +106,220 @@ class AddNoticePage extends ConsumerStatefulWidget {
   ConsumerState<AddNoticePage> createState() => _AddNoticePageState();
 }
 
+/// Audience modes for the admin compose form (spec §1). Mapped to the
+/// [Notice.audience] + target fields on submit.
+enum _AudienceMode {
+  all('all', 'All Users'),
+  teachers('teachers', 'Teachers Only'),
+  students('students', 'Students Only'),
+  specificClass('class', 'Specific Class'),
+  specificSection('section', 'Specific Section'),
+  specificStudent('student', 'Specific Student'),
+  specificTeacher('teacher', 'Specific Teacher');
+
+  const _AudienceMode(this.id, this.label);
+  final String id;
+  final String label;
+}
+
 class _AddNoticePageState extends ConsumerState<AddNoticePage> {
   final _title = TextEditingController();
   final _body = TextEditingController();
-  String _audience = 'all';
+  final _section = TextEditingController();
+  final _student = TextEditingController();
+  final _teacher = TextEditingController();
+  final _attachment = TextEditingController();
+
+  _AudienceMode _mode = _AudienceMode.all;
+  String _category = 'General';
+  String _priority = 'normal';
   String? _targetClass;
-  DateTime? _schedule;
+  DateTime? _publishOn;
+  DateTime? _expiresOn;
+
+  static const _categories = [
+    'General',
+    'Exam',
+    'Fee',
+    'Event',
+    'Sports',
+    'Homework',
+    'Announcement',
+  ];
 
   @override
   void dispose() {
     _title.dispose();
     _body.dispose();
+    _section.dispose();
+    _student.dispose();
+    _teacher.dispose();
+    _attachment.dispose();
     super.dispose();
   }
 
   Future<void> _post() async {
-    if (_title.text.trim().isEmpty || _body.text.trim().isEmpty) return;
+    if (_title.text.trim().isEmpty || _body.text.trim().isEmpty) {
+      AppSnackbar.warning(context, 'Title and description are required.');
+      return;
+    }
+    // Resolve the audience mode → base audience + target fields.
+    final (audience, targetClass, targetSection, targetStudent, targetTeacher) =
+        switch (_mode) {
+          _AudienceMode.all => ('all', null, null, null, null),
+          _AudienceMode.teachers => ('teachers', null, null, null, null),
+          _AudienceMode.students => ('students', null, null, null, null),
+          _AudienceMode.specificClass => (
+            'students',
+            _targetClass,
+            null,
+            null,
+            null,
+          ),
+          _AudienceMode.specificSection => (
+            'students',
+            _targetClass,
+            _text(_section),
+            null,
+            null,
+          ),
+          _AudienceMode.specificStudent => (
+            'students',
+            null,
+            null,
+            _text(_student),
+            null,
+          ),
+          _AudienceMode.specificTeacher => (
+            'teachers',
+            null,
+            null,
+            null,
+            _text(_teacher),
+          ),
+        };
+
     await ref
         .read(noticesControllerProvider.notifier)
         .addNotice(
           title: _title.text.trim(),
           body: _body.text.trim(),
-          audience: _targetClass != null ? 'students' : _audience,
-          scheduledFor: _schedule,
-          targetClass: _targetClass,
+          audience: audience,
+          category: _category,
+          priority: _priority,
+          scheduledFor: _publishOn,
+          expiresAt: _expiresOn,
+          attachmentName: _text(_attachment),
+          createdBy: 'Admin Office',
+          targetClass: targetClass,
+          targetSection: targetSection,
+          targetStudentId: targetStudent,
+          targetTeacherId: targetTeacher,
         );
     if (!mounted) return;
     _title.clear();
     _body.clear();
+    _section.clear();
+    _student.clear();
+    _teacher.clear();
+    _attachment.clear();
     setState(() {
+      _mode = _AudienceMode.all;
+      _category = 'General';
+      _priority = 'normal';
       _targetClass = null;
-      _schedule = null;
+      _publishOn = null;
+      _expiresOn = null;
     });
     AppSnackbar.success(context, 'Notice posted.');
   }
+
+  static String? _text(TextEditingController c) =>
+      c.text.trim().isEmpty ? null : c.text.trim();
 
   @override
   Widget build(BuildContext context) {
     final classes = ref.watch(classesListProvider);
     return PageScaffold(
       title: 'Add Notice',
-      subtitle: 'Compose a notice for the whole audience or a specific class.',
+      subtitle: 'Compose a notice and choose exactly who should see it.',
       child: AppCard(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             TextField(
               controller: _title,
-              decoration: const InputDecoration(labelText: 'Subject'),
+              decoration: const InputDecoration(labelText: 'Title'),
             ),
-            const SizedBox(height: 10),
-            DropdownButtonFormField<String>(
-              initialValue: _audience,
-              decoration: const InputDecoration(labelText: 'Notice for'),
-              items: const [
-                DropdownMenuItem(value: 'all', child: Text('Everyone')),
-                DropdownMenuItem(value: 'students', child: Text('Students')),
-                DropdownMenuItem(value: 'teachers', child: Text('Teachers')),
-              ],
-              onChanged: (v) => setState(() => _audience = v ?? 'all'),
-            ),
-            const SizedBox(height: 10),
-            classes.maybeWhen(
-              data: (list) => DropdownButtonFormField<String?>(
-                initialValue: _targetClass,
-                isExpanded: true,
-                decoration: const InputDecoration(
-                  labelText: 'Target class (optional → Student Notice)',
-                ),
-                items: [
-                  const DropdownMenuItem(
-                    value: null,
-                    child: Text('No specific class'),
-                  ),
-                  for (final c in list)
-                    DropdownMenuItem(
-                      value: c['name'] as String,
-                      child: Text(c['name'] as String),
-                    ),
-                ],
-                onChanged: (v) => setState(() => _targetClass = v),
-              ),
-              orElse: () => const SizedBox.shrink(),
-            ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
             TextField(
               controller: _body,
               maxLines: 3,
-              decoration: const InputDecoration(
-                labelText: 'Description',
-                border: OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    _schedule == null
-                        ? 'Schedule: publish now'
-                        : 'Scheduled: ${_d(_schedule!)}',
-                  ),
-                ),
-                TextButton(
-                  onPressed: () async {
-                    final picked = await showDatePicker(
-                      context: context,
-                      initialDate: DateTime.now(),
-                      firstDate: DateTime.now(),
-                      lastDate: DateTime.now().add(const Duration(days: 365)),
-                    );
-                    if (picked != null) setState(() => _schedule = picked);
-                  },
-                  child: const Text('Schedule'),
-                ),
-              ],
+              decoration: const InputDecoration(labelText: 'Description'),
             ),
             const SizedBox(height: 12),
+            _twoUp(
+              DropdownButtonFormField<String>(
+                initialValue: _category,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'Category'),
+                items: [
+                  for (final c in _categories)
+                    DropdownMenuItem(value: c, child: Text(c)),
+                ],
+                onChanged: (v) => setState(() => _category = v ?? 'General'),
+              ),
+              DropdownButtonFormField<String>(
+                initialValue: _priority,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'Priority'),
+                items: const [
+                  DropdownMenuItem(value: 'low', child: Text('Low')),
+                  DropdownMenuItem(value: 'normal', child: Text('Normal')),
+                  DropdownMenuItem(value: 'high', child: Text('High')),
+                  DropdownMenuItem(value: 'urgent', child: Text('Urgent')),
+                ],
+                onChanged: (v) => setState(() => _priority = v ?? 'normal'),
+              ),
+            ),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<_AudienceMode>(
+              initialValue: _mode,
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'Audience'),
+              items: [
+                for (final m in _AudienceMode.values)
+                  DropdownMenuItem(value: m, child: Text(m.label)),
+              ],
+              onChanged: (v) =>
+                  setState(() => _mode = v ?? _AudienceMode.all),
+            ),
+            ..._audienceTargets(classes),
+            const SizedBox(height: 12),
+            _twoUp(
+              _DateField(
+                label: 'Publish date',
+                value: _publishOn,
+                hint: 'Publish now',
+                onPick: (d) => setState(() => _publishOn = d),
+              ),
+              _DateField(
+                label: 'Expiry date',
+                value: _expiresOn,
+                hint: 'No expiry',
+                onPick: (d) => setState(() => _expiresOn = d),
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _attachment,
+              decoration: const InputDecoration(
+                labelText: 'Attachment (optional)',
+                hintText: 'e.g. datesheet.pdf',
+                prefixIcon: Icon(Icons.attach_file_rounded, size: 18),
+              ),
+            ),
+            const SizedBox(height: 16),
             Align(
               alignment: Alignment.centerRight,
               child: AppButton(
@@ -286,6 +330,126 @@ class _AddNoticePageState extends ConsumerState<AddNoticePage> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  /// The conditional target inputs shown for the chosen audience mode.
+  List<Widget> _audienceTargets(AsyncValue<List<Map<String, dynamic>>> classes) {
+    Widget classDropdown() => classes.maybeWhen(
+      data: (list) => DropdownButtonFormField<String?>(
+        initialValue: _targetClass,
+        isExpanded: true,
+        decoration: const InputDecoration(labelText: 'Class'),
+        items: [
+          const DropdownMenuItem(value: null, child: Text('Select a class')),
+          for (final c in list)
+            DropdownMenuItem(
+              value: c['name'] as String,
+              child: Text(c['name'] as String),
+            ),
+        ],
+        onChanged: (v) => setState(() => _targetClass = v),
+      ),
+      orElse: () => const SizedBox.shrink(),
+    );
+
+    return switch (_mode) {
+      _AudienceMode.specificClass => [
+        const SizedBox(height: 12),
+        classDropdown(),
+      ],
+      _AudienceMode.specificSection => [
+        const SizedBox(height: 12),
+        _twoUp(
+          classDropdown(),
+          TextField(
+            controller: _section,
+            decoration: const InputDecoration(
+              labelText: 'Section',
+              hintText: 'e.g. A',
+            ),
+          ),
+        ),
+      ],
+      _AudienceMode.specificStudent => [
+        const SizedBox(height: 12),
+        TextField(
+          controller: _student,
+          decoration: const InputDecoration(
+            labelText: 'Student',
+            hintText: 'Student name or admission no',
+            prefixIcon: Icon(Icons.person_outline_rounded, size: 18),
+          ),
+        ),
+      ],
+      _AudienceMode.specificTeacher => [
+        const SizedBox(height: 12),
+        TextField(
+          controller: _teacher,
+          decoration: const InputDecoration(
+            labelText: 'Teacher',
+            hintText: 'Teacher name or staff id',
+            prefixIcon: Icon(Icons.person_outline_rounded, size: 18),
+          ),
+        ),
+      ],
+      _ => const [],
+    };
+  }
+
+  /// Two controls side by side on wide screens, stacked on narrow ones.
+  Widget _twoUp(Widget a, Widget b) => LayoutBuilder(
+    builder: (context, c) => c.maxWidth < 460
+        ? Column(
+            children: [a, const SizedBox(height: 12), b],
+          )
+        : Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: a),
+              const SizedBox(width: 12),
+              Expanded(child: b),
+            ],
+          ),
+  );
+}
+
+/// A tap-to-pick date field styled like the other inputs (dummy-ready — stores
+/// a plain [DateTime]).
+class _DateField extends StatelessWidget {
+  const _DateField({
+    required this.label,
+    required this.value,
+    required this.hint,
+    required this.onPick,
+  });
+
+  final String label;
+  final DateTime? value;
+  final String hint;
+  final ValueChanged<DateTime> onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(8),
+      onTap: () async {
+        final now = DateTime.now();
+        final picked = await showDatePicker(
+          context: context,
+          initialDate: value ?? now,
+          firstDate: now.subtract(const Duration(days: 1)),
+          lastDate: now.add(const Duration(days: 365)),
+        );
+        if (picked != null) onPick(picked);
+      },
+      child: InputDecorator(
+        decoration: InputDecoration(
+          labelText: label,
+          suffixIcon: const Icon(Icons.calendar_today_rounded, size: 18),
+        ),
+        child: Text(value == null ? hint : _d(value!)),
       ),
     );
   }

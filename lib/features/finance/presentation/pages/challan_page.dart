@@ -8,99 +8,142 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/error/failure.dart';
-import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/widgets.dart';
 import '../../domain/entities/fee_challan.dart';
 import '../controllers/challan_controller.dart';
 import '../finance_format.dart';
 
-class ChallanPage extends ConsumerWidget {
+class ChallanPage extends ConsumerStatefulWidget {
   const ChallanPage({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final t = Theme.of(context).extension<AppTokens>()!;
+  ConsumerState<ChallanPage> createState() => _ChallanPageState();
+}
+
+class _ChallanPageState extends ConsumerState<ChallanPage> {
+  String _query = '';
+  String? _status;
+  String? _className;
+
+  /// Client-side filter over the already-loaded rows — no data/behaviour
+  /// change, just which of the same rows are shown.
+  bool _matches(FeeChallan c) {
+    if (_query.isNotEmpty) {
+      final haystack = [
+        c.challanNo ?? c.id,
+        c.studentName,
+        c.className,
+        c.title,
+      ].join(' ').toLowerCase();
+      if (!haystack.contains(_query)) return false;
+    }
+    if (_className != null && c.className != _className) return false;
+    if (_status != null) {
+      final matchesStatus = switch (_status!) {
+        'paid' => c.status == 'paid',
+        'overdue' => c.isOverdue,
+        _ => c.status != 'paid' && !c.isOverdue, // 'unpaid'
+      };
+      if (!matchesStatus) return false;
+    }
+    return true;
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final challans = ref.watch(challanControllerProvider);
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Fee Challans',
-                      style: TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.w700,
-                        color: t.text,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Issue, track, and settle student fee challans.',
-                      style: TextStyle(color: t.gray),
-                    ),
+    return PageScaffold(
+      title: 'Fee Challans',
+      subtitle: 'Issue, track, and settle student fee challans.',
+      actions: [
+        OutlinedButton.icon(
+          onPressed: _openPrintClassDialog,
+          icon: const Icon(Icons.print_outlined),
+          label: const Text('Print Challan For Class'),
+        ),
+        FilledButton.icon(
+          onPressed: _openGenerateDialog,
+          icon: const Icon(Icons.add_rounded),
+          label: const Text('Generate Challans'),
+        ),
+      ],
+      child: challans.when(
+        loading: () => const Padding(
+          padding: EdgeInsets.only(top: 64),
+          child: Center(child: CircularProgressIndicator()),
+        ),
+        error: (error, _) => EmptyState(
+          icon: Icons.error_outline_rounded,
+          title: 'Could not load challans',
+          message: error is Failure ? error.message : error.toString(),
+          action: FilledButton(
+            onPressed: () => ref.invalidate(challanControllerProvider),
+            child: const Text('Retry'),
+          ),
+        ),
+        data: (list) {
+          if (list.isEmpty) {
+            return const EmptyState(
+              icon: Icons.receipt_long_rounded,
+              title: 'No challans yet',
+              message: 'Generate challans for a class to get started.',
+            );
+          }
+          final classes = {for (final c in list) c.className}.toList()..sort();
+          final filtered = list.where(_matches).toList();
+          return _ChallanTable(
+            challans: filtered,
+            emptyTitle: 'No matching challans',
+            emptyMessage: 'Nothing matches your search or filters.',
+            header: AppToolbar(
+              search: AppSearchField(
+                hintText: 'Search by student, challan no, class or title…',
+                onChanged: (v) =>
+                    setState(() => _query = v.trim().toLowerCase()),
+              ),
+              filters: [
+                AppFilterDropdown<String>(
+                  label: 'Status',
+                  value: _status,
+                  allLabel: 'All statuses',
+                  items: const [
+                    ('unpaid', 'Unpaid'),
+                    ('paid', 'Paid'),
+                    ('overdue', 'Overdue'),
                   ],
+                  onChanged: (v) => setState(() => _status = v),
                 ),
-              ),
-              OutlinedButton.icon(
-                onPressed: () => _openPrintClassDialog(context, ref),
-                icon: const Icon(Icons.print_outlined),
-                label: const Text('Print Challan For Class'),
-              ),
-              const SizedBox(width: 12),
-              FilledButton.icon(
-                onPressed: () => _openGenerateDialog(context, ref),
-                icon: const Icon(Icons.add_rounded),
-                label: const Text('Generate Challans'),
-              ),
-            ],
-          ),
-          const SizedBox(height: 24),
-          challans.when(
-            loading: () => const Padding(
-              padding: EdgeInsets.only(top: 64),
-              child: Center(child: CircularProgressIndicator()),
+                AppFilterDropdown<String>(
+                  label: 'Class',
+                  value: _className,
+                  allLabel: 'All classes',
+                  items: [for (final c in classes) (c, c)],
+                  onChanged: (v) => setState(() => _className = v),
+                ),
+              ],
+              trailing: [
+                AppResultCount(
+                  shown: filtered.length,
+                  total: list.length,
+                  noun: 'challan',
+                ),
+              ],
             ),
-            error: (error, _) => EmptyState(
-              icon: Icons.error_outline_rounded,
-              title: 'Could not load challans',
-              message: error is Failure ? error.message : error.toString(),
-              action: FilledButton(
-                onPressed: () => ref.invalidate(challanControllerProvider),
-                child: const Text('Retry'),
-              ),
-            ),
-            data: (list) => list.isEmpty
-                ? const EmptyState(
-                    icon: Icons.receipt_long_rounded,
-                    title: 'No challans yet',
-                    message: 'Generate challans for a class to get started.',
-                  )
-                : _ChallanTable(challans: list),
-          ),
-        ],
+          );
+        },
       ),
     );
   }
 
-  Future<void> _openGenerateDialog(BuildContext context, WidgetRef ref) async {
+  Future<void> _openGenerateDialog() async {
     await showDialog<void>(
       context: context,
       builder: (_) => const _GenerateChallanDialog(),
     );
   }
 
-  Future<void> _openPrintClassDialog(
-    BuildContext context,
-    WidgetRef ref,
-  ) async {
+  Future<void> _openPrintClassDialog() async {
     await showDialog<void>(
       context: context,
       builder: (_) => const _PrintClassDialog(),
@@ -109,15 +152,27 @@ class ChallanPage extends ConsumerWidget {
 }
 
 class _ChallanTable extends ConsumerWidget {
-  const _ChallanTable({required this.challans});
+  const _ChallanTable({
+    required this.challans,
+    this.header,
+    this.emptyTitle = 'No challans',
+    this.emptyMessage,
+  });
 
   final List<FeeChallan> challans;
+  final Widget? header;
+  final String emptyTitle;
+  final String? emptyMessage;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return AppDataTable<FeeChallan>(
       rows: challans,
       initialSortColumn: 6, // due date
+      header: header,
+      emptyIcon: Icons.filter_alt_off_rounded,
+      emptyTitle: emptyTitle,
+      emptyMessage: emptyMessage,
       columns: [
         AppColumn(
           label: 'Challan No',

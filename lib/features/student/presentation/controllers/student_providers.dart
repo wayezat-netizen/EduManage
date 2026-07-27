@@ -10,21 +10,29 @@ import '../../data/repositories/mock/in_memory_student_repository.dart';
 import '../../domain/entities/student_dashboard_summary.dart';
 import '../../domain/repositories/student_repository.dart';
 
+/// A known seed student id (has fee dues) used by tests and demo routing.
+/// NOT a live fallback — the signed-in student's identity always comes from
+/// [currentStudentIdProvider], never this constant.
 const demoStudentId = 'std-02';
 
 final studentRepositoryProvider = Provider<StudentRepository>(
   (ref) => InMemoryStudentRepository(),
 );
 
+/// The roster id of the currently authenticated student.
+///
+/// This MUST be the logged-in user's own id — never a hardcoded fallback that
+/// would surface another student's data. Every demo student login has a
+/// matching roster row (see mock_attendance_data.seedRosters), so `user.id`
+/// always resolves to that student's own record. When no student is signed in
+/// we return an empty id, which matches no roster row (empty views), rather
+/// than leaking a real student.
 final currentStudentIdProvider = Provider<String>((ref) {
   final user = ref.watch(authControllerProvider).valueOrNull;
   if (user != null && user.role == AppRole.student) {
-    if (user.id == 'demo-student') {
-      return 'std-02'; // fallback for the old demo student
-    }
-    return user.id; // e.g. 'demo-student-ayeshanaeem'
+    return user.id;
   }
-  return 'std-02'; // default fallback
+  return '';
 });
 
 final currentStudentProvider = FutureProvider<Student?>((ref) async {

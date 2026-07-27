@@ -76,15 +76,25 @@ class _SummaryView extends StatelessWidget {
           tint: t.red,
         ),
       ],
-      primaryChart: _CollectionRateCard(rate: summary.collectionRate),
+      primaryChart: _CollectionRateCard(
+        rate: summary.collectionRate,
+        collected: summary.collected,
+        expected: summary.expected,
+      ),
     );
   }
 }
 
 class _CollectionRateCard extends StatelessWidget {
-  const _CollectionRateCard({required this.rate});
+  const _CollectionRateCard({
+    required this.rate,
+    required this.collected,
+    required this.expected,
+  });
 
   final double rate;
+  final double collected;
+  final double expected;
 
   @override
   Widget build(BuildContext context) {
@@ -124,6 +134,11 @@ class _CollectionRateCard extends StatelessWidget {
               backgroundColor: t.bg2,
               valueColor: AlwaysStoppedAnimation(t.green),
             ),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            '${formatPkr(collected)} collected of ${formatPkr(expected)} expected',
+            style: TextStyle(color: t.gray, fontSize: 12.5),
           ),
         ],
       ),

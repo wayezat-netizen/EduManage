@@ -53,7 +53,13 @@ class ConfirmDialog extends StatelessWidget {
     final t = Theme.of(context).extension<AppTokens>()!;
     return AppDialog(
       title: title,
-      content: Text(message, style: TextStyle(color: t.gray)),
+      // A severity glyph makes the gate scannable: red warning for destructive
+      // actions, a calm blue query for ordinary confirmations.
+      icon: destructive
+          ? Icons.warning_amber_rounded
+          : Icons.help_outline_rounded,
+      iconColor: destructive ? t.red : t.royal,
+      content: Text(message, style: TextStyle(color: t.gray, height: 1.5)),
       actions: [
         AppButton(
           label: cancelLabel,

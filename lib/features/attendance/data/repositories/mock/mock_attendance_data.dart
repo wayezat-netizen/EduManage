@@ -13,7 +13,7 @@ import '../../../domain/entities/student_attendance.dart';
 /// Cambridge (O/A-Level).
 const seedClasses = <ClassInfo>[
   // Class 1
-  ClassInfo(id: 'class-1a', name: 'Class 1 - A', studentCount: 4, curriculumType: CurriculumType.junior),
+  ClassInfo(id: 'class-1a', name: 'Class 1 - A', studentCount: 7, curriculumType: CurriculumType.junior),
   ClassInfo(id: 'class-1b', name: 'Class 1 - B', studentCount: 4, curriculumType: CurriculumType.junior),
   ClassInfo(id: 'class-1c', name: 'Class 1 - C', studentCount: 4, curriculumType: CurriculumType.junior),
   ClassInfo(id: 'class-1d', name: 'Class 1 - D', studentCount: 4, curriculumType: CurriculumType.junior),
@@ -75,6 +75,13 @@ Map<String, List<StudentAttendance>> seedRosters() {
     _row('std-class-1a-1', 'Ayaan Khan', '1A-02'),
     _row('std-class-1a-2', 'Fatima Noor', '1A-03'),
     _row('std-class-1a-3', 'Hania Malik', '1A-04'),
+    // Demo student logins are seeded here so each account resolves to its OWN
+    // roster identity (single source of truth). Without a row, an account would
+    // resolve to no student — or to the wrong one via a fallback — leaking
+    // another student's data (see student_providers.currentStudentIdProvider).
+    _row('demo-student', 'Ali Hassan', '1A-05'),
+    _row('demo-student-wayezamir', 'Wayez Amir', '1A-06'),
+    _row('demo-student-hafsaeman', 'Hafsa Eman', '1A-07'),
   ];
   map['class-6a'] = [
     _row('std-01', 'Ayaan Khan', '6A-01'),

@@ -43,7 +43,24 @@ class _AppCardState extends State<AppCard> {
         // radiusLg (16) — one card radius everywhere in the app.
         borderRadius: BorderRadius.circular(t.radiusLg),
         border: Border.all(color: lifted ? t.royal : t.border),
-        boxShadow: t.shadowMd,
+        // On hover the card lifts 2px and the shadow deepens to match — a
+        // believable slate-tinted lift (same ramp as the theme's shadows).
+        boxShadow: lifted
+            ? const [
+                BoxShadow(
+                  color: Color(0x1A0F172A),
+                  blurRadius: 16,
+                  offset: Offset(0, 6),
+                  spreadRadius: -6,
+                ),
+                BoxShadow(
+                  color: Color(0x0F0F172A),
+                  blurRadius: 4,
+                  offset: Offset(0, 2),
+                  spreadRadius: -2,
+                ),
+              ]
+            : t.shadowMd,
       ),
       child: widget.child,
     );

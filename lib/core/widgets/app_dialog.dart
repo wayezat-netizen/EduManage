@@ -14,6 +14,8 @@ class AppDialog extends StatelessWidget {
     required this.content,
     this.actions,
     this.width,
+    this.icon,
+    this.iconColor,
   });
 
   final String title;
@@ -21,12 +23,19 @@ class AppDialog extends StatelessWidget {
   final List<Widget>? actions;
   final double? width;
 
+  /// Optional glyph shown in a tinted disc beside the title — a severity/type
+  /// cue for confirmations and detail dialogs. Null keeps the plain title.
+  final IconData? icon;
+  final Color? iconColor;
+
   static Future<T?> show<T>(
     BuildContext context, {
     required String title,
     required Widget content,
     List<Widget>? actions,
     double? width,
+    IconData? icon,
+    Color? iconColor,
   }) {
     return showDialog<T>(
       context: context,
@@ -35,6 +44,8 @@ class AppDialog extends StatelessWidget {
         content: content,
         actions: actions,
         width: width,
+        icon: icon,
+        iconColor: iconColor,
       ),
     );
   }
@@ -42,14 +53,30 @@ class AppDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).extension<AppTokens>()!;
+    final accent = iconColor ?? t.royal;
+    final titleStyle = TextStyle(fontWeight: FontWeight.w700, color: t.text);
     return AlertDialog(
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(t.radiusLg),
       ),
-      title: Text(
-        title,
-        style: TextStyle(fontWeight: FontWeight.w700, color: t.text),
-      ),
+      title: icon == null
+          ? Text(title, style: titleStyle)
+          : Row(
+              children: [
+                Container(
+                  width: 36,
+                  height: 36,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: accent.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Icon(icon, color: accent, size: 20),
+                ),
+                const SizedBox(width: 12),
+                Expanded(child: Text(title, style: titleStyle)),
+              ],
+            ),
       content: SizedBox(
         width: width ?? responsiveDialogWidth(context),
         child: content,

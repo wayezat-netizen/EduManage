@@ -62,7 +62,7 @@ void main() {
   testWidgets('Add Notice posts a new notice', (tester) async {
     await pump(tester, const AddNoticePage());
     await tester.enterText(
-        find.widgetWithText(TextField, 'Subject'), 'Test Notice');
+        find.widgetWithText(TextField, 'Title'), 'Test Notice');
     await tester.enterText(
         find.widgetWithText(TextField, 'Description'), 'Body text here');
     await tester.tap(find.widgetWithText(AppButton, 'Post Notice'));

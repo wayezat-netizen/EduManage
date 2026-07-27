@@ -56,10 +56,21 @@ class Avatar extends StatelessWidget {
             ? palette[_colorSeed.hashCode.abs() % palette.length]
             : t.royal);
 
+    // A gentle top-left highlight gives the token dimension without any shadow
+    // bleeding into dense table rows — flat-to-base reads as a plastic disc.
+    final light = Color.lerp(resolvedColor, Colors.white, 0.18)!;
+
     return Container(
       width: size,
       height: size,
-      decoration: BoxDecoration(color: resolvedColor, shape: BoxShape.circle),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [light, resolvedColor],
+        ),
+        shape: BoxShape.circle,
+      ),
       alignment: Alignment.center,
       child: Text(
         initials,
