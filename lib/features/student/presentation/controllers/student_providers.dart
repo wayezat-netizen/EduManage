@@ -30,7 +30,10 @@ final studentRepositoryProvider = Provider<StudentRepository>(
 final currentStudentIdProvider = Provider<String>((ref) {
   final user = ref.watch(authControllerProvider).valueOrNull;
   if (user != null && user.role == AppRole.student) {
-    return user.id;
+    if (user.id == 'demo-student') {
+      return 'std-02'; // fallback for the old demo student
+    }
+    return user.id; // e.g. 'demo-student-ayeshanaeem' — matches the roster row
   }
   return '';
 });
