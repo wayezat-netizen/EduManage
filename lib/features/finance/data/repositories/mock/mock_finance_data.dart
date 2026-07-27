@@ -11,6 +11,11 @@
 /// The fee/challan/scholarship/transport seeds below reference only ids that
 /// exist in that roster; the students/classes deliberately left WITHOUT a plan
 /// are exactly the ones that surface in the New Admission / New Classes queues.
+///
+/// The three `demo-student-*` challans below match the demo-login students
+/// seeded in mock_attendance_data.dart's class-1a roster (Ayesha Naeem, Wayez
+/// Amir, Hafsa Eman — see mock_auth_repository.dart demoAccounts), so those
+/// logins see their own named challans on the Fee Status page.
 library;
 
 import '../../../../../core/constants/app_constants.dart';
@@ -146,6 +151,39 @@ List<FeeChallan> seedChallans() {
       dueOffset: -5,
       status: FeeStatus.paid,
       paidOffset: -6,
+    ),
+    // ── Demo-login students (Phase 1 only) — match roster ids in
+    // mock_attendance_data.dart's class-1a ────────────────────────────────
+    make(
+      studentId: 'demo-student-ayeshanaeem',
+      studentName: 'Ayesha Naeem',
+      className: 'Class 1 - A',
+      title: 'Tuition Fee — July',
+      amount: 6000,
+      issueOffset: -20,
+      dueOffset: 5,
+      status: FeeStatus.pending,
+    ),
+    make(
+      studentId: 'demo-student-wayezamir',
+      studentName: 'Wayez Amir',
+      className: 'Class 1 - A',
+      title: 'Tuition Fee — July',
+      amount: 6000,
+      issueOffset: -20,
+      dueOffset: -3,
+      status: FeeStatus.overdue,
+    ),
+    make(
+      studentId: 'demo-student-hafsaeman',
+      studentName: 'Hafsa Eman',
+      className: 'Class 1 - A',
+      title: 'Tuition Fee — July',
+      amount: 6000,
+      issueOffset: -20,
+      dueOffset: -1,
+      status: FeeStatus.paid,
+      paidOffset: -2,
     ),
   ];
 }

@@ -72,9 +72,9 @@ Map<String, List<StudentAttendance>> seedRosters() {
   // Existing static mappings to preserve compatibility with other modules:
   map['class-1a'] = [
     _row('demo-student-ayeshanaeem', 'Ayesha Naeem', '1A-01'),
-    _row('std-class-1a-1', 'Ayaan Khan', '1A-02'),
-    _row('std-class-1a-2', 'Fatima Noor', '1A-03'),
-    _row('std-class-1a-3', 'Hania Malik', '1A-04'),
+    _row('demo-student-wayezamir', 'Wayez Amir', '1A-02'),
+    _row('demo-student-hafsaeman', 'Hafsa Eman', '1A-03'),
+    _row('std-class-1a-1', 'Ayaan Khan', '1A-04'),
   ];
   map['class-6a'] = [
     _row('std-01', 'Ayaan Khan', '6A-01'),

@@ -22,7 +22,7 @@ final currentStudentIdProvider = Provider<String>((ref) {
     if (user.id == 'demo-student') {
       return 'std-02'; // fallback for the old demo student
     }
-    return user.id; // e.g. 'demo-student-ayeshanaeem'
+    return user.id; // e.g. 'demo-student-ayeshanaeem' — matches the roster row
   }
   return 'std-02'; // default fallback
 });

@@ -1,6 +1,12 @@
 /// Student Fee Status — read-only view of the student's own challans, sourced
 /// from the shared finance repository (build_plan §4C: student reads, Wayez
 /// writes). Renders loading / empty / error states.
+///
+/// Each row supports two actions:
+///   - Tap the row / "View Challan" → opens the full in-app challan preview
+///     (ChallanViewPage).
+///   - Tap the download icon → generates the PDF and shares/saves it
+///     directly, without needing to open the preview page first.
 library;
 
 import 'package:flutter/material.dart';
@@ -10,7 +16,10 @@ import '../../../../core/error/failure.dart';
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/widgets.dart';
 import '../../../finance/domain/entities/fee_challan.dart';
+import '../../../finance/presentation/challan_pdf.dart';
 import '../../../finance/presentation/finance_format.dart';
+import '../../../finance/presentation/pages/challan_view_page.dart';
+import '../../../students/domain/entities/student.dart';
 import '../controllers/student_providers.dart';
 
 class StudentFeeStatusPage extends ConsumerWidget {
@@ -107,47 +116,128 @@ class _FeeList extends StatelessWidget {
   }
 }
 
-class _FeeRow extends StatelessWidget {
+class _FeeRow extends ConsumerStatefulWidget {
   const _FeeRow({required this.challan});
 
   final FeeChallan challan;
 
   @override
+  ConsumerState<_FeeRow> createState() => _FeeRowState();
+}
+
+class _FeeRowState extends ConsumerState<_FeeRow> {
+  bool _isDownloading = false;
+
+  Future<void> _download(Student? student) async {
+    if (_isDownloading) return;
+    setState(() => _isDownloading = true);
+    await downloadChallanPdf(
+      context: context,
+      challan: widget.challan,
+      student: student,
+    );
+    if (mounted) setState(() => _isDownloading = false);
+  }
+
+  @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).extension<AppTokens>()!;
+    final studentAsync =
+        ref.watch(studentByIdProvider(widget.challan.studentId));
+
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: AppCard(
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => ChallanViewPage(challan: widget.challan),
+            ),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      widget.challan.title,
+                      style: TextStyle(
+                        color: t.text,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Due ${formatDate(widget.challan.dueDate)}',
+                      style: TextStyle(color: t.gray, fontSize: 12),
+                    ),
+                  ],
+                ),
+              ),
+              Text(
+                formatPkr(widget.challan.amount),
+                style: TextStyle(color: t.text, fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(width: 12),
+              StatusBadge.forStatus(
+                widget.challan.isOverdue ? 'overdue' : widget.challan.status,
+              ),
+              const SizedBox(width: 8),
+
+              // "View Challan" label + chevron — opens the preview page.
+              Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    challan.title,
+                    'View Challan',
                     style: TextStyle(
                       color: t.text,
                       fontWeight: FontWeight.w600,
+                      fontSize: 13,
                     ),
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    'Due ${formatDate(challan.dueDate)}',
-                    style: TextStyle(color: t.gray, fontSize: 12),
-                  ),
+                  Icon(Icons.chevron_right_rounded, color: t.text),
                 ],
               ),
-            ),
-            Text(
-              formatPkr(challan.amount),
-              style: TextStyle(color: t.text, fontWeight: FontWeight.w600),
-            ),
-            const SizedBox(width: 12),
-            StatusBadge.forStatus(
-              challan.isOverdue ? 'overdue' : challan.status,
-            ),
-          ],
+
+              const SizedBox(width: 4),
+
+              // Quick download — no need to open the view page first.
+              studentAsync.when(
+                loading: () => const SizedBox(
+                  width: 40,
+                  height: 40,
+                  child: Center(
+                    child: SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                  ),
+                ),
+                error: (_, __) => const SizedBox(width: 40),
+                data: (student) => _isDownloading
+                    ? const SizedBox(
+                        width: 40,
+                        height: 40,
+                        child: Center(
+                          child: SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
+                        ),
+                      )
+                    : IconButton(
+                        icon: const Icon(Icons.download_rounded, size: 20),
+                        tooltip: 'Download PDF',
+                        onPressed: () => _download(student),
+                      ),
+              ),
+            ],
+          ),
         ),
       ),
     );
