@@ -9,7 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/widgets/widgets.dart';
 import '../../domain/entities/finance_refs.dart';
 import '../controllers/fee_plan_controllers.dart';
-import '../widgets/fee_plan_dialogs.dart';
+import '../widgets/fee_plan_forms.dart';
 
 class NewAdmissionPage extends ConsumerWidget {
   const NewAdmissionPage({super.key});
@@ -52,7 +52,7 @@ class NewAdmissionPage extends ConsumerWidget {
                     child: const Text('View'),
                   ),
                   FilledButton.tonal(
-                    onPressed: () => showStudentPlanDialog(
+                    onPressed: () => showStudentPlanForm(
                       context,
                       forStudent: s,
                     ),

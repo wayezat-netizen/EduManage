@@ -95,6 +95,20 @@ class FeeCategoryControllers {
     lateFee: _parse(lateFee.text),
   );
 
+  /// Fires on every keystroke in any category — lets a screen show a total
+  /// that updates as the operator types.
+  void addListener(VoidCallback listener) {
+    for (final c in _all) {
+      c.addListener(listener);
+    }
+  }
+
+  void removeListener(VoidCallback listener) {
+    for (final c in _all) {
+      c.removeListener(listener);
+    }
+  }
+
   void dispose() {
     for (final c in _all) {
       c.dispose();
@@ -107,33 +121,60 @@ class FeeCategoryControllers {
 /// (CLAUDE.md: shared form building, never a bespoke form per screen). Wrap it
 /// in a [Form] on the screen; each field validates as a non-negative number.
 class FeeCategoryFields extends StatelessWidget {
-  const FeeCategoryFields({super.key, required this.controllers});
+  const FeeCategoryFields({
+    super.key,
+    required this.controllers,
+    this.trailing = const [],
+  });
 
   final FeeCategoryControllers controllers;
 
+  /// Extra inputs laid out as further cells of the same grid (e.g. the number
+  /// of instalments), so they line up with the fee fields instead of floating
+  /// at their own width below them.
+  final List<Widget> trailing;
+
+  static const _gap = 12.0;
+
+  /// Narrowest a fee cell reads well at; the grid picks as many equal columns
+  /// as fit and divides the width exactly between them, so every field is the
+  /// same size and the columns line up down the form.
+  static const _minCellWidth = 165.0;
+
   @override
   Widget build(BuildContext context) {
-    final fields = <(String, TextEditingController)>[
-      ('Admission Fee', controllers.admission),
-      ('Annual Fee', controllers.annual),
-      ('Security Fee', controllers.security),
-      ('Tuition Fee', controllers.tuition),
-      ('Lab Fee', controllers.lab),
-      ('Sport Fee', controllers.sport),
-      ('Exam Fee', controllers.exam),
-      ('Other Fee', controllers.other),
-      ('Late Fee / Fine', controllers.lateFee),
+    final cells = <Widget>[
+      for (final (label, controller) in <(String, TextEditingController)>[
+        ('Admission Fee', controllers.admission),
+        ('Annual Fee', controllers.annual),
+        ('Security Fee', controllers.security),
+        ('Tuition Fee', controllers.tuition),
+        ('Lab Fee', controllers.lab),
+        ('Sport Fee', controllers.sport),
+        ('Exam Fee', controllers.exam),
+        ('Other Fee', controllers.other),
+        ('Late Fee / Fine', controllers.lateFee),
+      ])
+        AppMoneyField(label: label, controller: controller),
+      ...trailing,
     ];
-    return Wrap(
-      spacing: 12,
-      runSpacing: 12,
-      children: [
-        for (final (label, controller) in fields)
-          SizedBox(
-            width: 150,
-            child: AppMoneyField(label: label, controller: controller),
-          ),
-      ],
+
+    return LayoutBuilder(
+      builder: (context, c) {
+        final columns = (c.maxWidth / (_minCellWidth + _gap)).floor().clamp(
+          1,
+          cells.length,
+        );
+        final cellWidth = (c.maxWidth - _gap * (columns - 1)) / columns;
+        return Wrap(
+          spacing: _gap,
+          runSpacing: _gap,
+          children: [
+            for (final cell in cells)
+              SizedBox(width: cellWidth, child: cell),
+          ],
+        );
+      },
     );
   }
 }

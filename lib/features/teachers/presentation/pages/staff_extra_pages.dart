@@ -37,7 +37,7 @@ class _StaffDashboardPageState extends ConsumerState<StaffDashboardPage> {
     final staff = ref.watch(staffListControllerProvider);
     return PageScaffold(
       title: 'Staff Dashboard',
-      subtitle: 'Headcount across posts and status, and the full active roster.',
+      subtitle: 'Headcount by status, and the full active roster.',
       breadcrumbs: const ['Staff', 'Staff Dashboard'],
       icon: Icons.dashboard_rounded,
       action: FilledButton.icon(
@@ -64,8 +64,6 @@ class _StaffDashboardPageState extends ConsumerState<StaffDashboardPage> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _summary(list, active),
-              const SizedBox(height: 24),
-              _PostBreakdown(active: active),
               const SizedBox(height: 24),
               PageSection(
                 title: 'Active roster',
@@ -201,77 +199,6 @@ class _StaffDashboardPageState extends ConsumerState<StaffDashboardPage> {
           caption: 'Hold admin privilege',
         ),
       ],
-    );
-  }
-}
-
-/// Headcount per post, as proportional bars — turns the roster into something
-/// an administrator can read at a glance instead of counting table rows.
-class _PostBreakdown extends StatelessWidget {
-  const _PostBreakdown({required this.active});
-
-  final List<Staff> active;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = Theme.of(context).extension<AppTokens>()!;
-    if (active.isEmpty) return const SizedBox.shrink();
-
-    final counts = <String, int>{};
-    for (final s in active) {
-      counts[s.post] = (counts[s.post] ?? 0) + 1;
-    }
-    final entries = counts.entries.toList()
-      ..sort((a, b) => b.value.compareTo(a.value));
-    final top = entries.take(6).toList();
-    final max = top.first.value;
-
-    return PageSection(
-      title: 'Headcount by post',
-      subtitle: top.length < entries.length
-          ? 'Top ${top.length} of ${entries.length} posts'
-          : 'Across every active post',
-      child: AppCard(
-        child: Column(
-          children: [
-            for (final e in top)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 7),
-                child: Row(
-                  children: [
-                    SizedBox(
-                      width: 190,
-                      child: Text(
-                        e.key,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w500,
-                          color: t.text,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(999),
-                        child: LinearProgressIndicator(
-                          value: e.value / max,
-                          minHeight: 8,
-                          backgroundColor: t.bg2,
-                          valueColor: AlwaysStoppedAnimation(t.royal),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    SizedBox(width: 28, child: CountCell(e.value)),
-                  ],
-                ),
-              ),
-          ],
-        ),
-      ),
     );
   }
 }

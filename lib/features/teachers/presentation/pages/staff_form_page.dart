@@ -115,12 +115,13 @@ class _StaffFormViewState extends ConsumerState<StaffFormView> {
       const TextSpec(
         'idCardNumber',
         'ID Card Number',
+        required: true,
         keyboardType: TextInputType.number,
       ),
     ]),
     const FieldRow([
-      TextSpec('firstName', 'First Name'),
-      TextSpec('lastName', 'Last Name'),
+      TextSpec('firstName', 'First Name', required: true),
+      TextSpec('lastName', 'Last Name', required: true),
     ]),
     const TextSpec(
       'fullName',
@@ -137,7 +138,12 @@ class _StaffFormViewState extends ConsumerState<StaffFormView> {
       const TextSpec('nationality', 'Nationality'),
     ]),
     const FieldRow([
-      RadioSpec('gender', 'Gender', options: GenderOptions.values),
+      RadioSpec(
+        'gender',
+        'Gender',
+        required: true,
+        options: GenderOptions.values,
+      ),
       RadioSpec(
         'maritalStatus',
         'Marital Status',
@@ -145,12 +151,17 @@ class _StaffFormViewState extends ConsumerState<StaffFormView> {
       ),
     ]),
     const FieldRow([
-      DateSpec('dateOfBirth', 'Date of Birth'),
+      DateSpec('dateOfBirth', 'Date of Birth', required: true),
       DateSpec('joiningDate', 'Date of Joining', required: true),
     ]),
     const FieldRow([
-      TextSpec('email', 'Email', keyboardType: TextInputType.emailAddress),
-      TextSpec('phone', 'Phone'),
+      TextSpec(
+        'email',
+        'Email',
+        required: true,
+        keyboardType: TextInputType.emailAddress,
+      ),
+      TextSpec('phone', 'Phone', required: true),
     ]),
     const FieldRow([
       TextSpec('schoolName', 'School'),

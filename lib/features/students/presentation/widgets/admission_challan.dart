@@ -264,15 +264,25 @@ pw.Widget _cell(
 /// On-screen challan card. Mirrors the PDF layout so what the user sees matches
 /// what prints.
 class AdmissionChallanCard extends StatelessWidget {
-  const AdmissionChallanCard({super.key, required this.data});
+  const AdmissionChallanCard({
+    super.key,
+    required this.data,
+    this.compact = false,
+  });
 
   final AdmissionChallanData data;
+
+  /// On-screen preview mode: drops the Payment Instructions and Terms blocks,
+  /// which run to ~240px and are boilerplate the reader can't act on here. The
+  /// printed and PDF copies build their own layout and still carry both, so
+  /// nothing is lost from the slip the guardian actually receives.
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).extension<AppTokens>()!;
     Widget kv(String k, String v) => Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2),
+      padding: EdgeInsets.symmetric(vertical: compact ? 0 : 2),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -298,7 +308,7 @@ class AdmissionChallanCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(t.radius),
         boxShadow: t.shadow,
       ),
-      padding: const EdgeInsets.all(24),
+      padding: EdgeInsets.all(compact ? 16 : 24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -399,7 +409,10 @@ class AdmissionChallanCard extends StatelessWidget {
                 ),
                 for (final l in data.lines)
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    padding: EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: compact ? 4 : 8,
+                    ),
                     child: Row(
                       children: [
                         Expanded(child: Text(l.label)),
@@ -433,28 +446,40 @@ class AdmissionChallanCard extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(height: 16),
-          _InstructionBlock(
-            title: 'Payment Instructions',
-            icon: Icons.info_outline_rounded,
-            color: t.royal,
-            lines: [
-              'Pay ${formatPkr(data.total)} on or before ${formatDate(data.dueDate)}.',
-              'After due date: ${formatPkr(data.afterDueTotal)} (late surcharge applies).',
-              'Late fee of ${formatPkr(data.lateFeePerDay)} per day until cleared.',
-            ],
-          ),
-          const SizedBox(height: 12),
-          _InstructionBlock(
-            title: 'Terms & Conditions',
-            icon: Icons.gavel_rounded,
-            color: t.gray,
-            lines: const [
-              'Fees once paid are non-refundable.',
-              'Valid only for the billing month stated above.',
-              'Admission is confirmed only after the challan is cleared.',
-            ],
-          ),
+          if (compact)
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: Text(
+                'Due ${formatDate(data.dueDate)} · '
+                '${formatPkr(data.afterDueTotal)} after the due date. Full '
+                'instructions and terms are on the printed challan.',
+                style: TextStyle(fontSize: 11.5, color: t.gray),
+              ),
+            )
+          else ...[
+            const SizedBox(height: 16),
+            _InstructionBlock(
+              title: 'Payment Instructions',
+              icon: Icons.info_outline_rounded,
+              color: t.royal,
+              lines: [
+                'Pay ${formatPkr(data.total)} on or before ${formatDate(data.dueDate)}.',
+                'After due date: ${formatPkr(data.afterDueTotal)} (late surcharge applies).',
+                'Late fee of ${formatPkr(data.lateFeePerDay)} per day until cleared.',
+              ],
+            ),
+            const SizedBox(height: 12),
+            _InstructionBlock(
+              title: 'Terms & Conditions',
+              icon: Icons.gavel_rounded,
+              color: t.gray,
+              lines: const [
+                'Fees once paid are non-refundable.',
+                'Valid only for the billing month stated above.',
+                'Admission is confirmed only after the challan is cleared.',
+              ],
+            ),
+          ],
         ],
       ),
     );

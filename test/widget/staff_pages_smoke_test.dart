@@ -158,7 +158,8 @@ void main() {
       tester,
     ) async {
       await pump(tester, const StaffFormView(), desktop);
-      expect(find.text('Gender'), findsOneWidget);
+      // Gender is required, so its label carries the asterisk.
+      expect(find.text('Gender *'), findsOneWidget);
       expect(find.text('Marital Status'), findsOneWidget);
       expect(find.text('NOC provided'), findsOneWidget);
       expect(find.byType(Radio<String>), findsWidgets);

@@ -10,7 +10,7 @@ import '../../../../core/widgets/widgets.dart';
 import '../../domain/entities/fee_plan.dart';
 import '../controllers/fee_plan_controllers.dart';
 import '../finance_format.dart';
-import '../widgets/fee_plan_dialogs.dart';
+import '../widgets/fee_plan_forms.dart';
 
 class StudentFeePlanPage extends ConsumerWidget {
   const StudentFeePlanPage({super.key});
@@ -22,7 +22,7 @@ class StudentFeePlanPage extends ConsumerWidget {
       title: 'Student Fee Plans',
       subtitle: 'Per-student fee overrides and installment schedules.',
       action: FilledButton.icon(
-        onPressed: () => showStudentPlanDialog(context),
+        onPressed: () => showStudentPlanForm(context),
         icon: const Icon(Icons.add_rounded),
         label: const Text('New Student Plan'),
       ),
@@ -82,7 +82,7 @@ class _StudentPlanTable extends ConsumerWidget {
               IconButton(
                 tooltip: 'Edit',
                 icon: const Icon(Icons.edit_outlined, size: 18),
-                onPressed: () => showStudentPlanDialog(context, existing: p),
+                onPressed: () => showStudentPlanForm(context, existing: p),
               ),
               IconButton(
                 tooltip: 'Delete',

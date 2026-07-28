@@ -10,7 +10,7 @@ import '../../../../core/widgets/widgets.dart';
 import '../../domain/entities/fee_plan.dart';
 import '../controllers/fee_plan_controllers.dart';
 import '../finance_format.dart';
-import '../widgets/fee_plan_dialogs.dart';
+import '../widgets/fee_plan_forms.dart';
 
 class ClassFeePlanPage extends ConsumerWidget {
   const ClassFeePlanPage({super.key});
@@ -22,7 +22,7 @@ class ClassFeePlanPage extends ConsumerWidget {
       title: 'Class Fee Plans',
       subtitle: 'Default fee schedules applied per class.',
       action: FilledButton.icon(
-        onPressed: () => showClassPlanDialog(context),
+        onPressed: () => showClassPlanForm(context),
         icon: const Icon(Icons.add_rounded),
         label: const Text('New Class Plan'),
       ),
@@ -93,7 +93,7 @@ class _ClassPlanTable extends ConsumerWidget {
               IconButton(
                 tooltip: 'Edit',
                 icon: const Icon(Icons.edit_outlined, size: 18),
-                onPressed: () => showClassPlanDialog(context, existing: p),
+                onPressed: () => showClassPlanForm(context, existing: p),
               ),
               IconButton(
                 tooltip: 'Delete',

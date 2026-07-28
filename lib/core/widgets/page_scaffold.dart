@@ -93,11 +93,16 @@ class PageScaffold extends StatelessWidget {
                   color: t.text,
                 ),
               ),
-              const SizedBox(height: 3),
-              Text(
-                subtitle,
-                style: TextStyle(color: t.gray, fontSize: 13.5, height: 1.4),
-              ),
+              // An empty subtitle renders nothing at all — pages whose own
+              // content already says what the screen is (the admission flow's
+              // progress rail) pass '' rather than repeating themselves.
+              if (subtitle.isNotEmpty) ...[
+                const SizedBox(height: 3),
+                Text(
+                  subtitle,
+                  style: TextStyle(color: t.gray, fontSize: 13.5, height: 1.4),
+                ),
+              ],
             ],
           ),
         ),

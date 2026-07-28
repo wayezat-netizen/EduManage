@@ -10,7 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/widgets/widgets.dart';
 import '../../domain/entities/finance_refs.dart';
 import '../controllers/fee_plan_controllers.dart';
-import '../widgets/fee_plan_dialogs.dart';
+import '../widgets/fee_plan_forms.dart';
 
 class NewClassesPage extends ConsumerWidget {
   const NewClassesPage({super.key});
@@ -39,7 +39,7 @@ class NewClassesPage extends ConsumerWidget {
             AppColumn(
               label: '',
               cell: (c) => FilledButton.tonalIcon(
-                onPressed: () => showClassPlanDialog(context, forClass: c),
+                onPressed: () => showClassPlanForm(context, forClass: c),
                 icon: const Icon(Icons.add_rounded, size: 18),
                 label: const Text('Create Plan'),
               ),

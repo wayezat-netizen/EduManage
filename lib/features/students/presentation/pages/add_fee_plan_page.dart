@@ -17,7 +17,7 @@ import '../../../finance/domain/entities/finance_refs.dart';
 import '../../../finance/domain/entities/scholarship.dart';
 import '../../../finance/presentation/controllers/finance_providers.dart';
 import '../../../finance/presentation/finance_format.dart';
-import '../../../finance/presentation/widgets/fee_plan_dialogs.dart';
+import '../../../finance/presentation/widgets/fee_plan_forms.dart';
 import '../../data/repositories/mock/mock_student_data.dart' show StudentStatus;
 import '../../domain/entities/student.dart';
 import '../controllers/student_providers.dart';
@@ -239,7 +239,7 @@ class _StudentTable extends ConsumerWidget {
           label: 'Action',
           cell: (s) => FilledButton.tonalIcon(
             onPressed: () async {
-              await showStudentPlanDialog(
+              await showStudentPlanForm(
                 context,
                 forStudent: StudentRef(
                   id: s.id,
@@ -307,25 +307,39 @@ Future<void> _showFeeDetails(
     discount = scholarship!.amount!;
   }
 
-  await AppDialog.show<void>(
-    context,
-    title: '${s.fullName} — Fee Details',
-    width: 460,
-    content: SingleChildScrollView(
-      child: _FeeDetailsBody(
-        plan: plan,
-        scholarship: scholarship,
-        discount: discount,
-        paymentStatus: paymentStatus,
-      ),
+  // A page, not a modal — matching the Add Fee Plan action beside it and the
+  // read-only detail views the Staff module already uses.
+  await Navigator.of(context).push<void>(
+    MaterialPageRoute(
+      builder: (context) {
+        final t = Theme.of(context).extension<AppTokens>()!;
+        return Scaffold(
+          backgroundColor: t.bg,
+          body: SafeArea(
+            child: PageScaffold(
+              title: '${s.fullName} — Fee Details',
+              subtitle:
+                  '${s.className ?? "—"} · Roll ${s.rollNumber ?? "—"}',
+              breadcrumbs: const ['Students', 'Add Student Fee', 'Fee Details'],
+              icon: Icons.payments_rounded,
+              action: AppButton(
+                label: 'Close',
+                variant: AppButtonVariant.text,
+                onPressed: () => Navigator.of(context).pop(),
+              ),
+              child: AppCard(
+                child: _FeeDetailsBody(
+                  plan: plan,
+                  scholarship: scholarship,
+                  discount: discount,
+                  paymentStatus: paymentStatus,
+                ),
+              ),
+            ),
+          ),
+        );
+      },
     ),
-    actions: [
-      AppButton(
-        label: 'Close',
-        variant: AppButtonVariant.text,
-        onPressed: () => Navigator.pop(context),
-      ),
-    ],
   );
 }
 
