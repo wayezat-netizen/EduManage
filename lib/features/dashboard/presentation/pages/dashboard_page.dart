@@ -402,9 +402,18 @@ class _FeeStatusCard extends StatelessWidget {
             child: LayoutBuilder(
               builder: (context, c) {
                 final region = c.maxHeight.isFinite ? c.maxHeight : 120.0;
+                // Never floor the donut above the height we actually have —
+                // a 56px minimum inside a 55.6px slot is exactly the kind of
+                // sub-pixel overflow that trips the debug banner.
                 final donut = math
-                    .min(region, c.maxWidth * 0.40)
-                    .clamp(56.0, 128.0);
+                    .min(math.min(region, c.maxWidth * 0.40), 128.0)
+                    .clamp(0.0, region);
+                // Legend gaps give way before the rows do, so the three
+                // Paid/Pending/Overdue lines still fit a squeezed card.
+                final gap = ((region - 3 * _legendRowHeight) / 2).clamp(
+                  0.0,
+                  14.0,
+                );
                 return Center(
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -433,13 +442,13 @@ class _FeeStatusCard extends StatelessWidget {
                               label: 'Paid',
                               count: breakdown.paidCount,
                             ),
-                            const SizedBox(height: 14),
+                            SizedBox(height: gap),
                             _FeeStatusLegendRow(
                               color: t.amber,
                               label: 'Pending',
                               count: breakdown.pendingCount,
                             ),
-                            const SizedBox(height: 14),
+                            SizedBox(height: gap),
                             _FeeStatusLegendRow(
                               color: t.red,
                               label: 'Overdue',
@@ -459,6 +468,10 @@ class _FeeStatusCard extends StatelessWidget {
     );
   }
 }
+
+/// Measured laid-out height of one [_FeeStatusLegendRow]. Used to work out how
+/// much room is left for the gaps between the three rows.
+const double _legendRowHeight = 20;
 
 class _FeeStatusLegendRow extends StatelessWidget {
   const _FeeStatusLegendRow({

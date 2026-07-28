@@ -8,6 +8,7 @@
 // narrow one. A render-only assertion would not have caught that.
 
 import 'package:edumanage/core/theme/app_themes.dart';
+import 'package:edumanage/core/widgets/widgets.dart';
 import 'package:edumanage/features/school_setup/presentation/pages/academic_years_page.dart';
 import 'package:edumanage/features/school_setup/presentation/pages/classes_page.dart';
 import 'package:edumanage/features/school_setup/presentation/pages/organization_directory_page.dart';
@@ -107,6 +108,86 @@ void main() {
     expect(find.text('Contact'), findsOneWidget);
     expect(find.text('Address'), findsOneWidget);
     expect(find.text('Financial Year & Admissions'), findsOneWidget);
+  });
+
+  // School Profile is a one-screen page: the identity card plus the three
+  // detail groups have to sit inside the viewport at any real desktop window,
+  // so PageScaffold's scroll view has nothing left to scroll. Sizes are real
+  // windows; the 260px app sidebar is simulated because it takes width away
+  // from the content column, which is what makes the cards taller.
+  for (final size in const [
+    Size(1920, 1080),
+    Size(1600, 900),
+    Size(1440, 900),
+    Size(1366, 768),
+    Size(1280, 800),
+  ]) {
+    testWidgets('School Profile does not scroll at $size', (tester) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(
+            theme: AppThemes.themeFor(AppThemeId.cleanBlue),
+            home: const Scaffold(
+              body: Row(
+                children: [
+                  SizedBox(width: 260),
+                  Expanded(child: SchoolDirectoryPage()),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(
+        tester.state<ScrollableState>(find.byType(Scrollable)).position
+            .maxScrollExtent,
+        0,
+        reason: 'School Profile should fit one screen at $size',
+      );
+    });
+  }
+
+  testWidgets('School Profile detail cards are all the same size', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1366, 768);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          theme: AppThemes.themeFor(AppThemeId.cleanBlue),
+          home: const Scaffold(
+            body: Row(
+              children: [
+                SizedBox(width: 260),
+                Expanded(child: SchoolDirectoryPage()),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // The first card is the full-width identity band; the other three are
+    // Contact / Address / Financial Year, which must match each other exactly.
+    final sizes = find
+        .byType(AppCard)
+        .evaluate()
+        .map((e) => (e.renderObject! as RenderBox).size)
+        .skip(1)
+        .toList();
+    expect(sizes, hasLength(3));
+    expect(sizes.toSet(), hasLength(1), reason: 'detail cards differ: $sizes');
   });
 
   testWidgets('Posts search filters the table down to matching rows', (

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -67,7 +69,22 @@ class SchoolDirectoryPage extends ConsumerWidget {
           const SizedBox(height: 24),
           LayoutBuilder(
             builder: (context, constraints) {
+              // All three groups side by side on desktop, one stacked column
+              // below. Three across (rather than the old two columns, which
+              // stacked Contact above Financial Year) keeps the whole profile
+              // on one screen: the detail block is one card tall instead of
+              // two, which is what lets a 768px-tall laptop show the page
+              // without scrolling.
+              final wide = constraints.maxWidth >= 900;
+              // Each card is told its own width instead of measuring itself,
+              // so the row below can size all three to a single height —
+              // intrinsic measurement can't see through a LayoutBuilder.
+              final cardWidth = wide
+                  ? (constraints.maxWidth - 32) / 3
+                  : constraints.maxWidth;
+
               final contact = _DetailCard(
+                width: cardWidth,
                 title: 'Contact',
                 icon: Icons.contact_phone_outlined,
                 entries: [
@@ -78,6 +95,7 @@ class SchoolDirectoryPage extends ConsumerWidget {
                 ],
               );
               final address = _DetailCard(
+                width: cardWidth,
                 title: 'Address',
                 icon: Icons.location_on_outlined,
                 entries: [
@@ -89,6 +107,7 @@ class SchoolDirectoryPage extends ConsumerWidget {
                 ],
               );
               final calendar = _DetailCard(
+                width: cardWidth,
                 title: 'Financial Year & Admissions',
                 icon: Icons.event_note_outlined,
                 entries: [
@@ -99,8 +118,7 @@ class SchoolDirectoryPage extends ConsumerWidget {
                 ],
               );
 
-              // Two columns of cards on desktop, one stacked column below.
-              if (constraints.maxWidth < 900) {
+              if (!wide) {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -112,18 +130,22 @@ class SchoolDirectoryPage extends ConsumerWidget {
                   ],
                 );
               }
-              return Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [contact, const SizedBox(height: 16), calendar],
-                    ),
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(child: address),
-                ],
+              // Equal width (Expanded) and equal height (IntrinsicHeight sizes
+              // the row to the tallest card, stretch pulls the other two up to
+              // it) so the three groups read as one band rather than a ragged
+              // set of boxes. Stretch alone can't do it — the page's scroll
+              // view leaves the height unbounded.
+              return IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(child: contact),
+                    const SizedBox(width: 16),
+                    Expanded(child: address),
+                    const SizedBox(width: 16),
+                    Expanded(child: calendar),
+                  ],
+                ),
               );
             },
           ),
@@ -362,14 +384,21 @@ class _Chip extends StatelessWidget {
 /// A titled group of label/value rows.
 class _DetailCard extends StatelessWidget {
   const _DetailCard({
+    required this.width,
     required this.title,
     required this.icon,
     required this.entries,
   });
 
+  /// The width the card will be laid out at. Passed in rather than measured,
+  /// so the card stays intrinsic-friendly and the three cards can share one
+  /// height (a `LayoutBuilder` in here would block that).
+  final double width;
   final String title;
   final IconData icon;
   final List<(String, String?)> entries;
+
+  static const _hPadding = 22.0;
 
   static Widget _label(String label, AppTokens t) =>
       Text(label, style: TextStyle(fontSize: 12.5, color: t.gray));
@@ -389,8 +418,20 @@ class _DetailCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).extension<AppTokens>()!;
+    final inner = width - _hPadding * 2;
+    // Label beside value where there's room; stacked only once the card is too
+    // narrow to give both a readable column. Three of these sit side by side on
+    // desktop, so the beside layout has to survive a ~295px inner width —
+    // stacking there costs ~120px of page height (each row grows from one line
+    // to two) and puts the profile back into scrolling.
+    final stacked = inner < 260;
+    // Give the label a proportional column so it doesn't crowd the value out of
+    // a narrow card, capped at the width the longest label ("Financial Year
+    // Start") needs on one line.
+    final labelWidth = math.min(132.0, inner * 0.40);
+
     return AppCard(
-      padding: const EdgeInsets.fromLTRB(22, 20, 22, 8),
+      padding: const EdgeInsets.fromLTRB(_hPadding, 20, _hPadding, 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -413,38 +454,34 @@ class _DetailCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 16),
-          // Label beside value where there's room; stacked once the card is too
-          // narrow to give both a readable column.
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final stacked = constraints.maxWidth < 380;
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  for (final (label, value) in entries)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 14),
-                      child: stacked
-                          ? Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                _label(label, t),
-                                const SizedBox(height: 3),
-                                _value(value, t),
-                              ],
-                            )
-                          : Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                SizedBox(width: 150, child: _label(label, t)),
-                                const SizedBox(width: 12),
-                                Expanded(child: _value(value, t)),
-                              ],
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final (label, value) in entries)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 14),
+                  child: stacked
+                      ? Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            _label(label, t),
+                            const SizedBox(height: 3),
+                            _value(value, t),
+                          ],
+                        )
+                      : Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            SizedBox(
+                              width: labelWidth,
+                              child: _label(label, t),
                             ),
-                    ),
-                ],
-              );
-            },
+                            const SizedBox(width: 12),
+                            Expanded(child: _value(value, t)),
+                          ],
+                        ),
+                ),
+            ],
           ),
         ],
       ),

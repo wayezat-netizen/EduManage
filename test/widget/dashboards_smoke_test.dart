@@ -104,9 +104,13 @@ void main() {
   }
 
   // At a typical maximized-window height the bold admin front page must be
-  // fixed on one screen (no page scroll), with all content — down to the last
-  // rail card — visible at once.
-  testWidgets('Admin dashboard is fixed (no page scroll) at 1920x940', (
+  // fixed on one screen: no *page* scroll, and the main column (KPIs, charts,
+  // Recent Admissions) laid out whole. The right rail is the one exception —
+  // it now carries five cards (calendar, attendance, remarks, top students,
+  // agenda), far more than one screen's worth, so it scrolls inside its own
+  // fixed slot rather than overflowing. Exactly one scroll view is expected,
+  // and it must be the rail's.
+  testWidgets('Admin dashboard is fixed (only the rail scrolls) at 1920x940', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(1920, 940);
@@ -124,8 +128,15 @@ void main() {
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
-    expect(find.byType(SingleChildScrollView), findsNothing);
-    expect(find.text("Today's Schedule"), findsOneWidget);
+    expect(find.byType(SingleChildScrollView), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(SingleChildScrollView),
+        matching: find.text("Today's Schedule"),
+      ),
+      findsOneWidget,
+      reason: 'the single scroll view should be the right rail, not the page',
+    );
     expect(find.text('Recent Admissions'), findsOneWidget);
   });
 

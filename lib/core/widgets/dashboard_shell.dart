@@ -288,21 +288,15 @@ class DashboardShell extends StatelessWidget {
     );
   }
 
-  /// Right rail for the non-scrolling bold layout. Every card takes its natural
-  /// height except the last, which expands to fill whatever height is left so
-  /// the rail always reaches the bottom without overflowing.
+  /// Right rail for the non-scrolling bold layout. Cards keep their natural
+  /// heights and the rail scrolls inside its fixed slot when there are more of
+  /// them than the window can show at once (the admin rail carries calendar,
+  /// attendance, remarks, top students and the agenda — well past one screen).
+  /// Only the rail scrolls; the main column still lays out fixed to one screen.
   Widget _railColumnFixed() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (var i = 0; i < rail!.length; i++) ...[
-          if (i > 0) const SizedBox(height: 8),
-          if (i == rail!.length - 1)
-            Expanded(child: rail![i])
-          else
-            rail![i],
-        ],
-      ],
+    return SingleChildScrollView(
+      physics: const ClampingScrollPhysics(),
+      child: _railColumnScroll(),
     );
   }
 
