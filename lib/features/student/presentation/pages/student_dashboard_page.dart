@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/error/failure.dart';
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/widgets.dart';
-import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../students/domain/entities/student.dart';
 import '../../../subjects/data/subject_model.dart';
 import '../../../subjects/data/subjects_repository.dart';

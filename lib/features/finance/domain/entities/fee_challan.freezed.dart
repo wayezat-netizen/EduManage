@@ -27,17 +27,13 @@ mixin _$FeeChallan {
   DateTime get issueDate => throw _privateConstructorUsedError;
   DateTime get dueDate => throw _privateConstructorUsedError;
   String get status => throw _privateConstructorUsedError;
-  DateTime? get paidDate =>
-      throw _privateConstructorUsedError; // ---- Challan-list columns (audit §5 "Challan lifecycle") ----------------
-  // The reference site's per-student challan history shows Challan No and
-  // Instalment Number (each installment of a fee plan is its own challan row,
-  // e.g. 12 installments = 12 challans). Optional so existing construction
-  // sites keep compiling.
-  /// Human-readable challan number (distinct from the internal [id]).
+  DateTime? get paidDate => throw _privateConstructorUsedError;
   String? get challanNo => throw _privateConstructorUsedError;
-
-  /// 1-based installment index this challan settles.
   int? get installmentNumber => throw _privateConstructorUsedError;
+  String? get contactNo => throw _privateConstructorUsedError;
+  String? get guardianCnic => throw _privateConstructorUsedError;
+  String? get schoolAccountNo => throw _privateConstructorUsedError;
+  String? get footerNote => throw _privateConstructorUsedError;
 
   /// Create a copy of FeeChallan
   /// with the given fields replaced by the non-null parameter values.
@@ -67,6 +63,10 @@ abstract class $FeeChallanCopyWith<$Res> {
     DateTime? paidDate,
     String? challanNo,
     int? installmentNumber,
+    String? contactNo,
+    String? guardianCnic,
+    String? schoolAccountNo,
+    String? footerNote,
   });
 }
 
@@ -98,6 +98,10 @@ class _$FeeChallanCopyWithImpl<$Res, $Val extends FeeChallan>
     Object? paidDate = freezed,
     Object? challanNo = freezed,
     Object? installmentNumber = freezed,
+    Object? contactNo = freezed,
+    Object? guardianCnic = freezed,
+    Object? schoolAccountNo = freezed,
+    Object? footerNote = freezed,
   }) {
     return _then(
       _value.copyWith(
@@ -153,6 +157,22 @@ class _$FeeChallanCopyWithImpl<$Res, $Val extends FeeChallan>
                 ? _value.installmentNumber
                 : installmentNumber // ignore: cast_nullable_to_non_nullable
                       as int?,
+            contactNo: freezed == contactNo
+                ? _value.contactNo
+                : contactNo // ignore: cast_nullable_to_non_nullable
+                      as String?,
+            guardianCnic: freezed == guardianCnic
+                ? _value.guardianCnic
+                : guardianCnic // ignore: cast_nullable_to_non_nullable
+                      as String?,
+            schoolAccountNo: freezed == schoolAccountNo
+                ? _value.schoolAccountNo
+                : schoolAccountNo // ignore: cast_nullable_to_non_nullable
+                      as String?,
+            footerNote: freezed == footerNote
+                ? _value.footerNote
+                : footerNote // ignore: cast_nullable_to_non_nullable
+                      as String?,
           )
           as $Val,
     );
@@ -182,6 +202,10 @@ abstract class _$$FeeChallanImplCopyWith<$Res>
     DateTime? paidDate,
     String? challanNo,
     int? installmentNumber,
+    String? contactNo,
+    String? guardianCnic,
+    String? schoolAccountNo,
+    String? footerNote,
   });
 }
 
@@ -212,6 +236,10 @@ class __$$FeeChallanImplCopyWithImpl<$Res>
     Object? paidDate = freezed,
     Object? challanNo = freezed,
     Object? installmentNumber = freezed,
+    Object? contactNo = freezed,
+    Object? guardianCnic = freezed,
+    Object? schoolAccountNo = freezed,
+    Object? footerNote = freezed,
   }) {
     return _then(
       _$FeeChallanImpl(
@@ -267,6 +295,22 @@ class __$$FeeChallanImplCopyWithImpl<$Res>
             ? _value.installmentNumber
             : installmentNumber // ignore: cast_nullable_to_non_nullable
                   as int?,
+        contactNo: freezed == contactNo
+            ? _value.contactNo
+            : contactNo // ignore: cast_nullable_to_non_nullable
+                  as String?,
+        guardianCnic: freezed == guardianCnic
+            ? _value.guardianCnic
+            : guardianCnic // ignore: cast_nullable_to_non_nullable
+                  as String?,
+        schoolAccountNo: freezed == schoolAccountNo
+            ? _value.schoolAccountNo
+            : schoolAccountNo // ignore: cast_nullable_to_non_nullable
+                  as String?,
+        footerNote: freezed == footerNote
+            ? _value.footerNote
+            : footerNote // ignore: cast_nullable_to_non_nullable
+                  as String?,
       ),
     );
   }
@@ -289,6 +333,10 @@ class _$FeeChallanImpl extends _FeeChallan {
     this.paidDate,
     this.challanNo,
     this.installmentNumber,
+    this.contactNo,
+    this.guardianCnic,
+    this.schoolAccountNo,
+    this.footerNote,
   }) : super._();
 
   @override
@@ -313,22 +361,22 @@ class _$FeeChallanImpl extends _FeeChallan {
   final String status;
   @override
   final DateTime? paidDate;
-  // ---- Challan-list columns (audit §5 "Challan lifecycle") ----------------
-  // The reference site's per-student challan history shows Challan No and
-  // Instalment Number (each installment of a fee plan is its own challan row,
-  // e.g. 12 installments = 12 challans). Optional so existing construction
-  // sites keep compiling.
-  /// Human-readable challan number (distinct from the internal [id]).
   @override
   final String? challanNo;
-
-  /// 1-based installment index this challan settles.
   @override
   final int? installmentNumber;
+  @override
+  final String? contactNo;
+  @override
+  final String? guardianCnic;
+  @override
+  final String? schoolAccountNo;
+  @override
+  final String? footerNote;
 
   @override
   String toString() {
-    return 'FeeChallan(id: $id, schoolId: $schoolId, studentId: $studentId, studentName: $studentName, className: $className, title: $title, amount: $amount, issueDate: $issueDate, dueDate: $dueDate, status: $status, paidDate: $paidDate, challanNo: $challanNo, installmentNumber: $installmentNumber)';
+    return 'FeeChallan(id: $id, schoolId: $schoolId, studentId: $studentId, studentName: $studentName, className: $className, title: $title, amount: $amount, issueDate: $issueDate, dueDate: $dueDate, status: $status, paidDate: $paidDate, challanNo: $challanNo, installmentNumber: $installmentNumber, contactNo: $contactNo, guardianCnic: $guardianCnic, schoolAccountNo: $schoolAccountNo, footerNote: $footerNote)';
   }
 
   @override
@@ -356,7 +404,15 @@ class _$FeeChallanImpl extends _FeeChallan {
             (identical(other.challanNo, challanNo) ||
                 other.challanNo == challanNo) &&
             (identical(other.installmentNumber, installmentNumber) ||
-                other.installmentNumber == installmentNumber));
+                other.installmentNumber == installmentNumber) &&
+            (identical(other.contactNo, contactNo) ||
+                other.contactNo == contactNo) &&
+            (identical(other.guardianCnic, guardianCnic) ||
+                other.guardianCnic == guardianCnic) &&
+            (identical(other.schoolAccountNo, schoolAccountNo) ||
+                other.schoolAccountNo == schoolAccountNo) &&
+            (identical(other.footerNote, footerNote) ||
+                other.footerNote == footerNote));
   }
 
   @override
@@ -375,6 +431,10 @@ class _$FeeChallanImpl extends _FeeChallan {
     paidDate,
     challanNo,
     installmentNumber,
+    contactNo,
+    guardianCnic,
+    schoolAccountNo,
+    footerNote,
   );
 
   /// Create a copy of FeeChallan
@@ -401,6 +461,10 @@ abstract class _FeeChallan extends FeeChallan {
     final DateTime? paidDate,
     final String? challanNo,
     final int? installmentNumber,
+    final String? contactNo,
+    final String? guardianCnic,
+    final String? schoolAccountNo,
+    final String? footerNote,
   }) = _$FeeChallanImpl;
   const _FeeChallan._() : super._();
 
@@ -425,18 +489,19 @@ abstract class _FeeChallan extends FeeChallan {
   @override
   String get status;
   @override
-  DateTime? get paidDate; // ---- Challan-list columns (audit §5 "Challan lifecycle") ----------------
-  // The reference site's per-student challan history shows Challan No and
-  // Instalment Number (each installment of a fee plan is its own challan row,
-  // e.g. 12 installments = 12 challans). Optional so existing construction
-  // sites keep compiling.
-  /// Human-readable challan number (distinct from the internal [id]).
+  DateTime? get paidDate;
   @override
   String? get challanNo;
-
-  /// 1-based installment index this challan settles.
   @override
   int? get installmentNumber;
+  @override
+  String? get contactNo;
+  @override
+  String? get guardianCnic;
+  @override
+  String? get schoolAccountNo;
+  @override
+  String? get footerNote;
 
   /// Create a copy of FeeChallan
   /// with the given fields replaced by the non-null parameter values.

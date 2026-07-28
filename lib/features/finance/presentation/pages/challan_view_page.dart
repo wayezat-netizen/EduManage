@@ -59,22 +59,24 @@ class _ChallanTemplate extends StatelessWidget {
             top: f.top / kChallanImgH * height,
             width: f.w / kChallanImgW * width,
             height: f.h / kChallanImgH * height,
-            child: Align(
+            child: Container(
+              // Matches the PDF's maskBackground: covers the template's
+              // pre-printed "1000" before drawing the real amount on top,
+              // so the preview and the exported PDF always look the same.
+              color: f.maskBackground ? Colors.white : null,
               alignment: f.align == TextAlign.center
                   ? Alignment.center
                   : Alignment.centerLeft,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                child: Text(
-                  f.text,
-                  textAlign: f.align,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: const Color(0xFF1A1A1A),
-                    fontWeight: f.bold ? FontWeight.w700 : FontWeight.w600,
-                    fontSize: (width / kChallanImgW) * 24 * f.fontScale,
-                  ),
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: Text(
+                f.text,
+                textAlign: f.align,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: const Color(0xFF1A1A1A),
+                  fontWeight: f.bold ? FontWeight.w700 : FontWeight.w600,
+                  fontSize: (width / kChallanImgW) * 24 * f.fontScale,
                 ),
               ),
             ),
@@ -88,7 +90,7 @@ class _ChallanTemplate extends StatelessWidget {
             decoration: BoxDecoration(
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withOpacity(0.15),
+                  color: Colors.black.withValues(alpha: 0.15),
                   blurRadius: 12,
                   offset: const Offset(0, 4),
                 ),

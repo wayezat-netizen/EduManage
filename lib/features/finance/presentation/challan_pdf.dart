@@ -1,14 +1,4 @@
 /// Shared PDF-generation + student-lookup logic for fee challans.
-///
-/// Both `challan_view_page.dart` (in-app preview) and
-/// `student_fee_status_page.dart` (list-row quick download) use these same
-/// functions, so:
-///   1. There's only ONE [studentByIdProvider] definition (no duplicate
-///      provider conflicts across files).
-///   2. The template image is decoded ONCE and cached — every subsequent
-///      download reuses the decoded [pw.MemoryImage] instead of re-reading
-///      and re-decoding the PNG from assets, which is the main thing that
-///      was making downloads feel slow.
 library;
 
 import 'dart:typed_data';
@@ -22,12 +12,7 @@ import 'package:printing/printing.dart';
 import '../../students/domain/entities/student.dart';
 import '../../students/presentation/controllers/student_providers.dart' as admin;
 import '../domain/entities/fee_challan.dart';
-import 'finance_format.dart';
 
-/// Looks up a specific student by id from the shared admin roster — used
-/// because a challan already carries its own [FeeChallan.studentId], so
-/// callers don't need to go through the logged-in-user → student mapping;
-/// they just need the *owner* of this particular challan.
 final studentByIdProvider = FutureProvider.family<Student?, String>((
   ref,
   studentId,
@@ -40,12 +25,11 @@ final studentByIdProvider = FutureProvider.family<Student?, String>((
   }
 });
 
-// Native size of assets/images/future_foundation_challan.png (measured).
-// Shared by the on-screen overlay AND the PDF export so both stay in sync.
-const double kChallanImgW = 1024;
-const double kChallanImgH = 1535;
+// Landscape template, THREE copies side by side: Bank | OEC | Candidate.
+const double kChallanImgW = 1508;
+const double kChallanImgH = 1043;
+const double kChallanColumnWidth = kChallanImgW / 3;
 
-/// One text field placed over the template, in template-pixel coordinates.
 class ChallanFieldSpec {
   const ChallanFieldSpec({
     required this.left,
@@ -56,6 +40,8 @@ class ChallanFieldSpec {
     this.align = TextAlign.left,
     this.bold = false,
     this.fontScale = 1,
+    this.maskBackground = false,
+    this.maxLines = 1,
   });
 
   final double left, top, w, h;
@@ -63,99 +49,160 @@ class ChallanFieldSpec {
   final TextAlign align;
   final bool bold;
   final double fontScale;
+  final bool maskBackground;
+  final int maxLines;
 }
 
-String _two(int n) => n.toString().padLeft(2, '0');
+String _fmtDate(DateTime d) =>
+    '${d.day.toString().padLeft(2, '0')}-'
+    '${d.month.toString().padLeft(2, '0')}-'
+    '${d.year}';
 
-/// Single source of truth for every overlaid field — used to draw both the
-/// on-screen preview and the exported PDF.
-List<ChallanFieldSpec> buildChallanFields({
+String _fmtAmount(num amount) {
+  final whole = amount.round().toString();
+  final buffer = StringBuffer();
+  for (int i = 0; i < whole.length; i++) {
+    if (i != 0 && (whole.length - i) % 3 == 0) buffer.write(',');
+    buffer.write(whole[i]);
+  }
+  return 'Rs. ${buffer.toString()}';
+}
+
+List<ChallanFieldSpec> _fieldsForOneColumn({
   required FeeChallan challan,
   required Student? student,
 }) {
   final applicantName = (student?.displayName.trim().isNotEmpty ?? false)
       ? student!.displayName
       : challan.studentName;
-  final fatherName = student?.fatherName?.trim();
-  final dob = student?.dateOfBirth;
-  final transactionRef = challan.challanNo ?? challan.id;
-  final amount = formatPkr(challan.amount);
+
+  final fatherName = student?.fatherName?.trim() ?? '';
+
+  // Challan's own guardianCnic wins (per-challan override); fall back to
+  // the student's b-form/CNIC on file.
+  final cnic = (challan.guardianCnic?.trim().isNotEmpty ?? false)
+      ? challan.guardianCnic!.trim()
+      : (student?.bFormCnic?.trim() ?? '');
+
+  // Same pattern for contact: challan.contactNo first, then guardianPhone,
+  // then the address block's mobile as a last resort.
+  final contact = (challan.contactNo?.trim().isNotEmpty ?? false)
+      ? challan.contactNo!.trim()
+      : (student?.guardianPhone?.trim().isNotEmpty ?? false)
+          ? student!.guardianPhone!.trim()
+          : (student?.address?.mobile?.trim() ?? '');
+
+  final amount = _fmtAmount(challan.amount);
+  final dated = _fmtDate(challan.issueDate);
 
   return [
-    // Post Name / Purpose  (row y 521–584)
-    ChallanFieldSpec(left: 300, top: 521, w: 680, h: 63, text: challan.title),
-
-    // Applicant's Name  (row y 584–646)
-    ChallanFieldSpec(left: 300, top: 584, w: 680, h: 62, text: applicantName),
-
-    // Father's / Guardian's Name  (row y 646–708)
+    // "Name (Block Letters):"
+  // "Dated" box — near the top, over the day/month boxes (year "2023"
+    // is already pre-printed on the template so we only write day-month).
     ChallanFieldSpec(
-      left: 330,
-      top: 646,
-      w: 650,
-      h: 62,
-      text: fatherName?.isNotEmpty == true ? fatherName! : '',
+      left: 108,
+      top: 278,
+      w: 205,
+      h: 38,
+      text: '${challan.issueDate.day.toString().padLeft(2, '0')}-'
+          '${challan.issueDate.month.toString().padLeft(2, '0')}',
+      fontScale: 0.8,
     ),
-
-    // Date of Birth  (row y 708–775)
-    if (dob != null)
+    // Father's Name — small line under the Name line.
+    if (fatherName.isNotEmpty)
       ChallanFieldSpec(
-        left: 340,
-        top: 708,
-        w: 420,
-        h: 67,
-        text: '${_two(dob.day)}/${_two(dob.month)}/${dob.year}',
-        fontScale: 0.9,
+        left: 235,
+        top: 388,
+        w: 255,
+        h: 24,
+        text: 'S/O $fatherName',
+        fontScale: 0.6,
       ),
 
-    // Application Fee cell  (tall row y 1048–1197, col x 279–535)
+    // "Post Applied for:" — repurposed for Class / Section.
     ChallanFieldSpec(
-      left: 279,
-      top: 1048,
-      w: 256,
-      h: 149,
-      text: amount,
-      align: TextAlign.center,
+      left: 185,
+      top: 443,
+      w: 305,
+      h: 45,
+      text: challan.title,
+      fontScale: 0.85,
     ),
 
-    // Total Amount cell  (tall row y 1048–1197, col x 763–1000)
+    // "Contact No."
+    if (contact.isNotEmpty)
+      ChallanFieldSpec(
+        left: 100,
+        top: 508,
+        w: 385,
+        h: 30,
+        text: contact,
+        fontScale: 0.85,
+      ),
+
+    // "CNIC No." boxes.
+    if (cnic.isNotEmpty)
+      ChallanFieldSpec(
+        left: 100,
+        top: 550,
+        w: 385,
+        h: 30,
+        text: cnic,
+        fontScale: 0.85,
+      ),
+
+    // "Dated" box — NOTE: coordinates below are an estimate, I haven't
+    // seen this box's exact position on your template. Send a screenshot
+    // if it lands on the wrong spot and I'll adjust left/top.
     ChallanFieldSpec(
-      left: 763,
-      top: 1048,
-      w: 237,
-      h: 149,
-      text: amount,
-      align: TextAlign.center,
+      left: 300,
+      top: 720,
+      w: 90,
+      h: 28,
+      text: dated,
+      fontScale: 0.75,
     ),
 
-    // TOTAL row — Total Amount column  (y 1197–1236, x 763–1000)
+    // Amount cell — masks the pre-printed "1000", clipped to one line.
     ChallanFieldSpec(
-      left: 763,
-      top: 1197,
-      w: 237,
-      h: 39,
+      left: 402,
+      top: 758,
+      w: 93,
+      h: 42,
       text: amount,
       align: TextAlign.center,
       bold: true,
-    ),
-
-    // Transaction ID  (row y 1274–1313)
-    ChallanFieldSpec(
-      left: 190,
-      top: 1274,
-      w: 500,
-      h: 39,
-      text: transactionRef,
-      fontScale: 0.9,
+      fontScale: 0.62,
+      maskBackground: true,
     ),
   ];
 }
 
-// ---------------------------------------------------------------------------
-// Cached template image — decoded once, reused for every PDF after that.
-// This is the main speed fix: previously every download re-read the PNG
-// from assets AND re-decoded it into a pw.MemoryImage from scratch.
-// ---------------------------------------------------------------------------
+List<ChallanFieldSpec> buildChallanFields({
+  required FeeChallan challan,
+  required Student? student,
+}) {
+  final oneColumn = _fieldsForOneColumn(challan: challan, student: student);
+  final columnOffsets = [0.0, kChallanColumnWidth, kChallanColumnWidth * 2];
+
+  return [
+    for (final offset in columnOffsets)
+      for (final f in oneColumn)
+        ChallanFieldSpec(
+          left: f.left + offset,
+          top: f.top,
+          w: f.w,
+          h: f.h,
+          text: f.text,
+          align: f.align,
+          bold: f.bold,
+          fontScale: f.fontScale,
+          maskBackground: f.maskBackground,
+          maxLines: f.maxLines,
+        ),
+  ];
+}
+
 pw.MemoryImage? _cachedTemplateImage;
 
 Future<pw.MemoryImage> _loadTemplateImage() async {
@@ -169,13 +216,8 @@ Future<pw.MemoryImage> _loadTemplateImage() async {
   return image;
 }
 
-/// Call this once (e.g. in main() or when the fee status page first loads)
-/// to pre-warm the cache so the FIRST download is fast too, not just
-/// subsequent ones.
 Future<void> warmUpChallanTemplateCache() => _loadTemplateImage();
 
-/// Builds the downloadable PDF — same template image, same field
-/// coordinates as the on-screen preview, so what you see is what prints.
 Future<Uint8List> buildChallanPdf({
   required FeeChallan challan,
   required Student? student,
@@ -205,23 +247,27 @@ Future<Uint8List> buildChallanPdf({
               pw.Positioned(
                 left: f.left,
                 top: f.top,
-                child: pw.Container(
-                  width: f.w,
-                  height: f.h,
-                  alignment: f.align == TextAlign.center
-                      ? pw.Alignment.center
-                      : pw.Alignment.centerLeft,
-                  child: pw.Text(
-                    f.text,
-                    textAlign: f.align == TextAlign.center
-                        ? pw.TextAlign.center
-                        : pw.TextAlign.left,
-                    maxLines: 2,
-                    style: pw.TextStyle(
-                      fontSize: 24 * f.fontScale,
-                      fontWeight:
-                          f.bold ? pw.FontWeight.bold : pw.FontWeight.normal,
-                      color: PdfColor.fromInt(0xFF1A1A1A),
+                child: pw.ClipRect(
+                  child: pw.Container(
+                    width: f.w,
+                    height: f.h,
+                    color: f.maskBackground ? PdfColors.white : null,
+                    alignment: f.align == TextAlign.center
+                        ? pw.Alignment.center
+                        : pw.Alignment.centerLeft,
+                    child: pw.Text(
+                      f.text,
+                      textAlign: f.align == TextAlign.center
+                          ? pw.TextAlign.center
+                          : pw.TextAlign.left,
+                      maxLines: f.maxLines,
+                      overflow: pw.TextOverflow.clip,
+                      style: pw.TextStyle(
+                        fontSize: 24 * f.fontScale,
+                        fontWeight:
+                            f.bold ? pw.FontWeight.bold : pw.FontWeight.normal,
+                        color: PdfColor.fromInt(0xFF1A1A1A),
+                      ),
                     ),
                   ),
                 ),
@@ -235,9 +281,6 @@ Future<Uint8List> buildChallanPdf({
   return doc.save();
 }
 
-/// Shared download action — call this from anywhere (list row, view page)
-/// to trigger the actual save/share. Kept in one place so both entry points
-/// behave identically.
 Future<void> downloadChallanPdf({
   required BuildContext context,
   required FeeChallan challan,
