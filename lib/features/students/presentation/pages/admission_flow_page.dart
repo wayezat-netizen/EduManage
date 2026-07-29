@@ -69,9 +69,11 @@ class _AdmissionFlowPageState extends ConsumerState<AdmissionFlowPage> {
   int _draftInstallments = 3;
   bool _prefilling = true;
 
-  // Step 2 — scholarship (draft until approval; null once explicitly skipped)
+  // Step 2 — scholarship (draft until approval; null once explicitly skipped).
+  // Scope is fixed: a scholarship discounts tuition and nothing else, so there
+  // is no choice to offer here.
+  static const _schScope = ScholarshipScope.tuitionOnly;
   ScholarshipType _schType = ScholarshipType.needBased;
-  ScholarshipScope _schScope = ScholarshipScope.tuitionOnly;
   final _schPercent = TextEditingController(text: '25');
   _SchCalc? _schCalc;
 
@@ -96,14 +98,11 @@ class _AdmissionFlowPageState extends ConsumerState<AdmissionFlowPage> {
     // The summary panel prices itself off the live inputs, so it has to
     // rebuild on every keystroke rather than only when a step is confirmed.
     _feeControllers.addListener(_onFeesChanged);
+    _installments.addListener(_onFeesChanged);
     _prefillFromClassPlan();
   }
 
   void _onFeesChanged() => setState(() {});
-
-  /// What the fee fields currently add up to, whether or not step 1 has been
-  /// confirmed — this is what the running total shows.
-  FeeCategoryData get _liveFees => _draftFees ?? _feeControllers.read();
 
   /// Seed the fee fields from the class's own plan, so the first step opens on
   /// the school's standard fees for this class rather than a blank form.
@@ -146,6 +145,7 @@ class _AdmissionFlowPageState extends ConsumerState<AdmissionFlowPage> {
   @override
   void dispose() {
     _feeControllers.removeListener(_onFeesChanged);
+    _installments.removeListener(_onFeesChanged);
     _feeControllers.dispose();
     _installments.dispose();
     _schPercent.dispose();
@@ -183,12 +183,17 @@ class _AdmissionFlowPageState extends ConsumerState<AdmissionFlowPage> {
       return;
     }
     final fees = _draftFees!;
-    final base = switch (_schScope) {
-      ScholarshipScope.tuitionOnly => fees.tuition,
-      ScholarshipScope.admissionOnly => fees.admission,
-      ScholarshipScope.both => fees.tuition + fees.admission,
-    };
-    final discount = base * pct / 100;
+    if (fees.tuition <= 0) {
+      AppSnackbar.error(
+        context,
+        'This plan has no tuition fee, so a scholarship has nothing to '
+        'discount.',
+      );
+      return;
+    }
+    // Scholarships discount tuition only — the joining fees are never
+    // reduced, so the school still recovers admission/security/annual in full.
+    final discount = fees.tuition * pct / 100;
     setState(() {
       _schCalc = _SchCalc(
         totalFee: fees.baseTotal,
@@ -200,6 +205,24 @@ class _AdmissionFlowPageState extends ConsumerState<AdmissionFlowPage> {
     });
   }
 
+  /// The billing schedule the drafted plan produces, with any scholarship
+  /// applied. Same domain call the challan repository makes on approval, so
+  /// what's previewed is exactly what gets issued.
+  InstallmentSchedule get _draftSchedule {
+    // Before step 1 is confirmed, price off the live inputs so the panel
+    // tracks what is being typed; after, off the captured draft.
+    final fees = _draftFees ?? _feeControllers.read();
+    final count = _draftFees != null
+        ? _draftInstallments
+        : (int.tryParse(_installments.text.trim()) ?? 1).clamp(1, 60);
+    return InstallmentSchedule.from(
+      oneTime: fees.baseTotal - fees.tuition,
+      tuition: fees.tuition,
+      count: count,
+      tuitionDiscountPercent: _schCalc?.percent ?? 0,
+    );
+  }
+
   /// Step 2 → 3, with or without a discount.
   void _toChallan({required bool keepScholarship}) {
     setState(() {
@@ -209,10 +232,14 @@ class _AdmissionFlowPageState extends ConsumerState<AdmissionFlowPage> {
     });
   }
 
-  /// The payable slip for the first instalment: the one-off joining fees plus
-  /// one month's tuition, less any scholarship the previous step awarded.
+  /// The **joining challan** — instalment 1 of the schedule: every non-tuition
+  /// fee in full, plus the first month's share of tuition after any
+  /// scholarship. Later instalments bill tuition alone and are issued as
+  /// challan rows on approval.
   AdmissionChallanData _buildChallan() {
     final fees = _draftFees!;
+    final schedule = _draftSchedule;
+    final n = schedule.count;
     final lines = <ChallanLine>[];
     void add(String label, double v) {
       if (v > 0) lines.add((label: label, amount: v));
@@ -221,15 +248,24 @@ class _AdmissionFlowPageState extends ConsumerState<AdmissionFlowPage> {
     add('Admission Fee', fees.admission);
     add('Annual Fee', fees.annual);
     add('Security Fee', fees.security);
-    add('Tuition Fee (1st month)', fees.tuition);
+    add('Lab Fee', fees.lab);
+    add('Sport Fee', fees.sport);
+    add('Exam Fee', fees.exam);
+    add('Other Fee', fees.other);
+
     final calc = _schCalc;
-    if (calc != null && calc.discount > 0) {
-      lines.add((
-        label:
-            'Scholarship (${calc.percent.toStringAsFixed(0)}% · '
-            '${_schScope.label})',
-        amount: -calc.discount,
-      ));
+    // Tuition is billed one instalment at a time, and the scholarship is
+    // shown against it so the family can see why the monthly figure is lower.
+    if (schedule.tuitionGross > 0) {
+      add('Tuition Fee (1 of $n)', schedule.tuitionGross / n);
+      if (calc != null && calc.discount > 0) {
+        lines.add((
+          label:
+              'Scholarship ${calc.percent.toStringAsFixed(0)}% on tuition '
+              '(1 of $n)',
+          amount: -(calc.discount / n),
+        ));
+      }
     }
 
     final now = DateTime.now();
@@ -244,7 +280,11 @@ class _AdmissionFlowPageState extends ConsumerState<AdmissionFlowPage> {
       registrationNumber: _reg.id.toUpperCase(),
       campus: _campus,
       className: _reg.className ?? '—',
-      description: 'New admission processing fee for $_name',
+      description: n == 1
+          ? 'Full year fees for $_name, billed in a single challan.'
+          : 'Joining fees + tuition instalment 1 of $n for $_name. '
+                'Instalments 2–$n bill tuition only '
+                '(${formatPkr(schedule.perMonthTuition)} each).',
       lines: lines,
       challanNo: 'ADM-${_reg.id.toUpperCase()}',
     );
@@ -312,8 +352,15 @@ class _AdmissionFlowPageState extends ConsumerState<AdmissionFlowPage> {
         return false;
       },
       (p) async {
-        // Generate the installment challans so the fee schedule persists.
-        await ref.read(challanRepositoryProvider).generateInstallmentChallans(p);
+        // Issue the challan rows: joining fees + first tuition share on the
+        // first, tuition alone after. The scholarship rides along so the
+        // issued rows match the slip the guardian was handed at step 3.
+        await ref
+            .read(challanRepositoryProvider)
+            .generateInstallmentChallans(
+              p,
+              tuitionDiscountPercent: _schCalc?.percent ?? 0,
+            );
         return true;
       },
     );
@@ -368,10 +415,8 @@ class _AdmissionFlowPageState extends ConsumerState<AdmissionFlowPage> {
                     final wide = c.maxWidth >= 1100;
                     final step = _animatedStep();
                     final summary = _SummaryPanel(
-                      fees: _liveFees,
-                      installments: _draftInstallments,
+                      schedule: _draftSchedule,
                       scholarship: _schCalc,
-                      scholarshipScope: _schScope,
                       challanIssued: _challan != null,
                       step: _step,
                     );
@@ -487,12 +532,14 @@ class _AdmissionFlowPageState extends ConsumerState<AdmissionFlowPage> {
     final t = Theme.of(context).extension<AppTokens>()!;
     return _StepCard(
       title: 'Scholarship (optional)',
-      subtitle: 'Applied to the fee plan before the challan is issued.',
+      subtitle:
+          'Discounts tuition only — joining fees (admission, annual, '
+          'security…) are always charged in full.',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Three equal columns, same grid rhythm as the fee form.
           _EqualFieldRow(
+            columns: 3,
             children: [
               DropdownButtonFormField<ScholarshipType>(
                 initialValue: _schType,
@@ -506,23 +553,8 @@ class _AdmissionFlowPageState extends ConsumerState<AdmissionFlowPage> {
                 ],
                 onChanged: (v) => setState(() => _schType = v!),
               ),
-              DropdownButtonFormField<ScholarshipScope>(
-                initialValue: _schScope,
-                decoration: const InputDecoration(
-                  labelText: 'Scholarship On',
-                  isDense: true,
-                ),
-                items: [
-                  for (final s in ScholarshipScope.values)
-                    DropdownMenuItem(value: s, child: Text(s.label)),
-                ],
-                onChanged: (v) => setState(() {
-                  _schScope = v!;
-                  _schCalc = null;
-                }),
-              ),
               AppTextField(
-                label: 'Percentage',
+                label: 'Percentage of tuition',
                 controller: _schPercent,
                 keyboardType: TextInputType.number,
                 suffixText: '%',
@@ -609,7 +641,7 @@ class _AdmissionFlowPageState extends ConsumerState<AdmissionFlowPage> {
   Widget _approvalStep() {
     final t = Theme.of(context).extension<AppTokens>()!;
     final calc = _schCalc;
-    final fees = _draftFees!;
+    final schedule = _draftSchedule;
     return _StepCard(
       title: 'Approval',
       subtitle: 'The last step — everything above is committed on approval.',
@@ -623,19 +655,45 @@ class _AdmissionFlowPageState extends ConsumerState<AdmissionFlowPage> {
             style: TextStyle(color: t.gray),
           ),
           const SizedBox(height: 14),
-          _summaryRow(t, 'Fee plan total', formatPkr(fees.baseTotal)),
-          _summaryRow(t, 'Instalments', '$_draftInstallments'),
+          // The billing schedule spelled out, so approval is signed off against
+          // the actual challans rather than a single blended total.
+          _summaryRow(
+            t,
+            'Joining fees',
+            formatPkr(schedule.oneTime),
+          ),
+          _summaryRow(
+            t,
+            'Tuition (year)',
+            calc == null
+                ? formatPkr(schedule.tuitionGross)
+                : '${formatPkr(schedule.tuitionPayable)}  '
+                      '(was ${formatPkr(schedule.tuitionGross)})',
+          ),
           _summaryRow(
             t,
             'Scholarship',
             calc == null
                 ? 'None'
-                : '${calc.percent.toStringAsFixed(0)}% · ${_schScope.label}',
+                : '${calc.percent.toStringAsFixed(0)}% of tuition '
+                      '(− ${formatPkr(schedule.tuitionDiscount)})',
           ),
           _summaryRow(
             t,
-            'Net payable',
-            formatPkr(calc?.netPayable ?? fees.baseTotal),
+            'Challan 1',
+            '${formatPkr(schedule.amounts.first)}  '
+                '(joining fees + tuition 1 of ${schedule.count})',
+          ),
+          if (schedule.count > 1)
+            _summaryRow(
+              t,
+              'Challans 2–${schedule.count}',
+              '${formatPkr(schedule.perMonthTuition)} each  (tuition only)',
+            ),
+          _summaryRow(
+            t,
+            'Total payable',
+            formatPkr(schedule.total),
             strong: true,
           ),
           const SizedBox(height: 16),
@@ -727,16 +785,31 @@ class _AdmissionFlowPageState extends ConsumerState<AdmissionFlowPage> {
         borderRadius: BorderRadius.circular(t.radiusSm),
         border: Border.all(color: t.border),
       ),
-      child: Column(
-        children: [
-          row('Scholarship Type', _schType.label),
-          row('Scholarship On', _schScope.label),
-          row('Scholarship %', '${c.percent.toStringAsFixed(0)}%'),
-          const Divider(),
-          row('Total Fee', formatPkr(c.totalFee)),
-          row('Discount Amount', '- ${formatPkr(c.discount)}'),
-          row('Net Payable', formatPkr(c.netPayable), strong: true),
-        ],
+      child: Builder(
+        builder: (context) {
+          final s = _draftSchedule;
+          return Column(
+            children: [
+              row('Scholarship Type', _schType.label),
+              row('Applies to', 'Tuition fee only'),
+              row('Scholarship %', '${c.percent.toStringAsFixed(0)}%'),
+              const Divider(),
+              row('Tuition (year)', formatPkr(s.tuitionGross)),
+              row('Discount', '- ${formatPkr(s.tuitionDiscount)}'),
+              row('Tuition payable', formatPkr(s.tuitionPayable)),
+              const Divider(),
+              // The number that actually changes for the family each month.
+              row(
+                'Tuition per month',
+                formatPkr(
+                  s.count > 1 ? s.perMonthTuition : s.tuitionPayable,
+                ),
+              ),
+              row('Joining fees', formatPkr(s.oneTime)),
+              row('Total payable', formatPkr(s.total), strong: true),
+            ],
+          );
+        },
       ),
     );
   }
@@ -1020,28 +1093,22 @@ class _RailSegment extends StatelessWidget {
 /// anything. Also the flow's memory — what each finished step decided.
 class _SummaryPanel extends StatelessWidget {
   const _SummaryPanel({
-    required this.fees,
-    required this.installments,
+    required this.schedule,
     required this.scholarship,
-    required this.scholarshipScope,
     required this.challanIssued,
     required this.step,
   });
 
-  final FeeCategoryData fees;
-  final int installments;
+  final InstallmentSchedule schedule;
   final _SchCalc? scholarship;
-  final ScholarshipScope scholarshipScope;
   final bool challanIssued;
   final int step;
 
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).extension<AppTokens>()!;
-    final total = fees.baseTotal;
-    final discount = scholarship?.discount ?? 0;
-    final net = total - discount;
-    final perInstallment = installments > 0 ? net / installments : net;
+    final net = schedule.total;
+    final installments = schedule.count;
 
     return Container(
       padding: const EdgeInsets.all(20),
@@ -1111,26 +1178,35 @@ class _SummaryPanel extends StatelessWidget {
                     ),
                   ),
                 ),
-                if (installments > 0) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    '${formatPkr(perInstallment)} × $installments instalments',
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      color: Colors.white.withValues(alpha: 0.8),
-                    ),
+                const SizedBox(height: 4),
+                Text(
+                  installments > 1
+                      ? '${formatPkr(schedule.amounts.first)} now, then '
+                            '${formatPkr(schedule.perMonthTuition)} × '
+                            '${installments - 1}'
+                      : 'One challan',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: Colors.white.withValues(alpha: 0.8),
                   ),
-                ],
+                ),
               ],
             ),
           ),
           const SizedBox(height: 16),
-          _SummaryLine(label: 'Fee plan total', value: formatPkr(total)),
+          _SummaryLine(
+            label: 'Joining fees',
+            value: formatPkr(schedule.oneTime),
+          ),
+          _SummaryLine(
+            label: 'Tuition (year)',
+            value: formatPkr(schedule.tuitionGross),
+          ),
           _SummaryLine(
             label: 'Scholarship',
             value: scholarship == null
                 ? '—'
-                : '- ${formatPkr(discount)}',
+                : '- ${formatPkr(schedule.tuitionDiscount)}',
             tint: scholarship == null ? null : t.green,
           ),
           _SummaryLine(
@@ -1149,7 +1225,7 @@ class _SummaryPanel extends StatelessWidget {
             label: scholarship == null && step > 1
                 ? 'No scholarship'
                 : 'Scholarship'
-                      '${scholarship == null ? "" : " · ${scholarship!.percent.toStringAsFixed(0)}% ${scholarshipScope.label}"}',
+                      '${scholarship == null ? "" : " · ${scholarship!.percent.toStringAsFixed(0)}% of tuition"}',
             done: step > 1,
             active: step == 1,
           ),

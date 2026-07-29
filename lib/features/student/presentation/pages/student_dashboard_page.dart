@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/error/failure.dart';
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/widgets.dart';
-import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../students/domain/entities/student.dart';
 import '../../../subjects/data/subject_model.dart';
 import '../../../subjects/data/subjects_repository.dart';
@@ -93,7 +92,7 @@ class _SummaryView extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = Theme.of(context).extension<AppTokens>()!;
 
-    String _fmtDate(DateTime? dt) {
+    String fmtDate(DateTime? dt) {
       if (dt == null) return '';
       final months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
       return '${dt.day} ${months[dt.month - 1]} ${dt.year}';
@@ -117,7 +116,7 @@ class _SummaryView extends ConsumerWidget {
               _KV('Registration Number', student!.registrationNumber),
               _KV('Gender', student!.gender),
               _KV('Nationality', student!.nationality),
-              _KV('Date of Birth', _fmtDate(student!.dateOfBirth)),
+              _KV('Date of Birth', fmtDate(student!.dateOfBirth)),
               _KV('Father\'s Name', student!.fatherName),
               _KV('Mother\'s Name', student!.motherName),
               _KV('Guardian Phone', student!.guardianPhone),

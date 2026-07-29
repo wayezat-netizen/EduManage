@@ -811,7 +811,7 @@ class _RecentRemarksCard extends ConsumerWidget {
                   child: SizedBox(
                       width: 16, height: 16, child: CircularProgressIndicator())),
             ),
-            error: (_, __) => Text('Could not load',
+            error: (_, _) => Text('Could not load',
                 style: TextStyle(color: t.gray, fontSize: 11)),
             data: (subs) {
               if (subs.isEmpty) {
@@ -900,7 +900,7 @@ class _TopStudentsCard extends ConsumerWidget {
                       height: 16,
                       child: CircularProgressIndicator())),
             ),
-            error: (_, __) => Text('Could not load',
+            error: (_, _) => Text('Could not load',
                 style: TextStyle(color: t.gray, fontSize: 11)),
             data: (entries) {
               if (entries.isEmpty) {

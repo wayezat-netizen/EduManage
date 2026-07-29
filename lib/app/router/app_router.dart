@@ -36,7 +36,6 @@ import '../../features/exams/presentation/pages/marks_entry_page.dart';
 import '../../features/exams/presentation/pages/promotion_page.dart';
 import '../../features/exams/presentation/pages/report_card_page.dart';
 import '../../features/exams/presentation/pages/results_page.dart';
-import '../../features/exams/presentation/pages/student_marks_page.dart';
 import '../../features/exams/presentation/pages/student_subject_marks_page.dart';
 import '../../features/exams/presentation/pages/shared_exam_pages.dart';
 import '../../features/exams/presentation/pages/board_pages.dart';
@@ -45,8 +44,6 @@ import '../../features/exams/presentation/pages/junior_pages.dart';
 import '../../features/exams/presentation/pages/middle_pages.dart';
 import '../../features/homework/presentation/pages/teacher_homework_page.dart';
 import '../../features/homework/presentation/pages/student_homework_page.dart';
-import '../../features/student/presentation/controllers/student_providers.dart'
-    show demoStudentId;
 import '../../features/notices/presentation/pages/notices_page.dart';
 import '../../features/student/presentation/pages/student_dashboard_page.dart';
 import '../../features/student/presentation/pages/student_fee_status_page.dart';

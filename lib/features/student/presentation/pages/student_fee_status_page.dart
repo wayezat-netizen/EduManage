@@ -12,6 +12,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/constants/app_constants.dart';
 import '../../../../core/error/failure.dart';
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/widgets.dart';
@@ -85,9 +86,13 @@ class _FeeList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).extension<AppTokens>()!;
+    // What the family actually owes today: outstanding balances only. Skips
+    // challans whose balance was rolled onto a later one, or the same debt
+    // would be shown twice; counts part payments, so a family that has paid
+    // something sees a smaller figure rather than the untouched face amount.
     final due = challans
-        .where((c) => c.status != 'paid')
-        .fold<double>(0, (sum, c) => sum + c.amount);
+        .where((c) => c.status != FeeStatus.carriedOver)
+        .fold<double>(0, (sum, c) => sum + c.balance);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -170,20 +175,30 @@ class _FeeRowState extends ConsumerState<_FeeRow> {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      'Due ${formatDate(widget.challan.dueDate)}',
+                      [
+                        'Due ${formatDate(widget.challan.dueDate)}',
+                        if (widget.challan.arrears > 0)
+                          'incl. ${formatPkr(widget.challan.arrears)} arrears',
+                        if (widget.challan.isPartiallyPaid)
+                          '${formatPkr(widget.challan.received)} received',
+                      ].join(' · '),
                       style: TextStyle(color: t.gray, fontSize: 12),
                     ),
                   ],
                 ),
               ),
+              // The balance, not the face amount — this is the number the
+              // family has to act on.
               Text(
-                formatPkr(widget.challan.amount),
+                formatPkr(
+                  widget.challan.isSettled
+                      ? widget.challan.payable
+                      : widget.challan.balance,
+                ),
                 style: TextStyle(color: t.text, fontWeight: FontWeight.w600),
               ),
               const SizedBox(width: 12),
-              StatusBadge.forStatus(
-                widget.challan.isOverdue ? 'overdue' : widget.challan.status,
-              ),
+              StatusBadge.forStatus(widget.challan.settlementStatus),
               const SizedBox(width: 8),
 
               // "View Challan" label + chevron — opens the preview page.
@@ -217,7 +232,7 @@ class _FeeRowState extends ConsumerState<_FeeRow> {
                     ),
                   ),
                 ),
-                error: (_, __) => const SizedBox(width: 40),
+                error: (_, _) => const SizedBox(width: 40),
                 data: (student) => _isDownloading
                     ? const SizedBox(
                         width: 40,

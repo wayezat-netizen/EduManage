@@ -16,6 +16,18 @@ import '../finance_format.dart';
 
 const _challanArtwork = 'assets/images/future_foundation_challan.png';
 const _artworkWidth = 1024.0;
+
+/// The breakdown line under the particulars: how the printed total was
+/// reached. Silent when there is nothing to explain (no arrears, nothing
+/// already paid), so an ordinary monthly challan stays clean.
+String _particulars(FeeChallan c) {
+  final parts = <String>[
+    'Current: ${formatPkr(c.amount)}',
+    if (c.arrears > 0) 'Arrears b/f: ${formatPkr(c.arrears)}',
+    if (c.received > 0) 'Received: ${formatPkr(c.received)}',
+  ];
+  return parts.length == 1 ? '' : parts.join('   ·   ');
+}
 const _artworkHeight = 1536.0;
 
 class ChallanPrintPage extends ConsumerWidget {
@@ -148,9 +160,15 @@ class _ChallanArtwork extends StatelessWidget {
               field(325, 541, challan.title, size: 15),
               field(325, 601, challan.studentName),
               field(325, 661, 'Class: ${challan.className}', size: 17),
+              // Particulars: this period's own fee, then the arrears and any
+              // part payment as their own lines — a family handed this slip
+              // must be able to see how the total was reached.
+              field(325, 721, _particulars(challan), size: 14),
               field(318, 1044, formatPkr(challan.amount), size: 18),
-              field(772, 1044, formatPkr(challan.amount), size: 18, weight: FontWeight.w700),
-              field(772, 1178, formatPkr(challan.amount), size: 18, weight: FontWeight.w700),
+              // Totals are the OUTSTANDING balance, not the face amount:
+              // arrears rolled in raise it, a part payment lowers it.
+              field(772, 1044, formatPkr(challan.balance), size: 18, weight: FontWeight.w700),
+              field(772, 1178, formatPkr(challan.balance), size: 18, weight: FontWeight.w700),
             ],
           ),
         );
@@ -183,9 +201,10 @@ Future<Uint8List> _buildPdf(Uint8List artwork, List<FeeChallan> challans) async 
             _pdfField(325, 541, challan.title, size: 15),
             _pdfField(325, 601, challan.studentName),
             _pdfField(325, 661, 'Class: ${challan.className}', size: 17),
+            _pdfField(325, 721, _particulars(challan), size: 14),
             _pdfField(318, 1044, formatPkr(challan.amount), size: 18),
-            _pdfField(772, 1044, formatPkr(challan.amount), size: 18),
-            _pdfField(772, 1178, formatPkr(challan.amount), size: 18),
+            _pdfField(772, 1044, formatPkr(challan.balance), size: 18),
+            _pdfField(772, 1178, formatPkr(challan.balance), size: 18),
           ],
         ),
       ),

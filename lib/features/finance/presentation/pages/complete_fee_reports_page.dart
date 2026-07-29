@@ -154,6 +154,19 @@ class _CompleteReport extends ConsumerWidget {
                   label: 'Installments Remaining',
                   value: '${r.remainingChallans}',
                 ),
+                // Part-settled and rolled-forward challans are the two states
+                // a plain paid/unpaid split hides, and both are exactly what a
+                // bursar chases.
+                _Tile(
+                  label: 'Part Paid',
+                  value: '${r.partialChallans}',
+                ),
+                _Tile(
+                  label: 'Carried Forward',
+                  value: '${r.carriedForwardChallans}',
+                ),
+                _Tile(label: 'Arrears', value: formatPkr(s.arrears)),
+                _Tile(label: 'Overdue', value: formatPkr(s.overdue)),
                 _Tile(
                   label: 'Collection Rate',
                   value: '${(s.collectionRate * 100).toStringAsFixed(0)}%',

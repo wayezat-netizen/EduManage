@@ -20,11 +20,19 @@ class CompleteFinanceReport {
     required this.summary,
     required this.totalChallans,
     required this.paidChallans,
+    this.partialChallans = 0,
+    this.carriedForwardChallans = 0,
   });
 
   final FinanceSummary summary;
   final int totalChallans;
   final int paidChallans;
+
+  /// Took some money, still owes the rest.
+  final int partialChallans;
+
+  /// Closed because the balance moved onto a later challan.
+  final int carriedForwardChallans;
 
   int get remainingChallans => totalChallans - paidChallans;
 }
@@ -33,11 +41,20 @@ final completeFinanceReportProvider = FutureProvider<CompleteFinanceReport>((
   ref,
 ) async {
   final challans = await ref.watch(challanControllerProvider.future);
-  final paid = challans.where((c) => c.status == FeeStatus.paid).length;
+  // Carried-forward challans are closed, not live demands — counting them in
+  // the total would inflate "remaining" with debt that is already restated on
+  // a later challan.
+  final live = challans
+      .where((c) => c.status != FeeStatus.carriedOver)
+      .toList();
   return CompleteFinanceReport(
     summary: FinanceSummary.fromChallans(challans),
-    totalChallans: challans.length,
-    paidChallans: paid,
+    totalChallans: live.length,
+    // Settled counts whether it was cleared in one go or over several
+    // receipts — the old `status == paid` test missed the latter.
+    paidChallans: live.where((c) => c.isSettled).length,
+    partialChallans: live.where((c) => c.isPartiallyPaid).length,
+    carriedForwardChallans: challans.length - live.length,
   );
 });
 

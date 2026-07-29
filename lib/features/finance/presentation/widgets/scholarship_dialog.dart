@@ -1,13 +1,18 @@
-/// Award-scholarship dialog (audit §B.4 step 1). Captures student, type, scope,
+/// Award-scholarship form (audit §B.4 step 1). Captures student, type, scope,
 /// and either a percentage or a flat amount (mutually exclusive). New awards
 /// start as [ScholarshipStatus.pending] and are approved on the Scholarships
 /// Given queue.
+///
+/// A full page, not a modal — it is an admin add form with a two-stage
+/// calculate/review flow, and the rest of the finance module's forms are
+/// pages. Reached through `fee_workflow.dart` like every other fee write.
 library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/constants/app_constants.dart';
+import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/widgets.dart';
 import '../../domain/entities/finance_refs.dart';
 import '../../domain/entities/fee_plan.dart';
@@ -17,24 +22,21 @@ import '../controllers/scholarship_controller.dart';
 
 const _schoolId = 'demo-school';
 
-Future<void> showAwardScholarshipDialog(BuildContext context) =>
-    showDialog<void>(
-      context: context,
-      builder: (_) => const _AwardScholarshipDialog(),
-    );
+Future<void> showAwardScholarshipDialog(BuildContext context) => Navigator.of(
+  context,
+).push<void>(MaterialPageRoute(builder: (_) => const _AwardScholarshipPage()));
 
 enum _AwardMode { percentage, amount }
 
-class _AwardScholarshipDialog extends ConsumerStatefulWidget {
-  const _AwardScholarshipDialog();
+class _AwardScholarshipPage extends ConsumerStatefulWidget {
+  const _AwardScholarshipPage();
 
   @override
-  ConsumerState<_AwardScholarshipDialog> createState() =>
-      _AwardScholarshipDialogState();
+  ConsumerState<_AwardScholarshipPage> createState() =>
+      _AwardScholarshipPageState();
 }
 
-class _AwardScholarshipDialogState
-    extends ConsumerState<_AwardScholarshipDialog> {
+class _AwardScholarshipPageState extends ConsumerState<_AwardScholarshipPage> {
   final _formKey = GlobalKey<FormState>();
   final _value = TextEditingController();
   StudentRef? _student;
@@ -85,7 +87,9 @@ class _AwardScholarshipDialogState
 
   Future<void> _calculate() async {
     if (!_formKey.currentState!.validate() || _student == null) return;
-    final studentPlans = await ref.read(studentFeePlanControllerProvider.future);
+    final studentPlans = await ref.read(
+      studentFeePlanControllerProvider.future,
+    );
     final classPlans = await ref.read(classFeePlanControllerProvider.future);
     // A student-specific plan overrides the class plan.  Students without an
     // override still inherit their class fee, so their scholarship must never
@@ -115,142 +119,188 @@ class _AwardScholarshipDialogState
 
   @override
   Widget build(BuildContext context) {
+    final t = Theme.of(context).extension<AppTokens>()!;
     final students = ref.watch(studentsProvider);
-    return AppDialog(
-      title: _reviewing
-          ? 'Review Scholarship Calculation'
-          : _mode == _AwardMode.percentage
-          ? 'Award Scholarship by Percentage'
-          : 'Award Scholarship by Amount',
-      width: 420,
-      content: Form(
-        key: _formKey,
-        child: SingleChildScrollView(
-          child: _reviewing
-              ? _ScholarshipReview(
-                  student: _student!,
-                  type: _type,
-                  scope: _scope,
-                  percentage: _mode == _AwardMode.percentage
-                      ? _value.text.trim()
-                      : null,
-                  totalFee: _totalFee,
-                  discountedAmount: _discountedAmount,
-                )
-              : Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
+    return Scaffold(
+      backgroundColor: t.bg,
+      body: SafeArea(
+        child: PageScaffold(
+          title: _reviewing
+              ? 'Review Scholarship Calculation'
+              : _mode == _AwardMode.percentage
+              ? 'Award Scholarship by Percentage'
+              : 'Award Scholarship by Amount',
+          subtitle: _reviewing
+              ? 'Check the calculation before the award is recorded.'
+              : 'New awards start as pending and are approved on the '
+                    'Scholarships Given queue.',
+          breadcrumbs: const ['Finance', 'Scholarships', 'Award'],
+          icon: Icons.school_rounded,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              students.when(
-                loading: () => const LinearProgressIndicator(),
-                error: (e, _) => Text('Could not load students: $e'),
-                data: (list) => DropdownButtonFormField<StudentRef>(
-                  initialValue: _student,
-                  decoration: const InputDecoration(
-                    labelText: 'Student',
-                    isDense: true,
+              AppCard(
+                child: Form(
+                  key: _formKey,
+                  child: SingleChildScrollView(
+                    child: _reviewing
+                        ? _ScholarshipReview(
+                            student: _student!,
+                            type: _type,
+                            scope: _scope,
+                            percentage: _mode == _AwardMode.percentage
+                                ? _value.text.trim()
+                                : null,
+                            totalFee: _totalFee,
+                            discountedAmount: _discountedAmount,
+                          )
+                        : Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              students.when(
+                                loading: () => const LinearProgressIndicator(),
+                                error: (e, _) =>
+                                    Text('Could not load students: $e'),
+                                data: (list) =>
+                                    DropdownButtonFormField<StudentRef>(
+                                      initialValue: _student,
+                                      decoration: const InputDecoration(
+                                        labelText: 'Student',
+                                        isDense: true,
+                                      ),
+                                      items: [
+                                        for (final s in list)
+                                          DropdownMenuItem(
+                                            value: s,
+                                            child: Text(
+                                              '${s.name} — ${s.className}',
+                                            ),
+                                          ),
+                                      ],
+                                      onChanged: (s) =>
+                                          setState(() => _student = s),
+                                      validator: (v) =>
+                                          v == null ? 'Select a student' : null,
+                                    ),
+                              ),
+                              const SizedBox(height: 12),
+                              DropdownButtonFormField<ScholarshipType>(
+                                initialValue: _type,
+                                decoration: const InputDecoration(
+                                  labelText: 'Type',
+                                  isDense: true,
+                                ),
+                                items: [
+                                  for (final t in ScholarshipType.values)
+                                    DropdownMenuItem(
+                                      value: t,
+                                      child: Text(t.label),
+                                    ),
+                                ],
+                                onChanged: (t) => setState(() => _type = t!),
+                              ),
+                              const SizedBox(height: 12),
+                              DropdownButtonFormField<ScholarshipScope>(
+                                initialValue: _scope,
+                                decoration: const InputDecoration(
+                                  labelText: 'Applies to',
+                                  isDense: true,
+                                ),
+                                items: [
+                                  for (final s in ScholarshipScope.values)
+                                    DropdownMenuItem(
+                                      value: s,
+                                      child: Text(s.label),
+                                    ),
+                                ],
+                                onChanged: (s) => setState(() => _scope = s!),
+                              ),
+                              const SizedBox(height: 16),
+                              SegmentedButton<_AwardMode>(
+                                segments: const [
+                                  ButtonSegment(
+                                    value: _AwardMode.percentage,
+                                    label: Text('Percentage'),
+                                    icon: Icon(Icons.percent_rounded),
+                                  ),
+                                  ButtonSegment(
+                                    value: _AwardMode.amount,
+                                    label: Text('Flat Amount'),
+                                    icon: Icon(Icons.payments_rounded),
+                                  ),
+                                ],
+                                selected: {_mode},
+                                onSelectionChanged: (s) =>
+                                    setState(() => _mode = s.first),
+                              ),
+                              const SizedBox(height: 12),
+                              TextFormField(
+                                controller: _value,
+                                decoration: InputDecoration(
+                                  labelText: _mode == _AwardMode.percentage
+                                      ? 'Percentage'
+                                      : 'Amount',
+                                  prefixText: _mode == _AwardMode.amount
+                                      ? 'Rs '
+                                      : null,
+                                  suffixText: _mode == _AwardMode.percentage
+                                      ? '%'
+                                      : null,
+                                  isDense: true,
+                                ),
+                                keyboardType:
+                                    const TextInputType.numberWithOptions(
+                                      decimal: true,
+                                    ),
+                                validator: (v) {
+                                  final n = double.tryParse((v ?? '').trim());
+                                  if (n == null || n <= 0) {
+                                    return 'Enter a valid value';
+                                  }
+                                  if (_mode == _AwardMode.percentage &&
+                                      n > 100) {
+                                    return 'Max 100%';
+                                  }
+                                  return null;
+                                },
+                              ),
+                            ],
+                          ),
                   ),
-                  items: [
-                    for (final s in list)
-                      DropdownMenuItem(
-                        value: s,
-                        child: Text('${s.name} — ${s.className}'),
-                      ),
-                  ],
-                  onChanged: (s) => setState(() => _student = s),
-                  validator: (v) => v == null ? 'Select a student' : null,
                 ),
               ),
-              const SizedBox(height: 12),
-              DropdownButtonFormField<ScholarshipType>(
-                initialValue: _type,
-                decoration: const InputDecoration(
-                  labelText: 'Type',
-                  isDense: true,
-                ),
-                items: [
-                  for (final t in ScholarshipType.values)
-                    DropdownMenuItem(value: t, child: Text(t.label)),
-                ],
-                onChanged: (t) => setState(() => _type = t!),
-              ),
-              const SizedBox(height: 12),
-              DropdownButtonFormField<ScholarshipScope>(
-                initialValue: _scope,
-                decoration: const InputDecoration(
-                  labelText: 'Applies to',
-                  isDense: true,
-                ),
-                items: [
-                  for (final s in ScholarshipScope.values)
-                    DropdownMenuItem(value: s, child: Text(s.label)),
-                ],
-                onChanged: (s) => setState(() => _scope = s!),
-              ),
-              const SizedBox(height: 16),
-              SegmentedButton<_AwardMode>(
-                segments: const [
-                  ButtonSegment(
-                    value: _AwardMode.percentage,
-                    label: Text('Percentage'),
-                    icon: Icon(Icons.percent_rounded),
+              const SizedBox(height: 20),
+              Wrap(
+                alignment: WrapAlignment.end,
+                spacing: 8,
+                children: [
+                  AppButton(
+                    label: _reviewing ? 'Recalculate' : 'Cancel',
+                    variant: AppButtonVariant.text,
+                    onPressed: _submitting
+                        ? null
+                        : () {
+                            if (_reviewing) {
+                              setState(() => _reviewing = false);
+                            } else {
+                              Navigator.of(context).pop();
+                            }
+                          },
                   ),
-                  ButtonSegment(
-                    value: _AwardMode.amount,
-                    label: Text('Flat Amount'),
-                    icon: Icon(Icons.payments_rounded),
+                  AppButton(
+                    label: _reviewing ? 'Approve Award' : 'Calculate',
+                    loading: _submitting,
+                    onPressed: _submitting
+                        ? null
+                        : (_reviewing ? _submit : _calculate),
                   ),
                 ],
-                selected: {_mode},
-                onSelectionChanged: (s) => setState(() => _mode = s.first),
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _value,
-                decoration: InputDecoration(
-                  labelText: _mode == _AwardMode.percentage
-                      ? 'Percentage'
-                      : 'Amount',
-                  prefixText: _mode == _AwardMode.amount ? 'Rs ' : null,
-                  suffixText: _mode == _AwardMode.percentage ? '%' : null,
-                  isDense: true,
-                ),
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                ),
-                validator: (v) {
-                  final n = double.tryParse((v ?? '').trim());
-                  if (n == null || n <= 0) return 'Enter a valid value';
-                  if (_mode == _AwardMode.percentage && n > 100) {
-                    return 'Max 100%';
-                  }
-                  return null;
-                },
               ),
             ],
           ),
         ),
       ),
-      actions: [
-        AppButton(
-          label: _reviewing ? 'Recalculate' : 'Cancel',
-          variant: AppButtonVariant.text,
-          onPressed: _submitting
-              ? null
-              : () {
-                  if (_reviewing) {
-                    setState(() => _reviewing = false);
-                  } else {
-                    Navigator.of(context).pop();
-                  }
-                },
-        ),
-        AppButton(
-          label: _reviewing ? 'Approve Award' : 'Calculate',
-          loading: _submitting,
-          onPressed: _submitting ? null : (_reviewing ? _submit : _calculate),
-        ),
-      ],
     );
   }
 }

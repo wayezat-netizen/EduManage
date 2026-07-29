@@ -6,6 +6,7 @@
 library;
 
 import '../../domain/entities/fee_challan.dart';
+import '../../domain/entities/fee_payment.dart';
 import '../../domain/entities/fee_plan.dart';
 import '../../domain/entities/scholarship.dart';
 
@@ -28,6 +29,10 @@ Map<String, dynamic> challanToJson(FeeChallan c) => {
   'paidDate': _iso(c.paidDate),
   'challanNo': c.challanNo,
   'installmentNumber': c.installmentNumber,
+  'amountPaid': c.amountPaid,
+  'arrears': c.arrears,
+  'carriedToChallanId': c.carriedToChallanId,
+  'billingPeriod': c.billingPeriod,
 };
 
 FeeChallan challanFromJson(Map<String, dynamic> j) => FeeChallan(
@@ -44,6 +49,44 @@ FeeChallan challanFromJson(Map<String, dynamic> j) => FeeChallan(
   paidDate: _date(j['paidDate']),
   challanNo: j['challanNo'] as String?,
   installmentNumber: j['installmentNumber'] as int?,
+  // Defaulted, so challans persisted before settlement tracking existed still
+  // decode — they simply read as nothing-paid, nothing-carried.
+  amountPaid: (j['amountPaid'] as num?)?.toDouble() ?? 0,
+  arrears: (j['arrears'] as num?)?.toDouble() ?? 0,
+  carriedToChallanId: j['carriedToChallanId'] as String?,
+  billingPeriod: j['billingPeriod'] as String?,
+);
+
+// ── FeePayment ───────────────────────────────────────────────────────────────
+
+Map<String, dynamic> paymentToJson(FeePayment p) => {
+  'id': p.id,
+  'schoolId': p.schoolId,
+  'challanId': p.challanId,
+  'studentId': p.studentId,
+  'studentName': p.studentName,
+  'className': p.className,
+  'amount': p.amount,
+  'paidDate': _iso(p.paidDate),
+  'method': p.method,
+  'receiptNo': p.receiptNo,
+  'note': p.note,
+  'balanceAfter': p.balanceAfter,
+};
+
+FeePayment paymentFromJson(Map<String, dynamic> j) => FeePayment(
+  id: j['id'] as String,
+  schoolId: j['schoolId'] as String,
+  challanId: j['challanId'] as String,
+  studentId: j['studentId'] as String,
+  studentName: j['studentName'] as String,
+  className: j['className'] as String,
+  amount: (j['amount'] as num).toDouble(),
+  paidDate: _date(j['paidDate'])!,
+  method: j['method'] as String,
+  receiptNo: j['receiptNo'] as String,
+  note: j['note'] as String?,
+  balanceAfter: (j['balanceAfter'] as num?)?.toDouble() ?? 0,
 );
 
 // ── FeePlan ──────────────────────────────────────────────────────────────────

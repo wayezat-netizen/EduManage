@@ -19,7 +19,9 @@ library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/constants/app_constants.dart';
 import '../../data/repositories/fee_report_repository_impl.dart';
+import '../../domain/entities/scholarship.dart';
 import '../../data/repositories/mock/in_memory_challan_repository.dart';
 import '../../data/repositories/mock/in_memory_fee_plan_repository.dart';
 import '../../data/repositories/mock/in_memory_finance_directory_repository.dart';
@@ -64,3 +66,39 @@ final financeDirectoryRepositoryProvider = Provider<FinanceDirectoryRepository>(
 final feeReportRepositoryProvider = Provider<FeeReportRepository>(
   (ref) => FeeReportRepositoryImpl(ref.watch(challanRepositoryProvider)),
 );
+
+/// The approved scholarship percentage to apply to a student's tuition.
+///
+/// Scholarships used to reach the bill only when granted inside the admission
+/// flow — a plan re-saved later from Finance silently re-issued every challan
+/// at full price and undid the award. Every challan run asks this now, so the
+/// discount follows the student wherever their fees are recomputed.
+///
+/// Lives here (not in `fee_workflow.dart`) so the plan forms can reach it
+/// without an import cycle; `fee_workflow.dart` re-exports it.
+final tuitionDiscountProvider = FutureProvider.family<double, String>((
+  ref,
+  studentId,
+) async {
+  final result = await ref
+      .watch(scholarshipRepositoryProvider)
+      .fetchScholarships();
+  final approved = result
+      .getOrElse((_) => const [])
+      .where(
+        (s) =>
+            s.studentId == studentId &&
+            s.status == ScholarshipStatus.approved &&
+            s.percentage != null &&
+            // Scope is honoured: an admission-only award must not discount
+            // tuition. Only awards that actually touch tuition count here.
+            (s.scope == ScholarshipScope.tuitionOnly ||
+                s.scope == ScholarshipScope.both),
+      );
+  if (approved.isEmpty) return 0;
+  // Most generous award wins if a student somehow holds more than one.
+  return approved
+      .map((s) => s.percentage!)
+      .reduce((a, b) => a > b ? a : b)
+      .clamp(0, 100);
+});

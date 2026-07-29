@@ -9,7 +9,11 @@ import 'package:edumanage/features/finance/domain/entities/scholarship.dart';
 import 'package:edumanage/features/finance/domain/entities/transport_route.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../support/hive_test_env.dart';
+
 void main() {
+  useHiveTestBoxes();
+
   group('InMemoryFeePlanRepository', () {
     test('savePlan with a blank id adds a new class plan with an assigned id',
         () async {
@@ -178,15 +182,49 @@ void main() {
       expect(byClass, isNotEmpty);
     });
 
-    test('yearly returns one row per seeded academic year', () async {
-      final repo = FeeReportRepositoryImpl(InMemoryChallanRepository());
+    test('yearly rolls the live challans up by academic session', () async {
+      final challans = InMemoryChallanRepository();
+      final repo = FeeReportRepositoryImpl(challans);
       final yearly =
           (await repo.yearly()).getOrElse((f) => throw StateError(f.message));
-      expect(yearly.length, greaterThanOrEqualTo(2));
-      // remaining is expected - collected.
+
+      expect(yearly, isNotEmpty);
+      // Sessions run July–June, so every label is `YYYY-YYYY+1`.
       for (final y in yearly) {
-        expect(y.remaining, y.expected - y.collected);
+        final parts = y.year.split('-').map(int.parse).toList();
+        expect(parts[1], parts[0] + 1, reason: 'bad session label ${y.year}');
+        expect(y.remaining, closeTo(y.expected - y.collected, 0.01));
       }
+      // Rows are ordered oldest session first.
+      final labels = yearly.map((y) => y.year).toList();
+      expect(labels, orderedEquals([...labels]..sort()));
+
+      // The rollup accounts for every challan: the sessions' expected figures
+      // sum to the school-wide expected.
+      final overall = (await repo.summary())
+          .getOrElse((f) => throw StateError(f.message));
+      final summed = yearly.fold<double>(0, (s, y) => s + y.expected);
+      expect(summed, closeTo(overall.expected, 0.01));
+    });
+
+    test('yearly reflects a payment being taken', () async {
+      final challans = InMemoryChallanRepository();
+      final repo = FeeReportRepositoryImpl(challans);
+      final before = (await repo.yearly())
+          .getOrElse((f) => throw StateError(f.message))
+          .fold<double>(0, (s, y) => s + y.collected);
+
+      // Settle an unpaid challan; the yearly rollup must move with it. The
+      // old canned-seed implementation never changed.
+      final unpaid = (await challans.fetchChallans())
+          .getOrElse((f) => throw StateError(f.message))
+          .firstWhere((c) => !c.isSettled);
+      await challans.markPaid(unpaid.id);
+
+      final after = (await repo.yearly())
+          .getOrElse((f) => throw StateError(f.message))
+          .fold<double>(0, (s, y) => s + y.collected);
+      expect(after, closeTo(before + unpaid.balance, 0.01));
     });
   });
 }

@@ -6,9 +6,16 @@ library;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../domain/entities/fee_challan.dart';
+import '../../domain/entities/fee_payment.dart';
 import '../../domain/entities/fee_plan.dart';
 import 'finance_dashboard_controller.dart';
 import 'finance_providers.dart';
+
+/// Every receipt on file, newest first — the collections ledger.
+final feePaymentsProvider = FutureProvider<List<FeePayment>>((ref) async {
+  final result = await ref.watch(challanRepositoryProvider).fetchPayments();
+  return result.getOrElse((_) => const []);
+});
 
 class ChallanController extends AsyncNotifier<List<FeeChallan>> {
   @override
@@ -45,10 +52,17 @@ class ChallanController extends AsyncNotifier<List<FeeChallan>> {
     );
   }
 
-  /// Splits a student fee plan into per-installment challan rows.
-  Future<void> generateInstallmentChallans(FeePlan plan) async {
+  /// Issues a student fee plan's challan rows: joining fees + first tuition
+  /// share on the first, tuition alone thereafter.
+  Future<void> generateInstallmentChallans(
+    FeePlan plan, {
+    double tuitionDiscountPercent = 0,
+  }) async {
     final repo = ref.read(challanRepositoryProvider);
-    final result = await repo.generateInstallmentChallans(plan);
+    final result = await repo.generateInstallmentChallans(
+      plan,
+      tuitionDiscountPercent: tuitionDiscountPercent,
+    );
     result.match(
       (failure) => state = AsyncError(failure, StackTrace.current),
       (_) => _refresh(),
@@ -62,6 +76,44 @@ class ChallanController extends AsyncNotifier<List<FeeChallan>> {
       (failure) => state = AsyncError(failure, StackTrace.current),
       (_) => _refresh(),
     );
+  }
+
+  /// Take money at the counter. Throws the failure so a form can surface it —
+  /// "that's more than the balance" belongs beside the field, not in the
+  /// screen's error state.
+  Future<FeePayment> recordPayment({
+    required String challanId,
+    required double amount,
+    required String method,
+    String? note,
+  }) async {
+    final repo = ref.read(challanRepositoryProvider);
+    final result = await repo.recordPayment(
+      challanId: challanId,
+      amount: amount,
+      method: method,
+      note: note,
+    );
+    final payment = result.getOrElse((f) => throw Exception(f.message));
+    await _refresh();
+    ref.invalidate(feePaymentsProvider);
+    return payment;
+  }
+
+  /// Month-end: roll unpaid balances onto each student's next challan, then
+  /// issue this month's tuition challans. Returns a one-line summary for the
+  /// confirmation snackbar.
+  Future<String> runMonthEnd(List<FeePlan> studentPlans) async {
+    final repo = ref.read(challanRepositoryProvider);
+    final carried = (await repo.carryForwardOverdue()).getOrElse(
+      (f) => throw Exception(f.message),
+    );
+    final issued = (await repo.issueMonthlyChallans(
+      studentPlans: studentPlans,
+    )).getOrElse((f) => throw Exception(f.message));
+    await _refresh();
+    return '${issued.length} challan(s) issued · '
+        '${carried.length} balance(s) carried forward';
   }
 
   /// Reloads challans and invalidates the dashboard so KPIs recompute.

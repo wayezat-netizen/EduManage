@@ -22,6 +22,17 @@ mixin _$FinanceSummary {
   double get pending => throw _privateConstructorUsedError;
   int get defaulters => throw _privateConstructorUsedError;
 
+  /// Of [pending], how much is already past its due date.
+  double get overdue => throw _privateConstructorUsedError;
+
+  /// Debt rolled forward from an earlier challan and still sitting in
+  /// [pending]. Reported separately because "this month's fees" and "last
+  /// month's shortfall" are different conversations with a guardian.
+  double get arrears => throw _privateConstructorUsedError;
+
+  /// Challans that have taken some money but are not settled.
+  int get partiallyPaid => throw _privateConstructorUsedError;
+
   /// Create a copy of FinanceSummary
   /// with the given fields replaced by the non-null parameter values.
   @JsonKey(includeFromJson: false, includeToJson: false)
@@ -41,6 +52,9 @@ abstract class $FinanceSummaryCopyWith<$Res> {
     double collected,
     double pending,
     int defaulters,
+    double overdue,
+    double arrears,
+    int partiallyPaid,
   });
 }
 
@@ -63,6 +77,9 @@ class _$FinanceSummaryCopyWithImpl<$Res, $Val extends FinanceSummary>
     Object? collected = null,
     Object? pending = null,
     Object? defaulters = null,
+    Object? overdue = null,
+    Object? arrears = null,
+    Object? partiallyPaid = null,
   }) {
     return _then(
       _value.copyWith(
@@ -81,6 +98,18 @@ class _$FinanceSummaryCopyWithImpl<$Res, $Val extends FinanceSummary>
             defaulters: null == defaulters
                 ? _value.defaulters
                 : defaulters // ignore: cast_nullable_to_non_nullable
+                      as int,
+            overdue: null == overdue
+                ? _value.overdue
+                : overdue // ignore: cast_nullable_to_non_nullable
+                      as double,
+            arrears: null == arrears
+                ? _value.arrears
+                : arrears // ignore: cast_nullable_to_non_nullable
+                      as double,
+            partiallyPaid: null == partiallyPaid
+                ? _value.partiallyPaid
+                : partiallyPaid // ignore: cast_nullable_to_non_nullable
                       as int,
           )
           as $Val,
@@ -102,6 +131,9 @@ abstract class _$$FinanceSummaryImplCopyWith<$Res>
     double collected,
     double pending,
     int defaulters,
+    double overdue,
+    double arrears,
+    int partiallyPaid,
   });
 }
 
@@ -123,6 +155,9 @@ class __$$FinanceSummaryImplCopyWithImpl<$Res>
     Object? collected = null,
     Object? pending = null,
     Object? defaulters = null,
+    Object? overdue = null,
+    Object? arrears = null,
+    Object? partiallyPaid = null,
   }) {
     return _then(
       _$FinanceSummaryImpl(
@@ -142,6 +177,18 @@ class __$$FinanceSummaryImplCopyWithImpl<$Res>
             ? _value.defaulters
             : defaulters // ignore: cast_nullable_to_non_nullable
                   as int,
+        overdue: null == overdue
+            ? _value.overdue
+            : overdue // ignore: cast_nullable_to_non_nullable
+                  as double,
+        arrears: null == arrears
+            ? _value.arrears
+            : arrears // ignore: cast_nullable_to_non_nullable
+                  as double,
+        partiallyPaid: null == partiallyPaid
+            ? _value.partiallyPaid
+            : partiallyPaid // ignore: cast_nullable_to_non_nullable
+                  as int,
       ),
     );
   }
@@ -155,6 +202,9 @@ class _$FinanceSummaryImpl extends _FinanceSummary {
     required this.collected,
     required this.pending,
     required this.defaulters,
+    this.overdue = 0,
+    this.arrears = 0,
+    this.partiallyPaid = 0,
   }) : super._();
 
   @override
@@ -166,9 +216,26 @@ class _$FinanceSummaryImpl extends _FinanceSummary {
   @override
   final int defaulters;
 
+  /// Of [pending], how much is already past its due date.
+  @override
+  @JsonKey()
+  final double overdue;
+
+  /// Debt rolled forward from an earlier challan and still sitting in
+  /// [pending]. Reported separately because "this month's fees" and "last
+  /// month's shortfall" are different conversations with a guardian.
+  @override
+  @JsonKey()
+  final double arrears;
+
+  /// Challans that have taken some money but are not settled.
+  @override
+  @JsonKey()
+  final int partiallyPaid;
+
   @override
   String toString() {
-    return 'FinanceSummary(expected: $expected, collected: $collected, pending: $pending, defaulters: $defaulters)';
+    return 'FinanceSummary(expected: $expected, collected: $collected, pending: $pending, defaulters: $defaulters, overdue: $overdue, arrears: $arrears, partiallyPaid: $partiallyPaid)';
   }
 
   @override
@@ -182,12 +249,24 @@ class _$FinanceSummaryImpl extends _FinanceSummary {
                 other.collected == collected) &&
             (identical(other.pending, pending) || other.pending == pending) &&
             (identical(other.defaulters, defaulters) ||
-                other.defaulters == defaulters));
+                other.defaulters == defaulters) &&
+            (identical(other.overdue, overdue) || other.overdue == overdue) &&
+            (identical(other.arrears, arrears) || other.arrears == arrears) &&
+            (identical(other.partiallyPaid, partiallyPaid) ||
+                other.partiallyPaid == partiallyPaid));
   }
 
   @override
-  int get hashCode =>
-      Object.hash(runtimeType, expected, collected, pending, defaulters);
+  int get hashCode => Object.hash(
+    runtimeType,
+    expected,
+    collected,
+    pending,
+    defaulters,
+    overdue,
+    arrears,
+    partiallyPaid,
+  );
 
   /// Create a copy of FinanceSummary
   /// with the given fields replaced by the non-null parameter values.
@@ -207,6 +286,9 @@ abstract class _FinanceSummary extends FinanceSummary {
     required final double collected,
     required final double pending,
     required final int defaulters,
+    final double overdue,
+    final double arrears,
+    final int partiallyPaid,
   }) = _$FinanceSummaryImpl;
   const _FinanceSummary._() : super._();
 
@@ -218,6 +300,20 @@ abstract class _FinanceSummary extends FinanceSummary {
   double get pending;
   @override
   int get defaulters;
+
+  /// Of [pending], how much is already past its due date.
+  @override
+  double get overdue;
+
+  /// Debt rolled forward from an earlier challan and still sitting in
+  /// [pending]. Reported separately because "this month's fees" and "last
+  /// month's shortfall" are different conversations with a guardian.
+  @override
+  double get arrears;
+
+  /// Challans that have taken some money but are not settled.
+  @override
+  int get partiallyPaid;
 
   /// Create a copy of FinanceSummary
   /// with the given fields replaced by the non-null parameter values.

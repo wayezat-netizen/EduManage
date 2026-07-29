@@ -20,6 +20,7 @@ class HiveBoxes {
   static const oldStudents = 'old_students';
 
   static const challans = 'challans';
+  static const feePayments = 'fee_payments';
   static const feePlans = 'fee_plans';
   static const scholarships = 'scholarships';
 
@@ -29,6 +30,7 @@ class HiveBoxes {
     transfers,
     oldStudents,
     challans,
+    feePayments,
     feePlans,
     scholarships,
   ];

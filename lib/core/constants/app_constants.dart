@@ -55,11 +55,37 @@ class AttendanceStatus {
 }
 
 /// Fee challan states (see `fee_challans.status`).
+///
+/// [partial] and [carriedOver] exist because a school counter takes part
+/// payments: a challan can be half-settled, and an unpaid balance is rolled
+/// onto the next month's bill rather than left as a second live demand for the
+/// same rupees. The challan it was rolled into is the one that gets chased.
 class FeeStatus {
   const FeeStatus._();
   static const pending = 'pending';
+  static const partial = 'partial';
   static const paid = 'paid';
   static const overdue = 'overdue';
+  static const carriedOver = 'carriedOver';
+}
+
+/// How a fee payment was tendered, for the receipt record.
+class PaymentMethod {
+  const PaymentMethod._();
+  static const cash = 'cash';
+  static const bank = 'bank';
+  static const online = 'online';
+  static const cheque = 'cheque';
+
+  static const values = <String>[cash, bank, online, cheque];
+
+  static String labelOf(String v) => switch (v) {
+    cash => 'Cash',
+    bank => 'Bank deposit',
+    online => 'Online transfer',
+    cheque => 'Cheque',
+    _ => v,
+  };
 }
 
 /// Scholarship approval states (see `scholarships.status`). The reference site

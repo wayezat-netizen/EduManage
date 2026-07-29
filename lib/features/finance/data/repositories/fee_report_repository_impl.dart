@@ -65,9 +65,41 @@ class FeeReportRepositoryImpl implements FeeReportRepository {
     );
   }
 
+  /// Academic-year rollup computed from the live challans, bucketed by the
+  /// session a challan's due date falls in (July–June, the Pakistani school
+  /// year). Previously canned seed data, which meant the Yearly Reports screen
+  /// never moved no matter what was collected.
+  ///
+  /// Falls back to the seed only when there are no challans at all, so a fresh
+  /// install still has something to show.
   @override
-  Future<Either<Failure, List<YearlySummary>>> yearly() async =>
-      Right(seedYearlySummaries());
+  Future<Either<Failure, List<YearlySummary>>> yearly() async {
+    final result = await _challans.fetchChallans();
+    return result.map((challans) {
+      if (challans.isEmpty) return seedYearlySummaries();
+
+      final byYear = <String, List<FeeChallan>>{};
+      for (final c in challans) {
+        byYear.putIfAbsent(_sessionOf(c.dueDate), () => []).add(c);
+      }
+      final rows =
+          byYear.entries.map((e) {
+            final s = FinanceSummary.fromChallans(e.value);
+            return YearlySummary(
+              year: e.key,
+              expected: s.expected,
+              collected: s.collected,
+            );
+          }).toList()..sort((a, b) => a.year.compareTo(b.year));
+      return rows;
+    });
+  }
+
+  /// `2026-2027` for any date from July 2026 to June 2027.
+  static String _sessionOf(DateTime d) {
+    final startYear = d.month >= DateTime.july ? d.year : d.year - 1;
+    return '$startYear-${startYear + 1}';
+  }
 
   /// Buckets challans by a string key, preserving insertion order.
   Map<String, List<FeeChallan>> _group(

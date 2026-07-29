@@ -11,6 +11,7 @@ import '../../../../core/constants/app_constants.dart';
 import '../../../../core/error/failure.dart';
 import '../../../../core/network/guard.dart';
 import '../../domain/entities/fee_challan.dart';
+import '../../domain/entities/fee_payment.dart';
 import '../../domain/entities/fee_plan.dart';
 import '../../domain/repositories/challan_repository.dart';
 import '../datasources/fee_challan_remote_data_source.dart';
@@ -57,8 +58,9 @@ class ChallanRepositoryImpl implements ChallanRepository {
 
   @override
   Future<Either<Failure, List<FeeChallan>>> generateInstallmentChallans(
-    FeePlan plan,
-  ) =>
+    FeePlan plan, {
+    double tuitionDiscountPercent = 0,
+  }) =>
       // Same rationale as [generateForClass] — multi-row, idempotent, and
       // triggered by a fee-plan save. Runs in the `generate-challans` Edge
       // Function (build_plan §4C), not a client-side loop.
@@ -71,6 +73,43 @@ class ChallanRepositoryImpl implements ChallanRepository {
           ),
         ),
       );
+
+  // ── Settlement (Phase 2 lands these server-side) ───────────────────────────
+  //
+  // Recording money and rolling debt forward are ledger writes: they must be
+  // transactional and auditable, so they belong in Postgres (a
+  // `record-payment` RPC and a month-end job), not in a client that can be
+  // closed mid-write.
+
+  static Left<Failure, T> _serverSide<T>(String what) => Left(
+    UnknownFailure(
+      '$what runs server-side — not available from the client build.',
+    ),
+  );
+
+  @override
+  Future<Either<Failure, List<FeePayment>>> fetchPayments() =>
+      Future.value(_serverSide('Payment history'));
+
+  @override
+  Future<Either<Failure, FeePayment>> recordPayment({
+    required String challanId,
+    required double amount,
+    required String method,
+    String? note,
+    DateTime? paidDate,
+  }) => Future.value(_serverSide('Recording a payment'));
+
+  @override
+  Future<Either<Failure, List<FeeChallan>>> carryForwardOverdue({
+    DateTime? asOf,
+  }) => Future.value(_serverSide('Carrying arrears forward'));
+
+  @override
+  Future<Either<Failure, List<FeeChallan>>> issueMonthlyChallans({
+    required List<FeePlan> studentPlans,
+    DateTime? asOf,
+  }) => Future.value(_serverSide('Issuing the monthly challan run'));
 
   @override
   Future<Either<Failure, FeeChallan>> editChallan(FeeChallan challan) =>

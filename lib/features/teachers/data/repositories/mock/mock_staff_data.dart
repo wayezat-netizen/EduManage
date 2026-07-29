@@ -4,7 +4,6 @@ library;
 
 import '../../../../../core/constants/app_constants.dart';
 import '../../../domain/entities/staff.dart';
-import '../../../domain/entities/staff_details.dart';
 import '../../../domain/entities/teacher_assignment.dart';
 
 List<Staff> seedStaff() => [

@@ -37,7 +37,25 @@ mixin _$FeeChallan {
   String? get challanNo => throw _privateConstructorUsedError;
 
   /// 1-based installment index this challan settles.
-  int? get installmentNumber => throw _privateConstructorUsedError;
+  int? get installmentNumber =>
+      throw _privateConstructorUsedError; // ---- Settlement (audit §5 "Challan lifecycle") --------------------------
+  /// Total received against this challan so far. A school counter takes part
+  /// payments, so settlement is a running figure, not a boolean.
+  double get amountPaid => throw _privateConstructorUsedError;
+
+  /// Unpaid balance carried in from an earlier challan. Real schools roll a
+  /// shortfall onto the next month's bill rather than leaving two live
+  /// challans competing for the same rupees.
+  double get arrears => throw _privateConstructorUsedError;
+
+  /// Set on the challan whose balance was rolled forward, pointing at the
+  /// challan that absorbed it — so the trail is followable in both
+  /// directions.
+  String? get carriedToChallanId => throw _privateConstructorUsedError;
+
+  /// The billing month this challan covers, as `yyyy-MM`. Month-end runs use
+  /// it to tell "already issued" from "needs issuing".
+  String? get billingPeriod => throw _privateConstructorUsedError;
 
   /// Create a copy of FeeChallan
   /// with the given fields replaced by the non-null parameter values.
@@ -67,6 +85,10 @@ abstract class $FeeChallanCopyWith<$Res> {
     DateTime? paidDate,
     String? challanNo,
     int? installmentNumber,
+    double amountPaid,
+    double arrears,
+    String? carriedToChallanId,
+    String? billingPeriod,
   });
 }
 
@@ -98,6 +120,10 @@ class _$FeeChallanCopyWithImpl<$Res, $Val extends FeeChallan>
     Object? paidDate = freezed,
     Object? challanNo = freezed,
     Object? installmentNumber = freezed,
+    Object? amountPaid = null,
+    Object? arrears = null,
+    Object? carriedToChallanId = freezed,
+    Object? billingPeriod = freezed,
   }) {
     return _then(
       _value.copyWith(
@@ -153,6 +179,22 @@ class _$FeeChallanCopyWithImpl<$Res, $Val extends FeeChallan>
                 ? _value.installmentNumber
                 : installmentNumber // ignore: cast_nullable_to_non_nullable
                       as int?,
+            amountPaid: null == amountPaid
+                ? _value.amountPaid
+                : amountPaid // ignore: cast_nullable_to_non_nullable
+                      as double,
+            arrears: null == arrears
+                ? _value.arrears
+                : arrears // ignore: cast_nullable_to_non_nullable
+                      as double,
+            carriedToChallanId: freezed == carriedToChallanId
+                ? _value.carriedToChallanId
+                : carriedToChallanId // ignore: cast_nullable_to_non_nullable
+                      as String?,
+            billingPeriod: freezed == billingPeriod
+                ? _value.billingPeriod
+                : billingPeriod // ignore: cast_nullable_to_non_nullable
+                      as String?,
           )
           as $Val,
     );
@@ -182,6 +224,10 @@ abstract class _$$FeeChallanImplCopyWith<$Res>
     DateTime? paidDate,
     String? challanNo,
     int? installmentNumber,
+    double amountPaid,
+    double arrears,
+    String? carriedToChallanId,
+    String? billingPeriod,
   });
 }
 
@@ -212,6 +258,10 @@ class __$$FeeChallanImplCopyWithImpl<$Res>
     Object? paidDate = freezed,
     Object? challanNo = freezed,
     Object? installmentNumber = freezed,
+    Object? amountPaid = null,
+    Object? arrears = null,
+    Object? carriedToChallanId = freezed,
+    Object? billingPeriod = freezed,
   }) {
     return _then(
       _$FeeChallanImpl(
@@ -267,6 +317,22 @@ class __$$FeeChallanImplCopyWithImpl<$Res>
             ? _value.installmentNumber
             : installmentNumber // ignore: cast_nullable_to_non_nullable
                   as int?,
+        amountPaid: null == amountPaid
+            ? _value.amountPaid
+            : amountPaid // ignore: cast_nullable_to_non_nullable
+                  as double,
+        arrears: null == arrears
+            ? _value.arrears
+            : arrears // ignore: cast_nullable_to_non_nullable
+                  as double,
+        carriedToChallanId: freezed == carriedToChallanId
+            ? _value.carriedToChallanId
+            : carriedToChallanId // ignore: cast_nullable_to_non_nullable
+                  as String?,
+        billingPeriod: freezed == billingPeriod
+            ? _value.billingPeriod
+            : billingPeriod // ignore: cast_nullable_to_non_nullable
+                  as String?,
       ),
     );
   }
@@ -289,6 +355,10 @@ class _$FeeChallanImpl extends _FeeChallan {
     this.paidDate,
     this.challanNo,
     this.installmentNumber,
+    this.amountPaid = 0,
+    this.arrears = 0,
+    this.carriedToChallanId,
+    this.billingPeriod,
   }) : super._();
 
   @override
@@ -325,10 +395,34 @@ class _$FeeChallanImpl extends _FeeChallan {
   /// 1-based installment index this challan settles.
   @override
   final int? installmentNumber;
+  // ---- Settlement (audit §5 "Challan lifecycle") --------------------------
+  /// Total received against this challan so far. A school counter takes part
+  /// payments, so settlement is a running figure, not a boolean.
+  @override
+  @JsonKey()
+  final double amountPaid;
+
+  /// Unpaid balance carried in from an earlier challan. Real schools roll a
+  /// shortfall onto the next month's bill rather than leaving two live
+  /// challans competing for the same rupees.
+  @override
+  @JsonKey()
+  final double arrears;
+
+  /// Set on the challan whose balance was rolled forward, pointing at the
+  /// challan that absorbed it — so the trail is followable in both
+  /// directions.
+  @override
+  final String? carriedToChallanId;
+
+  /// The billing month this challan covers, as `yyyy-MM`. Month-end runs use
+  /// it to tell "already issued" from "needs issuing".
+  @override
+  final String? billingPeriod;
 
   @override
   String toString() {
-    return 'FeeChallan(id: $id, schoolId: $schoolId, studentId: $studentId, studentName: $studentName, className: $className, title: $title, amount: $amount, issueDate: $issueDate, dueDate: $dueDate, status: $status, paidDate: $paidDate, challanNo: $challanNo, installmentNumber: $installmentNumber)';
+    return 'FeeChallan(id: $id, schoolId: $schoolId, studentId: $studentId, studentName: $studentName, className: $className, title: $title, amount: $amount, issueDate: $issueDate, dueDate: $dueDate, status: $status, paidDate: $paidDate, challanNo: $challanNo, installmentNumber: $installmentNumber, amountPaid: $amountPaid, arrears: $arrears, carriedToChallanId: $carriedToChallanId, billingPeriod: $billingPeriod)';
   }
 
   @override
@@ -356,7 +450,14 @@ class _$FeeChallanImpl extends _FeeChallan {
             (identical(other.challanNo, challanNo) ||
                 other.challanNo == challanNo) &&
             (identical(other.installmentNumber, installmentNumber) ||
-                other.installmentNumber == installmentNumber));
+                other.installmentNumber == installmentNumber) &&
+            (identical(other.amountPaid, amountPaid) ||
+                other.amountPaid == amountPaid) &&
+            (identical(other.arrears, arrears) || other.arrears == arrears) &&
+            (identical(other.carriedToChallanId, carriedToChallanId) ||
+                other.carriedToChallanId == carriedToChallanId) &&
+            (identical(other.billingPeriod, billingPeriod) ||
+                other.billingPeriod == billingPeriod));
   }
 
   @override
@@ -375,6 +476,10 @@ class _$FeeChallanImpl extends _FeeChallan {
     paidDate,
     challanNo,
     installmentNumber,
+    amountPaid,
+    arrears,
+    carriedToChallanId,
+    billingPeriod,
   );
 
   /// Create a copy of FeeChallan
@@ -401,6 +506,10 @@ abstract class _FeeChallan extends FeeChallan {
     final DateTime? paidDate,
     final String? challanNo,
     final int? installmentNumber,
+    final double amountPaid,
+    final double arrears,
+    final String? carriedToChallanId,
+    final String? billingPeriod,
   }) = _$FeeChallanImpl;
   const _FeeChallan._() : super._();
 
@@ -436,7 +545,28 @@ abstract class _FeeChallan extends FeeChallan {
 
   /// 1-based installment index this challan settles.
   @override
-  int? get installmentNumber;
+  int? get installmentNumber; // ---- Settlement (audit §5 "Challan lifecycle") --------------------------
+  /// Total received against this challan so far. A school counter takes part
+  /// payments, so settlement is a running figure, not a boolean.
+  @override
+  double get amountPaid;
+
+  /// Unpaid balance carried in from an earlier challan. Real schools roll a
+  /// shortfall onto the next month's bill rather than leaving two live
+  /// challans competing for the same rupees.
+  @override
+  double get arrears;
+
+  /// Set on the challan whose balance was rolled forward, pointing at the
+  /// challan that absorbed it — so the trail is followable in both
+  /// directions.
+  @override
+  String? get carriedToChallanId;
+
+  /// The billing month this challan covers, as `yyyy-MM`. Month-end runs use
+  /// it to tell "already issued" from "needs issuing".
+  @override
+  String? get billingPeriod;
 
   /// Create a copy of FeeChallan
   /// with the given fields replaced by the non-null parameter values.

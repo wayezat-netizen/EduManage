@@ -33,21 +33,47 @@ class DayAttendance {
   final String status;
 }
 
-/// Student: their own status for each of the last 7 days.
-final studentWeeklyAttendanceProvider = FutureProvider.autoDispose
-    .family<List<DayAttendance>, ({String studentId, String classId})>((ref, args) async {
-  final repo = ref.watch(attendanceRepositoryProvider);
-  final today = dateOnly(DateTime.now());
-  final days = <DayAttendance>[];
-  for (var i = 6; i >= 0; i--) {
-    final day = today.subtract(Duration(days: i));
-    final res = await repo.rosterForClass(classId: args.classId, date: day);
-    final roster = res.getOrElse((_) => []);
-    final mine = roster.where((s) => s.studentId == args.studentId);
-    days.add(DayAttendance(date: day, status: mine.isEmpty ? '—' : mine.first.status));
-  }
-  return days;
-});
+/// How far back a student's attendance list reaches.
+enum AttendanceRange {
+  week('This week', 7),
+  month('This month', 30);
+
+  const AttendanceRange(this.label, this.days);
+  final String label;
+  final int days;
+}
+
+/// Student: their own status for each day in the chosen [AttendanceRange],
+/// most recent last. Weekends are skipped for the month view — a 30-day list
+/// padded with eight blank Saturdays and Sundays reads as missing data rather
+/// than as the days off they are.
+final studentAttendanceProvider = FutureProvider.autoDispose
+    .family<
+      List<DayAttendance>,
+      ({String studentId, String classId, AttendanceRange range})
+    >((ref, args) async {
+      final repo = ref.watch(attendanceRepositoryProvider);
+      final today = dateOnly(DateTime.now());
+      final days = <DayAttendance>[];
+      for (var i = args.range.days - 1; i >= 0; i--) {
+        final day = today.subtract(Duration(days: i));
+        if (args.range == AttendanceRange.month &&
+            (day.weekday == DateTime.saturday ||
+                day.weekday == DateTime.sunday)) {
+          continue;
+        }
+        final res = await repo.rosterForClass(classId: args.classId, date: day);
+        final roster = res.getOrElse((_) => []);
+        final mine = roster.where((s) => s.studentId == args.studentId);
+        days.add(
+          DayAttendance(
+            date: day,
+            status: mine.isEmpty ? '—' : mine.first.status,
+          ),
+        );
+      }
+      return days;
+    });
 
 const kMinAttendancePercentForExam = 75.0;
 

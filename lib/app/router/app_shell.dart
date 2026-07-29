@@ -256,7 +256,7 @@ class _SidebarContent extends StatelessWidget {
                 ],
               ),
             ),
-            Divider(height: 1, color: Colors.white.withOpacity(0.08)),
+            Divider(height: 1, color: Colors.white.withValues(alpha: 0.08)),
             Expanded(
               child: AppSidebarNav(role: user.role, base: base, location: location),
             ),

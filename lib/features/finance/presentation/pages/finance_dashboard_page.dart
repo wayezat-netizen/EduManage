@@ -68,12 +68,21 @@ class _SummaryView extends StatelessWidget {
           value: formatPkr(summary.pending),
           icon: Icons.hourglass_bottom_rounded,
           tint: t.amber,
+          // Arrears are the part of Pending that has already rolled over from
+          // an earlier month — the number that tells you collection is
+          // slipping rather than merely young.
+          caption: summary.arrears > 0
+              ? 'incl. ${formatPkr(summary.arrears)} arrears'
+              : 'nothing carried forward',
         ),
         StatCard(
-          label: 'Defaulters',
-          value: summary.defaulters.toString(),
+          label: 'Overdue',
+          value: formatPkr(summary.overdue),
           icon: Icons.report_problem_rounded,
           tint: t.red,
+          caption: summary.defaulters == 1
+              ? '1 defaulter'
+              : '${summary.defaulters} defaulters',
         ),
       ],
       primaryChart: _CollectionRateCard(

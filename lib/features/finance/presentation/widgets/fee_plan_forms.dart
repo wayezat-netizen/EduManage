@@ -19,6 +19,7 @@ import '../../domain/entities/fee_plan.dart';
 import '../../domain/entities/finance_refs.dart';
 import '../controllers/challan_controller.dart';
 import '../controllers/fee_plan_controllers.dart';
+import '../controllers/finance_providers.dart';
 
 const _schoolId = 'demo-school';
 
@@ -299,13 +300,29 @@ class _StudentPlanFormPageState extends ConsumerState<_StudentPlanFormPage> {
           .save(plan);
       // Saving a plan with an installment count auto-generates its challan
       // rows (audit §B.4: "each installment auto-generates its own challan row").
+      var discount = 0.0;
       if (saved != null) {
+        // The student's approved scholarship has to follow them here too.
+        // Without this, re-saving a plan from Finance quietly re-issued every
+        // challan at full price and undid the award granted at admission.
+        discount = await ref.read(
+          tuitionDiscountProvider(saved.studentId!).future,
+        );
         await ref
             .read(challanControllerProvider.notifier)
-            .generateInstallmentChallans(saved);
+            .generateInstallmentChallans(
+              saved,
+              tuitionDiscountPercent: discount,
+            );
       }
       if (!mounted) return;
-      AppSnackbar.success(context, 'Fee plan saved and challan created.');
+      AppSnackbar.success(
+        context,
+        discount > 0
+            ? 'Fee plan saved · challans issued with a '
+                  '${discount.toStringAsFixed(0)}% tuition scholarship.'
+            : 'Fee plan saved and challan created.',
+      );
       Navigator.of(context).pop();
     } catch (e) {
       if (!mounted) return;

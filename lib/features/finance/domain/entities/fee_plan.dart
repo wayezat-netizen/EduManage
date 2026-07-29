@@ -59,4 +59,92 @@ class FeePlan with _$FeePlan {
   /// not part of the standing fee).
   double get baseTotal =>
       admission + annual + security + tuition + lab + sport + exam + other;
+
+  /// Everything except tuition: the one-off / annual charges a family settles
+  /// when the student joins, rather than month by month.
+  double get oneTimeTotal => baseTotal - tuition;
+
+  /// How the plan is actually billed (see [InstallmentSchedule]).
+  ///
+  /// [tuitionDiscountPercent] is a scholarship — scholarships apply to tuition
+  /// only, so the discount reduces the tuition pot and never the joining fees.
+  InstallmentSchedule schedule({double tuitionDiscountPercent = 0}) =>
+      InstallmentSchedule.from(
+        oneTime: oneTimeTotal,
+        tuition: tuition,
+        count: (installments ?? 1).clamp(1, 60),
+        tuitionDiscountPercent: tuitionDiscountPercent.clamp(0, 100),
+      );
+}
+
+/// The real-world billing shape for a student plan:
+///
+/// * **First challan** — every non-tuition fee (admission, annual, security,
+///   lab, sport, exam, other) *plus* the first month's share of tuition.
+/// * **Every later challan** — that month's tuition share, nothing else.
+///
+/// A scholarship discounts tuition only, so it shrinks each tuition share
+/// evenly and leaves the joining fees untouched. Rounding is absorbed by the
+/// final instalment, so the challans always sum to the payable total exactly.
+class InstallmentSchedule {
+  const InstallmentSchedule({
+    required this.oneTime,
+    required this.tuitionGross,
+    required this.tuitionDiscount,
+    required this.amounts,
+  });
+
+  factory InstallmentSchedule.from({
+    required double oneTime,
+    required double tuition,
+    required int count,
+    required double tuitionDiscountPercent,
+  }) {
+    final n = count < 1 ? 1 : count;
+    final discount = tuition * tuitionDiscountPercent / 100;
+    final payableTuition = tuition - discount;
+    final perMonth = payableTuition / n;
+
+    final amounts = <double>[];
+    var running = 0.0;
+    for (var i = 0; i < n; i++) {
+      // The last instalment takes whatever rounding left behind, so the
+      // schedule sums to the payable total to the paisa.
+      final share = i == n - 1
+          ? double.parse((payableTuition - running).toStringAsFixed(2))
+          : double.parse(perMonth.toStringAsFixed(2));
+      running += share;
+      amounts.add(
+        i == 0 ? double.parse((oneTime + share).toStringAsFixed(2)) : share,
+      );
+    }
+    return InstallmentSchedule(
+      oneTime: oneTime,
+      tuitionGross: tuition,
+      tuitionDiscount: discount,
+      amounts: amounts,
+    );
+  }
+
+  /// Non-tuition fees, all billed on the first challan.
+  final double oneTime;
+
+  /// Tuition before any scholarship.
+  final double tuitionGross;
+
+  /// The scholarship amount taken off tuition.
+  final double tuitionDiscount;
+
+  /// One amount per challan, in order. `amounts.first` is the joining challan.
+  final List<double> amounts;
+
+  int get count => amounts.length;
+
+  double get tuitionPayable => tuitionGross - tuitionDiscount;
+
+  /// What the family pays across the whole plan.
+  double get total => oneTime + tuitionPayable;
+
+  /// The recurring monthly amount (every challan after the first).
+  double get perMonthTuition => amounts.length > 1 ? amounts[1] : 0;
 }

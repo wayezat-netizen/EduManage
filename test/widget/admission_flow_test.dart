@@ -101,10 +101,20 @@ void main() {
       expect(find.textContaining('STEP 3 OF 4'), findsOneWidget);
       expect(tester.takeException(), isNull);
 
+      // The challan must bill joining fees + ONE tuition share, not the whole
+      // year's tuition: admission 15000 + annual 8000 + security 5000 +
+      // (tuition 4000 / 3) = 29,333.33.
+      expect(find.textContaining('Tuition Fee (1 of 3)'), findsOneWidget);
+      expect(find.textContaining('Instalments 2–3 bill tuition only'),
+          findsOneWidget);
+
       await tester.tap(find.text('Continue to Approval'));
       await tester.pumpAndSettle();
       expect(find.textContaining('STEP 4 OF 4'), findsOneWidget);
       expect(find.text('Approve Admission'), findsWidgets);
+      // Approval spells the schedule out rather than one blended total.
+      expect(find.text('Joining fees'), findsWidgets);
+      expect(find.textContaining('Challans 2–3'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   }

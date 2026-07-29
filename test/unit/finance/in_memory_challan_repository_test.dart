@@ -2,7 +2,11 @@ import 'package:edumanage/core/constants/app_constants.dart';
 import 'package:edumanage/features/finance/data/repositories/mock/in_memory_challan_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../support/hive_test_env.dart';
+
 void main() {
+  useHiveTestBoxes();
+
   group('InMemoryChallanRepository', () {
     test('fetchChallans returns the seeded rows', () async {
       final repo = InMemoryChallanRepository();
