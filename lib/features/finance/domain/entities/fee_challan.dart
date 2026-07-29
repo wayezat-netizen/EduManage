@@ -1,9 +1,3 @@
-/// Domain entity — a single fee challan (invoice) issued to a student.
-///
-/// Pure Dart: no Flutter, no Supabase. `status` is one of
-/// [FeeStatus.pending] / [FeeStatus.paid] / [FeeStatus.overdue].
-library;
-
 import 'package:freezed_annotation/freezed_annotation.dart';
 
 import '../../../../core/constants/app_constants.dart';
@@ -26,16 +20,14 @@ class FeeChallan with _$FeeChallan {
     required DateTime dueDate,
     required String status,
     DateTime? paidDate,
-    // ---- Challan-list columns (audit §5 "Challan lifecycle") ----------------
-    // The reference site's per-student challan history shows Challan No and
-    // Instalment Number (each installment of a fee plan is its own challan row,
-    // e.g. 12 installments = 12 challans). Optional so existing construction
-    // sites keep compiling.
-    /// Human-readable challan number (distinct from the internal [id]).
     String? challanNo,
-
-    /// 1-based installment index this challan settles.
     int? installmentNumber,
+
+    // ---- Printed challan details (used by the PDF renderer) -----------------
+    String? contactNo,
+    String? guardianCnic,
+    String? schoolAccountNo,
+    String? footerNote,
 
     // ---- Settlement (audit §5 "Challan lifecycle") --------------------------
     /// Total received against this challan so far. A school counter takes part
@@ -97,4 +89,9 @@ class FeeChallan with _$FeeChallan {
     if (isPartiallyPaid) return FeeStatus.partial;
     return isOverdue ? FeeStatus.overdue : FeeStatus.pending;
   }
+
+  String get issueDateFormatted =>
+      '${issueDate.day.toString().padLeft(2, '0')}-'
+      '${issueDate.month.toString().padLeft(2, '0')}-'
+      '${issueDate.year}';
 }

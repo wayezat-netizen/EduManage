@@ -75,10 +75,12 @@ dependencies:
   pdf: ^3.11.1
   printing: ^5.13.4
 
+  # Used by the contact feature to open mail/phone links.
+  url_launcher: ^6.3.0
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
-
   flutter_lints: ^6.0.0
 
   # Code generation
