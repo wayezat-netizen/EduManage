@@ -4,6 +4,20 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/theme/app_tokens.dart';
+import '../../../../core/theme/app_typography.dart';
+import '../portal_palette.dart';
+
+// Short names for the shared portal palette — the login screen reads the same
+// values, so the welcome hand-off into it is seamless.
+const Color _panelTop = PortalPalette.panelTop;
+const Color _panelMid = PortalPalette.panelMid;
+const Color _panelBottom = PortalPalette.panelBottom;
+const Color _accent = PortalPalette.accent;
+const Color _accentLight = PortalPalette.accentLight;
+const Color _ink = PortalPalette.ink;
+const Color _muted = PortalPalette.muted;
+const Color _surface = PortalPalette.surface;
+const Color _fieldBorder = PortalPalette.fieldBorder;
 
 /// EduManage — Welcome / Role-Selection Portal.
 ///
@@ -19,9 +33,8 @@ class WelcomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final t = Theme.of(context).extension<AppTokens>()!;
     return Scaffold(
-      backgroundColor: t.navy,
+      backgroundColor: _panelMid,
       body: LayoutBuilder(
         builder: (context, constraints) {
           final isWide = constraints.maxWidth >= 900;
@@ -51,7 +64,10 @@ class WelcomeScreen extends StatelessWidget {
                 // RIGHT — full-height solid panel (matches login flex 5).
                 Expanded(
                   flex: 5,
-                  child: _PortalPanel(onSelect: onSelect),
+                  child: _EntranceAnimation(
+                    delayMs: 180,
+                    child: _PortalPanel(onSelect: onSelect),
+                  ),
                 ),
               ],
             );
@@ -61,7 +77,7 @@ class WelcomeScreen extends StatelessWidget {
           return Stack(
             fit: StackFit.expand,
             children: [
-              const _HeroBackground(),
+              const _HeroBackground(compact: true),
               SafeArea(
                 child: SingleChildScrollView(
                   physics: const BouncingScrollPhysics(),
@@ -91,13 +107,19 @@ class WelcomeScreen extends StatelessWidget {
   }
 }
 
-/// Campus photo → left-weighted navy scrim → corner vignette.
+/// Campus photo → left-weighted violet scrim → corner vignette. The scrim now
+/// uses the portal's violet so the photo reads as the same world as the login
+/// screen it hands off to.
 class _HeroBackground extends StatelessWidget {
-  const _HeroBackground();
+  const _HeroBackground({this.compact = false});
+
+  /// On narrow layouts the content sits over the WHOLE photo, so the scrim
+  /// runs top-to-bottom and stays heavy — a left-weighted one would leave the
+  /// text stranded on the bright side of the image.
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
-    final t = Theme.of(context).extension<AppTokens>()!;
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -108,17 +130,28 @@ class _HeroBackground extends StatelessWidget {
         ),
         DecoratedBox(
           decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.centerLeft,
-              end: Alignment.centerRight,
-              colors: [
-                t.navyDeep.withValues(alpha: 0.94),
-                t.navy.withValues(alpha: 0.86),
-                t.navy.withValues(alpha: 0.55),
-                t.navy.withValues(alpha: 0.32),
-              ],
-              stops: const [0.0, 0.4, 0.75, 1.0],
-            ),
+            gradient: compact
+                ? LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      _panelTop.withValues(alpha: 0.88),
+                      _panelMid.withValues(alpha: 0.93),
+                      _panelBottom.withValues(alpha: 0.97),
+                    ],
+                    stops: const [0.0, 0.5, 1.0],
+                  )
+                : LinearGradient(
+                    begin: Alignment.centerLeft,
+                    end: Alignment.centerRight,
+                    colors: [
+                      _panelBottom.withValues(alpha: 0.95),
+                      _panelMid.withValues(alpha: 0.88),
+                      _panelTop.withValues(alpha: 0.6),
+                      _panelTop.withValues(alpha: 0.34),
+                    ],
+                    stops: const [0.0, 0.4, 0.75, 1.0],
+                  ),
           ),
         ),
         DecoratedBox(
@@ -128,7 +161,7 @@ class _HeroBackground extends StatelessWidget {
               radius: 1.4,
               colors: [
                 Colors.transparent,
-                t.navyDeep.withValues(alpha: 0.5),
+                _panelBottom.withValues(alpha: 0.55),
               ],
               stops: const [0.5, 1.0],
             ),
@@ -139,18 +172,24 @@ class _HeroBackground extends StatelessWidget {
   }
 }
 
-/// Entrance animation for screen load.
+/// Entrance animation for screen load. [delayMs] holds the child back so two
+/// of these can be staggered — the hero lands first, the portal panel follows.
 class _EntranceAnimation extends StatelessWidget {
-  const _EntranceAnimation({required this.child});
+  const _EntranceAnimation({required this.child, this.delayMs = 0});
 
   final Widget child;
+  final int delayMs;
+
+  static const int _runMs = 800;
 
   @override
   Widget build(BuildContext context) {
+    if (MediaQuery.of(context).disableAnimations) return child;
+    final total = _runMs + delayMs;
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
-      duration: const Duration(milliseconds: 800),
-      curve: Curves.easeOutCubic,
+      duration: Duration(milliseconds: total),
+      curve: Interval(delayMs / total, 1, curve: Curves.easeOutCubic),
       builder: (context, v, child) => Opacity(
         opacity: v,
         child: Transform.translate(
@@ -171,7 +210,9 @@ class _HeroContent extends StatelessWidget {
 
   final bool compact;
 
-  static const Color _purple = Color(0xFF8B5CF6);
+  // Accent variety for the feature tiles. Sky sits beside the brand blue
+  // without fighting it; the warm pair and green carry the rest.
+  static const Color _sky = Color(0xFF0EA5E9);
   static const Color _orange = Color(0xFFF59E0B);
   static const Color _pink = Color(0xFFEF4444);
 
@@ -180,18 +221,44 @@ class _HeroContent extends StatelessWidget {
     final t = Theme.of(context).extension<AppTokens>()!;
 
     final features = <_FeatureData>[
-      _FeatureData(Icons.shield_rounded, t.royal, 'Secure & Reliable',
-          'Your data is always protected.'),
-      _FeatureData(Icons.bar_chart_rounded, _purple, 'Live Analytics',
-          'Real-time insights & reports.'),
-      _FeatureData(Icons.groups_rounded, t.green, 'Students & Staff',
-          'All connected on one platform.'),
-      _FeatureData(Icons.assignment_rounded, _orange, 'Exams & Fees',
-          'Everything at your fingertips.'),
-      _FeatureData(Icons.notifications_active_rounded, _pink,
-          'Smart Notifications', 'Instant alerts for fees, exams & more.'),
-      _FeatureData(Icons.workspace_premium_rounded, t.gold, 'Trusted by Many',
-          'Loved by 1,200+ students.'),
+      _FeatureData(
+        Icons.shield_rounded,
+        _accent,
+        'Secure & Reliable',
+        'Your data is always protected.',
+      ),
+      _FeatureData(
+        Icons.bar_chart_rounded,
+        _sky,
+        'Live Analytics',
+        'Real-time insights & reports.',
+      ),
+      _FeatureData(
+        Icons.groups_rounded,
+        t.green,
+        'Students & Staff',
+        'All connected on one platform.',
+      ),
+      _FeatureData(
+        Icons.assignment_rounded,
+        _orange,
+        'Exams & Fees',
+        'Everything at your fingertips.',
+      ),
+      _FeatureData(
+        Icons.notifications_active_rounded,
+        _pink,
+        'Smart Notifications',
+        'Instant alerts for fees, exams & more.',
+      ),
+      // NOTE: this used to be `t.gold`, which is #2563EB (blue) in the default
+      // skin — the one cold tile on an otherwise violet page.
+      _FeatureData(
+        Icons.workspace_premium_rounded,
+        _accentLight,
+        'Trusted by Many',
+        'Loved by 1,200+ students.',
+      ),
     ];
 
     final header = _BrandHeader(compact: compact);
@@ -237,7 +304,6 @@ class _BrandHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final t = Theme.of(context).extension<AppTokens>()!;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
@@ -253,15 +319,17 @@ class _BrandHeader extends StatelessWidget {
                 border: Border.all(color: Colors.white24, width: 2),
                 boxShadow: [
                   BoxShadow(
-                    color: t.royal.withValues(alpha: 0.35),
-                    blurRadius: 24,
-                    spreadRadius: -6,
+                    color: _accent.withValues(alpha: 0.45),
+                    blurRadius: 26,
+                    spreadRadius: -5,
                   ),
                 ],
               ),
               child: ClipOval(
-                child: Image.asset('assets/images/school_logo.png',
-                    fit: BoxFit.cover),
+                child: Image.asset(
+                  'assets/images/school_logo.png',
+                  fit: BoxFit.cover,
+                ),
               ),
             ),
             const SizedBox(width: 16),
@@ -270,22 +338,26 @@ class _BrandHeader extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Text(
+                  Text(
                     'Future Foundation\nHigher Secondary School',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w800,
-                      fontSize: 20,
-                      height: 1.15,
-                      letterSpacing: -0.3,
+                    style: AppFont.display(
+                      const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 20,
+                        height: 1.18,
+                        letterSpacing: -0.4,
+                      ),
                     ),
                   ),
                   const SizedBox(height: 4),
                   Row(
                     children: [
-                      Icon(Icons.location_on_rounded,
-                          size: 14,
-                          color: Colors.white.withValues(alpha: 0.7)),
+                      Icon(
+                        Icons.location_on_rounded,
+                        size: 14,
+                        color: Colors.white.withValues(alpha: 0.7),
+                      ),
                       const SizedBox(width: 4),
                       Text(
                         'Khairpur, Pakistan',
@@ -307,7 +379,7 @@ class _BrandHeader extends StatelessWidget {
           width: 48,
           height: 4,
           decoration: BoxDecoration(
-            gradient: LinearGradient(colors: [t.gold, t.royalLight]),
+            gradient: const LinearGradient(colors: [_accentLight, _accent]),
             borderRadius: BorderRadius.circular(2),
           ),
         ),
@@ -323,36 +395,29 @@ class _Headline extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final t = Theme.of(context).extension<AppTokens>()!;
-    final size = compact ? 34.0 : 44.0;
+    final size = compact ? 34.0 : 46.0;
+    // One display-face style for both lines, so the gradient line sits on the
+    // exact same metrics as the solid one.
+    final headline = AppFont.display(
+      TextStyle(
+        color: Colors.white,
+        fontWeight: FontWeight.w800,
+        fontSize: size,
+        height: 1.05,
+        letterSpacing: -1.6,
+      ),
+    );
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(
-          'Smarter Management.',
-          style: TextStyle(
-            color: Colors.white,
-            fontWeight: FontWeight.w800,
-            fontSize: size,
-            height: 1.04,
-            letterSpacing: -1.6,
-          ),
-        ),
+        Text('Smarter Management.', style: headline),
         ShaderMask(
-          shaderCallback: (rect) => LinearGradient(
-            colors: [t.royalLight, Colors.white],
+          shaderCallback: (rect) => const LinearGradient(
+            colors: [_accentLight, Colors.white],
           ).createShader(rect),
-          child: Text(
-            'Stronger Education.',
-            style: TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.w800,
-              fontSize: size,
-              height: 1.04,
-              letterSpacing: -1.6,
-            ),
-          ),
+          child: Text('Stronger Education.', style: headline),
         ),
         const SizedBox(height: 16),
         ConstrainedBox(
@@ -361,10 +426,9 @@ class _Headline extends StatelessWidget {
             'All the tools you need to run your school efficiently & effectively.',
             style: TextStyle(
               fontSize: 16,
-              height: 1.5,
+              height: 1.55,
               fontWeight: FontWeight.w500,
-              letterSpacing: 0.1,
-              color: Colors.white.withValues(alpha: 0.82),
+              color: Colors.white.withValues(alpha: 0.78),
             ),
           ),
         ),
@@ -493,11 +557,13 @@ class _FeatureCardState extends State<_FeatureCard> {
                     widget.data.title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w700,
-                      fontSize: 15,
-                      letterSpacing: -0.2,
+                    style: AppFont.display(
+                      const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 15.5,
+                        letterSpacing: -0.2,
+                      ),
                     ),
                   ),
                   const SizedBox(height: 3),
@@ -612,12 +678,15 @@ class _StatItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final t = Theme.of(context).extension<AppTokens>()!;
-    final titleStyle = const TextStyle(
-      fontWeight: FontWeight.w800,
-      fontSize: 14,
-      color: Colors.white,
-      letterSpacing: -0.2,
+    // Display face + tabular figures so the counters don't jitter as they run.
+    final titleStyle = AppFont.display(
+      const TextStyle(
+        fontWeight: FontWeight.w700,
+        fontSize: 14.5,
+        color: Colors.white,
+        letterSpacing: -0.2,
+        fontFeatures: [ui.FontFeature.tabularFigures()],
+      ),
     );
     return Row(
       mainAxisSize: MainAxisSize.min,
@@ -626,11 +695,11 @@ class _StatItem extends StatelessWidget {
           width: 38,
           height: 38,
           decoration: BoxDecoration(
-            color: t.royalLight.withValues(alpha: 0.18),
+            color: _accentLight.withValues(alpha: 0.20),
             shape: BoxShape.circle,
-            border: Border.all(color: t.royalLight.withValues(alpha: 0.3)),
+            border: Border.all(color: _accentLight.withValues(alpha: 0.34)),
           ),
-          child: Icon(icon, color: t.royalLight, size: 18),
+          child: Icon(icon, color: _accentLight, size: 18),
         ),
         const SizedBox(width: 10),
         Flexible(
@@ -639,19 +708,27 @@ class _StatItem extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             mainAxisSize: MainAxisSize.min,
             children: [
-              isStatic
-                  ? Text(staticTitle, style: titleStyle)
-                  : Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (titlePrefix.isNotEmpty)
-                          Text(titlePrefix, style: titleStyle),
-                        _AnimatedCountText(
-                            target: targetValue, textStyle: titleStyle),
-                        if (titleSuffix.isNotEmpty)
-                          Text(titleSuffix, style: titleStyle),
-                      ],
-                    ),
+              // Four stats share one row, so the headline shrinks rather than
+              // overflowing when the bar gets tight.
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: isStatic
+                    ? Text(staticTitle, style: titleStyle)
+                    : Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (titlePrefix.isNotEmpty)
+                            Text(titlePrefix, style: titleStyle),
+                          _AnimatedCountText(
+                            target: targetValue,
+                            textStyle: titleStyle,
+                          ),
+                          if (titleSuffix.isNotEmpty)
+                            Text(titleSuffix, style: titleStyle),
+                        ],
+                      ),
+              ),
               const SizedBox(height: 1),
               Text(
                 subtitle,
@@ -707,10 +784,8 @@ class _AnimatedCountTextState extends State<_AnimatedCountText>
   Widget build(BuildContext context) {
     return AnimatedBuilder(
       animation: _animation,
-      builder: (context, _) => Text(
-        _animation.value.toInt().toString(),
-        style: widget.textStyle,
-      ),
+      builder: (context, _) =>
+          Text(_animation.value.toInt().toString(), style: widget.textStyle),
     );
   }
 }
@@ -741,14 +816,13 @@ class _PortalPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final t = Theme.of(context).extension<AppTokens>()!;
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: t.surface,
+        color: _surface,
         boxShadow: [
           // Soft seam shadow so the panel reads as a lifted sheet over the photo.
           BoxShadow(
-            color: t.navyDeep.withValues(alpha: 0.35),
+            color: _panelBottom.withValues(alpha: 0.4),
             blurRadius: 48,
             offset: const Offset(-10, 0),
             spreadRadius: -8,
@@ -778,15 +852,14 @@ class _PortalCardNarrow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final t = Theme.of(context).extension<AppTokens>()!;
     return Container(
       decoration: BoxDecoration(
-        color: t.surface,
+        color: _surface,
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: t.border),
+        border: Border.all(color: _fieldBorder),
         boxShadow: [
           BoxShadow(
-            color: t.navyDeep.withValues(alpha: 0.3),
+            color: _panelBottom.withValues(alpha: 0.34),
             blurRadius: 44,
             offset: const Offset(0, 24),
             spreadRadius: -16,
@@ -811,7 +884,7 @@ class _PortalContent extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = Theme.of(context).extension<AppTokens>()!;
     final logoSize = large ? 84.0 : 72.0;
-    final titleSize = large ? 27.0 : 24.0;
+    final titleSize = large ? 28.0 : 24.0;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.center,
@@ -822,51 +895,64 @@ class _PortalContent extends StatelessWidget {
           height: logoSize,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            border: Border.all(color: t.royal.withValues(alpha: 0.12), width: 3),
+            color: Colors.white,
+            border: Border.all(
+              color: _accent.withValues(alpha: 0.14),
+              width: 3,
+            ),
             boxShadow: [
               BoxShadow(
-                color: t.royal.withValues(alpha: 0.18),
-                blurRadius: 26,
+                color: _accent.withValues(alpha: 0.22),
+                blurRadius: 28,
                 spreadRadius: -6,
               ),
             ],
           ),
           child: ClipOval(
-            child:
-                Image.asset('assets/images/school_logo.png', fit: BoxFit.cover),
+            child: Image.asset(
+              'assets/images/school_logo.png',
+              fit: BoxFit.cover,
+            ),
           ),
         ),
         SizedBox(height: large ? 22 : 18),
         RichText(
           textAlign: TextAlign.center,
           text: TextSpan(
-            style: TextStyle(
-              fontSize: titleSize,
-              fontWeight: FontWeight.w800,
-              color: t.text,
-              letterSpacing: -0.5,
+            style: AppFont.display(
+              TextStyle(
+                fontSize: titleSize,
+                fontWeight: FontWeight.w800,
+                color: _ink,
+                height: 1.15,
+                letterSpacing: -0.8,
+              ),
             ),
-            children: [
-              const TextSpan(text: 'Welcome to '),
-              TextSpan(text: 'EduManage', style: TextStyle(color: t.royal)),
+            children: const [
+              TextSpan(text: 'Welcome to '),
+              TextSpan(
+                text: 'EduManage',
+                style: TextStyle(color: _accent),
+              ),
             ],
           ),
         ),
         const SizedBox(height: 8),
-        Text(
+        const Text(
           'Please select your role to continue',
           textAlign: TextAlign.center,
           style: TextStyle(
             fontSize: 13.5,
-            color: t.gray,
+            color: _muted,
             fontWeight: FontWeight.w500,
-            height: 1.4,
+            height: 1.45,
           ),
         ),
         SizedBox(height: large ? 34 : 28),
+        // Each role keeps its own identity, now inside one violet family.
         _RoleTile(
           icon: Icons.admin_panel_settings_rounded,
-          gradient: [t.navy, t.royal],
+          gradient: const [_panelMid, _accent],
           title: 'Administrator',
           subtitle: 'Full access to all modules, settings & management.',
           large: large,
@@ -875,7 +961,7 @@ class _PortalContent extends StatelessWidget {
         const SizedBox(height: 14),
         _RoleTile(
           icon: Icons.co_present_rounded,
-          gradient: [t.royal, t.royalLight],
+          gradient: const [_accent, _accentLight],
           title: 'Teacher',
           subtitle: 'Manage classes, attendance, marks & timetable.',
           large: large,
@@ -884,7 +970,7 @@ class _PortalContent extends StatelessWidget {
         const SizedBox(height: 14),
         _RoleTile(
           icon: Icons.school_rounded,
-          gradient: [t.green, Color.lerp(t.green, t.royal, 0.45)!],
+          gradient: [t.green, Color.lerp(t.green, _accent, 0.55)!],
           title: 'Student',
           subtitle: 'View your progress, attendance, fees & messages.',
           large: large,
@@ -894,15 +980,15 @@ class _PortalContent extends StatelessWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.lock_outline_rounded, size: 13, color: t.gray),
+            const Icon(Icons.lock_outline_rounded, size: 13, color: _muted),
             const SizedBox(width: 6),
             Flexible(
               child: Text(
                 'Each role requires its own authorized login',
                 textAlign: TextAlign.center,
-                style: TextStyle(
+                style: const TextStyle(
                   fontSize: 11.5,
-                  color: t.gray,
+                  color: _muted,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -941,10 +1027,22 @@ class _RoleTile extends StatefulWidget {
 
 class _RoleTileState extends State<_RoleTile> {
   bool _hovered = false;
+  bool _pressed = false;
+
+  /// Hover lifts the tile; a press pushes it back down and in, so the tap is
+  /// acknowledged before the screen transition takes over.
+  Matrix4 get _transform {
+    if (_pressed) {
+      return Matrix4.identity()..scaleByDouble(0.975, 0.975, 1.0, 1.0);
+    }
+    if (_hovered) {
+      return Matrix4.identity()..translateByDouble(0.0, -3.0, 0.0, 1.0);
+    }
+    return Matrix4.identity();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final t = Theme.of(context).extension<AppTokens>()!;
     final accent = widget.gradient.first;
     final iconBox = widget.large ? 50.0 : 44.0;
 
@@ -954,20 +1052,25 @@ class _RoleTileState extends State<_RoleTile> {
       onExit: (_) => setState(() => _hovered = false),
       child: GestureDetector(
         onTap: widget.onTap,
+        onTapDown: (_) => setState(() => _pressed = true),
+        onTapUp: (_) => setState(() => _pressed = false),
+        onTapCancel: () => setState(() => _pressed = false),
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
+          duration: Duration(milliseconds: _pressed ? 90 : 200),
           curve: Curves.easeOutCubic,
-          transform: _hovered
-              ? (Matrix4.identity()..translateByDouble(0.0, -3.0, 0.0, 1.0))
-              : Matrix4.identity(),
+          transform: _transform,
           transformAlignment: Alignment.center,
           padding: EdgeInsets.symmetric(
-              horizontal: 16, vertical: widget.large ? 16 : 13),
+            horizontal: 16,
+            vertical: widget.large ? 16 : 13,
+          ),
           decoration: BoxDecoration(
-            color: _hovered ? t.surface : t.bg,
+            // Resting tiles are white on the lavender panel; hover keeps them
+            // white but lights the border and lifts them.
+            color: Colors.white,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
-              color: _hovered ? accent : t.border,
+              color: _hovered ? accent : _fieldBorder,
               width: _hovered ? 1.5 : 1.0,
             ),
             boxShadow: _hovered
@@ -1002,8 +1105,11 @@ class _RoleTileState extends State<_RoleTile> {
                     ),
                   ],
                 ),
-                child: Icon(widget.icon,
-                    color: Colors.white, size: widget.large ? 24 : 21),
+                child: Icon(
+                  widget.icon,
+                  color: Colors.white,
+                  size: widget.large ? 24 : 21,
+                ),
               ),
               const SizedBox(width: 14),
               Expanded(
@@ -1013,11 +1119,13 @@ class _RoleTileState extends State<_RoleTile> {
                   children: [
                     Text(
                       widget.title,
-                      style: TextStyle(
-                        fontWeight: FontWeight.w800,
-                        fontSize: widget.large ? 16.5 : 15,
-                        color: t.text,
-                        letterSpacing: -0.2,
+                      style: AppFont.display(
+                        TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: widget.large ? 17 : 15.5,
+                          color: _ink,
+                          letterSpacing: -0.3,
+                        ),
                       ),
                     ),
                     const SizedBox(height: 3),
@@ -1025,8 +1133,8 @@ class _RoleTileState extends State<_RoleTile> {
                       widget.subtitle,
                       style: TextStyle(
                         fontSize: widget.large ? 12.5 : 11.5,
-                        color: t.gray,
-                        height: 1.3,
+                        color: _muted,
+                        height: 1.35,
                       ),
                     ),
                   ],
@@ -1039,7 +1147,7 @@ class _RoleTileState extends State<_RoleTile> {
                 width: 30,
                 height: 30,
                 decoration: BoxDecoration(
-                  color: _hovered ? accent : t.bg2,
+                  color: _hovered ? accent : _surface,
                   shape: BoxShape.circle,
                   boxShadow: _hovered
                       ? [
@@ -1054,7 +1162,9 @@ class _RoleTileState extends State<_RoleTile> {
                 child: Icon(
                   Icons.arrow_forward_rounded,
                   size: 15,
-                  color: _hovered ? Colors.white : t.grayLt,
+                  color: _hovered
+                      ? Colors.white
+                      : _muted.withValues(alpha: 0.75),
                 ),
               ),
             ],
@@ -1080,9 +1190,9 @@ class _HelpTile extends StatelessWidget {
           width: double.infinity,
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
           decoration: BoxDecoration(
-            color: t.royal.withValues(alpha: 0.06),
+            color: _accent.withValues(alpha: 0.07),
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: t.royal.withValues(alpha: 0.14)),
+            border: Border.all(color: _accent.withValues(alpha: 0.16)),
           ),
           child: Row(
             children: [
@@ -1090,23 +1200,26 @@ class _HelpTile extends StatelessWidget {
                 width: 34,
                 height: 34,
                 decoration: BoxDecoration(
-                  color: t.royal.withValues(alpha: 0.12),
+                  color: _accent.withValues(alpha: 0.13),
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child:
-                    Icon(Icons.headset_mic_rounded, size: 17, color: t.royal),
+                child: const Icon(
+                  Icons.headset_mic_rounded,
+                  size: 17,
+                  color: _accent,
+                ),
               ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
+                    const Text(
                       'Need help?',
                       style: TextStyle(
                         fontWeight: FontWeight.w700,
                         fontSize: 13,
-                        color: t.royal,
+                        color: _accent,
                       ),
                     ),
                     const SizedBox(height: 1),
@@ -1114,14 +1227,14 @@ class _HelpTile extends StatelessWidget {
                       'Contact School Administrator',
                       style: TextStyle(
                         fontSize: 11.5,
-                        color: t.royal.withValues(alpha: 0.8),
+                        color: _accent.withValues(alpha: 0.82),
                         fontWeight: FontWeight.w500,
                       ),
                     ),
                   ],
                 ),
               ),
-              Icon(Icons.chevron_right_rounded, color: t.royal, size: 18),
+              const Icon(Icons.chevron_right_rounded, color: _accent, size: 18),
             ],
           ),
         ),

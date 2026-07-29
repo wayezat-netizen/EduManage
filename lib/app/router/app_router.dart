@@ -117,16 +117,61 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       return null;
     },
     routes: [
-      GoRoute(path: '/welcome', builder: (_, _) => const WelcomeScreen()),
+      GoRoute(
+        path: '/welcome',
+        pageBuilder: (_, state) =>
+            _fadeThroughPage(state, const WelcomeScreen()),
+      ),
       GoRoute(
         path: '/login',
-        builder: (_, state) =>
-            LoginScreen(role: state.uri.queryParameters['role'] ?? ''),
+        pageBuilder: (_, state) => _fadeThroughPage(
+          state,
+          LoginScreen(role: state.uri.queryParameters['role'] ?? ''),
+        ),
       ),
       for (final role in _shellRoles) _shellRouteFor(ref, role),
     ],
   );
 });
+
+/// Cinematic fade-through for the public routes (welcome ↔ each role's login).
+/// The outgoing screen falls back and dissolves while the incoming one rises
+/// into focus — the two never slide past each other, so no matter which portal
+/// is picked the hand-off reads the same. Instant under "reduce motion".
+CustomTransitionPage<void> _fadeThroughPage(GoRouterState state, Widget child) {
+  return CustomTransitionPage<void>(
+    key: state.pageKey,
+    transitionDuration: const Duration(milliseconds: 520),
+    reverseTransitionDuration: const Duration(milliseconds: 380),
+    child: child,
+    transitionsBuilder: (context, animation, secondaryAnimation, child) {
+      if (MediaQuery.of(context).disableAnimations) return child;
+      // Incoming: hold briefly so the old screen can clear, then rise + focus.
+      final enter = CurvedAnimation(
+        parent: animation,
+        curve: const Interval(0.3, 1, curve: Cubic(0.2, 0.0, 0.0, 1.0)),
+      );
+      // Outgoing: recede slightly and dissolve.
+      final exit = CurvedAnimation(
+        parent: secondaryAnimation,
+        curve: Curves.easeInCubic,
+      );
+      return FadeTransition(
+        opacity: Tween<double>(begin: 1, end: 0).animate(exit),
+        child: ScaleTransition(
+          scale: Tween<double>(begin: 1, end: 0.96).animate(exit),
+          child: FadeTransition(
+            opacity: enter,
+            child: ScaleTransition(
+              scale: Tween<double>(begin: 1.03, end: 1).animate(enter),
+              child: child,
+            ),
+          ),
+        ),
+      );
+    },
+  );
+}
 
 /// Every role owns a shell (build_plan §1.1: admin, teacher, student, finance).
 const _shellRoles = [
@@ -163,9 +208,8 @@ ShellRoute _shellRouteFor(Ref ref, AppRole role) {
       if (role == AppRole.admin)
         GoRoute(
           path: '$base/report-card/view',
-          builder: (context, state) => ReportCardDetailPage(
-            data: state.extra! as ReportCardRouteData,
-          ),
+          builder: (context, state) =>
+              ReportCardDetailPage(data: state.extra! as ReportCardRouteData),
         ),
       if (role == AppRole.admin || role == AppRole.finance)
         GoRoute(
@@ -391,16 +435,21 @@ Widget _pageFor(AppRole role, NavItem item) => switch ((role, item.path)) {
   ),
   // Middle reports (audit §B.3).
   (AppRole.admin, 'middle-success-table') => const ClassSuccessTablePage(),
-  (AppRole.admin, 'middle-add-point') =>
-    const AddPointPage(curriculumType: CurriculumType.middle),
-  (AppRole.admin, 'middle-performance') =>
-    const MyPerformanceDurationPage(curriculumType: CurriculumType.middle),
-  (AppRole.admin, 'middle-point-system') =>
-    const PointSystemPage(curriculumType: CurriculumType.middle),
-  (AppRole.admin, 'middle-extra-classes') =>
-    const ExtraClassesPage(curriculumType: CurriculumType.middle),
-  (AppRole.admin, 'middle-syllabus') =>
-    const SyllabusPage(curriculumType: CurriculumType.middle),
+  (AppRole.admin, 'middle-add-point') => const AddPointPage(
+    curriculumType: CurriculumType.middle,
+  ),
+  (AppRole.admin, 'middle-performance') => const MyPerformanceDurationPage(
+    curriculumType: CurriculumType.middle,
+  ),
+  (AppRole.admin, 'middle-point-system') => const PointSystemPage(
+    curriculumType: CurriculumType.middle,
+  ),
+  (AppRole.admin, 'middle-extra-classes') => const ExtraClassesPage(
+    curriculumType: CurriculumType.middle,
+  ),
+  (AppRole.admin, 'middle-syllabus') => const SyllabusPage(
+    curriculumType: CurriculumType.middle,
+  ),
   (AppRole.admin, 'middle-fail-students') => const FailStudentsPage(),
   (AppRole.admin, 'middle-annual') => const AnnualResultsPage(
     curriculumType: CurriculumType.middle,
@@ -415,16 +464,21 @@ Widget _pageFor(AppRole role, NavItem item) => switch ((role, item.path)) {
   (AppRole.admin, 'board-annual') => const AnnualResultsPage(
     curriculumType: CurriculumType.board,
   ),
-  (AppRole.admin, 'board-add-point') =>
-    const AddPointPage(curriculumType: CurriculumType.board),
-  (AppRole.admin, 'board-performance') =>
-    const MyPerformanceDurationPage(curriculumType: CurriculumType.board),
-  (AppRole.admin, 'board-point-system') =>
-    const PointSystemPage(curriculumType: CurriculumType.board),
-  (AppRole.admin, 'board-extra-classes') =>
-    const ExtraClassesPage(curriculumType: CurriculumType.board),
-  (AppRole.admin, 'board-syllabus') =>
-    const SyllabusPage(curriculumType: CurriculumType.board),
+  (AppRole.admin, 'board-add-point') => const AddPointPage(
+    curriculumType: CurriculumType.board,
+  ),
+  (AppRole.admin, 'board-performance') => const MyPerformanceDurationPage(
+    curriculumType: CurriculumType.board,
+  ),
+  (AppRole.admin, 'board-point-system') => const PointSystemPage(
+    curriculumType: CurriculumType.board,
+  ),
+  (AppRole.admin, 'board-extra-classes') => const ExtraClassesPage(
+    curriculumType: CurriculumType.board,
+  ),
+  (AppRole.admin, 'board-syllabus') => const SyllabusPage(
+    curriculumType: CurriculumType.board,
+  ),
   // Cambridge structures (audit §B.3).
   (AppRole.admin, 'cambridge-start') => const StartCambridgeExamPage(),
   (AppRole.admin, 'cambridge-add-students') => const CambridgeAddStudentsPage(),
@@ -434,16 +488,21 @@ Widget _pageFor(AppRole role, NavItem item) => switch ((role, item.path)) {
   (AppRole.admin, 'cambridge-annual') => const AnnualResultsPage(
     curriculumType: CurriculumType.cambridge,
   ),
-  (AppRole.admin, 'cambridge-add-point') =>
-    const AddPointPage(curriculumType: CurriculumType.cambridge),
-  (AppRole.admin, 'cambridge-performance') =>
-    const MyPerformanceDurationPage(curriculumType: CurriculumType.cambridge),
-  (AppRole.admin, 'cambridge-point-system') =>
-    const PointSystemPage(curriculumType: CurriculumType.cambridge),
-  (AppRole.admin, 'cambridge-extra-classes') =>
-    const ExtraClassesPage(curriculumType: CurriculumType.cambridge),
-  (AppRole.admin, 'cambridge-syllabus') =>
-    const SyllabusPage(curriculumType: CurriculumType.cambridge),
+  (AppRole.admin, 'cambridge-add-point') => const AddPointPage(
+    curriculumType: CurriculumType.cambridge,
+  ),
+  (AppRole.admin, 'cambridge-performance') => const MyPerformanceDurationPage(
+    curriculumType: CurriculumType.cambridge,
+  ),
+  (AppRole.admin, 'cambridge-point-system') => const PointSystemPage(
+    curriculumType: CurriculumType.cambridge,
+  ),
+  (AppRole.admin, 'cambridge-extra-classes') => const ExtraClassesPage(
+    curriculumType: CurriculumType.cambridge,
+  ),
+  (AppRole.admin, 'cambridge-syllabus') => const SyllabusPage(
+    curriculumType: CurriculumType.cambridge,
+  ),
   // Finance (Wayez). The content pages are shared by the Finance role's own
   // shell AND the Admin "Fees & Finance" section — nav_config reuses the same
   // NavItems for both (build_plan §3.1: admin has full finance access), so they

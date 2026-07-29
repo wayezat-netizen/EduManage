@@ -174,12 +174,18 @@ class _AnimatedContentState extends State<_AnimatedContent>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 220),
+    duration: const Duration(milliseconds: 340),
     value: 1,
   );
+  // Opacity settles first so the page is readable while it is still travelling.
   late final Animation<double> _fade = CurvedAnimation(
     parent: _controller,
-    curve: Curves.easeOut,
+    curve: const Interval(0, 0.7, curve: Curves.easeOut),
+  );
+  // Motion uses Material's emphasized-decelerate: arrives fast, lands soft.
+  late final Animation<double> _settle = CurvedAnimation(
+    parent: _controller,
+    curve: const Cubic(0.05, 0.7, 0.1, 1.0),
   );
 
   @override
@@ -201,10 +207,14 @@ class _AnimatedContentState extends State<_AnimatedContent>
       opacity: _fade,
       child: SlideTransition(
         position: Tween<Offset>(
-          begin: const Offset(0, 0.012),
+          begin: const Offset(0, 0.022),
           end: Offset.zero,
-        ).animate(_fade),
-        child: widget.child,
+        ).animate(_settle),
+        child: ScaleTransition(
+          scale: Tween<double>(begin: 0.985, end: 1).animate(_settle),
+          alignment: Alignment.topCenter,
+          child: widget.child,
+        ),
       ),
     );
   }
@@ -229,10 +239,10 @@ class _SidebarContent extends ConsumerWidget {
     final String rolePortal = user.role == AppRole.admin
         ? 'Admin Portal'
         : user.role == AppRole.teacher
-            ? 'Teacher Portal'
-            : user.role == AppRole.student
-                ? 'Student Portal'
-                : 'Finance Portal';
+        ? 'Teacher Portal'
+        : user.role == AppRole.student
+        ? 'Student Portal'
+        : 'Finance Portal';
 
     return Stack(
       children: [
@@ -286,9 +296,14 @@ class _SidebarContent extends ConsumerWidget {
                 ],
               ),
             ),
-            if (!refUi) Divider(height: 1, color: Colors.white.withValues(alpha: 0.08)),
+            if (!refUi)
+              Divider(height: 1, color: Colors.white.withValues(alpha: 0.08)),
             Expanded(
-              child: AppSidebarNav(role: user.role, base: base, location: location),
+              child: AppSidebarNav(
+                role: user.role,
+                base: base,
+                location: location,
+              ),
             ),
 
             // Reference UI Toggle Switch
@@ -298,11 +313,15 @@ class _SidebarContent extends ConsumerWidget {
                 vertical: 6.0,
               ),
               child: Material(
-                color: refUi ? Colors.transparent : Colors.white.withValues(alpha: 0.05),
+                color: refUi
+                    ? Colors.transparent
+                    : Colors.white.withValues(alpha: 0.05),
                 borderRadius: BorderRadius.circular(10),
                 child: InkWell(
                   onTap: () {
-                    ref.read(referenceUiProvider.notifier).update((state) => !state);
+                    ref
+                        .read(referenceUiProvider.notifier)
+                        .update((state) => !state);
                   },
                   borderRadius: BorderRadius.circular(10),
                   child: Padding(
@@ -349,7 +368,11 @@ class _SidebarContent extends ConsumerWidget {
             // Bottom profile card
             Padding(
               padding: EdgeInsets.fromLTRB(12, 4, 12, refUi ? 16 : 14),
-              child: _SidebarProfileCard(user: user, onSignOut: onSignOut, refUi: refUi),
+              child: _SidebarProfileCard(
+                user: user,
+                onSignOut: onSignOut,
+                refUi: refUi,
+              ),
             ),
           ],
         ),
@@ -425,7 +448,9 @@ class _SidebarProfileCard extends StatelessWidget {
                   height: 38,
                   alignment: Alignment.center,
                   decoration: const BoxDecoration(
-                    color: Color(0xFF2563EB), // Vibrant blue avatar bg from mockup 1
+                    color: Color(
+                      0xFF2563EB,
+                    ), // Vibrant blue avatar bg from mockup 1
                     shape: BoxShape.circle,
                   ),
                   child: Text(
@@ -484,7 +509,9 @@ class _SidebarProfileCard extends StatelessWidget {
                   height: 38,
                   alignment: Alignment.center,
                   decoration: const BoxDecoration(
-                    color: Color(0xFF2563EB), // Vibrant blue avatar bg from mockup 1
+                    color: Color(
+                      0xFF2563EB,
+                    ), // Vibrant blue avatar bg from mockup 1
                     shape: BoxShape.circle,
                   ),
                   child: Text(
@@ -565,4 +592,4 @@ class _SidebarProfileCard extends StatelessWidget {
       ),
     );
   }
-}
+}

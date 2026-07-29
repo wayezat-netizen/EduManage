@@ -4,7 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/theme/app_tokens.dart';
+import '../../../../core/theme/app_typography.dart';
 import '../controllers/auth_controller.dart';
+import '../portal_palette.dart';
 
 /// EduManage — Role-Aware Redesigned Login & Registration Screen
 class LoginScreen extends ConsumerStatefulWidget {
@@ -16,94 +18,59 @@ class LoginScreen extends ConsumerStatefulWidget {
   ConsumerState<LoginScreen> createState() => _LoginScreenState();
 }
 
-class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderStateMixin {
-  // Sign In Controllers
+class _LoginScreenState extends ConsumerState<LoginScreen>
+    with TickerProviderStateMixin {
+  // Sign In Controllers. There is no self-service sign up in any portal —
+  // accounts are created by the administrator, so this screen only signs in.
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
 
-  // Sign Up Controllers
-  final _nameController = TextEditingController();
-  final _signUpEmailController = TextEditingController();
-  final _signUpPasswordController = TextEditingController();
-  final _signUpConfirmPasswordController = TextEditingController();
-  
-  String _selectedSignUpRole = 'student'; // 'student' | 'teacher'
-
   bool rememberMe = false;
   bool obscurePassword = true;
-  bool obscureSignUpPassword = true;
-  bool obscureSignUpConfirmPassword = true;
   bool isLoading = false;
-  bool isSignUp = false;
   String? errorMessage;
 
-  // Sliding door transition animation controllers
-  late final AnimationController _doorController;
-  bool _isAnimatingDoors = false;
-  bool _doorTargetSignUp = false;
+  // One-shot staggered entrance for the branding column + form.
+  late final AnimationController _entryController;
 
-  // Sampler logo brand color
-  static const Color brandNavy = Color(0xFF0B3B80); // Sampled from school logo
-  static const Color brandLightBlue = Color(0xFF8CA8D8);
+  // Short names for the shared portal palette (see [PortalPalette]) — the
+  // welcome screen reads the same values, so the two can't drift.
+  static const Color _panelTop = PortalPalette.panelTop;
+  static const Color _panelMid = PortalPalette.panelMid;
+  static const Color _panelBottom = PortalPalette.panelBottom;
+  static const Color _accent = PortalPalette.accent;
+  static const Color _ink = PortalPalette.ink;
+  static const Color _muted = PortalPalette.muted;
+  static const Color _surface = PortalPalette.surface;
+  static const Color _fieldBorder = PortalPalette.fieldBorder;
 
   @override
   void initState() {
     super.initState();
-    _selectedSignUpRole = widget.role == 'teacher' ? 'teacher' : 'student';
-    _doorController = AnimationController(
+    _entryController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 350),
-    );
-    _doorController.addStatusListener((status) {
-      if (status == AnimationStatus.completed) {
-        setState(() {
-          isSignUp = _doorTargetSignUp;
-          errorMessage = null;
-        });
-        _doorController.reverse();
-      } else if (status == AnimationStatus.dismissed) {
-        setState(() {
-          _isAnimatingDoors = false;
-        });
-      }
-    });
+      duration: const Duration(milliseconds: 1100),
+    )..forward();
   }
 
   @override
   void dispose() {
     _emailController.dispose();
     _passwordController.dispose();
-    _nameController.dispose();
-    _signUpEmailController.dispose();
-    _signUpPasswordController.dispose();
-    _signUpConfirmPasswordController.dispose();
-    _doorController.dispose();
+    _entryController.dispose();
     super.dispose();
   }
 
-  void _toggleForm(bool targetSignUp) {
-    if (_isAnimatingDoors) return;
-    setState(() {
-      _isAnimatingDoors = true;
-      _doorTargetSignUp = targetSignUp;
-    });
-    _doorController.forward();
-  }
-
   AppRole? _expectedRole() => switch (widget.role) {
-        'admin' => AppRole.admin,
-        'teacher' => AppRole.teacher,
-        'student' => AppRole.student,
-        _ => null,
-      };
-
-  AppRole _signUpRole() => switch (_selectedSignUpRole) {
-        'teacher' => AppRole.teacher,
-        _ => AppRole.student,
-      };
+    'admin' => AppRole.admin,
+    'teacher' => AppRole.teacher,
+    'student' => AppRole.student,
+    _ => null,
+  };
 
   Future<void> _handleLogin() async {
-    if (_emailController.text.trim().isEmpty || _passwordController.text.trim().isEmpty) {
+    if (_emailController.text.trim().isEmpty ||
+        _passwordController.text.trim().isEmpty) {
       setState(() => errorMessage = 'Please enter both email and password.');
       return;
     }
@@ -113,7 +80,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
       errorMessage = null;
     });
 
-    final failure = await ref.read(authControllerProvider.notifier).signIn(
+    final failure = await ref
+        .read(authControllerProvider.notifier)
+        .signIn(
           _emailController.text.trim(),
           _passwordController.text,
           expectedRole: _expectedRole(),
@@ -130,62 +99,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
     }
   }
 
-  Future<void> _handleSignUp() async {
-    final name = _nameController.text.trim();
-    final email = _signUpEmailController.text.trim();
-    final password = _signUpPasswordController.text;
-    final confirmPassword = _signUpConfirmPasswordController.text;
-
-    if (name.isEmpty || email.isEmpty || password.isEmpty || confirmPassword.isEmpty) {
-      setState(() => errorMessage = 'All fields are required.');
-      return;
-    }
-
-    if (!RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$').hasMatch(email)) {
-      setState(() => errorMessage = 'Please enter a valid email address.');
-      return;
-    }
-
-    if (password.length < 8) {
-      setState(() => errorMessage = 'Password must be at least 8 characters long.');
-      return;
-    }
-
-    if (password != confirmPassword) {
-      setState(() => errorMessage = 'Passwords do not match.');
-      return;
-    }
-
-    setState(() {
-      isLoading = true;
-      errorMessage = null;
-    });
-
-    final failure = await ref.read(authControllerProvider.notifier).signUp(
-          email: email,
-          password: password,
-          fullName: name,
-          role: _signUpRole(),
-        );
-
-    if (!mounted) return;
-
-    if (failure != null) {
-      setState(() {
-        isLoading = false;
-        errorMessage = failure.message;
-      });
-      return;
-    }
-  }
-
   void _submit() {
     if (isLoading) return;
-    if (isSignUp) {
-      _handleSignUp();
-    } else {
-      _handleLogin();
-    }
+    _handleLogin();
   }
 
   @override
@@ -193,199 +109,108 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
     final t = Theme.of(context).extension<AppTokens>()!;
 
     return Scaffold(
-      backgroundColor: Colors.white,
-      body: Stack(
-        children: [
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final isLargeScreen = constraints.maxWidth >= 900;
+      backgroundColor: _surface,
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final isLargeScreen = constraints.maxWidth >= 900;
 
-              if (isLargeScreen) {
-                final double brandingWidth = constraints.maxWidth * 0.58;
-                final double formWidth = constraints.maxWidth * 0.42;
+          if (isLargeScreen) {
+            return Row(
+              children: [
+                // Branding panel — half the canvas, per the reference split.
+                Expanded(child: _buildBrandingPanel(t)),
 
-                return Stack(
-                  children: [
-                    // Sliding Branding Panel
-                    AnimatedPositioned(
-                      duration: const Duration(milliseconds: 600),
-                      curve: Curves.easeInOutCubic,
-                      left: isSignUp ? formWidth : 0,
-                      width: brandingWidth,
-                      top: 0,
-                      bottom: 0,
-                      child: _buildBrandingPanel(t),
-                    ),
-                    
-                    // Sliding Form Panel
-                    AnimatedPositioned(
-                      duration: const Duration(milliseconds: 600),
-                      curve: Curves.easeInOutCubic,
-                      left: isSignUp ? 0 : brandingWidth,
-                      width: formWidth,
-                      top: 0,
-                      bottom: 0,
-                      child: Container(
-                        color: Colors.white,
-                        child: SafeArea(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              _buildTopBar(context, t, isDarkText: true),
-                              Expanded(
-                                child: Center(
-                                  child: SingleChildScrollView(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 48,
-                                      vertical: 24,
-                                    ),
-                                    child: ConstrainedBox(
-                                      constraints: const BoxConstraints(
-                                        maxWidth: 420,
-                                      ),
-                                      child: AnimatedSwitcher(
-                                        duration: const Duration(milliseconds: 300),
-                                        child: isSignUp
-                                            ? _buildSignUpForm(t)
-                                            : _buildLoginForm(t),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                );
-              }
-
-              // Mobile Layout: Centered Card with beautiful background
-              return Stack(
-                children: [
-                  Container(
-                    decoration: const BoxDecoration(
-                      color: brandNavy,
-                    ),
-                  ),
-                  SafeArea(
-                    child: Column(
-                      children: [
-                        _buildTopBar(context, t, isDarkText: false),
-                        Expanded(
-                          child: Center(
-                            child: SingleChildScrollView(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 24,
-                                vertical: 24,
-                              ),
-                              child: AnimatedSwitcher(
-                                duration: const Duration(milliseconds: 300),
-                                child: _buildMobileCard(t),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              );
-            },
-          ),
-          
-          // Sliding Doors Overlay
-          if (_isAnimatingDoors)
-            AnimatedBuilder(
-              animation: _doorController,
-              builder: (context, child) {
-                final progress = _doorController.value;
-                return Positioned.fill(
-                  child: LayoutBuilder(
-                    builder: (context, constraints) {
-                      final width = constraints.maxWidth;
-                      final doorWidth = width / 2;
-                      
-                      final leftDoorLeft = -doorWidth * (1.0 - progress);
-                      final rightDoorLeft = width - (doorWidth * progress);
-                      
-                      return Stack(
+                // Form panel — a calm lavender surface so the white fields
+                // read as raised cards rather than holes in the page.
+                Expanded(
+                  child: ColoredBox(
+                    color: _surface,
+                    child: SafeArea(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          // Left Door Panel
-                          Positioned(
-                            left: leftDoorLeft,
-                            top: 0,
-                            bottom: 0,
-                            width: doorWidth,
-                            child: Container(
-                              decoration: const BoxDecoration(
-                                color: brandNavy,
-                                border: Border(
-                                  right: BorderSide(
-                                    color: brandLightBlue,
-                                    width: 2.0,
-                                  ),
+                          _buildTopBar(context, t, isDarkText: true),
+                          Expanded(
+                            child: Center(
+                              child: SingleChildScrollView(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 56,
+                                  vertical: 28,
                                 ),
-                              ),
-                              child: ClipRect(
-                                child: Align(
-                                  alignment: Alignment.centerRight,
-                                  child: FractionalTranslation(
-                                    translation: const Offset(0.5, 0.0),
-                                    child: Image.asset(
-                                      'assets/images/school_logo.png',
-                                      width: 180,
-                                      height: 180,
-                                      fit: BoxFit.contain,
-                                    ),
+                                child: ConstrainedBox(
+                                  constraints: const BoxConstraints(
+                                    maxWidth: 480,
                                   ),
-                                ),
-                              ),
-                            ),
-                          ),
-                          
-                          // Right Door Panel
-                          Positioned(
-                            left: rightDoorLeft,
-                            top: 0,
-                            bottom: 0,
-                            width: doorWidth,
-                            child: Container(
-                              decoration: const BoxDecoration(
-                                color: brandNavy,
-                                border: Border(
-                                  left: BorderSide(
-                                    color: brandLightBlue,
-                                    width: 2.0,
-                                  ),
-                                ),
-                              ),
-                              child: ClipRect(
-                                child: Align(
-                                  alignment: Alignment.centerLeft,
-                                  child: FractionalTranslation(
-                                    translation: const Offset(-0.5, 0.0),
-                                    child: Image.asset(
-                                      'assets/images/school_logo.png',
-                                      width: 180,
-                                      height: 180,
-                                      fit: BoxFit.contain,
-                                    ),
+                                  child: _Reveal(
+                                    animation: _entryController,
+                                    start: 0.30,
+                                    child: _buildLoginForm(t),
                                   ),
                                 ),
                               ),
                             ),
                           ),
                         ],
-                      );
-                    },
+                      ),
+                    ),
                   ),
-                );
-              },
-            ),
-        ],
+                ),
+              ],
+            );
+          }
+
+          // Mobile Layout: Centered Card over the lit violet backdrop.
+          return Stack(
+            children: [
+              const DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [_panelTop, _panelMid, _panelBottom],
+                  ),
+                ),
+                child: SizedBox.expand(),
+              ),
+              // Soft glow, mirroring the desktop branding panel.
+              Positioned(
+                top: -120,
+                right: -90,
+                child: Container(
+                  width: 320,
+                  height: 320,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Colors.white.withValues(alpha: 0.06),
+                  ),
+                ),
+              ),
+              SafeArea(
+                child: Column(
+                  children: [
+                    _buildTopBar(context, t, isDarkText: false),
+                    Expanded(
+                      child: Center(
+                        child: SingleChildScrollView(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 24,
+                            vertical: 24,
+                          ),
+                          child: _Reveal(
+                            animation: _entryController,
+                            start: 0.15,
+                            dy: 28,
+                            child: _buildMobileCard(t),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -396,22 +221,22 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
     AppTokens t, {
     required bool isDarkText,
   }) {
-    final textColor = isDarkText ? t.text : Colors.white70;
+    final textColor = isDarkText ? _muted : Colors.white70;
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
+      padding: const EdgeInsets.fromLTRB(20, 18, 24, 0),
       child: Row(
         children: [
           TextButton.icon(
-            onPressed: () {
-              if (isSignUp) {
-                _toggleForm(false);
-              } else {
-                context.go('/welcome');
-              }
-            },
-            style: TextButton.styleFrom(foregroundColor: textColor),
-            icon: const Icon(Icons.arrow_back, size: 18),
+            onPressed: () => context.go('/welcome'),
+            style: TextButton.styleFrom(
+              foregroundColor: textColor,
+              textStyle: const TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            icon: const Icon(Icons.arrow_back_rounded, size: 18),
             label: const Text('Back'),
           ),
           const Spacer(),
@@ -423,24 +248,27 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     colors: isDarkText
-                        ? [t.royal, t.royalLight]
-                        : [Colors.white, t.royalLight],
+                        ? [_accent, PortalPalette.accentLight]
+                        : [Colors.white, Color(0xFFCFE0FB)],
                   ),
-                  borderRadius: BorderRadius.circular(9),
+                  borderRadius: BorderRadius.circular(10),
                 ),
                 child: Icon(
-                  Icons.school,
-                  color: isDarkText ? Colors.white : brandNavy,
+                  Icons.school_rounded,
+                  color: isDarkText ? Colors.white : _panelMid,
                   size: 17,
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 9),
               Text(
                 'EduManage',
-                style: TextStyle(
-                  color: isDarkText ? t.text : Colors.white,
-                  fontWeight: FontWeight.w800,
-                  fontSize: 15,
+                style: AppFont.display(
+                  TextStyle(
+                    color: isDarkText ? _ink : Colors.white,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 15.5,
+                    letterSpacing: -0.2,
+                  ),
                 ),
               ),
             ],
@@ -450,7 +278,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
     );
   }
 
-  /// Redesigned left-side Branding Panel matching Picture 1 exact layout
+  /// Redesigned left-side Branding Panel matching Picture 1 exact layout.
   Widget _buildBrandingPanel(AppTokens t) {
     final String portalTitle = switch (widget.role) {
       'teacher' => 'Teacher\nPortal',
@@ -460,153 +288,154 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
 
     final features = _featuresForRole(widget.role);
 
-    return Container(
+    return DecoratedBox(
       decoration: const BoxDecoration(
-        color: brandNavy,
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [_panelTop, _panelMid, _panelBottom],
+          stops: [0.0, 0.55, 1.0],
+        ),
       ),
       child: Stack(
         children: [
-          // Subtle glow decorations
+          // Oversized soft discs, bled off the top-right and bottom-left
+          // corners — the depth cue the reference leans on.
           Positioned(
-            top: -100,
-            left: -100,
+            top: -190,
+            right: -150,
             child: Container(
-              width: 350,
-              height: 350,
+              width: 520,
+              height: 520,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: Colors.white.withValues(alpha: 0.03),
+                color: Colors.white.withValues(alpha: 0.055),
               ),
             ),
           ),
           Positioned(
-            bottom: -150,
-            right: -100,
+            bottom: -230,
+            left: -170,
             child: Container(
-              width: 400,
-              height: 400,
+              width: 480,
+              height: 480,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: brandLightBlue.withValues(alpha: 0.05),
+                color: Colors.white.withValues(alpha: 0.04),
               ),
             ),
           ),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 64.0, vertical: 48.0),
+            padding: const EdgeInsets.fromLTRB(64, 56, 56, 56),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Spacer(),
-                
-                // Circular White Frame with Logo
-                Container(
-                  width: 76,
-                  height: 76,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: Colors.white,
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.15),
-                        blurRadius: 16,
-                        offset: const Offset(0, 8),
+                // Identity sits at the TOP of the panel, not floating in the
+                // middle — logo, then title, then the promise line.
+                _Reveal(
+                  animation: _entryController,
+                  start: 0.0,
+                  child: Container(
+                    width: 62,
+                    height: 62,
+                    padding: const EdgeInsets.all(3),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: Colors.white,
+                      boxShadow: [
+                        BoxShadow(
+                          color: _accent.withValues(alpha: 0.45),
+                          blurRadius: 28,
+                          spreadRadius: -4,
+                        ),
+                      ],
+                    ),
+                    child: ClipOval(
+                      child: Image.asset(
+                        'assets/images/school_logo.png',
+                        fit: BoxFit.cover,
                       ),
-                    ],
-                  ),
-                  child: ClipOval(
-                    child: Image.asset(
-                      'assets/images/school_logo.png',
-                      fit: BoxFit.cover,
                     ),
                   ),
                 ),
-                
-                const SizedBox(height: 36),
-                
-                // Heading
-                Text(
-                  portalTitle,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 48,
-                    height: 1.1,
-                    letterSpacing: -1.0,
-                  ),
-                ),
-                
-                const SizedBox(height: 16),
-                
-                // Subtitle
-                Text(
-                  'The all-in-one platform for students, teachers, and administrators.',
-                  style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.7),
-                    fontSize: 16,
-                    height: 1.5,
-                  ),
-                ),
-                
-                const SizedBox(height: 48),
-                
-                // Bulleted list of features
-                ...features.map((f) => Padding(
-                  padding: const EdgeInsets.only(bottom: 24.0),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: Colors.white.withValues(alpha: 0.1),
-                        ),
-                        child: Icon(
-                          f.icon,
-                          color: Colors.white,
-                          size: 20,
-                        ),
+
+                const SizedBox(height: 30),
+
+                // Heading — display face, tight leading, two short lines.
+                _Reveal(
+                  animation: _entryController,
+                  start: 0.08,
+                  child: Text(
+                    portalTitle,
+                    style: AppFont.display(
+                      const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 46,
+                        height: 1.08,
+                        letterSpacing: -1.4,
                       ),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: Text(
-                          f.text,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 15.5,
-                            fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+
+                const SizedBox(height: 18),
+
+                // Subtitle — capped so it wraps like the reference instead of
+                // running the full width of the panel.
+                _Reveal(
+                  animation: _entryController,
+                  start: 0.16,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 480),
+                    child: Text(
+                      'The all-in-one platform for students, teachers, and administrators.',
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: 0.66),
+                        fontSize: 15.5,
+                        height: 1.55,
+                      ),
+                    ),
+                  ),
+                ),
+
+                const Spacer(),
+
+                // Feature list — bare outline glyphs (no chips), so the eye
+                // reads the words first. Each lands a beat after the last.
+                ...features.indexed.map(
+                  (e) => _Reveal(
+                    animation: _entryController,
+                    start: 0.24 + e.$1 * 0.07,
+                    child: Padding(
+                      padding: const EdgeInsets.only(bottom: 26.0),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          Icon(
+                            e.$2.icon,
+                            color: Colors.white.withValues(alpha: 0.92),
+                            size: 22,
                           ),
-                        ),
-                      ),
-                    ],
-                  ),
-                )),
-                
-                const Spacer(flex: 2),
-                
-                // Bottom link to toggle Sign In / Sign Up
-                if (widget.role != 'admin')
-                  Center(
-                    child: MouseRegion(
-                      cursor: SystemMouseCursors.click,
-                      child: GestureDetector(
-                        onTap: () => _toggleForm(!isSignUp),
-                        child: AnimatedSwitcher(
-                          duration: const Duration(milliseconds: 300),
-                          child: Text(
-                            isSignUp ? '← Back to sign in' : 'New here? Sign up →',
-                            key: ValueKey<bool>(isSignUp),
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 15,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 0.2,
+                          const SizedBox(width: 18),
+                          Expanded(
+                            child: Text(
+                              e.$2.text,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 15.5,
+                                fontWeight: FontWeight.w600,
+                                letterSpacing: -0.1,
+                              ),
                             ),
                           ),
-                        ),
+                        ],
                       ),
                     ),
                   ),
+                ),
+
+                const Spacer(flex: 2),
               ],
             ),
           ),
@@ -626,12 +455,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
         Row(
           children: [
             Container(
-              width: 48,
-              height: 48,
-              padding: const EdgeInsets.all(6),
+              width: 46,
+              height: 46,
+              padding: const EdgeInsets.all(5),
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: t.royal.withValues(alpha: 0.1),
+                color: Colors.white,
+                border: Border.all(color: _fieldBorder),
               ),
               child: ClipOval(
                 child: Image.asset(
@@ -645,67 +475,76 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
+                  Text(
                     'Future Foundation',
-                    style: TextStyle(
-                      fontWeight: FontWeight.w800,
-                      fontSize: 15,
-                      color: brandNavy,
+                    style: AppFont.display(
+                      const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 15.5,
+                        height: 1.2,
+                        letterSpacing: -0.2,
+                        color: _ink,
+                      ),
                     ),
                   ),
                   const Text(
                     'Higher Secondary School',
                     style: TextStyle(
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w600,
                       fontSize: 12,
-                      color: brandNavy,
+                      height: 1.3,
+                      color: _ink,
                     ),
                   ),
-                  Text(
+                  const Text(
                     'Khairpur, Pakistan',
-                    style: TextStyle(fontSize: 11, color: t.gray),
+                    style: TextStyle(fontSize: 11.5, color: _muted),
                   ),
                 ],
               ),
             ),
           ],
         ),
-        
-        const SizedBox(height: 40),
-        
-        // Welcome Text
+
+        const SizedBox(height: 44),
+
+        // Welcome Text — display face, large and tight, like the reference.
         RichText(
           text: TextSpan(
-            style: TextStyle(
-              fontSize: 32,
-              fontWeight: FontWeight.w800,
-              color: t.text,
+            style: AppFont.display(
+              const TextStyle(
+                fontSize: 36,
+                fontWeight: FontWeight.w800,
+                height: 1.1,
+                letterSpacing: -1.0,
+                color: _ink,
+              ),
             ),
-            children: [
-              const TextSpan(text: 'Welcome '),
+            children: const [
+              TextSpan(text: 'Welcome '),
               TextSpan(
                 text: 'Back!',
-                style: TextStyle(color: t.royal),
+                style: TextStyle(color: _accent),
               ),
             ],
           ),
         ),
-        
-        const SizedBox(height: 8),
-        
-        Text(
+
+        const SizedBox(height: 10),
+
+        const Text(
           'Sign in to continue managing your school with ease and efficiency.',
-          style: TextStyle(color: t.gray, fontSize: 14, height: 1.4),
+          style: TextStyle(color: _muted, fontSize: 14.5, height: 1.5),
         ),
-        
-        const SizedBox(height: 32),
-        
+
+        const SizedBox(height: 34),
+
         if (errorMessage != null) ...[
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             decoration: BoxDecoration(
               color: t.redLt,
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(14),
               border: Border.all(color: t.red.withValues(alpha: 0.35)),
             ),
             child: Row(
@@ -723,9 +562,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
           ),
           const SizedBox(height: 18),
         ],
-        
+
         _label('Email Address', t),
-        const SizedBox(height: 8),
+        const SizedBox(height: 9),
         TextField(
           controller: _emailController,
           textInputAction: TextInputAction.next,
@@ -734,15 +573,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
             t,
             hint: widget.role == 'teacher'
                 ? 'teacher@edumanage.pk'
-                : (widget.role == 'student' ? 'student@edumanage.pk' : 'admin@edumanage.pk'),
+                : (widget.role == 'student'
+                      ? 'student@edumanage.pk'
+                      : 'admin@edumanage.pk'),
             icon: Icons.mail_outline_rounded,
           ),
         ),
-        
-        const SizedBox(height: 20),
-        
+
+        const SizedBox(height: 22),
+
         _label('Password', t),
-        const SizedBox(height: 8),
+        const SizedBox(height: 9),
         TextField(
           controller: _passwordController,
           obscureText: obscurePassword,
@@ -758,71 +599,81 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
                     ? Icons.visibility_off_outlined
                     : Icons.visibility_outlined,
                 size: 20,
-                color: t.gray,
+                color: _muted,
               ),
-              onPressed: () => setState(() => obscurePassword = !obscurePassword),
+              onPressed: () =>
+                  setState(() => obscurePassword = !obscurePassword),
             ),
           ),
         ),
-        
-        const SizedBox(height: 20),
-        
+
+        const SizedBox(height: 22),
+
         Row(
           children: [
             SizedBox(
-              width: 24,
-              height: 24,
+              width: 22,
+              height: 22,
               child: Checkbox(
                 value: rememberMe,
                 onChanged: (v) => setState(() => rememberMe = v ?? false),
-                activeColor: t.royal,
+                activeColor: _accent,
+                checkColor: Colors.white,
+                side: const BorderSide(color: Color(0xFFC6D2E6), width: 1.6),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(5),
+                  borderRadius: BorderRadius.circular(6),
                 ),
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                visualDensity: VisualDensity.compact,
               ),
             ),
-            const SizedBox(width: 8),
-            Text(
-              'Remember Me',
-              style: TextStyle(fontSize: 13.5, color: t.text),
+            const SizedBox(width: 10),
+            // Flexible so the pair never overflows on a narrow phone.
+            const Flexible(
+              child: Text(
+                'Remember Me',
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w500,
+                  color: _ink,
+                ),
+              ),
             ),
             const Spacer(),
             TextButton(
               onPressed: () {},
               style: TextButton.styleFrom(
-                foregroundColor: t.royal,
+                foregroundColor: _accent,
                 padding: EdgeInsets.zero,
+                minimumSize: const Size(0, 32),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
               child: const Text(
                 'Forgot Password?',
-                style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
               ),
             ),
           ],
         ),
-        
-        const SizedBox(height: 32),
-        
+
+        const SizedBox(height: 30),
+
+        // Full-width pill — the reference's single strong call to action.
         SizedBox(
-          height: 54,
+          height: 56,
           width: double.infinity,
-          child: ElevatedButton.icon(
+          child: ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: t.royal,
+              backgroundColor: _accent,
+              disabledBackgroundColor: _accent.withValues(alpha: 0.55),
+              foregroundColor: Colors.white,
               elevation: 0,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
+              shadowColor: Colors.transparent,
+              shape: const StadiumBorder(),
             ),
             onPressed: isLoading ? null : _handleLogin,
-            icon: isLoading
-                ? const SizedBox.shrink()
-                : const Icon(
-                    Icons.security_outlined,
-                    color: Colors.white,
-                    size: 18,
-                  ),
-            label: isLoading
+            child: isLoading
                 ? const SizedBox(
                     width: 22,
                     height: 22,
@@ -831,238 +682,59 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
                       strokeWidth: 2.4,
                     ),
                   )
-                : const Text(
+                : Text(
                     'Login',
-                    style: TextStyle(
-                      fontSize: 16,
-                      color: Colors.white,
-                      fontWeight: FontWeight.w700,
+                    style: AppFont.display(
+                      const TextStyle(
+                        fontSize: 17,
+                        color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -0.1,
+                      ),
                     ),
                   ),
           ),
         ),
-        
-        const SizedBox(height: 28),
-        
+
+        const SizedBox(height: 30),
+
         Row(
           children: [
-            Expanded(child: Divider(color: t.border)),
+            const Expanded(child: Divider(color: _fieldBorder, height: 1)),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 14),
               child: Text(
                 'OR',
                 style: TextStyle(
-                  color: t.gray.withValues(alpha: 0.6),
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.bold,
+                  color: _muted.withValues(alpha: 0.75),
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 1.2,
                 ),
               ),
             ),
-            Expanded(child: Divider(color: t.border)),
+            const Expanded(child: Divider(color: _fieldBorder, height: 1)),
           ],
         ),
-        
+
         const SizedBox(height: 28),
-        
+
         Center(
           child: RichText(
             text: TextSpan(
-              style: TextStyle(color: t.gray, fontSize: 13.5),
+              style: const TextStyle(color: _muted, fontSize: 13.5),
               children: [
                 const TextSpan(text: "Don't have an account? "),
                 TextSpan(
                   text: 'Contact Administrator',
-                  style: TextStyle(color: t.royal, fontWeight: FontWeight.w700),
+                  style: const TextStyle(
+                    color: _accent,
+                    fontWeight: FontWeight.w700,
+                  ),
                   recognizer: TapGestureRecognizer()..onTap = () {},
                 ),
               ],
             ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  /// Sign Up (Create account) Form matching Picture 4 styling
-  Widget _buildSignUpForm(AppTokens t) {
-    return Column(
-      key: const ValueKey('signup-form'),
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        const Text(
-          'Create account',
-          style: TextStyle(
-            fontSize: 32,
-            fontWeight: FontWeight.w800,
-            color: brandNavy,
-          ),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          'Join the portal and get started today.',
-          style: TextStyle(color: t.gray, fontSize: 14),
-        ),
-        
-        const SizedBox(height: 28),
-        
-        if (errorMessage != null) ...[
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            decoration: BoxDecoration(
-              color: t.redLt,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: t.red.withValues(alpha: 0.35)),
-            ),
-            child: Row(
-              children: [
-                Icon(Icons.error_outline, color: t.red, size: 20),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    errorMessage!,
-                    style: TextStyle(color: t.red, fontSize: 13),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 18),
-        ],
-        
-        _label('Full name *', t),
-        const SizedBox(height: 8),
-        TextField(
-          controller: _nameController,
-          textInputAction: TextInputAction.next,
-          decoration: _fieldDecoration(
-            t,
-            hint: 'Alex Johnson',
-            icon: Icons.person_outline_rounded,
-          ),
-        ),
-        
-        const SizedBox(height: 20),
-        
-        _label('Email address *', t),
-        const SizedBox(height: 8),
-        TextField(
-          controller: _signUpEmailController,
-          textInputAction: TextInputAction.next,
-          decoration: _fieldDecoration(
-            t,
-            hint: 'you@school.edu.pk',
-            icon: Icons.mail_outline_rounded,
-          ),
-        ),
-        
-        const SizedBox(height: 20),
-        
-        _label('I am a...', t),
-        const SizedBox(height: 8),
-        DropdownButtonFormField<String>(
-          initialValue: _selectedSignUpRole,
-          decoration: _fieldDecoration(
-            t,
-            hint: '',
-            icon: Icons.badge_outlined,
-          ),
-          items: const [
-            DropdownMenuItem(value: 'student', child: Text('Student')),
-            DropdownMenuItem(value: 'teacher', child: Text('Teacher')),
-          ],
-          onChanged: (v) => setState(() => _selectedSignUpRole = v ?? 'student'),
-        ),
-        
-        const SizedBox(height: 20),
-        
-        _label('Password *', t),
-        const SizedBox(height: 8),
-        TextField(
-          controller: _signUpPasswordController,
-          obscureText: obscureSignUpPassword,
-          textInputAction: TextInputAction.next,
-          decoration: _fieldDecoration(
-            t,
-            hint: 'Min. 8 characters',
-            icon: Icons.lock_outline_rounded,
-            suffix: IconButton(
-              icon: Icon(
-                obscureSignUpPassword
-                    ? Icons.visibility_off_outlined
-                    : Icons.visibility_outlined,
-                size: 20,
-                color: t.gray,
-              ),
-              onPressed: () => setState(() => obscureSignUpPassword = !obscureSignUpPassword),
-            ),
-          ),
-        ),
-        
-        const SizedBox(height: 20),
-        
-        _label('Confirm password *', t),
-        const SizedBox(height: 8),
-        TextField(
-          controller: _signUpConfirmPasswordController,
-          obscureText: obscureSignUpConfirmPassword,
-          textInputAction: TextInputAction.done,
-          onSubmitted: (_) => _submit(),
-          decoration: _fieldDecoration(
-            t,
-            hint: 'Repeat your password',
-            icon: Icons.lock_outline_rounded,
-            suffix: IconButton(
-              icon: Icon(
-                obscureSignUpConfirmPassword
-                    ? Icons.visibility_off_outlined
-                    : Icons.visibility_outlined,
-                size: 20,
-                color: t.gray,
-              ),
-              onPressed: () => setState(() => obscureSignUpConfirmPassword = !obscureSignUpConfirmPassword),
-            ),
-          ),
-        ),
-        
-        const SizedBox(height: 32),
-        
-        SizedBox(
-          height: 54,
-          width: double.infinity,
-          child: ElevatedButton.icon(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: t.royal,
-              elevation: 0,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-            ),
-            onPressed: isLoading ? null : _handleSignUp,
-            icon: isLoading
-                ? const SizedBox.shrink()
-                : const Icon(
-                    Icons.arrow_forward_rounded,
-                    color: Colors.white,
-                    size: 18,
-                  ),
-            label: isLoading
-                ? const SizedBox(
-                    width: 22,
-                    height: 22,
-                    child: CircularProgressIndicator(
-                      color: Colors.white,
-                      strokeWidth: 2.4,
-                    ),
-                  )
-                : const Text(
-                    'Create account',
-                    style: TextStyle(
-                      fontSize: 16,
-                      color: Colors.white,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
           ),
         ),
       ],
@@ -1074,62 +746,24 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 440),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 32),
+        padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 30),
         decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(26),
+          // Lavender, like the desktop form panel, so the white fields inside
+          // stay raised instead of dissolving into a white card.
+          color: _surface,
+          borderRadius: BorderRadius.circular(24),
           boxShadow: [
             BoxShadow(
-              blurRadius: 40,
-              color: Colors.black.withValues(alpha: 0.15),
-              offset: const Offset(0, 20),
+              blurRadius: 44,
+              color: _panelBottom.withValues(alpha: 0.38),
+              offset: const Offset(0, 22),
+              spreadRadius: -10,
             ),
           ],
         ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // White circular logo badge
-            Container(
-              width: 64,
-              height: 64,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: Colors.white,
-                border: Border.all(color: t.border),
-              ),
-              child: ClipOval(
-                child: Image.asset(
-                  'assets/images/school_logo.png',
-                  fit: BoxFit.cover,
-                ),
-              ),
-            ),
-            const SizedBox(height: 20),
-            
-            isSignUp ? _buildSignUpForm(t) : _buildLoginForm(t),
-            
-            if (widget.role != 'admin') ...[
-              const SizedBox(height: 24),
-              Center(
-                child: MouseRegion(
-                  cursor: SystemMouseCursors.click,
-                  child: GestureDetector(
-                    onTap: () => _toggleForm(!isSignUp),
-                    child: Text(
-                      isSignUp ? '← Back to sign in' : 'New here? Sign up →',
-                      style: TextStyle(
-                        color: t.royal,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ],
-        ),
+        // The form already opens with the school logo + name, so the card
+        // doesn't repeat the badge above it.
+        child: _buildLoginForm(t),
       ),
     );
   }
@@ -1137,7 +771,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
   List<_FeatureItem> _featuresForRole(String role) {
     if (role == 'teacher') {
       return const [
-        _FeatureItem(Icons.school_outlined, 'Manage student grades & attendance'),
+        _FeatureItem(
+          Icons.school_outlined,
+          'Manage student grades & attendance',
+        ),
         _FeatureItem(Icons.assignment_outlined, 'Create assignments & quizzes'),
         _FeatureItem(Icons.menu_book_outlined, 'Publish learning resources'),
         _FeatureItem(Icons.campaign_outlined, 'Broadcast school announcements'),
@@ -1152,8 +789,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
     } else {
       return const [
         _FeatureItem(Icons.school_outlined, 'Track attendance & grades'),
-        _FeatureItem(Icons.assignment_outlined, 'Submit assignments & homework'),
-        _FeatureItem(Icons.edit_note_outlined, 'Take quizzes with auto-grading'),
+        _FeatureItem(
+          Icons.assignment_outlined,
+          'Submit assignments & homework',
+        ),
+        _FeatureItem(
+          Icons.edit_note_outlined,
+          'Take quizzes with auto-grading',
+        ),
         _FeatureItem(Icons.campaign_outlined, 'School-wide announcements'),
       ];
     }
@@ -1161,10 +804,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
 
   Widget _label(String text, AppTokens t) => Text(
     text,
-    style: TextStyle(
-      fontSize: 13,
-      fontWeight: FontWeight.w700,
-      color: t.text.withValues(alpha: 0.8),
+    style: const TextStyle(
+      fontSize: 13.5,
+      fontWeight: FontWeight.w600,
+      color: _ink,
+      letterSpacing: -0.1,
     ),
   );
 
@@ -1174,26 +818,27 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with TickerProviderSt
     required IconData icon,
     Widget? suffix,
   }) {
+    // White fields on the lavender surface, with a hairline lilac border that
+    // thickens to the accent on focus.
+    OutlineInputBorder border(Color c, double w) => OutlineInputBorder(
+      borderRadius: BorderRadius.circular(12),
+      borderSide: BorderSide(color: c, width: w),
+    );
+
     return InputDecoration(
       hintText: hint,
-      hintStyle: TextStyle(color: t.gray.withValues(alpha: 0.5), fontSize: 14),
-      prefixIcon: Icon(icon, size: 20, color: t.gray.withValues(alpha: 0.7)),
+      hintStyle: TextStyle(
+        color: _muted.withValues(alpha: 0.65),
+        fontSize: 14.5,
+      ),
+      prefixIcon: Icon(icon, size: 20, color: _muted.withValues(alpha: 0.85)),
       suffixIcon: suffix,
       filled: true,
-      fillColor: const Color(0xFFF8FAFC),
-      contentPadding: const EdgeInsets.symmetric(vertical: 16, horizontal: 16),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
-        borderSide: BorderSide(color: t.border, width: 1),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
-        borderSide: BorderSide(color: t.border, width: 1),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
-        borderSide: BorderSide(color: t.royal, width: 1.8),
-      ),
+      fillColor: Colors.white,
+      contentPadding: const EdgeInsets.symmetric(vertical: 17, horizontal: 16),
+      border: border(_fieldBorder, 1),
+      enabledBorder: border(_fieldBorder, 1),
+      focusedBorder: border(_accent, 1.6),
     );
   }
 }
@@ -1202,4 +847,47 @@ class _FeatureItem {
   final IconData icon;
   final String text;
   const _FeatureItem(this.icon, this.text);
+}
+
+/// Fades + lifts its child into place over a slice of a shared timeline, so a
+/// column of them arrives as a stagger instead of all at once.
+/// Collapses to a plain child when the platform asks for reduced motion.
+class _Reveal extends StatelessWidget {
+  const _Reveal({
+    required this.animation,
+    required this.start,
+    required this.child,
+    this.dy = 18,
+  });
+
+  final Animation<double> animation;
+
+  /// Where this element's slice begins on the parent timeline (0..1).
+  final double start;
+  final double dy;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (MediaQuery.of(context).disableAnimations) return child;
+    final slice = CurvedAnimation(
+      parent: animation,
+      curve: Interval(
+        start.clamp(0.0, 1.0),
+        (start + 0.45).clamp(0.0, 1.0),
+        curve: Curves.easeOutCubic,
+      ),
+    );
+    return AnimatedBuilder(
+      animation: slice,
+      builder: (context, child) => Opacity(
+        opacity: slice.value,
+        child: Transform.translate(
+          offset: Offset(0, dy * (1 - slice.value)),
+          child: child,
+        ),
+      ),
+      child: child,
+    );
+  }
 }
