@@ -8,9 +8,12 @@ import 'app_card.dart';
 /// caption and sparkline. Used across every role dashboard (attendance %,
 /// revenue, student count, …).
 ///
-/// Deliberately a light surface (white card, tinted accent) rather than a
-/// full-bleed gradient: the dashboard reads premium/enterprise, and colour is
-/// spent only on the icon, the growth badge and the sparkline.
+/// Two surfaces:
+/// * default — light card, tinted accent, colour spent only on the icon, the
+///   growth badge and the sparkline. Reads premium/enterprise.
+/// * [bold] — full-bleed tinted gradient with white content and a glow. Used
+///   on the admin front page, where the KPI row is the hero of the screen.
+///   Opt-in per call site so the quieter dashboards are unaffected.
 class StatCard extends StatelessWidget {
   const StatCard({
     super.key,
@@ -23,6 +26,7 @@ class StatCard extends StatelessWidget {
     this.caption,
     this.sparkline,
     this.onTap,
+    this.bold = false,
   });
 
   final String label;
@@ -43,10 +47,15 @@ class StatCard extends StatelessWidget {
   /// When set the whole card becomes tappable (e.g. to open the matching list).
   final VoidCallback? onTap;
 
+  /// Full-bleed gradient surface with white content (see the class doc).
+  final bool bold;
+
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).extension<AppTokens>()!;
     final accent = tint ?? t.royal;
+    if (bold) return _BoldStatCard(card: this, accent: accent, tokens: t);
+
     final deltaColor = deltaPositive ? t.green : t.red;
 
     return AppCard(
@@ -168,6 +177,203 @@ class StatCard extends StatelessWidget {
   }
 }
 
+/// The [StatCard.bold] surface: a tinted gradient slab with white content, a
+/// coloured glow and a decorative disc bleeding off the top-right corner.
+/// Hovering lifts it and deepens the glow.
+class _BoldStatCard extends StatefulWidget {
+  const _BoldStatCard({
+    required this.card,
+    required this.accent,
+    required this.tokens,
+  });
+
+  final StatCard card;
+  final Color accent;
+  final AppTokens tokens;
+
+  @override
+  State<_BoldStatCard> createState() => _BoldStatCardState();
+}
+
+class _BoldStatCardState extends State<_BoldStatCard> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = widget.card;
+    final accent = widget.accent;
+    // Deepen the accent for the far end of the gradient so the slab has a
+    // direction of light instead of reading as one flat block of colour.
+    final deep = Color.lerp(accent, const Color(0xFF0B1533), 0.42)!;
+
+    final tile = AnimatedContainer(
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOutCubic,
+      transform: _hovered
+          ? (Matrix4.identity()..translateByDouble(0.0, -4.0, 0.0, 1.0))
+          : Matrix4.identity(),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [accent, deep],
+        ),
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: [
+          BoxShadow(
+            color: accent.withValues(alpha: _hovered ? 0.42 : 0.28),
+            blurRadius: _hovered ? 30 : 22,
+            offset: Offset(0, _hovered ? 16 : 10),
+            spreadRadius: -8,
+          ),
+        ],
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Stack(
+        children: [
+          // Decorative disc, bled off the corner.
+          Positioned(
+            top: -46,
+            right: -30,
+            child: Container(
+              width: 130,
+              height: 130,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: Colors.white.withValues(alpha: 0.08),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        c.label,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: Colors.white.withValues(alpha: 0.86),
+                          fontSize: 13,
+                          height: 1.25,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Container(
+                      width: 36,
+                      height: 36,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.18),
+                        borderRadius: BorderRadius.circular(11),
+                      ),
+                      child: Icon(c.icon, color: Colors.white, size: 18),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        c.value,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppFont.display(
+                          const TextStyle(
+                            color: Colors.white,
+                            fontSize: 30,
+                            height: 1.05,
+                            letterSpacing: -0.8,
+                            fontWeight: FontWeight.w800,
+                            fontFeatures: [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ),
+                    ),
+                    if (c.delta != null) ...[
+                      const SizedBox(width: 10),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.20),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              c.deltaPositive
+                                  ? Icons.arrow_upward_rounded
+                                  : Icons.arrow_downward_rounded,
+                              color: Colors.white,
+                              size: 12,
+                            ),
+                            const SizedBox(width: 3),
+                            Text(
+                              c.delta!,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+                if (c.caption != null) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    c.caption!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: 0.66),
+                      fontSize: 11.5,
+                    ),
+                  ),
+                ],
+                if (c.sparkline != null && c.sparkline!.length > 1) ...[
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    height: 26,
+                    child: CustomPaint(
+                      painter: _SparklinePainter(c.sparkline!, Colors.white),
+                      size: Size.infinite,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+
+    return MouseRegion(
+      cursor: c.onTap == null ? MouseCursor.defer : SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: GestureDetector(onTap: c.onTap, child: tile),
+    );
+  }
+}
+
 /// Lays a KPI row out so the tiles share the width evenly and reflow to fewer
 /// columns as the viewport narrows — replacing the hand-rolled
 /// `Row(Expanded, SizedBox(width: 16), …)` that overflowed on phones.
@@ -242,10 +448,7 @@ class _SparklinePainter extends CustomPainter {
         ..shader = LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [
-            color.withValues(alpha: 0.16),
-            color.withValues(alpha: 0.0),
-          ],
+          colors: [color.withValues(alpha: 0.16), color.withValues(alpha: 0.0)],
         ).createShader(Offset.zero & size),
     );
     canvas.drawPath(

@@ -24,6 +24,9 @@ import 'nav_bar_styles.dart';
 const double _wideBreakpoint = 900;
 const double _sidebarWidth = 260;
 
+/// Width of the collapsed icon rail (logo, icon tiles, avatar).
+const double _railWidth = 84;
+
 class AppShell extends ConsumerWidget {
   const AppShell({super.key, required this.user, required this.child});
 
@@ -36,7 +39,7 @@ class AppShell extends ConsumerWidget {
     final base = AppNav.shellBase(user.role);
     final location = GoRouterState.of(context).uri.path;
     final isWide = MediaQuery.sizeOf(context).width >= _wideBreakpoint;
-    final refUi = ref.watch(referenceUiProvider);
+    final collapsed = ref.watch(sidebarCollapsedProvider);
 
     final sidebar = _SidebarContent(
       user: user,
@@ -72,39 +75,40 @@ class AppShell extends ConsumerWidget {
           ),
           child: Row(
             children: [
+              // Sidebar glides between the full menu and the icon rail.
               AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                width: refUi ? 80 : _sidebarWidth,
+                duration: const Duration(milliseconds: 260),
+                curve: const Cubic(0.2, 0.0, 0.0, 1.0),
+                width: collapsed ? _railWidth : _sidebarWidth,
                 color: Colors.transparent,
                 child: sidebar,
               ),
+              // The content is always an inset, rounded sheet floating on the
+              // dark chrome — it used to square off edge-to-edge, which is what
+              // made the app read as a plain admin template.
               Expanded(
                 child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
-                  margin: refUi
-                      ? const EdgeInsets.only(top: 14, bottom: 14, right: 14)
-                      : EdgeInsets.zero,
+                  duration: const Duration(milliseconds: 260),
+                  curve: const Cubic(0.2, 0.0, 0.0, 1.0),
+                  margin: const EdgeInsets.fromLTRB(0, 14, 14, 14),
                   decoration: BoxDecoration(
-                    color: refUi ? Colors.white : t.bg,
-                    borderRadius: refUi
-                        ? const BorderRadius.only(
-                            topLeft: Radius.circular(28),
-                            bottomLeft: Radius.circular(28),
-                            topRight: Radius.circular(20),
-                            bottomRight: Radius.circular(20),
-                          )
-                        : BorderRadius.zero,
-                    boxShadow: refUi
-                        ? [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.1),
-                              blurRadius: 16,
-                              offset: const Offset(-4, 0),
-                            ),
-                          ]
-                        : null,
+                    color: t.bg,
+                    borderRadius: const BorderRadius.only(
+                      topLeft: Radius.circular(28),
+                      bottomLeft: Radius.circular(28),
+                      topRight: Radius.circular(20),
+                      bottomRight: Radius.circular(20),
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.18),
+                        blurRadius: 24,
+                        offset: const Offset(-6, 0),
+                        spreadRadius: -4,
+                      ),
+                    ],
                   ),
-                  clipBehavior: refUi ? Clip.antiAlias : Clip.none,
+                  clipBehavior: Clip.antiAlias,
                   child: content,
                 ),
               ),
@@ -115,10 +119,15 @@ class AppShell extends ConsumerWidget {
     }
 
     return Scaffold(
+      // In the drawer there's nothing to gain from the rail — it's already an
+      // overlay — so force the expanded menu regardless of the desktop state.
       drawer: Drawer(
         width: _sidebarWidth,
         backgroundColor: t.sidebarBg,
-        child: sidebar,
+        child: ProviderScope(
+          overrides: [sidebarCollapsedProvider.overrideWith((ref) => false)],
+          child: sidebar,
+        ),
       ),
       body: content,
     );
@@ -235,7 +244,7 @@ class _SidebarContent extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final refUi = ref.watch(referenceUiProvider);
+    final collapsed = ref.watch(sidebarCollapsedProvider);
     final String rolePortal = user.role == AppRole.admin
         ? 'Admin Portal'
         : user.role == AppRole.teacher
@@ -247,7 +256,7 @@ class _SidebarContent extends ConsumerWidget {
     return Stack(
       children: [
         // Sidebar bottom waves decoration (Mockup 1 Leftmost)
-        if (!refUi)
+        if (!collapsed)
           Positioned.fill(
             child: const CustomPaint(
               painter: SidebarWavePainter(color: Color(0xFF3B82F6)),
@@ -256,15 +265,54 @@ class _SidebarContent extends ConsumerWidget {
         Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            // Hamburger — collapses the sidebar to the icon rail and back.
+            // Sits above the identity so it holds the same spot in both states.
             Padding(
-              padding: EdgeInsets.fromLTRB(16, 28, 16, refUi ? 12 : 20),
+              padding: EdgeInsets.fromLTRB(
+                collapsed ? 0 : 12,
+                14,
+                collapsed ? 0 : 12,
+                0,
+              ),
+              child: Row(
+                mainAxisAlignment: collapsed
+                    ? MainAxisAlignment.center
+                    : MainAxisAlignment.start,
+                children: [
+                  Tooltip(
+                    message: collapsed ? 'Expand menu' : 'Collapse menu',
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(12),
+                      onTap: () => ref
+                          .read(sidebarCollapsedProvider.notifier)
+                          .update((state) => !state),
+                      child: Container(
+                        width: 42,
+                        height: 42,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.06),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.10),
+                          ),
+                        ),
+                        child: _MenuBars(collapsed: collapsed),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: EdgeInsets.fromLTRB(16, 18, 16, collapsed ? 12 : 20),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
-                    width: refUi ? 44 : 76,
-                    height: refUi ? 44 : 76,
+                    duration: const Duration(milliseconds: 260),
+                    width: collapsed ? 44 : 76,
+                    height: collapsed ? 44 : 76,
                     decoration: const BoxDecoration(
                       shape: BoxShape.circle,
                       boxShadow: [
@@ -280,7 +328,7 @@ class _SidebarContent extends ConsumerWidget {
                       ),
                     ),
                   ),
-                  if (!refUi) ...[
+                  if (!collapsed) ...[
                     const SizedBox(height: 12),
                     Text(
                       rolePortal,
@@ -296,7 +344,7 @@ class _SidebarContent extends ConsumerWidget {
                 ],
               ),
             ),
-            if (!refUi)
+            if (!collapsed)
               Divider(height: 1, color: Colors.white.withValues(alpha: 0.08)),
             Expanded(
               child: AppSidebarNav(
@@ -309,11 +357,11 @@ class _SidebarContent extends ConsumerWidget {
             // Reference UI Toggle Switch
             Padding(
               padding: EdgeInsets.symmetric(
-                horizontal: refUi ? 12.0 : 16.0,
+                horizontal: collapsed ? 12.0 : 16.0,
                 vertical: 6.0,
               ),
               child: Material(
-                color: refUi
+                color: collapsed
                     ? Colors.transparent
                     : Colors.white.withValues(alpha: 0.05),
                 borderRadius: BorderRadius.circular(10),
@@ -326,10 +374,10 @@ class _SidebarContent extends ConsumerWidget {
                   borderRadius: BorderRadius.circular(10),
                   child: Padding(
                     padding: EdgeInsets.symmetric(
-                      vertical: refUi ? 8.0 : 12.0,
-                      horizontal: refUi ? 0.0 : 12.0,
+                      vertical: collapsed ? 8.0 : 12.0,
+                      horizontal: collapsed ? 0.0 : 12.0,
                     ),
-                    child: refUi
+                    child: collapsed
                         ? const Center(
                             child: Tooltip(
                               message: 'Switch to Default UI',
@@ -367,15 +415,50 @@ class _SidebarContent extends ConsumerWidget {
 
             // Bottom profile card
             Padding(
-              padding: EdgeInsets.fromLTRB(12, 4, 12, refUi ? 16 : 14),
+              padding: EdgeInsets.fromLTRB(12, 4, 12, collapsed ? 16 : 14),
               child: _SidebarProfileCard(
                 user: user,
                 onSignOut: onSignOut,
-                refUi: refUi,
+                collapsed: collapsed,
               ),
             ),
           ],
         ),
+      ],
+    );
+  }
+}
+
+/// The three-bar menu glyph. The bars animate between even (expanded) and a
+/// stepped, right-tapered set (collapsed), so the button reads as a state
+/// rather than a static icon.
+class _MenuBars extends StatelessWidget {
+  const _MenuBars({required this.collapsed});
+
+  final bool collapsed;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget bar(double width) => AnimatedContainer(
+      duration: const Duration(milliseconds: 260),
+      curve: const Cubic(0.2, 0.0, 0.0, 1.0),
+      width: width,
+      height: 2,
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.92),
+        borderRadius: BorderRadius.circular(2),
+      ),
+    );
+
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        bar(18),
+        const SizedBox(height: 4),
+        bar(collapsed ? 10 : 18),
+        const SizedBox(height: 4),
+        bar(collapsed ? 14 : 18),
       ],
     );
   }
@@ -387,12 +470,12 @@ class _SidebarProfileCard extends StatelessWidget {
   const _SidebarProfileCard({
     required this.user,
     required this.onSignOut,
-    required this.refUi,
+    required this.collapsed,
   });
 
   final AppUser user;
   final VoidCallback onSignOut;
-  final bool refUi;
+  final bool collapsed;
 
   String get _initials {
     final parts = user.fullName
@@ -408,7 +491,7 @@ class _SidebarProfileCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (refUi) {
+    if (collapsed) {
       return Material(
         color: NavBarStyles.profileBg,
         borderRadius: BorderRadius.circular(14),

@@ -21,3 +21,7 @@ final themeControllerProvider = NotifierProvider<ThemeController, AppThemeId>(
 
 final referenceUiProvider = StateProvider<bool>((ref) => false);
 
+/// Whether the app shell's sidebar is collapsed to its icon rail. Toggled by
+/// the hamburger at the top of the sidebar; the shell animates the width and
+/// the nav swaps full rows for tooltipped icons (with pop-out submenus).
+final sidebarCollapsedProvider = StateProvider<bool>((ref) => false);

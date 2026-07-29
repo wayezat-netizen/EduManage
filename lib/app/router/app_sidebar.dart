@@ -103,7 +103,7 @@ class _AppSidebarNavState extends ConsumerState<AppSidebarNav> {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).extension<AppTokens>()!;
-    final refUi = ref.watch(referenceUiProvider);
+    final collapsed = ref.watch(sidebarCollapsedProvider);
 
     // A visible (but quiet) scroll affordance so a long nav that overflows the
     // viewport reads as scrollable instead of "cut off". Thumb tinted to the
@@ -116,24 +116,24 @@ class _AppSidebarNavState extends ConsumerState<AppSidebarNav> {
       thumbVisibility: false,
       child: ListView(
         controller: _scrollController,
-        padding: EdgeInsets.symmetric(vertical: 12, horizontal: refUi ? 4 : 2),
+        padding: EdgeInsets.symmetric(vertical: 12, horizontal: collapsed ? 4 : 2),
         children: [
           for (final entry in AppNav.forRole(widget.role))
             switch (entry) {
-              NavHeading(:final label) => refUi ? const SizedBox.shrink() : _NavHeadingLabel(label: label),
+              NavHeading(:final label) => collapsed ? const SizedBox.shrink() : _NavHeadingLabel(label: label),
               NavLeaf(:final item) => _NavTile(
                 base: widget.base,
                 location: widget.location,
                 item: item,
-                refUi: refUi,
+                collapsed: collapsed,
               ),
               NavSection(:final group) => _ExpandableSection(
                 group: group,
                 base: widget.base,
                 location: widget.location,
-                expanded: !refUi && _openSection == group.label,
+                expanded: !collapsed && _openSection == group.label,
                 onToggle: () => _toggle(group.label),
-                refUi: refUi,
+                collapsed: collapsed,
               ),
             },
         ],
@@ -175,7 +175,7 @@ class _ExpandableSection extends StatefulWidget {
     required this.location,
     required this.expanded,
     required this.onToggle,
-    required this.refUi,
+    required this.collapsed,
   });
 
   final NavGroup group;
@@ -183,7 +183,7 @@ class _ExpandableSection extends StatefulWidget {
   final String location;
   final bool expanded;
   final VoidCallback onToggle;
-  final bool refUi;
+  final bool collapsed;
 
   @override
   State<_ExpandableSection> createState() => _ExpandableSectionState();
@@ -208,7 +208,7 @@ class _ExpandableSectionState extends State<_ExpandableSection> {
 
     final Color currentColor = isOn ? activeColor : (_isHovered ? activeColor : inactiveColor);
 
-    if (widget.refUi) {
+    if (widget.collapsed) {
       return Padding(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
         child: FocusableActionDetector(
@@ -375,7 +375,7 @@ class _ExpandableSectionState extends State<_ExpandableSection> {
                           location: widget.location,
                           item: item,
                           dense: true,
-                          refUi: widget.refUi,
+                          collapsed: widget.collapsed,
                         ),
                     ],
                   ),
@@ -393,14 +393,14 @@ class _NavTile extends StatefulWidget {
     required this.location,
     required this.item,
     this.dense = false,
-    required this.refUi,
+    required this.collapsed,
   });
 
   final String base;
   final String location;
   final NavItem item;
   final bool dense;
-  final bool refUi;
+  final bool collapsed;
 
   @override
   State<_NavTile> createState() => _NavTileState();
@@ -422,7 +422,7 @@ class _NavTileState extends State<_NavTile> {
 
     final Color currentColor = active ? activeColor : (_isHovered ? activeColor : inactiveColor);
 
-    if (widget.refUi) {
+    if (widget.collapsed) {
       return Padding(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
         child: FocusableActionDetector(

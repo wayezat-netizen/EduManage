@@ -6,7 +6,6 @@
 library;
 
 import 'dart:math' as math;
-import '../../../attendance/presentation/widgets/present_today_by_class_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -98,8 +97,13 @@ class _AdminDashboardView extends ConsumerWidget {
       // reference's shape. Swap them for computed values once the summary model
       // carries history. The Fees card's sparkline IS real (derived from the
       // monthly collection series); the others are static decorative trends.
+      // The KPI row is the hero of this page, so these use the bold gradient
+      // surface. Tints stay inside the brand's cool family — royal, indigo,
+      // teal and sky — so four distinct tiles still read as one system.
       kpis: [
         StatCard(
+          bold: true,
+          tint: t.royal,
           label: 'Total Students',
           value: _thousands(summary.totalStudents),
           icon: Icons.school_rounded,
@@ -109,6 +113,8 @@ class _AdminDashboardView extends ConsumerWidget {
           onTap: () => context.go('/admin/students'),
         ),
         StatCard(
+          bold: true,
+          tint: const Color(0xFF4F46E5),
           label: 'Teaching & Staff',
           value: _thousands(summary.totalStaff),
           icon: Icons.groups_rounded,
@@ -121,6 +127,8 @@ class _AdminDashboardView extends ConsumerWidget {
           onTap: () => context.go('/admin/staff-dashboard'),
         ),
         StatCard(
+          bold: true,
+          tint: const Color(0xFF0E7490),
           label: 'Fees Collected (July)',
           value: _pkr(summary.feesCollected),
           icon: Icons.payments_rounded,
@@ -132,6 +140,8 @@ class _AdminDashboardView extends ConsumerWidget {
           onTap: () => context.go('/admin/reports-complete'),
         ),
         StatCard(
+          bold: true,
+          tint: const Color(0xFF0284C7),
           label: 'Attendance Today',
           value: '${(summary.attendanceTodayPct * 100).round()}%',
           icon: Icons.fact_check_rounded,
@@ -151,7 +161,6 @@ class _AdminDashboardView extends ConsumerWidget {
       // flexible member that fills the remaining rail height.
       rail: [
         const CalendarCard(),
-          const PresentTodayByClassCard(), 
         const _RecentRemarksCard(),
         const _TopStudentsCard(),
         ScheduleCard(

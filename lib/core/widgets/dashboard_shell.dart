@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../theme/app_tokens.dart';
+import '../theme/app_typography.dart';
 
 /// The shared role-dashboard layout: a greeting header with optional actions,
 /// a responsive KPI row, an optional chart pair, an optional table/feed pair,
@@ -69,7 +70,21 @@ class DashboardShell extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = Theme.of(context).extension<AppTokens>()!;
     return Container(
-      color: t.bg2, // Light slate-blue backdrop behind cards (Mockup 2)
+      // Light slate-blue backdrop behind cards, warmed by a soft brand glow in
+      // the top-left corner so the page has a light source instead of reading
+      // as one flat grey field.
+      decoration: BoxDecoration(
+        color: t.bg2,
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Color.alphaBlend(t.royal.withValues(alpha: 0.05), t.bg2),
+            t.bg2,
+          ],
+          stops: const [0.0, 0.55],
+        ),
+      ),
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: _maxContentWidth),
@@ -111,34 +126,58 @@ class DashboardShell extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  // The greeting is the page's headline, not a chip. A small
+                  // "live" dot beside it carries the signal the old pill did.
                   Row(
                     children: [
+                      Flexible(
+                        child: Text(
+                          greeting,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppFont.display(
+                            TextStyle(
+                              color: t.text,
+                              fontSize: 27,
+                              height: 1.1,
+                              letterSpacing: -0.8,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 5,
+                        ),
                         decoration: BoxDecoration(
-                          color: t.royal.withValues(alpha: 0.06),
-                          borderRadius: BorderRadius.circular(20),
+                          color: t.green.withValues(alpha: 0.10),
+                          borderRadius: BorderRadius.circular(999),
                           border: Border.all(
-                            color: t.royal.withValues(alpha: 0.12),
-                            width: 1,
+                            color: t.green.withValues(alpha: 0.22),
                           ),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(
-                              Icons.sensors_rounded, // broadcast/signal icon matching ((•))
-                              color: t.royal,
-                              size: 15,
+                            Container(
+                              width: 6,
+                              height: 6,
+                              decoration: BoxDecoration(
+                                color: t.green,
+                                shape: BoxShape.circle,
+                              ),
                             ),
-                            const SizedBox(width: 8),
+                            const SizedBox(width: 7),
                             Text(
-                              greeting,
+                              'Live',
                               style: TextStyle(
-                                color: t.royal,
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                                letterSpacing: 0.1,
+                                color: t.green,
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 0.2,
                               ),
                             ),
                           ],
@@ -146,7 +185,7 @@ class DashboardShell extends StatelessWidget {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 5),
                   Text(
                     subtitle,
                     maxLines: 1,
