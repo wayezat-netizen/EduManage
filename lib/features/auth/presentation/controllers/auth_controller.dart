@@ -11,6 +11,11 @@ import '../../data/repositories/auth_repository_impl.dart';
 import '../../data/repositories/mock_auth_repository.dart';
 import '../../domain/entities/app_user.dart';
 import '../../domain/repositories/auth_repository.dart';
+import '../../../students/presentation/controllers/student_providers.dart' as std_prov;
+import '../../../teachers/presentation/controllers/staff_providers.dart' as staff_prov;
+import '../../../students/domain/repositories/student_repository.dart' show StudentInput;
+import '../../../teachers/domain/entities/staff.dart';
+import '../../../attendance/data/repositories/mock/mock_attendance_data.dart' as mock_roster;
 
 final authRemoteDataSourceProvider = Provider<AuthRemoteDataSource>(
   (ref) => AuthRemoteDataSource(ref.watch(supabaseClientProvider)),
@@ -57,6 +62,95 @@ Future<Failure?> signIn(String email, String password, {AppRole? expectedRole}) 
           const failure = AuthFailure('Invalid email or password for this portal.');
           state = AsyncError(failure, StackTrace.current);
           return failure;
+        }
+        state = AsyncData(user);
+        return null;
+      },
+    );
+  }
+
+  Future<Failure?> signUp({
+    required String email,
+    required String password,
+    required String fullName,
+    required AppRole role,
+  }) async {
+    state = const AsyncLoading();
+    final repo = ref.read(authRepositoryProvider);
+    final result = await repo.signUp(
+      email: email,
+      password: password,
+      fullName: fullName,
+      role: role,
+    );
+    return result.match(
+      (failure) {
+        state = AsyncError(failure, StackTrace.current);
+        return failure;
+      },
+      (user) async {
+        if (!AppConfig.isConfigured) {
+          if (role == AppRole.student) {
+            final studentRepo = ref.read(std_prov.studentRepositoryProvider);
+            final parts = fullName.split(' ');
+            final firstName = parts.first;
+            final lastName = parts.length > 1 ? parts.sublist(1).join(' ') : '';
+            final roll = 'R-${100 + (email.hashCode.abs() % 900)}';
+            final reg = 'REG-${1000 + (email.hashCode.abs() % 9000)}';
+            final classId = 'class-9a'; // Default to Class 9 - A (Board) so they have subjects
+            
+            // Add student to the mock database box
+            await studentRepo.addStudent(StudentInput(
+              fullName: fullName,
+              firstName: firstName,
+              lastName: lastName,
+              email: email,
+              gender: 'Female',
+              dateOfBirth: DateTime(2010, 5, 20),
+              rollNumber: roll,
+              registrationNumber: reg,
+              classId: classId,
+              sectionId: 'sec-board',
+              admissionDate: DateTime.now(),
+              entryTestDate: DateTime.now(),
+              entryTestResult: 'PASS',
+              marksPercent: 85.0,
+              fatherName: 'Father of $fullName',
+              guardianPhone: '0300-1234567',
+            ));
+
+            // Also inject the student to the active roster list in mock_attendance_data
+            final studentId = 'std-${email.split("@").first}';
+            mock_roster.additionalRosterStudents.add(mock_roster.ExtraRosterStudent(
+              studentId: studentId,
+              studentName: fullName,
+              rollNo: roll,
+              classId: classId,
+            ));
+          } else if (role == AppRole.teacher) {
+            final staffRepo = ref.read(staff_prov.staffRepositoryProvider);
+            final parts = fullName.split(' ');
+            final firstName = parts.first;
+            final lastName = parts.length > 1 ? parts.sublist(1).join(' ') : '';
+            
+            // Add teacher to the mock database
+            await staffRepo.addStaff(Staff(
+              id: '', // Auto-assigned by repo
+              schoolId: 'demo-school',
+              fullName: fullName,
+              firstName: firstName,
+              lastName: lastName,
+              post: 'TEACHER',
+              privilege: StaffPrivilege.none,
+              status: StaffStatus.active,
+              email: email,
+              phone: '0300-7654321',
+              gender: 'Female',
+              joiningDate: DateTime.now(),
+              username: email.split('@').first,
+              password: password,
+            ));
+          }
         }
         state = AsyncData(user);
         return null;

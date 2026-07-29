@@ -41,8 +41,11 @@ final currentStudentIdProvider = Provider<String>((ref) {
 final currentStudentProvider = FutureProvider<Student?>((ref) async {
   final studentId = ref.watch(currentStudentIdProvider);
   final studentsList = await ref.watch(admin.studentsProvider.future);
+  final user = ref.watch(authControllerProvider).valueOrNull;
   try {
-    return studentsList.firstWhere((s) => s.id == studentId);
+    return studentsList.firstWhere(
+      (s) => s.id == studentId || (user != null && s.email == user.email),
+    );
   } catch (_) {
     return null;
   }

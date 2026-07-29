@@ -97,7 +97,15 @@ List<ChallanFieldSpec> _fieldsForOneColumn({
 
   return [
     // "Name (Block Letters):"
-  // "Dated" box — near the top, over the day/month boxes (year "2023"
+    ChallanFieldSpec(
+      left: 175,
+      top: 338,
+      w: 310,
+      h: 30,
+      text: applicantName,
+      fontScale: 0.85,
+    ),
+    // "Dated" box — near the top, over the day/month boxes (year "2023"
     // is already pre-printed on the template so we only write day-month).
     ChallanFieldSpec(
       left: 108,

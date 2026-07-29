@@ -27,6 +27,21 @@ class AuthRemoteDataSource {
     return _fetchProfile(id);
   }
 
+  Future<AppUserDto> signUp({
+    required String email,
+    required String password,
+    required String fullName,
+    required AppRole role,
+  }) async {
+    final res = await _client.auth.signUp(
+      email: email,
+      password: password,
+      data: {'full_name': fullName, 'role': role.name},
+    );
+    final id = res.user!.id;
+    return _fetchProfile(id);
+  }
+
   Future<void> signOut() => _client.auth.signOut();
 
   Future<void> changePassword({

@@ -18,3 +18,6 @@ class ThemeController extends Notifier<AppThemeId> {
 final themeControllerProvider = NotifierProvider<ThemeController, AppThemeId>(
   ThemeController.new,
 );
+
+final referenceUiProvider = StateProvider<bool>((ref) => false);
+

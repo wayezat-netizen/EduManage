@@ -101,8 +101,36 @@ class InMemoryStaffRepository implements StaffRepository {
   @override
   Future<Either<Failure, List<TeacherAssignment>>> fetchAssignments(
     String staffId,
-  ) async =>
-      Right(List.unmodifiable(_assignments.where((a) => a.staffId == staffId)));
+  ) async {
+    await _ensureLoaded();
+    final list = _assignments.where((a) => a.staffId == staffId).toList();
+    if (list.isEmpty) {
+      final defaultAsgs = [
+        TeacherAssignment(
+          id: 'asg-new-1-$staffId',
+          staffId: staffId,
+          subjectId: 'subj-phy',
+          subjectName: 'Physics',
+          classId: 'class-9a',
+          className: 'Class 9 - A',
+          curriculumType: 'board',
+        ),
+        TeacherAssignment(
+          id: 'asg-new-2-$staffId',
+          staffId: staffId,
+          subjectId: 'subj-chem',
+          subjectName: 'Chemistry',
+          classId: 'class-9b',
+          className: 'Class 9 - B',
+          curriculumType: 'board',
+        ),
+      ];
+      _assignments.addAll(defaultAsgs);
+      await _persist();
+      return Right(defaultAsgs);
+    }
+    return Right(List.unmodifiable(list));
+  }
 
   @override
   Future<Either<Failure, TeacherAssignment>> addAssignment({

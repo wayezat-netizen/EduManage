@@ -130,8 +130,39 @@ Map<String, List<StudentAttendance>> seedRosters() {
         )
     ];
   }
+
+  // Inject dynamically registered extra students
+  for (final extra in additionalRosterStudents) {
+    final list = map[extra.classId] ?? [];
+    if (!list.any((s) => s.studentId == extra.studentId)) {
+      list.add(StudentAttendance(
+        studentId: extra.studentId,
+        studentName: extra.studentName,
+        rollNo: extra.rollNo,
+        status: AttendanceStatus.present,
+      ));
+    }
+    map[extra.classId] = list;
+  }
+
   return map;
 }
+
+class ExtraRosterStudent {
+  final String studentId;
+  final String studentName;
+  final String rollNo;
+  final String classId;
+
+  const ExtraRosterStudent({
+    required this.studentId,
+    required this.studentName,
+    required this.rollNo,
+    required this.classId,
+  });
+}
+
+final List<ExtraRosterStudent> additionalRosterStudents = [];
 
 StudentAttendance _row(String id, String name, String roll) =>
     StudentAttendance(

@@ -359,7 +359,7 @@ List<Staff> seedStaff() => [
   ),
 ];
 
-List<TeacherAssignment> seedAssignments() => [
+final List<TeacherAssignment> _assignmentsList = [
   // Ahmed Raza (staff-1)
   const TeacherAssignment(
     id: 'asg-1',
@@ -679,3 +679,5 @@ List<TeacherAssignment> seedAssignments() => [
     curriculumType: CurriculumType.junior,
   ),
 ];
+
+List<TeacherAssignment> seedAssignments() => _assignmentsList;

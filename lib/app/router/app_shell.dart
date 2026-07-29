@@ -13,6 +13,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/constants/app_constants.dart';
 import '../../core/theme/app_tokens.dart';
+import '../../core/theme/theme_controller.dart';
 import '../../features/auth/domain/entities/app_user.dart';
 import '../../features/auth/presentation/controllers/auth_controller.dart';
 import 'app_sidebar.dart';
@@ -35,6 +36,7 @@ class AppShell extends ConsumerWidget {
     final base = AppNav.shellBase(user.role);
     final location = GoRouterState.of(context).uri.path;
     final isWide = MediaQuery.sizeOf(context).width >= _wideBreakpoint;
+    final refUi = ref.watch(referenceUiProvider);
 
     final sidebar = _SidebarContent(
       user: user,
@@ -70,16 +72,39 @@ class AppShell extends ConsumerWidget {
           ),
           child: Row(
             children: [
-              Container(
-                width: _sidebarWidth,
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                width: refUi ? 80 : _sidebarWidth,
                 color: Colors.transparent,
                 child: sidebar,
               ),
               Expanded(
-                child: Container(
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  margin: refUi
+                      ? const EdgeInsets.only(top: 14, bottom: 14, right: 14)
+                      : EdgeInsets.zero,
                   decoration: BoxDecoration(
-                    color: t.bg,
+                    color: refUi ? Colors.white : t.bg,
+                    borderRadius: refUi
+                        ? const BorderRadius.only(
+                            topLeft: Radius.circular(28),
+                            bottomLeft: Radius.circular(28),
+                            topRight: Radius.circular(20),
+                            bottomRight: Radius.circular(20),
+                          )
+                        : BorderRadius.zero,
+                    boxShadow: refUi
+                        ? [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.1),
+                              blurRadius: 16,
+                              offset: const Offset(-4, 0),
+                            ),
+                          ]
+                        : null,
                   ),
+                  clipBehavior: refUi ? Clip.antiAlias : Clip.none,
                   child: content,
                 ),
               ),
@@ -185,7 +210,7 @@ class _AnimatedContentState extends State<_AnimatedContent>
   }
 }
 
-class _SidebarContent extends StatelessWidget {
+class _SidebarContent extends ConsumerWidget {
   const _SidebarContent({
     required this.user,
     required this.base,
@@ -199,7 +224,8 @@ class _SidebarContent extends StatelessWidget {
   final VoidCallback onSignOut;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final refUi = ref.watch(referenceUiProvider);
     final String rolePortal = user.role == AppRole.admin
         ? 'Admin Portal'
         : user.role == AppRole.teacher
@@ -211,22 +237,24 @@ class _SidebarContent extends StatelessWidget {
     return Stack(
       children: [
         // Sidebar bottom waves decoration (Mockup 1 Leftmost)
-        Positioned.fill(
-          child: const CustomPaint(
-            painter: SidebarWavePainter(color: Color(0xFF3B82F6)),
+        if (!refUi)
+          Positioned.fill(
+            child: const CustomPaint(
+              painter: SidebarWavePainter(color: Color(0xFF3B82F6)),
+            ),
           ),
-        ),
         Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 28, 16, 20),
+              padding: EdgeInsets.fromLTRB(16, 28, 16, refUi ? 12 : 20),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Container(
-                    width: 76,
-                    height: 76,
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    width: refUi ? 44 : 76,
+                    height: refUi ? 44 : 76,
                     decoration: const BoxDecoration(
                       shape: BoxShape.circle,
                       boxShadow: [
@@ -242,29 +270,86 @@ class _SidebarContent extends StatelessWidget {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 12),
-                  Text(
-                    rolePortal,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 15.5,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 0.2,
+                  if (!refUi) ...[
+                    const SizedBox(height: 12),
+                    Text(
+                      rolePortal,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.2,
+                      ),
                     ),
-                  ),
+                  ],
                 ],
               ),
             ),
-            Divider(height: 1, color: Colors.white.withValues(alpha: 0.08)),
+            if (!refUi) Divider(height: 1, color: Colors.white.withValues(alpha: 0.08)),
             Expanded(
               child: AppSidebarNav(role: user.role, base: base, location: location),
             ),
 
+            // Reference UI Toggle Switch
+            Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: refUi ? 12.0 : 16.0,
+                vertical: 6.0,
+              ),
+              child: Material(
+                color: refUi ? Colors.transparent : Colors.white.withValues(alpha: 0.05),
+                borderRadius: BorderRadius.circular(10),
+                child: InkWell(
+                  onTap: () {
+                    ref.read(referenceUiProvider.notifier).update((state) => !state);
+                  },
+                  borderRadius: BorderRadius.circular(10),
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(
+                      vertical: refUi ? 8.0 : 12.0,
+                      horizontal: refUi ? 0.0 : 12.0,
+                    ),
+                    child: refUi
+                        ? const Center(
+                            child: Tooltip(
+                              message: 'Switch to Default UI',
+                              child: Icon(
+                                Icons.toggle_on_rounded,
+                                color: Colors.white,
+                                size: 28,
+                              ),
+                            ),
+                          )
+                        : const Row(
+                            children: [
+                              Icon(
+                                Icons.toggle_off_rounded,
+                                color: Colors.white70,
+                                size: 24,
+                              ),
+                              SizedBox(width: 12),
+                              Expanded(
+                                child: Text(
+                                  'Reference UI Mode',
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                  ),
+                ),
+              ),
+            ),
+
             // Bottom profile card
             Padding(
-              padding: const EdgeInsets.fromLTRB(12, 12, 12, 14),
-              child: _SidebarProfileCard(user: user, onSignOut: onSignOut),
+              padding: EdgeInsets.fromLTRB(12, 4, 12, refUi ? 16 : 14),
+              child: _SidebarProfileCard(user: user, onSignOut: onSignOut, refUi: refUi),
             ),
           ],
         ),
@@ -276,10 +361,15 @@ class _SidebarContent extends StatelessWidget {
 /// The sidebar's footer identity card — avatar, name, role and an overflow
 /// menu holding Sign out.
 class _SidebarProfileCard extends StatelessWidget {
-  const _SidebarProfileCard({required this.user, required this.onSignOut});
+  const _SidebarProfileCard({
+    required this.user,
+    required this.onSignOut,
+    required this.refUi,
+  });
 
   final AppUser user;
   final VoidCallback onSignOut;
+  final bool refUi;
 
   String get _initials {
     final parts = user.fullName
@@ -295,6 +385,65 @@ class _SidebarProfileCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (refUi) {
+      return Material(
+        color: NavBarStyles.profileBg,
+        borderRadius: BorderRadius.circular(14),
+        clipBehavior: Clip.antiAlias,
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: NavBarStyles.profileBorder, width: 1.2),
+          ),
+          child: PopupMenuButton<String>(
+            tooltip: 'Profile settings',
+            offset: const Offset(0, -8),
+            position: PopupMenuPosition.over,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+            onSelected: (v) {
+              if (v == 'signout') onSignOut();
+            },
+            itemBuilder: (context) => const [
+              PopupMenuItem(
+                value: 'signout',
+                child: Row(
+                  children: [
+                    Icon(Icons.logout_rounded, size: 18),
+                    SizedBox(width: 10),
+                    Text('Sign out'),
+                  ],
+                ),
+              ),
+            ],
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Center(
+                child: Container(
+                  width: 38,
+                  height: 38,
+                  alignment: Alignment.center,
+                  decoration: const BoxDecoration(
+                    color: Color(0xFF2563EB), // Vibrant blue avatar bg from mockup 1
+                    shape: BoxShape.circle,
+                  ),
+                  child: Text(
+                    _initials,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
     return Material(
       color: NavBarStyles.profileBg,
       borderRadius: BorderRadius.circular(14),

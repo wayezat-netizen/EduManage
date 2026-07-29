@@ -39,9 +39,38 @@ class InMemoryMarkRepository implements MarkRepository {
     ]);
   }
 
+  double _generateMark(String studentId, String subjectId, double maxMarks) {
+    final seed = (studentId + subjectId).codeUnits.fold<int>(0, (a, b) => a + b);
+    final pct = 35 + (seed % 60); // 35..94
+    return (pct / 100 * maxMarks).roundToDouble();
+  }
+
   @override
-  Future<Either<Failure, List<Mark>>> fetchExamMarks(String examId) async =>
-      Right(_marks.where((m) => m.examId == examId).toList());
+  Future<Either<Failure, List<Mark>>> fetchExamMarks(String examId) async {
+    final examMatches = seedExams().where((e) => e.id == examId);
+    if (examMatches.isNotEmpty) {
+      final exam = examMatches.first;
+      final students = roster.seedRosters()[exam.classId] ?? const [];
+      for (final st in students) {
+        for (final subj in exam.subjects) {
+          final hasMark = _marks.any((m) =>
+              m.examId == examId &&
+              m.studentId == st.studentId &&
+              m.subjectId == subj.subjectId);
+          if (!hasMark) {
+            _marks.add(Mark(
+              examId: examId,
+              studentId: st.studentId,
+              studentName: st.studentName,
+              subjectId: subj.subjectId,
+              marksObtained: _generateMark(st.studentId, subj.subjectId, subj.maxMarks),
+            ));
+          }
+        }
+      }
+    }
+    return Right(_marks.where((m) => m.examId == examId).toList());
+  }
 
   @override
   Future<Either<Failure, Unit>> saveMarks(List<Mark> marks) async {

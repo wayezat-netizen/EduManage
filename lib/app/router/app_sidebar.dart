@@ -20,17 +20,19 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/constants/app_constants.dart';
 import '../../core/theme/app_tokens.dart';
+import '../../core/theme/theme_controller.dart';
 import 'nav_config.dart';
 import 'nav_bar_styles.dart';
 
 // Note: The rest of the AppSidebarNav class is unchanged.
 
 
-class AppSidebarNav extends StatefulWidget {
+class AppSidebarNav extends ConsumerStatefulWidget {
   const AppSidebarNav({
     super.key,
     required this.role,
@@ -46,10 +48,10 @@ class AppSidebarNav extends StatefulWidget {
   final String location;
 
   @override
-  State<AppSidebarNav> createState() => _AppSidebarNavState();
+  ConsumerState<AppSidebarNav> createState() => _AppSidebarNavState();
 }
 
-class _AppSidebarNavState extends State<AppSidebarNav> {
+class _AppSidebarNavState extends ConsumerState<AppSidebarNav> {
   /// Label of the currently-open section, or null if all collapsed.
   String? _openSection;
   final ScrollController _scrollController = ScrollController();
@@ -101,6 +103,8 @@ class _AppSidebarNavState extends State<AppSidebarNav> {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).extension<AppTokens>()!;
+    final refUi = ref.watch(referenceUiProvider);
+
     // A visible (but quiet) scroll affordance so a long nav that overflows the
     // viewport reads as scrollable instead of "cut off". Thumb tinted to the
     // sidebar's own light token so it shows on the dark chrome.
@@ -112,22 +116,24 @@ class _AppSidebarNavState extends State<AppSidebarNav> {
       thumbVisibility: false,
       child: ListView(
         controller: _scrollController,
-        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 2),
+        padding: EdgeInsets.symmetric(vertical: 12, horizontal: refUi ? 4 : 2),
         children: [
           for (final entry in AppNav.forRole(widget.role))
             switch (entry) {
-              NavHeading(:final label) => _NavHeadingLabel(label: label),
+              NavHeading(:final label) => refUi ? const SizedBox.shrink() : _NavHeadingLabel(label: label),
               NavLeaf(:final item) => _NavTile(
                 base: widget.base,
                 location: widget.location,
                 item: item,
+                refUi: refUi,
               ),
               NavSection(:final group) => _ExpandableSection(
                 group: group,
                 base: widget.base,
                 location: widget.location,
-                expanded: _openSection == group.label,
+                expanded: !refUi && _openSection == group.label,
                 onToggle: () => _toggle(group.label),
+                refUi: refUi,
               ),
             },
         ],
@@ -169,6 +175,7 @@ class _ExpandableSection extends StatefulWidget {
     required this.location,
     required this.expanded,
     required this.onToggle,
+    required this.refUi,
   });
 
   final NavGroup group;
@@ -176,6 +183,7 @@ class _ExpandableSection extends StatefulWidget {
   final String location;
   final bool expanded;
   final VoidCallback onToggle;
+  final bool refUi;
 
   @override
   State<_ExpandableSection> createState() => _ExpandableSectionState();
@@ -192,13 +200,98 @@ class _ExpandableSectionState extends State<_ExpandableSection> {
     final highlight = hasActiveChild && !widget.expanded;
     final isOn = highlight || widget.expanded;
 
-    const Color activeColor = Color(0xFF3B82F6); // Royal blue active text/icon (from first/last sidebar mockup)
+    const Color activeColor = Color(0xFF3B82F6); // Royal blue active text/icon
     const Color inactiveColor = NavBarStyles.sidebarTextColor;
-    const Color activeBg = Color(0xFF132452); // Dark slate blue active bg (Mockup 1 Leftmost/4th)
+    const Color activeBg = Color(0xFF132452); // Dark slate blue active bg
     const Color activeBorder = Color(0xFF1E356A);
-    const Color hoverBg = Color(0xFF1E293B); // Hover bg (Mockup 4)
+    const Color hoverBg = Color(0xFF1E293B); // Hover bg
 
     final Color currentColor = isOn ? activeColor : (_isHovered ? activeColor : inactiveColor);
+
+    if (widget.refUi) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        child: FocusableActionDetector(
+          onShowHoverHighlight: (v) => setState(() => _isHovered = v),
+          child: Tooltip(
+            message: widget.group.label,
+            child: Theme(
+              data: Theme.of(context).copyWith(
+                cardColor: const Color(0xFF132452),
+              ),
+              child: PopupMenuButton<String>(
+                tooltip: '',
+                offset: const Offset(64, 0),
+                position: PopupMenuPosition.over,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                  side: const BorderSide(color: activeBorder),
+                ),
+                onSelected: (path) {
+                  context.go('${widget.base}/$path');
+                },
+                itemBuilder: (context) => widget.group.items
+                    .map((item) => PopupMenuItem<String>(
+                          value: item.path,
+                          child: Row(
+                            children: [
+                              Icon(item.icon, size: 18, color: Colors.white70),
+                              const SizedBox(width: 10),
+                              Text(
+                                item.label,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 13,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ))
+                    .toList(),
+                child: AnimatedContainer(
+                  duration: NavBarStyles.hoverDuration,
+                  height: 48,
+                  width: 48,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(12),
+                    color: hasActiveChild
+                        ? activeBg
+                        : (_isHovered ? hoverBg : Colors.transparent),
+                    border: Border.all(
+                      color: hasActiveChild ? activeBorder : Colors.transparent,
+                      width: 1,
+                    ),
+                  ),
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      if (hasActiveChild)
+                        Positioned(
+                          left: 0,
+                          top: 12,
+                          bottom: 12,
+                          child: Container(
+                            width: 3.5,
+                            decoration: BoxDecoration(
+                              color: activeColor,
+                              borderRadius: BorderRadius.circular(2),
+                            ),
+                          ),
+                        ),
+                      Icon(
+                        widget.group.icon,
+                        size: 22,
+                        color: currentColor,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -282,6 +375,7 @@ class _ExpandableSectionState extends State<_ExpandableSection> {
                           location: widget.location,
                           item: item,
                           dense: true,
+                          refUi: widget.refUi,
                         ),
                     ],
                   ),
@@ -299,12 +393,14 @@ class _NavTile extends StatefulWidget {
     required this.location,
     required this.item,
     this.dense = false,
+    required this.refUi,
   });
 
   final String base;
   final String location;
   final NavItem item;
   final bool dense;
+  final bool refUi;
 
   @override
   State<_NavTile> createState() => _NavTileState();
@@ -318,13 +414,76 @@ class _NavTileState extends State<_NavTile> {
     final fullPath = '${widget.base}/${widget.item.path}';
     final active = widget.location == fullPath;
 
-    const Color activeColor = Color(0xFF3B82F6); // Royal blue active text/icon (from first/last sidebar mockup)
+    const Color activeColor = Color(0xFF3B82F6); // Royal blue active text/icon
     const Color inactiveColor = NavBarStyles.sidebarTextColor;
-    const Color activeBg = Color(0xFF132452); // Dark slate blue active bg (Mockup 1 Leftmost/4th)
+    const Color activeBg = Color(0xFF132452); // Dark slate blue active bg
     const Color activeBorder = Color(0xFF1E356A);
-    const Color hoverBg = Color(0xFF1E293B); // Hover bg (Mockup 4)
+    const Color hoverBg = Color(0xFF1E293B); // Hover bg
 
     final Color currentColor = active ? activeColor : (_isHovered ? activeColor : inactiveColor);
+
+    if (widget.refUi) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        child: FocusableActionDetector(
+          onShowHoverHighlight: (v) => setState(() => _isHovered = v),
+          child: Tooltip(
+            message: widget.item.label,
+            child: AnimatedContainer(
+              duration: NavBarStyles.hoverDuration,
+              height: 48,
+              width: 48,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(12),
+                color: active
+                    ? activeBg
+                    : (_isHovered ? hoverBg : Colors.transparent),
+                border: Border.all(
+                  color: active ? activeBorder : Colors.transparent,
+                  width: 1,
+                ),
+              ),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(12),
+                hoverColor: Colors.transparent,
+                splashColor: activeColor.withValues(alpha: 0.1),
+                highlightColor: Colors.transparent,
+                onTap: () {
+                  context.go(fullPath);
+                  final scaffold = Scaffold.maybeOf(context);
+                  if (scaffold != null && scaffold.isDrawerOpen) {
+                    scaffold.closeDrawer();
+                  }
+                },
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    if (active)
+                      Positioned(
+                        left: 0,
+                        top: 12,
+                        bottom: 12,
+                        child: Container(
+                          width: 3.5,
+                          decoration: BoxDecoration(
+                            color: activeColor,
+                            borderRadius: BorderRadius.circular(2),
+                          ),
+                        ),
+                      ),
+                    Icon(
+                      widget.item.icon,
+                      size: 22,
+                      color: currentColor,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),

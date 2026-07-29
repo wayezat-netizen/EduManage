@@ -138,10 +138,13 @@ const demoAccounts = <DemoAccount>[
 ];
 
 class MockAuthRepository implements AuthRepository {
+  MockAuthRepository() : _accounts = List.from(demoAccounts);
+
   final _authState = StreamController<bool>.broadcast();
   AppUser? _current;
-  final Map<String, String> _passwords = {
-    for (final account in demoAccounts) account.email: account.password,
+  final List<DemoAccount> _accounts;
+  late final Map<String, String> _passwords = {
+    for (final account in _accounts) account.email: account.password,
   };
 
   @override
@@ -155,7 +158,7 @@ class MockAuthRepository implements AuthRepository {
     // Small delay so the loading state is visible, like a real request.
     await Future<void>.delayed(const Duration(milliseconds: 400));
 
-    final match = demoAccounts.where(
+    final match = _accounts.where(
       (a) =>
           a.email.toLowerCase() == email.trim().toLowerCase() &&
           _passwords[a.email] == password,
@@ -166,6 +169,36 @@ class MockAuthRepository implements AuthRepository {
     _current = match.first.user;
     _authState.add(true);
     return Right(_current!);
+  }
+
+  @override
+  Future<Either<Failure, AppUser>> signUp({
+    required String email,
+    required String password,
+    required String fullName,
+    required AppRole role,
+  }) async {
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+    final id = role == AppRole.student
+        ? 'std-${email.split('@').first}'
+        : 'staff-${email.split('@').first}';
+    final user = AppUser(
+      id: id,
+      schoolId: 'demo-school',
+      fullName: fullName,
+      email: email,
+      role: role,
+    );
+    final demoAcc = DemoAccount(
+      email: email,
+      password: password,
+      user: user,
+    );
+    _accounts.add(demoAcc);
+    _passwords[email] = password;
+    _current = user;
+    _authState.add(true);
+    return Right(user);
   }
 
   @override
