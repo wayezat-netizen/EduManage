@@ -8,6 +8,7 @@ import '../controllers/academic_year_providers.dart';
 import '../controllers/term_providers.dart';
 
 
+
 /// Terms — the reporting periods inside an academic year. Each term belongs to
 /// exactly one year, so the page is filterable by year and shows which term the
 /// school is currently sitting in.
@@ -54,6 +55,7 @@ class _TermsPageState extends ConsumerState<TermsPage> {
             'Add a term (e.g. Term 1) to an academic year to start scheduling '
             'exams and reports.',
         builder: (terms) {
+          final t = Theme.of(context).extension<AppTokens>()!;
           final filtered = terms.where((term) {
             final haystack = '${term.name} ${yearName(term)}'.toLowerCase();
             if (!haystack.contains(_query)) return false;
@@ -64,12 +66,10 @@ class _TermsPageState extends ConsumerState<TermsPage> {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+
               _summary(terms),
               const SizedBox(height: 24),
-              PageSection(
-                title: 'All terms',
-                subtitle: 'Filter by academic year to see one session at a time.',
-                child: AppDataTable<Term>(
+            AppDataTable<Term>(
                   rows: filtered,
                   rowsPerPage: 12,
                   initialSortColumn: 0,
@@ -151,7 +151,7 @@ class _TermsPageState extends ConsumerState<TermsPage> {
                     ),
                   ],
                 ),
-              ),
+              
             ],
           );
         },
@@ -234,7 +234,6 @@ class _TermsPageState extends ConsumerState<TermsPage> {
           ? 'Update ${existing.name} and the period it covers.'
           : 'Terms divide an academic year into reporting periods.',
       icon: Icons.date_range_rounded,
-      breadcrumbs: const ['School Setup', 'Terms'],
       submitLabel: editing ? 'Save Changes' : 'Create Term',
       successMessage: editing ? 'Term updated.' : 'Term added.',
       fields: [

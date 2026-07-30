@@ -58,7 +58,7 @@ class DashboardShell extends StatelessWidget {
   /// essentially any real laptop/desktop window at 100% zoom, even with the
   /// overdue-fees banner showing. Below this — an unusually short window or
   /// heavy OS display scaling — we still fall back to a graceful scroll.
-  static const double _boldFixedMinHeight = 540;
+  static const double _boldFixedMinHeight = 610;
 
   /// Fixed chart-pair height. Charts need *some* bounded height to render
   /// (the line chart inside is Expanded internally), and giving them a fixed

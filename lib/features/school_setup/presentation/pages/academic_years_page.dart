@@ -44,6 +44,7 @@ class _AcademicYearsPageState extends ConsumerState<AcademicYearsPage> {
         emptyMessage:
             'Create a session (e.g. 2026-2027) before adding terms or exams.',
         builder: (years) {
+          final t = Theme.of(context).extension<AppTokens>()!;
           int termsIn(AcademicYear y) =>
               terms.where((t) => t.academicYearId == y.id).length;
 
@@ -54,13 +55,10 @@ class _AcademicYearsPageState extends ConsumerState<AcademicYearsPage> {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+            
               _summary(years, terms.length),
               const SizedBox(height: 24),
-              PageSection(
-                title: 'All academic years',
-                subtitle:
-                    'Setting a year as current updates defaults across the app.',
-                child: AppDataTable<AcademicYear>(
+              AppDataTable<AcademicYear>(
                   rows: filtered,
                   rowsPerPage: 12,
                   initialSortColumn: 0,
@@ -144,7 +142,7 @@ class _AcademicYearsPageState extends ConsumerState<AcademicYearsPage> {
                     ),
                   ],
                 ),
-              ),
+              
             ],
           );
         },
@@ -202,7 +200,7 @@ class _AcademicYearsPageState extends ConsumerState<AcademicYearsPage> {
           ? 'Update the ${existing.name} session.'
           : 'Sessions group every term, exam and fee cycle.',
       icon: Icons.calendar_today_rounded,
-      breadcrumbs: const ['School Setup', 'Academic Year'],
+
       submitLabel: editing ? 'Save Changes' : 'Create Year',
       successMessage: editing
           ? 'Academic year updated.'

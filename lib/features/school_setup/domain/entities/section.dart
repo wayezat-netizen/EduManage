@@ -5,7 +5,7 @@ class Section {
     this.classes = 0, required this.createdAt,
   });
 
-  final String id;
+final String id;
   final String name;
   final String? description;
   final String? vicePrincipalId;

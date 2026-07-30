@@ -9,6 +9,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:fl_chart/fl_chart.dart';
 
 import '../widgets/notification_bell.dart';
 import '../../../../core/error/failure.dart';
@@ -151,13 +152,16 @@ class _AdminDashboardView extends ConsumerWidget {
           onTap: () => context.go('/admin/attendance-reports'),
         ),
       ],
-      primaryChart: _FeeCollectionCard(series: summary.feeCollectionSeries),
+      primaryChart: _FeeCollectionCard(
+        feeCollectionSeries: summary.feeCollectionSeries,
+      ),
       secondaryChart: _FeeStatusCard(breakdown: summary.feeStatusBreakdown),
-      tableCard: _RecentAdmissionsCard(admissions: admissions),
-      // Right rail: compact calendar on top, then today's schedule as the
-      // flexible member that fills the remaining rail height.
+      tableCard: null,
+      // Right rail: compact calendar on top, then recent admissions,
+      // and today's schedule at the bottom absorbing remaining height.
       rail: [
         const CalendarCard(),
+        _RecentAdmissionsCard(admissions: admissions),
         ScheduleCard(
           title: "Today's Schedule",
           onViewAll: () => context.go('/admin/timetable'),
@@ -266,60 +270,225 @@ class _DashboardSearchFieldState extends State<_DashboardSearchField> {
   }
 }
 
-/// Fee-collection trend card. The chart area expands to fill whatever height
-/// the card is given (see [build]) so the whole dashboard can compress to one
-/// screen without scrolling.
-class _FeeCollectionCard extends StatelessWidget {
-  const _FeeCollectionCard({required this.series});
+/// Fee-collection trend card, restyled to match the "Learning Activity"
+/// reference layout: title + legend top-left, a period dropdown top-right,
+/// two smooth curves (Collected / Billed) each with their own soft gradient
+/// fill under the line, and dotted horizontal gridlines. The chart area
+/// expands to fill whatever height the card is given (see [build]) so the
+/// whole dashboard can compress to one screen without scrolling.
+/// Fixed purple/orange pair for the fee chart, independent of the app's
+/// blue-leaning `royal`/`goldDark` tokens — matches the reference design.
+const Color _feeCollectedColor = Color(0xFF7C5CFC);
+const Color _feeBilledColor = Color(0xFFFB923C);
 
-  final List<MonthlyFeePoint> series;
+class _FeeCollectionCard extends StatelessWidget {
+  const _FeeCollectionCard({required this.feeCollectionSeries});
+
+  final List<MonthlyFeePoint> feeCollectionSeries;
 
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).extension<AppTokens>()!;
+
+    final collectedSpots = <FlSpot>[];
+    final billedSpots = <FlSpot>[];
+    for (var i = 0; i < feeCollectionSeries.length; i++) {
+      collectedSpots.add(
+        FlSpot(i.toDouble(), feeCollectionSeries[i].collectedAmount),
+      );
+      billedSpots.add(
+        FlSpot(i.toDouble(), feeCollectionSeries[i].billedAmount),
+      );
+    }
+
+    double maxVal = 0;
+    for (final p in feeCollectionSeries) {
+      if (p.collectedAmount > maxVal) maxVal = p.collectedAmount;
+      if (p.billedAmount > maxVal) maxVal = p.billedAmount;
+    }
+    final maxY = maxVal <= 0 ? 100.0 : maxVal * 1.15;
+
     return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Fee Collection',
+                      'Fee Collection Activity',
                       style: TextStyle(
                         color: t.text,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
                       ),
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      'Monthly, current academic year',
-                      style: TextStyle(color: t.gray, fontSize: 11),
+                    const SizedBox(height: 8),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _LegendDot(
+                          color: _feeCollectedColor,
+                          label: 'Collected',
+                        ),
+                        const SizedBox(width: 14),
+                        _LegendDot(color: _feeBilledColor, label: 'Billed'),
+                      ],
                     ),
                   ],
                 ),
               ),
-              _LegendDot(color: t.royal, label: 'Collected'),
               const SizedBox(width: 12),
-              _LegendDot(color: t.violet, label: 'Billed'),
+              // Pill-shaped period dropdown, matching the reference's
+              // rounded-outline "Semester 1" selector in the top-right.
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                decoration: BoxDecoration(
+                  color: t.surface,
+                  border: Border.all(color: t.border),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'Academic Year',
+                      style: TextStyle(
+                        color: t.text,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Icon(Icons.keyboard_arrow_down_rounded,
+                        color: t.gray, size: 18),
+                  ],
+                ),
+              ),
             ],
           ),
-          const SizedBox(height: 12),
-          // Fills whatever height the card gets so the whole dashboard can
-          // compress to one screen without scrolling.
+          const SizedBox(height: 18),
           Expanded(
-            child: AppAreaLineChart(
-              primary: [
-                for (final p in series) ChartPoint(p.label, p.collectedAmount),
-              ],
-              secondary: [
-                for (final p in series) ChartPoint(p.label, p.billedAmount),
-              ],
-              valueFormatter: _pkr,
+            child: LineChart(
+              LineChartData(
+                minY: 0,
+                maxY: maxY,
+                gridData: FlGridData(
+                  drawVerticalLine: false,
+                  horizontalInterval: maxY / 4,
+                  getDrawingHorizontalLine: (_) => FlLine(
+                    color: t.border,
+                    strokeWidth: 1,
+                    dashArray: const [4, 4], // dotted gridlines
+                  ),
+                ),
+                borderData: FlBorderData(show: false),
+                titlesData: FlTitlesData(
+                  topTitles: const AxisTitles(
+                    sideTitles: SideTitles(showTitles: false),
+                  ),
+                  rightTitles: const AxisTitles(
+                    sideTitles: SideTitles(showTitles: false),
+                  ),
+                  leftTitles: AxisTitles(
+                    sideTitles: SideTitles(
+                      showTitles: true,
+                      reservedSize: 36,
+                      interval: maxY / 4,
+                      getTitlesWidget: (value, meta) => Text(
+                        value == 0 ? '0' : '${(value / 1000).round()}k',
+                        style: TextStyle(color: t.grayLt, fontSize: 10),
+                      ),
+                    ),
+                  ),
+                  bottomTitles: AxisTitles(
+                    sideTitles: SideTitles(
+                      showTitles: true,
+                      interval: 1,
+                      reservedSize: 22,
+                      getTitlesWidget: (value, meta) {
+                        final i = value.round();
+                        if (i < 0 || i >= feeCollectionSeries.length) {
+                          return const SizedBox.shrink();
+                        }
+                        return Padding(
+                          padding: const EdgeInsets.only(top: 6),
+                          child: Text(
+                            feeCollectionSeries[i].label,
+                            style: TextStyle(color: t.grayLt, fontSize: 11),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ),
+                lineTouchData: LineTouchData(
+                  touchTooltipData: LineTouchTooltipData(
+                    getTooltipColor: (_) => t.navy,
+                    getTooltipItems: (spots) => [
+                      for (final s in spots)
+                        LineTooltipItem(
+                          _pkr(s.y),
+                          const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                // Billed drawn first (so Collected's fill sits visually on
+                // top where the two overlap, same layering as the
+                // reference's purple-over-orange look), each with its own
+                // soft gradient fill down to the baseline.
+                lineBarsData: [
+                  LineChartBarData(
+                    spots: billedSpots,
+                    isCurved: true,
+                    curveSmoothness: 0.55,
+                    preventCurveOverShooting: true,
+                    color: _feeBilledColor,
+                    barWidth: 3,
+                    dotData: const FlDotData(show: false),
+                    belowBarData: BarAreaData(
+                      show: true,
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          _feeBilledColor.withValues(alpha: 0.22),
+                          _feeBilledColor.withValues(alpha: 0),
+                        ],
+                      ),
+                    ),
+                  ),
+                  LineChartBarData(
+                    spots: collectedSpots,
+                    isCurved: true,
+                    curveSmoothness: 0.55,
+                    preventCurveOverShooting: true,
+                    color: _feeCollectedColor,
+                    barWidth: 3.2,
+                    dotData: const FlDotData(show: false),
+                    belowBarData: BarAreaData(
+                      show: true,
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          _feeCollectedColor.withValues(alpha: 0.24),
+                          _feeCollectedColor.withValues(alpha: 0),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ],
@@ -627,7 +796,7 @@ class _RecentAdmissionsCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = Theme.of(context).extension<AppTokens>()!;
     return AppCard(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+      padding: const EdgeInsets.fromLTRB(14, 10, 14, 6),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
@@ -660,7 +829,7 @@ class _RecentAdmissionsCard extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 2),
           // Compact glance list (not the full AppDataTable, and NOT AsyncView —
           // its loading/empty states are full-page-sized and would balloon this
           // card). Handling the AsyncValue inline keeps the card a small, fixed
@@ -685,7 +854,7 @@ class _RecentAdmissionsCard extends StatelessWidget {
   }
 
   Widget _admissionsPlaceholder(AppTokens t, String label) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 18),
+    padding: const EdgeInsets.symmetric(vertical: 14),
     child: Center(
       child: Text(label, style: TextStyle(color: t.gray, fontSize: 12.5)),
     ),
@@ -719,6 +888,11 @@ class _AdmissionRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = Theme.of(context).extension<AppTokens>()!;
     final r = registration;
+    final name = [r.firstName, r.lastName]
+        .map((part) => part.trim())
+        .where((part) => part.isNotEmpty)
+        .join(' ');
+    final displayName = name.isEmpty ? 'New applicant' : name;
     final fee = feeForClassName(r.className);
     final classAndFee = fee != null
         ? '${r.className ?? '—'} · ${_pkr(fee)}'
@@ -727,47 +901,38 @@ class _AdmissionRow extends StatelessWidget {
     final date = '${d.day} ${_months[d.month - 1]} ${d.year}';
 
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 7),
+      padding: const EdgeInsets.symmetric(vertical: 3.5),
       child: Row(
         children: [
-          Avatar.forName('${r.firstName} ${r.lastName}', size: 30),
+          Avatar.forName(displayName, size: 30),
           const SizedBox(width: 11),
           Expanded(
-            flex: 3,
-            child: Text(
-              '${r.firstName} ${r.lastName}',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: t.text,
-                fontWeight: FontWeight.w600,
-                fontSize: 13,
-              ),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            flex: 3,
-            child: Text(
-              classAndFee,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(color: t.gray, fontSize: 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  displayName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: t.text,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 13,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  '$classAndFee · $date',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: t.gray, fontSize: 11.5),
+                ),
+              ],
             ),
           ),
           const SizedBox(width: 12),
           StatusBadge.forStatus(r.status),
-          const SizedBox(width: 12),
-          SizedBox(
-            width: 82,
-            child: Text(
-              date,
-              maxLines: 1,
-              textAlign: TextAlign.right,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(color: t.grayLt, fontSize: 11.5),
-            ),
-          ),
           IconButton(
             icon: Icon(Icons.more_vert_rounded, size: 17, color: t.grayLt),
             tooltip: 'Open in Admissions',
@@ -1117,7 +1282,6 @@ class _CalNavButton extends StatelessWidget {
     );
   }
 }
-
 
 /// Scales a series to 0..1 for a decorative sparkline. A flat or empty series
 /// returns a gentle mid-line so the card still shows something.

@@ -7,6 +7,7 @@ import '../../../../core/widgets/widgets.dart';
 import '../../data/subject_model.dart';
 import '../../data/subjects_repository.dart';
 
+
 /// Subjects — the catalogue of what is taught, per class. Search runs against
 /// the loaded list rather than re-querying, so filtering is instant and the
 /// table never flashes a spinner while you type.
@@ -32,7 +33,7 @@ class _SubjectsListScreenState extends State<SubjectsListScreen> {
     return PageScaffold(
       title: 'Subjects',
       subtitle: 'The catalogue of subjects taught in each class.',
-      breadcrumbs: const ['School Setup', 'Subjects'],
+
       icon: Icons.menu_book_rounded,
       actions: [
         OutlinedButton.icon(
@@ -90,12 +91,10 @@ class _SubjectsListScreenState extends State<SubjectsListScreen> {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+             
               _summary(subjects, classes.length),
               const SizedBox(height: 24),
-              PageSection(
-                title: 'Subject catalogue',
-                subtitle: 'Search by subject, class, section or teacher.',
-                child: AppDataTable<SubjectModel>(
+              AppDataTable<SubjectModel>(
                   rows: filtered,
                   rowsPerPage: 12,
                   initialSortColumn: 0,
@@ -202,7 +201,7 @@ class _SubjectsListScreenState extends State<SubjectsListScreen> {
                     ),
                   ],
                 ),
-              ),
+              
             ],
           );
         },

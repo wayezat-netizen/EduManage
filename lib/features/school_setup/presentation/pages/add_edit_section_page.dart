@@ -66,7 +66,7 @@ class AddEditSectionPage extends ConsumerWidget {
           ),
           DropdownSpec(
             'vicePrincipalId',
-            'Section Vice Principal',
+            'Academic Lead',
             items: [
               for (final row in teachers)
                 (row['id'] as String, row['full_name'] as String),

@@ -19,7 +19,10 @@ final themeControllerProvider = NotifierProvider<ThemeController, AppThemeId>(
   ThemeController.new,
 );
 
-final referenceUiProvider = StateProvider<bool>((ref) => false);
+/// The Students management screen uses the polished roster treatment by
+/// default: compact search/filter pills, a rounded data card and clear row
+/// actions matching the supplied Student/Teacher references.
+final referenceUiProvider = StateProvider<bool>((ref) => true);
 
 /// Whether the app shell's sidebar is collapsed to its icon rail. Toggled by
 /// the hamburger at the top of the sidebar; the shell animates the width and

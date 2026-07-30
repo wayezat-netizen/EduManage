@@ -154,16 +154,16 @@ class _OrganisationDirectoryPageState
     }).toList();
 
     return PageScaffold(
-      title: _posts ? 'Posts' : 'Departments',
+      title: _posts ? 'Posts' : 'Section Levels',
       subtitle: _posts
-          ? 'Define the job posts staff can be appointed to, and who owns them.'
-          : 'Divide the school into departments such as Senior, Middle and Cambridge.',
-      breadcrumbs: ['School Setup', _posts ? 'Posts' : 'Departments'],
+          ? 'Define the job posts staff can be appointed to and their section level.'
+          : 'Organize the school into levels such as Senior, Middle and Cambridge.',
+      breadcrumbs: ['School Setup', _posts ? 'Posts' : 'Section Levels'],
       icon: _posts ? Icons.work_outline_rounded : Icons.account_tree_rounded,
       action: FilledButton.icon(
         onPressed: () => _openForm(departments),
         icon: const Icon(Icons.add_rounded, size: 18),
-        label: Text(_posts ? 'Add Post' : 'Add Department'),
+        label: Text(_posts ? 'Add Post' : 'Add Level'),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -171,10 +171,10 @@ class _OrganisationDirectoryPageState
           _summary(all, departments, entries),
           const SizedBox(height: 24),
           PageSection(
-            title: _posts ? 'All posts' : 'All departments',
+            title: _posts ? 'All posts' : 'All section levels',
             subtitle: _posts
-                ? 'Every post, grouped by the department that owns it.'
-                : 'Every department defined for the school.',
+                ? 'Every post, grouped by its section level.'
+                : 'Every section level defined for the school.',
             child: AppDataTable<OrganisationItem>(
               rows: filtered,
               rowsPerPage: 12,
@@ -183,18 +183,18 @@ class _OrganisationDirectoryPageState
                   ? Icons.work_outline_rounded
                   : Icons.account_tree_outlined,
               emptyTitle: entries.isEmpty
-                  ? (_posts ? 'No posts yet' : 'No departments yet')
+                  ? (_posts ? 'No posts yet' : 'No section levels yet')
                   : 'No matching records',
               emptyMessage: entries.isEmpty
                   ? (_posts
                         ? 'Create a post so staff can be appointed to a defined role.'
-                        : 'Create a department to group classes and staff.')
+                        : 'Create a section level to group classes and staff.')
                   : 'Nothing matches your search or filters.',
               emptyAction: entries.isEmpty
                   ? FilledButton.icon(
                       onPressed: () => _openForm(departments),
                       icon: const Icon(Icons.add_rounded, size: 18),
-                      label: Text(_posts ? 'Add Post' : 'Add Department'),
+                      label: Text(_posts ? 'Add Post' : 'Add Level'),
                     )
                   : null,
               header: AppToolbar(
@@ -208,9 +208,9 @@ class _OrganisationDirectoryPageState
                 filters: [
                   if (_posts && departments.isNotEmpty)
                     AppFilterDropdown<String>(
-                      label: 'Department',
+                      label: 'Section Level',
                       value: _department,
-                      allLabel: 'All departments',
+                      allLabel: 'All section levels',
                       items: [for (final d in departments) (d.name, d.name)],
                       onChanged: (v) => setState(() => _department = v),
                     ),
@@ -219,13 +219,13 @@ class _OrganisationDirectoryPageState
                   AppResultCount(
                     shown: filtered.length,
                     total: entries.length,
-                    noun: _posts ? 'post' : 'department',
+                    noun: _posts ? 'post' : 'section level',
                   ),
                 ],
               ),
               columns: [
                 AppColumn(
-                  label: _posts ? 'Post' : 'Department',
+                  label: _posts ? 'Post' : 'Section Level',
                   sortBy: (e) => e.name.toLowerCase(),
                   cell: (e) => NameCell(
                     e.name,
@@ -236,7 +236,7 @@ class _OrganisationDirectoryPageState
                 ),
                 if (_posts)
                   AppColumn(
-                    label: 'Department',
+                    label: 'Section Level',
                     sortBy: (e) => e.department ?? '',
                     cell: (e) => ValueCell(e.department),
                   ),
@@ -262,12 +262,12 @@ class _OrganisationDirectoryPageState
                   cell: (e) => RowActions([
                     RowAction(
                       icon: Icons.edit_outlined,
-                      tooltip: _posts ? 'Edit post' : 'Edit department',
+                      tooltip: _posts ? 'Edit post' : 'Edit section level',
                       onPressed: () => _openForm(departments, existing: e),
                     ),
                     RowAction(
                       icon: Icons.delete_outline_rounded,
-                      tooltip: _posts ? 'Delete post' : 'Delete department',
+                      tooltip: _posts ? 'Delete post' : 'Delete section level',
                       danger: true,
                       onPressed: () => _confirmDelete(all, e),
                     ),
@@ -299,7 +299,7 @@ class _OrganisationDirectoryPageState
     return StatCardGrid(
       children: [
         StatCard(
-          label: _posts ? 'Total Posts' : 'Total Departments',
+          label: _posts ? 'Total Posts' : 'Total Section Levels',
           value: '${entries.length}',
           icon: _posts
               ? Icons.work_outline_rounded
@@ -307,13 +307,13 @@ class _OrganisationDirectoryPageState
           caption: _posts ? 'Appointable roles' : 'School divisions',
         ),
         StatCard(
-          label: _posts ? 'Departments' : 'Posts Defined',
+          label: _posts ? 'Section Levels' : 'Posts Defined',
           value: '${_posts ? departments.length : posts.length}',
           icon: _posts
               ? Icons.account_tree_rounded
               : Icons.work_outline_rounded,
           tint: t.violet,
-          caption: _posts ? 'Owning these posts' : 'Across all departments',
+          caption: _posts ? 'Owning these posts' : 'Across all levels',
         ),
         StatCard(
           label: 'Documented',
@@ -325,15 +325,15 @@ class _OrganisationDirectoryPageState
               : '${entries.length - documented} missing a description',
         ),
         StatCard(
-          label: _posts ? 'Unassigned' : 'Empty Departments',
+          label: _posts ? 'Unassigned' : 'Empty Section Levels',
           value: _posts
               ? '${posts.where((p) => !departments.any((d) => d.name == p.department)).length}'
               : '$empty',
           icon: Icons.help_outline_rounded,
           tint: t.amber,
           caption: _posts
-              ? 'Posts with no known department'
-              : 'Departments with no posts',
+              ? 'Posts with no known section level'
+              : 'Section levels with no posts',
         ),
       ],
     );
@@ -346,7 +346,7 @@ class _OrganisationDirectoryPageState
     OrganisationItem? existing,
   }) async {
     final editing = existing != null;
-    final noun = _posts ? 'Post' : 'Department';
+    final noun = _posts ? 'Post' : 'Section Level';
     final options = [for (final d in departments) (d.name, d.name)];
 
     await AppFormPage.push(
@@ -354,17 +354,17 @@ class _OrganisationDirectoryPageState
       title: '${editing ? 'Edit' : 'Add'} $noun',
       subtitle: _posts
           ? 'Posts are the job titles staff can be appointed to.'
-          : 'Departments group the classes, posts and staff beneath them.',
+          : 'Section levels group the classes, posts and staff beneath them.',
       icon: _posts ? Icons.work_outline_rounded : Icons.account_tree_rounded,
-      breadcrumbs: ['School Setup', _posts ? 'Posts' : 'Departments'],
+      breadcrumbs: ['School Setup', _posts ? 'Posts' : 'Section Levels'],
       submitLabel: editing ? 'Save Changes' : 'Create $noun',
       successMessage: editing ? '$noun updated.' : '$noun added.',
       fields: [
         SectionHeader(
           '$noun details',
           subtitle: _posts
-              ? 'Name the post and choose the department that owns it.'
-              : 'Name the department and describe what it covers.',
+              ? 'Name the post and choose the section level that owns it.'
+              : 'Name the section level and describe what it covers.',
         ),
         TextSpec(
           'name',
@@ -375,7 +375,7 @@ class _OrganisationDirectoryPageState
         if (_posts && options.isNotEmpty)
           DropdownSpec(
             'department',
-            'Department',
+            'Section Level',
             required: true,
             items: options,
           ),
@@ -385,7 +385,7 @@ class _OrganisationDirectoryPageState
           maxLines: 3,
           hintText: _posts
               ? 'Brief responsibilities for this post.'
-              : 'What this department covers.',
+              : 'What this section level covers.',
         ),
       ],
       initialValues: {
@@ -445,8 +445,7 @@ class _OrganisationDirectoryPageState
       }
     }
 
-    final noun = _posts ? 'Post' : 'Department';
-    final confirmed = await ConfirmDialog.show(
+final noun = _posts ? 'Post' : 'Section Level';    final confirmed = await ConfirmDialog.show(
       context,
       title: 'Delete $noun',
       message: 'Remove "${entry.name}"? This cannot be undone.',

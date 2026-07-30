@@ -36,6 +36,7 @@ class AppDataTable<T> extends StatefulWidget {
     required this.rows,
     required this.columns,
     this.rowsPerPage = 10,
+    this.rowsPerPageOptions = const [10, 25, 50],
     this.initialSortColumn,
     this.initialSortAscending = true,
     this.header,
@@ -43,11 +44,16 @@ class AppDataTable<T> extends StatefulWidget {
     this.emptyMessage,
     this.emptyIcon = Icons.inbox_outlined,
     this.emptyAction,
+    this.itemLabel,
   });
 
   final List<T> rows;
   final List<AppColumn<T>> columns;
   final int rowsPerPage;
+
+  /// Choices offered by the "Rows per page" dropdown in the footer. Must
+  /// include [rowsPerPage] itself so the initial value has somewhere to land.
+  final List<int> rowsPerPageOptions;
 
   /// Index into [columns] to sort by on first build (must have a [AppColumn.sortBy]).
   final int? initialSortColumn;
@@ -65,6 +71,10 @@ class AppDataTable<T> extends StatefulWidget {
   final IconData emptyIcon;
   final Widget? emptyAction;
 
+  /// Plural noun for the footer count, e.g. "classes" → "Showing 1–12 of 21
+  /// classes". Omit for a bare "Showing 1–12 of 21".
+  final String? itemLabel;
+
   @override
   State<AppDataTable<T>> createState() => _AppDataTableState<T>();
 }
@@ -73,6 +83,7 @@ class _AppDataTableState<T> extends State<AppDataTable<T>> {
   int? _sortColumn;
   late bool _ascending;
   int _page = 0;
+  late int _rowsPerPage;
 
   /// Cached sort result. Recomputed only when the rows or the sort change —
   /// this used to copy and re-sort the entire row list on EVERY build, so any
@@ -85,6 +96,7 @@ class _AppDataTableState<T> extends State<AppDataTable<T>> {
     super.initState();
     _sortColumn = widget.initialSortColumn;
     _ascending = widget.initialSortAscending;
+    _rowsPerPage = widget.rowsPerPage;
   }
 
   @override
@@ -100,7 +112,7 @@ class _AppDataTableState<T> extends State<AppDataTable<T>> {
   }
 
   int get _maxPage =>
-      widget.rows.isEmpty ? 0 : (widget.rows.length - 1) ~/ widget.rowsPerPage;
+      widget.rows.isEmpty ? 0 : (widget.rows.length - 1) ~/ _rowsPerPage;
 
   /// Invalidate the cache whenever the sort itself changes.
   void _resort(int column, bool ascending) {
@@ -130,8 +142,8 @@ class _AppDataTableState<T> extends State<AppDataTable<T>> {
   Widget build(BuildContext context) {
     final t = Theme.of(context).extension<AppTokens>()!;
     final sorted = _sortedRows;
-    final start = _page * widget.rowsPerPage;
-    final pageRows = sorted.skip(start).take(widget.rowsPerPage).toList();
+    final start = _page * _rowsPerPage;
+    final pageRows = sorted.skip(start).take(_rowsPerPage).toList();
 
     return AppCard(
       padding: EdgeInsets.zero,
@@ -203,14 +215,21 @@ class _AppDataTableState<T> extends State<AppDataTable<T>> {
               ),
             ),
           ),
-          if (widget.rows.length > widget.rowsPerPage)
+          if (widget.rows.isNotEmpty)
             _Pager(
               page: _page,
               maxPage: _maxPage,
               total: widget.rows.length,
-              rowsPerPage: widget.rowsPerPage,
+              rowsPerPage: _rowsPerPage,
+              rowsPerPageOptions: widget.rowsPerPageOptions,
+              itemLabel: widget.itemLabel,
+              onPageSelected: (page) => setState(() => _page = page),
               onPrev: _page == 0 ? null : () => setState(() => _page--),
               onNext: _page >= _maxPage ? null : () => setState(() => _page++),
+              onRowsPerPageChanged: (value) => setState(() {
+                _rowsPerPage = value;
+                _page = 0;
+              }),
             ),
         ],
       ),
@@ -224,60 +243,249 @@ class _Pager extends StatelessWidget {
     required this.maxPage,
     required this.total,
     required this.rowsPerPage,
+    required this.rowsPerPageOptions,
+    required this.itemLabel,
+    required this.onPageSelected,
     required this.onPrev,
     required this.onNext,
+    required this.onRowsPerPageChanged,
   });
 
   final int page;
   final int maxPage;
   final int total;
   final int rowsPerPage;
+  final List<int> rowsPerPageOptions;
+  final String? itemLabel;
+  final ValueChanged<int> onPageSelected;
   final VoidCallback? onPrev;
   final VoidCallback? onNext;
+  final ValueChanged<int> onRowsPerPageChanged;
 
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).extension<AppTokens>()!;
-    final from = page * rowsPerPage + 1;
+    final from = total == 0 ? 0 : page * rowsPerPage + 1;
     final to = ((page + 1) * rowsPerPage).clamp(0, total);
+    final countText = itemLabel == null
+        ? 'Showing $from–$to of $total'
+        : 'Showing $from–$to of $total $itemLabel';
+
+    // Guarantees the current value is always a valid dropdown item even if a
+    // caller passes a rowsPerPage that isn't in rowsPerPageOptions.
+    final options = {rowsPerPage, ...rowsPerPageOptions}.toList()..sort();
+
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
         border: Border(top: BorderSide(color: t.border)),
       ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.end,
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 16,
+        runSpacing: 10,
         children: [
           Text(
-            '$from–$to of $total',
-            style: TextStyle(color: t.gray, fontSize: 12),
-          ),
-          Container(
-            margin: const EdgeInsets.symmetric(horizontal: 12),
-            width: 1,
-            height: 16,
-            color: t.border,
-          ),
-          Text(
-            'Page ${page + 1} of ${maxPage + 1}',
+            countText,
             style: TextStyle(
               color: t.gray,
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
+              fontSize: 12.5,
+              fontWeight: FontWeight.w500,
             ),
           ),
-          const SizedBox(width: 4),
-          IconButton(
-            onPressed: onPrev,
-            icon: const Icon(Icons.chevron_left_rounded),
-            tooltip: 'Previous',
-          ),
-          IconButton(
-            onPressed: onNext,
-            icon: const Icon(Icons.chevron_right_rounded),
-            tooltip: 'Next',
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'Rows per page',
+                style: TextStyle(
+                  color: t.gray,
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              const SizedBox(width: 8),
+              _RowsPerPageDropdown(
+                value: rowsPerPage,
+                options: options,
+                onChanged: onRowsPerPageChanged,
+              ),
+              const SizedBox(width: 12),
+              _PagerButton(
+                icon: Icons.chevron_left_rounded,
+                onPressed: onPrev,
+                tooltip: 'Previous',
+              ),
+              const SizedBox(width: 6),
+              for (final index in _visiblePages)
+                Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: _PageNumberButton(
+                    number: index + 1,
+                    selected: index == page,
+                    onPressed:
+                        index == page ? null : () => onPageSelected(index),
+                  ),
+                ),
+              _PagerButton(
+                icon: Icons.chevron_right_rounded,
+                onPressed: onNext,
+                tooltip: 'Next',
+              ),
+            ],
           ),
         ],
+      ),
+    );
+  }
+
+  /// Keep the footer compact while preserving a direct route to the first,
+  /// current and final pages on long lists.
+  List<int> get _visiblePages {
+    if (maxPage <= 4) return List.generate(maxPage + 1, (index) => index);
+    final pages = <int>{0, maxPage, page - 1, page, page + 1}
+      ..removeWhere((index) => index < 0 || index > maxPage);
+    return pages.toList()..sort();
+  }
+}
+
+/// Bordered rounded-square dropdown for the page-size choice, matching the
+/// reference footer's "Rows per page  [10 ▾]" control.
+class _RowsPerPageDropdown extends StatelessWidget {
+  const _RowsPerPageDropdown({
+    required this.value,
+    required this.options,
+    required this.onChanged,
+  });
+
+  final int value;
+  final List<int> options;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).extension<AppTokens>()!;
+    return Container(
+      height: 32,
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      decoration: BoxDecoration(
+        color: t.surface,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: t.border),
+      ),
+      child: DropdownButtonHideUnderline(
+        child: DropdownButton<int>(
+          value: value,
+          isDense: true,
+          icon: Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: t.gray),
+          style: TextStyle(
+            color: t.text,
+            fontSize: 12.5,
+            fontWeight: FontWeight.w600,
+          ),
+          borderRadius: BorderRadius.circular(10),
+          items: [
+            for (final n in options)
+              DropdownMenuItem(value: n, child: Text('$n')),
+          ],
+          onChanged: (v) {
+            if (v != null) onChanged(v);
+          },
+        ),
+      ),
+    );
+  }
+}
+
+/// Bordered rounded-square prev/next chevron button — matches the page-number
+/// buttons' shape so the whole pager reads as one connected control group.
+class _PagerButton extends StatelessWidget {
+  const _PagerButton({
+    required this.icon,
+    required this.onPressed,
+    required this.tooltip,
+  });
+
+  final IconData icon;
+  final VoidCallback? onPressed;
+  final String tooltip;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).extension<AppTokens>()!;
+    final enabled = onPressed != null;
+    return Tooltip(
+      message: tooltip,
+      child: SizedBox(
+        width: 32,
+        height: 32,
+        child: Material(
+          color: t.surface,
+          borderRadius: BorderRadius.circular(8),
+          child: InkWell(
+            onTap: onPressed,
+            borderRadius: BorderRadius.circular(8),
+            child: Container(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: t.border),
+              ),
+              alignment: Alignment.center,
+              child: Icon(
+                icon,
+                size: 18,
+                color: enabled ? t.text : t.grayLt,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Rounded-square page-number button — filled brand blue when selected,
+/// bordered/neutral otherwise, matching the reference footer exactly.
+class _PageNumberButton extends StatelessWidget {
+  const _PageNumberButton({
+    required this.number,
+    required this.selected,
+    required this.onPressed,
+  });
+
+  final int number;
+  final bool selected;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).extension<AppTokens>()!;
+    return SizedBox(
+      width: 32,
+      height: 32,
+      child: Material(
+        color: selected ? t.royal : t.surface,
+        borderRadius: BorderRadius.circular(8),
+        child: InkWell(
+          onTap: onPressed,
+          borderRadius: BorderRadius.circular(8),
+          child: Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(8),
+              border: selected ? null : Border.all(color: t.border),
+            ),
+            alignment: Alignment.center,
+            child: Text(
+              '$number',
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+                color: selected ? Colors.white : t.gray,
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

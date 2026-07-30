@@ -7,6 +7,7 @@ import '../../../../core/widgets/widgets.dart';
 import '../../domain/entities/section.dart';
 import '../controllers/class_providers.dart';
 import '../controllers/section_providers.dart';
+import '../widgets/setup_page_intro.dart';
 
 
 /// Sections — the top level of the school's academic structure. Classes hang
@@ -32,8 +33,8 @@ class _SectionsPageState extends ConsumerState<SectionsPage> {
 
     return PageScaffold(
       title: 'Sections',
-      subtitle: 'Group classes under a section and assign its vice principal.',
-      breadcrumbs: const ['School Setup', 'Sections'],
+      subtitle: 'Group classes under a section and assign its academic lead.',
+  
       icon: Icons.category_rounded,
       action: FilledButton.icon(
         onPressed: () => context.push('/admin/sections/add'),
@@ -49,6 +50,7 @@ class _SectionsPageState extends ConsumerState<SectionsPage> {
             'Sections are the top level of your school structure. Create one to '
             'start adding classes.',
         builder: (sections) {
+          final t = Theme.of(context).extension<AppTokens>()!;
           int classesIn(Section s) =>
               classes.where((c) => c.sectionId == s.id).length;
 
@@ -73,12 +75,10 @@ class _SectionsPageState extends ConsumerState<SectionsPage> {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+             
               _summary(sections, classes.length),
               const SizedBox(height: 24),
-              PageSection(
-                title: 'All sections',
-                subtitle: 'Search, filter and manage every section.',
-                child: AppDataTable<Section>(
+              AppDataTable<Section>(
                   rows: filtered,
                   rowsPerPage: 12,
                   initialSortColumn: 0,
@@ -134,7 +134,7 @@ class _SectionsPageState extends ConsumerState<SectionsPage> {
                       cell: (s) => ValueCell(s.groupType),
                     ),
                     AppColumn(
-                      label: 'Vice Principal',
+                      label: 'Academic Lead',
                       sortBy: (s) => s.vicePrincipalName ?? '',
                       cell: (s) => ValueCell(s.vicePrincipalName),
                     ),
@@ -184,7 +184,7 @@ class _SectionsPageState extends ConsumerState<SectionsPage> {
                     ),
                   ],
                 ),
-              ),
+          
             ],
           );
         },

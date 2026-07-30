@@ -8,6 +8,7 @@ import '../controllers/class_providers.dart';
 import '../controllers/section_providers.dart';
 
 
+
 const _classTypeOptions = <String>[
   'ECE I',
   'ECE II',
@@ -57,7 +58,7 @@ class _ClassesPageState extends ConsumerState<ClassesPage> {
     return PageScaffold(
       title: 'Classes',
       subtitle: 'Every class in the school, organised under its section.',
-      breadcrumbs: const ['School Setup', 'Classes'],
+
       icon: Icons.class_rounded,
       action: FilledButton.icon(
         onPressed: () => _openForm(),
@@ -73,6 +74,7 @@ class _ClassesPageState extends ConsumerState<ClassesPage> {
             'Add your first class to start assigning students, subjects and '
             'timetables.',
         builder: (rows) {
+          final t = Theme.of(context).extension<AppTokens>()!;
           final filtered = rows.where((c) {
             final haystack = [
               c.name,
@@ -90,12 +92,10 @@ class _ClassesPageState extends ConsumerState<ClassesPage> {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+        
               _summary(rows),
               const SizedBox(height: 24),
-              PageSection(
-                title: 'All classes',
-                subtitle: 'Search by name, section, teacher or class type.',
-                child: AppDataTable<SchoolClass>(
+              AppDataTable<SchoolClass>(
                   rows: filtered,
                   rowsPerPage: 12,
                   initialSortColumn: 0,
@@ -208,7 +208,7 @@ class _ClassesPageState extends ConsumerState<ClassesPage> {
                     ),
                   ],
                 ),
-              ),
+            
             ],
           );
         },
@@ -269,7 +269,7 @@ class _ClassesPageState extends ConsumerState<ClassesPage> {
           ? 'Update ${existing.name} and its assignments.'
           : 'Create a class and place it under a section.',
       icon: Icons.class_rounded,
-      breadcrumbs: const ['School Setup', 'Classes'],
+   
       submitLabel: editing ? 'Save Changes' : 'Create Class',
       successMessage: editing ? 'Class updated.' : 'Class added.',
       fields: [

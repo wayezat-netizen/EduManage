@@ -10,7 +10,8 @@ import 'app_card.dart';
 ///
 /// Two surfaces:
 /// * default — light card, tinted accent, colour spent only on the icon, the
-///   growth badge and the sparkline. Reads premium/enterprise.
+///   growth badge, a soft decorative wave in the corner, and the sparkline.
+///   Reads premium/enterprise.
 /// * [bold] — full-bleed tinted gradient with white content and a glow. Used
 ///   on the admin front page, where the KPI row is the hero of the screen.
 ///   Opt-in per call site so the quieter dashboards are unaffected.
@@ -27,13 +28,15 @@ class StatCard extends StatelessWidget {
     this.sparkline,
     this.onTap,
     this.bold = false,
+    this.showChevron = true,
   });
 
   final String label;
   final String value;
   final IconData icon;
 
-  /// Accent colour for the icon badge + sparkline. Defaults to the brand blue.
+  /// Accent colour for the icon badge, wave, chevron + sparkline. Defaults to
+  /// the brand blue.
   final Color? tint;
   final String? delta;
   final bool deltaPositive;
@@ -50,6 +53,11 @@ class StatCard extends StatelessWidget {
   /// Full-bleed gradient surface with white content (see the class doc).
   final bool bold;
 
+  /// Shows the small top-right chevron on the default (non-bold) surface.
+  /// Purely decorative unless [onTap] is set, in which case it hints the
+  /// card is tappable.
+  final bool showChevron;
+
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).extension<AppTokens>()!;
@@ -58,120 +66,152 @@ class StatCard extends StatelessWidget {
 
     final deltaColor = deltaPositive ? t.green : t.red;
 
-    return AppCard(
-      padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
-      onTap: onTap,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
+    return Transform.scale(
+      scale: 0.99,
+      child: AppCard(
+        padding: EdgeInsets.zero,
+        onTap: onTap,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(t.radiusLg),
+          child: Stack(
             children: [
-              Container(
-                width: 38,
-                height: 38,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: accent.withValues(alpha: 0.10),
-                  borderRadius: BorderRadius.circular(11),
-                ),
-                child: Icon(icon, color: accent, size: 19),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  label,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: t.text,
-                    fontSize: 13,
-                    height: 1.2,
-                    fontWeight: FontWeight.w600,
-                  ),
+              // Soft decorative wave bleeding off the bottom-right corner —
+              // tinted to the card's accent so it reads as a family with the
+              // icon badge rather than a separate decoration.
+              Positioned.fill(
+                child: CustomPaint(
+                  painter: _WavePainter(accent),
                 ),
               ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Flexible(
-                child: Text(
-                  value,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppFont.display(
-                    TextStyle(
-                      color: t.text,
-                      fontSize: 26,
-                      height: 1.1,
-                      letterSpacing: -0.6,
-                      fontWeight: FontWeight.w800,
-                      // Even digit widths so multi-digit KPIs stay optically
-                      // aligned — the standard premium-dashboard number setting.
-                      fontFeatures: const [FontFeature.tabularFigures()],
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          width: 38,
+                          height: 38,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: accent.withValues(alpha: 0.10),
+                            borderRadius: BorderRadius.circular(11),
+                          ),
+                          child: Icon(icon, color: accent, size: 19),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            label,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: t.text,
+                              fontSize: 13,
+                              height: 1.2,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        if (showChevron) ...[
+                          const SizedBox(width: 6),
+                          Icon(
+                            Icons.chevron_right_rounded,
+                            size: 18,
+                            color: t.grayLt,
+                          ),
+                        ],
+                      ],
                     ),
-                  ),
-                ),
-              ),
-              if (delta != null) ...[
-                const SizedBox(width: 10),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 3,
-                  ),
-                  decoration: BoxDecoration(
-                    color: deltaColor.withValues(alpha: 0.10),
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        deltaPositive
-                            ? Icons.arrow_upward_rounded
-                            : Icons.arrow_downward_rounded,
-                        color: deltaColor,
-                        size: 12,
-                      ),
-                      const SizedBox(width: 3),
+                    const SizedBox(height: 14),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            value,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppFont.display(
+                              TextStyle(
+                                color: t.text,
+                                fontSize: 26,
+                                height: 1.1,
+                                letterSpacing: -0.6,
+                                fontWeight: FontWeight.w800,
+                                // Even digit widths so multi-digit KPIs stay
+                                // optically aligned — the standard
+                                // premium-dashboard number setting.
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                        if (delta != null) ...[
+                          const SizedBox(width: 10),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: deltaColor.withValues(alpha: 0.10),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  deltaPositive
+                                      ? Icons.arrow_upward_rounded
+                                      : Icons.arrow_downward_rounded,
+                                  color: deltaColor,
+                                  size: 12,
+                                ),
+                                const SizedBox(width: 3),
+                                Text(
+                                  delta!,
+                                  style: TextStyle(
+                                    color: deltaColor,
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                    if (caption != null) ...[
+                      const SizedBox(height: 4),
                       Text(
-                        delta!,
-                        style: TextStyle(
-                          color: deltaColor,
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w700,
+                        caption!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: t.gray, fontSize: 11.5),
+                      ),
+                    ],
+                    if (sparkline != null && sparkline!.length > 1) ...[
+                      const SizedBox(height: 10),
+                      SizedBox(
+                        height: 26,
+                        child: CustomPaint(
+                          painter: _SparklinePainter(sparkline!, accent),
+                          size: Size.infinite,
                         ),
                       ),
                     ],
-                  ),
+                  ],
                 ),
-              ],
+              ),
             ],
           ),
-          if (caption != null) ...[
-            const SizedBox(height: 4),
-            Text(
-              caption!,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(color: t.gray, fontSize: 11.5),
-            ),
-          ],
-          if (sparkline != null && sparkline!.length > 1) ...[
-            const SizedBox(height: 10),
-            SizedBox(
-              height: 26,
-              child: CustomPaint(
-                painter: _SparklinePainter(sparkline!, accent),
-                size: Size.infinite,
-              ),
-            ),
-          ],
-        ],
+        ),
       ),
     );
   }
@@ -409,6 +449,48 @@ class StatCardGrid extends StatelessWidget {
       },
     );
   }
+}
+
+/// Faint two-layer wave bleeding off the bottom-right corner of a default
+/// [StatCard] — tinted to the card's accent at very low opacity so it reads
+/// as texture, never competing with the number/label above it.
+class _WavePainter extends CustomPainter {
+  const _WavePainter(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+
+    // Back layer — lower, wider curve.
+    final back = Path()
+      ..moveTo(w * 0.42, h)
+      ..cubicTo(w * 0.58, h * 0.72, w * 0.74, h * 0.98, w * 0.90, h * 0.68)
+      ..cubicTo(w * 1.02, h * 0.48, w * 1.02, h * 0.30, w, h * 0.10)
+      ..lineTo(w, h)
+      ..close();
+    canvas.drawPath(
+      back,
+      Paint()..color = color.withValues(alpha: 0.06),
+    );
+
+    // Front layer — tighter curve, slightly darker, sits closer to the corner.
+    final front = Path()
+      ..moveTo(w * 0.62, h)
+      ..cubicTo(w * 0.74, h * 0.80, w * 0.86, h * 1.02, w * 0.96, h * 0.78)
+      ..cubicTo(w * 1.02, h * 0.62, w * 1.02, h * 0.46, w, h * 0.30)
+      ..lineTo(w, h)
+      ..close();
+    canvas.drawPath(
+      front,
+      Paint()..color = color.withValues(alpha: 0.09),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_WavePainter old) => old.color != color;
 }
 
 /// Draws a smooth accent line with a soft fade beneath it, from normalized

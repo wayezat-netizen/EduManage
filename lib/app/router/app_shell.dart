@@ -17,6 +17,7 @@ import '../../core/theme/theme_controller.dart';
 import '../../features/auth/domain/entities/app_user.dart';
 import '../../features/auth/presentation/controllers/auth_controller.dart';
 import 'app_sidebar.dart';
+import '../../features/settings/presentation/pages/my_profile_page.dart';
 import 'nav_config.dart';
 import 'nav_bar_styles.dart';
 
@@ -440,7 +441,7 @@ class _MenuBars extends StatelessWidget {
 
 /// The sidebar's footer identity card — avatar, name, role and an overflow
 /// menu holding Sign out.
-class _SidebarProfileCard extends StatelessWidget {
+class _SidebarProfileCard extends ConsumerWidget {
   const _SidebarProfileCard({
     required this.user,
     required this.onSignOut,
@@ -451,78 +452,56 @@ class _SidebarProfileCard extends StatelessWidget {
   final VoidCallback onSignOut;
   final bool collapsed;
 
-  String get _initials {
-    final parts = user.fullName
-        .trim()
-        .split(RegExp(r'\s+'))
-        .where((p) => p.isNotEmpty)
-        .toList();
-    if (parts.isEmpty) return '?';
-    if (parts.length == 1) return parts.first.characters.first.toUpperCase();
-    return (parts.first.characters.first + parts.last.characters.first)
-        .toUpperCase();
-  }
-
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final base = AppNav.shellBase(user.role);
+    // FIX: myProfileProvider is now a `.family` provider keyed by userId, so
+    // each account (admin/teacher/student) gets its own avatar/name state and
+    // its own SharedPreferences keys — no more shared profile across roles.
+    final profile = ref.watch(myProfileProvider(user.id));
+
+    final avatarImage = profile.avatarBytes != null
+        ? Image.memory(profile.avatarBytes!, fit: BoxFit.cover)
+        : Image.asset('assets/images/school_logo.png', fit: BoxFit.cover);
+
     if (collapsed) {
-      return Material(
-        color: NavBarStyles.profileBg,
-        borderRadius: BorderRadius.circular(14),
-        clipBehavior: Clip.antiAlias,
-        child: Container(
-          decoration: BoxDecoration(
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Material(
+            color: NavBarStyles.profileBg,
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: NavBarStyles.profileBorder, width: 1.2),
-          ),
-          child: PopupMenuButton<String>(
-            tooltip: 'Profile settings',
-            offset: const Offset(0, -8),
-            position: PopupMenuPosition.over,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-            onSelected: (v) {
-              if (v == 'signout') onSignOut();
-            },
-            itemBuilder: (context) => const [
-              PopupMenuItem(
-                value: 'signout',
-                child: Row(
-                  children: [
-                    Icon(Icons.logout_rounded, size: 18),
-                    SizedBox(width: 10),
-                    Text('Sign out'),
-                  ],
-                ),
+            clipBehavior: Clip.antiAlias,
+            child: Container(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: NavBarStyles.profileBorder, width: 1.2),
               ),
-            ],
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              child: Center(
-                child: Container(
-                  width: 38,
-                  height: 38,
-                  alignment: Alignment.center,
-                  decoration: const BoxDecoration(
-                    color: Color(
-                      0xFF2563EB,
-                    ), // Vibrant blue avatar bg from mockup 1
-                    shape: BoxShape.circle,
-                  ),
-                  child: Text(
-                    _initials,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w800,
+              child: InkWell(
+                onTap: () => context.go('$base/my-profile'),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: Center(
+                    child: Container(
+                      width: 38,
+                      height: 38,
+                      decoration: const BoxDecoration(
+                        shape: BoxShape.circle,
+                      ),
+                      child: ClipOval(child: avatarImage),
                     ),
                   ),
                 ),
               ),
             ),
           ),
-        ),
+          const SizedBox(height: 8),
+          IconButton(
+            icon: const Icon(Icons.logout_rounded, color: Colors.white60, size: 20),
+            onPressed: onSignOut,
+            tooltip: 'Sign out',
+          ),
+        ],
       );
     }
 
@@ -535,28 +514,8 @@ class _SidebarProfileCard extends StatelessWidget {
           borderRadius: BorderRadius.circular(14),
           border: Border.all(color: NavBarStyles.profileBorder, width: 1.2),
         ),
-        child: PopupMenuButton<String>(
-          tooltip: '',
-          offset: const Offset(0, -8),
-          position: PopupMenuPosition.over,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
-          onSelected: (v) {
-            if (v == 'signout') onSignOut();
-          },
-          itemBuilder: (context) => const [
-            PopupMenuItem(
-              value: 'signout',
-              child: Row(
-                children: [
-                  Icon(Icons.logout_rounded, size: 18),
-                  SizedBox(width: 10),
-                  Text('Sign out'),
-                ],
-              ),
-            ),
-          ],
+        child: InkWell(
+          onTap: () => context.go('$base/my-profile'),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
             child: Row(
@@ -564,21 +523,10 @@ class _SidebarProfileCard extends StatelessWidget {
                 Container(
                   width: 38,
                   height: 38,
-                  alignment: Alignment.center,
                   decoration: const BoxDecoration(
-                    color: Color(
-                      0xFF2563EB,
-                    ), // Vibrant blue avatar bg from mockup 1
                     shape: BoxShape.circle,
                   ),
-                  child: Text(
-                    _initials,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
+                  child: ClipOval(child: avatarImage),
                 ),
                 const SizedBox(width: 11),
                 Expanded(
@@ -587,7 +535,7 @@ class _SidebarProfileCard extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        user.fullName,
+                        profile.fullName,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
@@ -610,10 +558,6 @@ class _SidebarProfileCard extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 3),
-                      // FIX: removed `const` from this Row — a Container has
-                      // no const constructor, so wrapping it in a const Row
-                      // caused "Cannot invoke a non-'const' constructor
-                      // where a const expression is expected."
                       Row(
                         children: [
                           Container(
@@ -637,10 +581,14 @@ class _SidebarProfileCard extends StatelessWidget {
                     ],
                   ),
                 ),
-                const Icon(
-                  Icons.keyboard_arrow_up_rounded,
-                  size: 18,
-                  color: NavBarStyles.sidebarTextMutedColor,
+                IconButton(
+                  icon: const Icon(
+                    Icons.logout_rounded,
+                    size: 18,
+                    color: NavBarStyles.sidebarTextMutedColor,
+                  ),
+                  tooltip: 'Sign out',
+                  onPressed: onSignOut,
                 ),
               ],
             ),

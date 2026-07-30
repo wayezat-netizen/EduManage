@@ -61,6 +61,7 @@ import '../../features/messaging/presentation/pages/sms_pages.dart';
 import '../../features/messaging/presentation/pages/teacher_messages_page.dart';
 import '../../features/messaging/presentation/pages/admin_messages_page.dart';
 import '../../features/settings/presentation/pages/settings_page.dart';
+import '../../features/settings/presentation/pages/my_profile_page.dart';
 import '../../features/timetable/presentation/pages/timetable_page.dart';
 import '../../features/timetable/presentation/pages/teacher_timetable_route.dart';
 import '../../features/school_setup/presentation/pages/sections_page.dart';
@@ -199,6 +200,10 @@ ShellRoute _shellRouteFor(Ref ref, AppRole role) {
           path: '$base/${item.path}',
           builder: (context, state) => _pageFor(role, item),
         ),
+      GoRoute(
+        path: '$base/my-profile',
+        builder: (context, state) => const MyProfilePage(),
+      ),
       if (role == AppRole.admin || role == AppRole.finance)
         GoRoute(
           path: '$base/challans/print',
