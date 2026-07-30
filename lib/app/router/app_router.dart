@@ -28,7 +28,6 @@ import '../../features/finance/presentation/pages/new_classes_page.dart';
 import '../../features/finance/presentation/pages/scholarship_page.dart';
 import '../../features/finance/presentation/pages/scholarships_given_page.dart';
 import '../../features/finance/presentation/pages/student_fee_plan_page.dart';
-import '../../features/finance/presentation/pages/transport_page.dart';
 import '../../features/finance/presentation/pages/yearly_reports_page.dart';
 import '../../features/exams/presentation/pages/exam_list_page.dart';
 import '../../features/exams/presentation/pages/exam_assessment_page.dart';
@@ -141,15 +140,18 @@ final appRouterProvider = Provider<GoRouter>((ref) {
 CustomTransitionPage<void> _fadeThroughPage(GoRouterState state, Widget child) {
   return CustomTransitionPage<void>(
     key: state.pageKey,
-    transitionDuration: const Duration(milliseconds: 520),
-    reverseTransitionDuration: const Duration(milliseconds: 380),
+    // Short on purpose: a half-second hand-off between two screens is felt as
+    // lag, not polish. Long enough to read as a transition, short enough that
+    // the next screen is interactive almost immediately.
+    transitionDuration: const Duration(milliseconds: 240),
+    reverseTransitionDuration: const Duration(milliseconds: 180),
     child: child,
     transitionsBuilder: (context, animation, secondaryAnimation, child) {
       if (MediaQuery.of(context).disableAnimations) return child;
-      // Incoming: hold briefly so the old screen can clear, then rise + focus.
+      // Incoming: a very short hold so the old screen can clear, then focus.
       final enter = CurvedAnimation(
         parent: animation,
-        curve: const Interval(0.3, 1, curve: Cubic(0.2, 0.0, 0.0, 1.0)),
+        curve: const Interval(0.15, 1, curve: Cubic(0.2, 0.0, 0.0, 1.0)),
       );
       // Outgoing: recede slightly and dissolve.
       final exit = CurvedAnimation(
@@ -164,7 +166,9 @@ CustomTransitionPage<void> _fadeThroughPage(GoRouterState state, Widget child) {
             opacity: enter,
             child: ScaleTransition(
               scale: Tween<double>(begin: 1.03, end: 1).animate(enter),
-              child: child,
+              // Rasterise the page once and composite it through the
+              // transition, instead of repainting it on every frame.
+              child: RepaintBoundary(child: child),
             ),
           ),
         ),
@@ -524,6 +528,5 @@ Widget _pageFor(AppRole role, NavItem item) => switch ((role, item.path)) {
     const CompleteFeeReportsPage(),
   (AppRole.finance || AppRole.admin, 'reports-yearly') =>
     const YearlyReportsPage(),
-  (AppRole.finance || AppRole.admin, 'transport') => const TransportPage(),
   _ => FeaturePlaceholder(title: item.label),
 };

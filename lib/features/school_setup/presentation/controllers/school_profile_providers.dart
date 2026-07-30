@@ -7,7 +7,7 @@ import '../../domain/repositories/school_profile_repository.dart';
 class MockSchoolProfileRepository implements SchoolProfileRepository {
   @override
   Future<SchoolProfile> getProfile() async {
-    await Future.delayed(const Duration(milliseconds: 300));
+
     return SchoolProfile(
       id: 'local-school-1',
       name: 'EduManage Demo School',
@@ -26,7 +26,7 @@ class MockSchoolProfileRepository implements SchoolProfileRepository {
     String? email,
     String? address,
   }) async {
-    await Future.delayed(const Duration(milliseconds: 300));
+
     // No-op in offline mode — nothing to persist to.
   }
 }

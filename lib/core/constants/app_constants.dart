@@ -176,7 +176,6 @@ class Tables {
   static const feePlans = 'fee_plans';
   static const feeChallans = 'fee_challans';
   static const scholarships = 'scholarships';
-  static const transportRoutes = 'transport_routes';
   static const notices = 'notices';
   static const messages = 'messages';
 }

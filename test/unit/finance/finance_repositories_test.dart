@@ -3,10 +3,8 @@ import 'package:edumanage/features/finance/data/repositories/fee_report_reposito
 import 'package:edumanage/features/finance/data/repositories/mock/in_memory_challan_repository.dart';
 import 'package:edumanage/features/finance/data/repositories/mock/in_memory_fee_plan_repository.dart';
 import 'package:edumanage/features/finance/data/repositories/mock/in_memory_scholarship_repository.dart';
-import 'package:edumanage/features/finance/data/repositories/mock/in_memory_transport_repository.dart';
 import 'package:edumanage/features/finance/domain/entities/fee_plan.dart';
 import 'package:edumanage/features/finance/domain/entities/scholarship.dart';
-import 'package:edumanage/features/finance/domain/entities/transport_route.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/hive_test_env.dart';
@@ -108,61 +106,6 @@ void main() {
       final result =
           await repo.updateStatus('nope', ScholarshipStatus.approved);
       expect(result.isLeft(), isTrue);
-    });
-  });
-
-  group('InMemoryTransportRepository', () {
-    test('assign then unassign round-trips', () async {
-      final repo = InMemoryTransportRepository();
-      const routeId = 'rt-01';
-      final before =
-          (await repo.fetchAssignments(routeId)).getOrElse((_) => []);
-
-      final created = (await repo.assign(
-        const TransportAssignment(
-          id: '',
-          routeId: routeId,
-          studentId: 'std-08',
-          studentName: 'Usman Tariq',
-          className: 'Grade 9 - A',
-        ),
-      ))
-          .getOrElse((f) => throw StateError(f.message));
-
-      var current = (await repo.fetchAssignments(routeId)).getOrElse((_) => []);
-      expect(current.length, before.length + 1);
-
-      await repo.unassign(created.id);
-      current = (await repo.fetchAssignments(routeId)).getOrElse((_) => []);
-      expect(current.length, before.length);
-    });
-
-    test('assigning the same student to a route twice fails', () async {
-      final repo = InMemoryTransportRepository();
-      final existing =
-          (await repo.fetchAssignments('rt-01')).getOrElse((_) => []).first;
-
-      final result = await repo.assign(
-        TransportAssignment(
-          id: '',
-          routeId: 'rt-01',
-          studentId: existing.studentId,
-          studentName: existing.studentName,
-          className: existing.className,
-        ),
-      );
-      expect(result.isLeft(), isTrue);
-    });
-
-    test('deleteRoute also drops that route\'s assignments', () async {
-      final repo = InMemoryTransportRepository();
-      await repo.deleteRoute('rt-01');
-
-      final routes = (await repo.fetchRoutes()).getOrElse((_) => []);
-      expect(routes.any((r) => r.id == 'rt-01'), isFalse);
-      final assignments =
-          (await repo.fetchAssignments('rt-01')).getOrElse((_) => []);
-      expect(assignments, isEmpty);
     });
   });
 

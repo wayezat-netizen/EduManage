@@ -8,7 +8,7 @@
 /// record (`cls-6a/7b/8a`, `std-01..10`). In Phase 2 all of these read the one
 /// `students` / `class_sections` table, so this mirrors that contract now.
 ///
-/// The fee/challan/scholarship/transport seeds below reference only ids that
+/// The fee/challan/scholarship seeds below reference only ids that
 /// exist in that roster; the students/classes deliberately left WITHOUT a plan
 /// are exactly the ones that surface in the New Admission / New Classes queues.
 ///
@@ -26,7 +26,6 @@ import '../../../domain/entities/fee_plan.dart';
 import '../../../domain/entities/finance_refs.dart';
 import '../../../domain/entities/finance_report.dart';
 import '../../../domain/entities/scholarship.dart';
-import '../../../domain/entities/transport_route.dart';
 
 const _schoolId = 'demo-school';
 
@@ -371,53 +370,6 @@ List<Scholarship> seedScholarships() {
     ),
   ];
 }
-
-// ── Transport ───────────────────────────────────────────────────────────────
-
-List<TransportRoute> seedTransportRoutes() => const [
-  TransportRoute(
-    id: 'rt-01',
-    schoolId: _schoolId,
-    name: 'North Loop',
-    vehicle: 'Van A (LEA-1234)',
-    driverName: 'Kamran Iqbal',
-    capacity: 20,
-    monthlyFee: 2500,
-  ),
-  TransportRoute(
-    id: 'rt-02',
-    schoolId: _schoolId,
-    name: 'City Center',
-    vehicle: 'Bus B (LEB-5678)',
-    driverName: 'Naveed Anjum',
-    capacity: 40,
-    monthlyFee: 2000,
-  ),
-];
-
-List<TransportAssignment> seedTransportAssignments() => const [
-  TransportAssignment(
-    id: 'asg-01',
-    routeId: 'rt-01',
-    studentId: 'std-01',
-    studentName: 'Ayaan Khan',
-    className: 'Grade 6 - A',
-  ),
-  TransportAssignment(
-    id: 'asg-02',
-    routeId: 'rt-01',
-    studentId: 'std-03',
-    studentName: 'Hassan Raza',
-    className: 'Grade 7 - B',
-  ),
-  TransportAssignment(
-    id: 'asg-03',
-    routeId: 'rt-02',
-    studentId: 'std-05',
-    studentName: 'Bilal Ahmed',
-    className: 'Grade 8 - A',
-  ),
-];
 
 // ── Yearly report rows ──────────────────────────────────────────────────────
 // Phase-1 canned data. In Phase 2 this comes from grouping challans by the

@@ -19,7 +19,7 @@ class MockTermRepository implements TermRepository {
 
   @override
   Future<List<Term>> getTerms() async {
-    await Future.delayed(const Duration(milliseconds: 300));
+
     return List.unmodifiable(_terms);
   }
 
@@ -30,7 +30,7 @@ class MockTermRepository implements TermRepository {
     DateTime? startDate,
     DateTime? endDate,
   }) async {
-    await Future.delayed(const Duration(milliseconds: 300));
+
     _terms.add(
       Term(
         id: DateTime.now().millisecondsSinceEpoch.toString(),
@@ -52,7 +52,7 @@ class MockTermRepository implements TermRepository {
     DateTime? startDate,
     DateTime? endDate,
   }) async {
-    await Future.delayed(const Duration(milliseconds: 300));
+
     final index = _terms.indexWhere((t) => t.id == id);
     if (index != -1) {
       _terms[index] = _terms[index].copyWith(
@@ -66,7 +66,7 @@ class MockTermRepository implements TermRepository {
 
   @override
   Future<void> deleteTerm(String id) async {
-    await Future.delayed(const Duration(milliseconds: 300));
+
     _terms.removeWhere((t) => t.id == id);
   }
 }

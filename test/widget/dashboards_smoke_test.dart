@@ -110,7 +110,7 @@ void main() {
   // agenda), far more than one screen's worth, so it scrolls inside its own
   // fixed slot rather than overflowing. Exactly one scroll view is expected,
   // and it must be the rail's.
-  testWidgets('Admin dashboard is fixed (only the rail scrolls) at 1920x940', (
+  testWidgets('Admin dashboard lays out fixed — nothing scrolls at 1920x940', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(1920, 940);
@@ -128,15 +128,11 @@ void main() {
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
-    expect(find.byType(SingleChildScrollView), findsOneWidget);
-    expect(
-      find.descendant(
-        of: find.byType(SingleChildScrollView),
-        matching: find.text("Today's Schedule"),
-      ),
-      findsOneWidget,
-      reason: 'the single scroll view should be the right rail, not the page',
-    );
+    // The rail now holds just the calendar + the agenda (which stretches into
+    // the leftover height), so it fits without a scroll view of its own —
+    // and the page itself must still never scroll.
+    expect(find.byType(SingleChildScrollView), findsNothing);
+    expect(find.text("Today's Schedule"), findsOneWidget);
     expect(find.text('Recent Admissions'), findsOneWidget);
   });
 

@@ -229,7 +229,16 @@ class AppThemes {
     AppThemeId.softLavender => softLavender,
   };
 
-  static ThemeData themeFor(AppThemeId id) {
+  /// Built themes, kept per id. Assembling one means building a full
+  /// google_fonts text theme (13 styles) plus every component theme below —
+  /// real work to redo on a root rebuild, and the result is immutable, so it
+  /// is built once per skin and handed out after that.
+  static final Map<AppThemeId, ThemeData> _cache = {};
+
+  static ThemeData themeFor(AppThemeId id) =>
+      _cache[id] ??= _buildTheme(id);
+
+  static ThemeData _buildTheme(AppThemeId id) {
     final t = tokensFor(id);
     return ThemeData(
       useMaterial3: true,

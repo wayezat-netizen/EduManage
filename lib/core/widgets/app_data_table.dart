@@ -74,6 +74,12 @@ class _AppDataTableState<T> extends State<AppDataTable<T>> {
   late bool _ascending;
   int _page = 0;
 
+  /// Cached sort result. Recomputed only when the rows or the sort change —
+  /// this used to copy and re-sort the entire row list on EVERY build, so any
+  /// unrelated rebuild (hover, a parent setState, a provider tick) paid for a
+  /// full sort of the table's data.
+  List<T>? _sorted;
+
   @override
   void initState() {
     super.initState();
@@ -87,12 +93,27 @@ class _AppDataTableState<T> extends State<AppDataTable<T>> {
     // Keep the current page valid if the row count shrank (e.g. after a filter).
     final maxPage = _maxPage;
     if (_page > maxPage) _page = maxPage;
+    if (!identical(oldWidget.rows, widget.rows) ||
+        oldWidget.columns != widget.columns) {
+      _sorted = null;
+    }
   }
 
   int get _maxPage =>
       widget.rows.isEmpty ? 0 : (widget.rows.length - 1) ~/ widget.rowsPerPage;
 
+  /// Invalidate the cache whenever the sort itself changes.
+  void _resort(int column, bool ascending) {
+    setState(() {
+      _sortColumn = column;
+      _ascending = ascending;
+      _sorted = null;
+    });
+  }
+
   List<T> get _sortedRows {
+    final cached = _sorted;
+    if (cached != null) return cached;
     final rows = [...widget.rows];
     final col = _sortColumn;
     if (col != null && widget.columns[col].sortBy != null) {
@@ -102,7 +123,7 @@ class _AppDataTableState<T> extends State<AppDataTable<T>> {
         return _ascending ? result : -result;
       });
     }
-    return rows;
+    return _sorted = rows;
   }
 
   @override
@@ -160,10 +181,7 @@ class _AppDataTableState<T> extends State<AppDataTable<T>> {
                         numeric: widget.columns[i].numeric,
                         onSort: widget.columns[i].sortBy == null
                             ? null
-                            : (index, ascending) => setState(() {
-                                _sortColumn = index;
-                                _ascending = ascending;
-                              }),
+                            : _resort,
                       ),
                   ],
                   rows: [

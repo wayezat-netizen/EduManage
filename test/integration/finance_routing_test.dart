@@ -5,7 +5,7 @@
 // catches nav_config↔app_router._pageFor path mismatches.
 //
 // It walks EVERY item in the admin "Fees & Finance" section plus the top-level
-// Transport leaf, asserting each resolves to its real page and never the
+// each Fees & Finance leaf, asserting each resolves to its real page and never the
 // FeaturePlaceholder ("...scaffolded and ready to build").
 
 import 'package:edumanage/app/app.dart';
@@ -35,7 +35,7 @@ const _placeholder = 'This module is scaffolded and ready to build.';
 
 void main() {
   testWidgets(
-      'Admin dashboard: every Fees & Finance item + Transport opens its real page',
+      'Admin dashboard: every Fees & Finance item opens its real page',
       (tester) async {
     tester.view.physicalSize = const Size(1400, 1800);
     tester.view.devicePixelRatio = 1.0;
@@ -102,10 +102,5 @@ void main() {
       );
     }
 
-    // Transport is a separate top-level admin leaf (not inside Fees & Finance).
-    await _tap(tester, 'Transport');
-    expect(find.text('Bus routes and student assignments.'), findsOneWidget);
-    expect(find.text('North Loop'), findsOneWidget);
-    expect(find.text(_placeholder), findsNothing);
   });
 }

@@ -24,7 +24,7 @@ class MockAcademicYearRepository implements AcademicYearRepository {
 
   @override
   Future<List<AcademicYear>> getAcademicYears() async {
-    await Future.delayed(const Duration(milliseconds: 300));
+
     return List.unmodifiable(_years);
   }
 
@@ -34,7 +34,7 @@ class MockAcademicYearRepository implements AcademicYearRepository {
     DateTime? startDate,
     DateTime? endDate,
   }) async {
-    await Future.delayed(const Duration(milliseconds: 300));
+
     _years.add(
       AcademicYear(
         id: DateTime.now().millisecondsSinceEpoch.toString(),
@@ -55,7 +55,7 @@ class MockAcademicYearRepository implements AcademicYearRepository {
     DateTime? startDate,
     DateTime? endDate,
   }) async {
-    await Future.delayed(const Duration(milliseconds: 300));
+
     final index = _years.indexWhere((y) => y.id == id);
     if (index != -1) {
       _years[index] = _years[index].copyWith(
@@ -68,7 +68,7 @@ class MockAcademicYearRepository implements AcademicYearRepository {
 
   @override
   Future<void> setCurrent(String id) async {
-    await Future.delayed(const Duration(milliseconds: 300));
+
     for (var i = 0; i < _years.length; i++) {
       _years[i] = _years[i].copyWith(isCurrent: _years[i].id == id);
     }
@@ -76,7 +76,7 @@ class MockAcademicYearRepository implements AcademicYearRepository {
 
   @override
   Future<void> deleteAcademicYear(String id) async {
-    await Future.delayed(const Duration(milliseconds: 300));
+
     _years.removeWhere((y) => y.id == id);
   }
 }

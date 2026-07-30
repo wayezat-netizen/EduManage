@@ -40,6 +40,9 @@ class AppShell extends ConsumerWidget {
     final location = GoRouterState.of(context).uri.path;
     final isWide = MediaQuery.sizeOf(context).width >= _wideBreakpoint;
     final collapsed = ref.watch(sidebarCollapsedProvider);
+    // Width the sidebar is heading to. Layout uses this directly (so it happens
+    // once per toggle); only the sidebar's own visible width animates.
+    final railTarget = collapsed ? _railWidth : _sidebarWidth;
 
     final sidebar = _SidebarContent(
       user: user,
@@ -73,23 +76,20 @@ class AppShell extends ConsumerWidget {
               colors: NavBarStyles.sidebarGradient,
             ),
           ),
-          child: Row(
+          // PERF: a Row with an animating sidebar width re-laid out BOTH the
+          // nav (~40 tiles) and the whole page on every frame of the collapse —
+          // ~22ms/frame, i.e. visibly dropped frames. In this Stack the page
+          // takes its final geometry immediately (one layout per toggle) and
+          // the sidebar slides over it, so the animation is pure clip + paint.
+          child: Stack(
+            clipBehavior: Clip.hardEdge,
             children: [
-              // Sidebar glides between the full menu and the icon rail.
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 260),
-                curve: const Cubic(0.2, 0.0, 0.0, 1.0),
-                width: collapsed ? _railWidth : _sidebarWidth,
-                color: Colors.transparent,
-                child: sidebar,
-              ),
               // The content is always an inset, rounded sheet floating on the
               // dark chrome — it used to square off edge-to-edge, which is what
               // made the app read as a plain admin template.
-              Expanded(
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 260),
-                  curve: const Cubic(0.2, 0.0, 0.0, 1.0),
+              Positioned.fill(
+                left: railTarget,
+                child: Container(
                   margin: const EdgeInsets.fromLTRB(0, 14, 14, 14),
                   decoration: BoxDecoration(
                     color: t.bg,
@@ -109,7 +109,34 @@ class AppShell extends ConsumerWidget {
                     ],
                   ),
                   clipBehavior: Clip.antiAlias,
-                  child: content,
+                  child: RepaintBoundary(child: content),
+                ),
+              ),
+              // Sidebar glides between the full menu and the icon rail, above
+              // the sheet. Laid out once at its target width; only the visible
+              // strip animates.
+              Positioned(
+                left: 0,
+                top: 0,
+                bottom: 0,
+                child: TweenAnimationBuilder<double>(
+                  tween: Tween<double>(begin: railTarget, end: railTarget),
+                  duration: const Duration(milliseconds: 220),
+                  curve: const Cubic(0.2, 0.0, 0.0, 1.0),
+                  builder: (context, width, child) => SizedBox(
+                    width: width,
+                    child: ClipRect(
+                      child: OverflowBox(
+                        alignment: Alignment.centerLeft,
+                        minWidth: railTarget,
+                        maxWidth: railTarget,
+                        child: child,
+                      ),
+                    ),
+                  ),
+                  // Isolated so page navigation never repaints the nav chrome
+                  // (and its wave painter), and vice versa.
+                  child: RepaintBoundary(child: sidebar),
                 ),
               ),
             ],
@@ -181,9 +208,11 @@ class _AnimatedContent extends StatefulWidget {
 
 class _AnimatedContentState extends State<_AnimatedContent>
     with SingleTickerProviderStateMixin {
+  // Kept short: this runs on EVERY in-app navigation, so any length here is
+  // paid over and over and reads as the app being slow to respond.
   late final AnimationController _controller = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 340),
+    duration: const Duration(milliseconds: 190),
     value: 1,
   );
   // Opacity settles first so the page is readable while it is still travelling.
@@ -222,7 +251,11 @@ class _AnimatedContentState extends State<_AnimatedContent>
         child: ScaleTransition(
           scale: Tween<double>(begin: 0.985, end: 1).animate(_settle),
           alignment: Alignment.topCenter,
-          child: widget.child,
+          // PERF: without this the whole page is re-rasterised on every frame
+          // of the transition — a dashboard's worth of charts, cards and
+          // tables, ~60ms per frame. Cached as one layer, the fade/slide/scale
+          // just recomposite it.
+          child: RepaintBoundary(child: widget.child),
         ),
       ),
     );
@@ -351,65 +384,6 @@ class _SidebarContent extends ConsumerWidget {
                 role: user.role,
                 base: base,
                 location: location,
-              ),
-            ),
-
-            // Reference UI Toggle Switch
-            Padding(
-              padding: EdgeInsets.symmetric(
-                horizontal: collapsed ? 12.0 : 16.0,
-                vertical: 6.0,
-              ),
-              child: Material(
-                color: collapsed
-                    ? Colors.transparent
-                    : Colors.white.withValues(alpha: 0.05),
-                borderRadius: BorderRadius.circular(10),
-                child: InkWell(
-                  onTap: () {
-                    ref
-                        .read(referenceUiProvider.notifier)
-                        .update((state) => !state);
-                  },
-                  borderRadius: BorderRadius.circular(10),
-                  child: Padding(
-                    padding: EdgeInsets.symmetric(
-                      vertical: collapsed ? 8.0 : 12.0,
-                      horizontal: collapsed ? 0.0 : 12.0,
-                    ),
-                    child: collapsed
-                        ? const Center(
-                            child: Tooltip(
-                              message: 'Switch to Default UI',
-                              child: Icon(
-                                Icons.toggle_on_rounded,
-                                color: Colors.white,
-                                size: 28,
-                              ),
-                            ),
-                          )
-                        : const Row(
-                            children: [
-                              Icon(
-                                Icons.toggle_off_rounded,
-                                color: Colors.white70,
-                                size: 24,
-                              ),
-                              SizedBox(width: 12),
-                              Expanded(
-                                child: Text(
-                                  'Reference UI Mode',
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                  ),
-                ),
               ),
             ),
 

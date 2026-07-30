@@ -104,6 +104,15 @@ flutter:
 
   assets:
     - assets/images/
+    # Inter (body/UI) + Outfit (display) bundled for google_fonts.
+    #
+    # These are declared as ASSETS, not under `fonts:` — google_fonts scans the
+    # asset manifest for `<Family>-<Weight>.ttf` and uses a match instead of
+    # fetching from fonts.gstatic.com. Without them, first paint waited on a
+    # network round trip per face and then re-laid out the whole screen.
+    # File names must keep the Google Fonts API spelling (Regular/Medium/
+    # SemiBold/Bold/ExtraBold) or the match silently falls back to fetching.
+    - assets/fonts/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

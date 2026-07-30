@@ -13,7 +13,6 @@ import 'package:edumanage/features/finance/presentation/pages/new_classes_page.d
 import 'package:edumanage/features/finance/presentation/pages/scholarship_page.dart';
 import 'package:edumanage/features/finance/presentation/pages/scholarships_given_page.dart';
 import 'package:edumanage/features/finance/presentation/pages/student_fee_plan_page.dart';
-import 'package:edumanage/features/finance/presentation/pages/transport_page.dart';
 import 'package:edumanage/features/finance/presentation/pages/yearly_reports_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -97,12 +96,6 @@ void main() {
     await pumpPage(tester, const ScholarshipsGivenPage());
     expect(find.text('Scholarships Given'), findsOneWidget);
     expect(find.text('Approve'), findsWidgets);
-  });
-
-  testWidgets('Transport renders seeded routes', (tester) async {
-    await pumpPage(tester, const TransportPage());
-    expect(find.text('Transport'), findsWidgets);
-    expect(find.text('North Loop'), findsOneWidget);
   });
 
   testWidgets('Complete Fee Reports renders the breakdown', (tester) async {

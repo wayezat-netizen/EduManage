@@ -66,12 +66,6 @@ void main() {
     }
   });
 
-  test('every transport assignment references a real roster student', () {
-    for (final a in seedTransportAssignments()) {
-      expectStudent(a.studentId, a.studentName, a.className, 'assignment ${a.id}');
-    }
-  });
-
   test('New Classes and New Admission queues are non-empty (demoable)', () {
     // At least one class has no class-level plan (New Classes queue).
     final plannedClassIds = seedClassPlans().map((p) => p.classId).toSet();

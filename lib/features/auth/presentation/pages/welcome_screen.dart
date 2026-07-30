@@ -120,13 +120,19 @@ class _HeroBackground extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Stack(
+    return RepaintBoundary(
+      child: Stack(
       fit: StackFit.expand,
       children: [
+        // The source photo is ~2 MB and far larger than any viewport. Decoding
+        // it at full size was the single biggest cost on this screen, and it
+        // sits behind a heavy scrim anyway — so decode it at display scale.
         Image.asset(
           'assets/images/login_bg.jpg',
           fit: BoxFit.cover,
           alignment: const Alignment(0.3, 0.0),
+          cacheWidth: 1600,
+          filterQuality: FilterQuality.low,
         ),
         DecoratedBox(
           decoration: BoxDecoration(
@@ -168,36 +174,74 @@ class _HeroBackground extends StatelessWidget {
           ),
         ),
       ],
+      ),
     );
   }
 }
 
 /// Entrance animation for screen load. [delayMs] holds the child back so two
 /// of these can be staggered — the hero lands first, the portal panel follows.
-class _EntranceAnimation extends StatelessWidget {
+///
+/// PERF: uses [FadeTransition]/[SlideTransition] rather than rebuilding an
+/// `Opacity` + `Transform` every frame. Those two rebuild the wrapper on every
+/// tick and keep a full-screen `saveLayer` alive for the whole run; the
+/// transitions animate at the render-object level and drop the layer entirely
+/// once opacity reaches 1. Duration is also short now — a long fade on first
+/// paint is exactly what makes an app feel sluggish.
+class _EntranceAnimation extends StatefulWidget {
   const _EntranceAnimation({required this.child, this.delayMs = 0});
 
   final Widget child;
   final int delayMs;
 
-  static const int _runMs = 800;
+  static const int _runMs = 380;
+
+  @override
+  State<_EntranceAnimation> createState() => _EntranceAnimationState();
+}
+
+class _EntranceAnimationState extends State<_EntranceAnimation>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: Duration(
+      milliseconds: _EntranceAnimation._runMs + widget.delayMs,
+    ),
+  );
+
+  late final Animation<double> _in = CurvedAnimation(
+    parent: _controller,
+    curve: Interval(
+      widget.delayMs / (_EntranceAnimation._runMs + widget.delayMs),
+      1,
+      curve: Curves.easeOutCubic,
+    ),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _controller.forward();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    if (MediaQuery.of(context).disableAnimations) return child;
-    final total = _runMs + delayMs;
-    return TweenAnimationBuilder<double>(
-      tween: Tween(begin: 0, end: 1),
-      duration: Duration(milliseconds: total),
-      curve: Interval(delayMs / total, 1, curve: Curves.easeOutCubic),
-      builder: (context, v, child) => Opacity(
-        opacity: v,
-        child: Transform.translate(
-          offset: Offset(0, (1 - v) * 24),
-          child: child,
-        ),
+    if (MediaQuery.of(context).disableAnimations) return widget.child;
+    return FadeTransition(
+      opacity: _in,
+      child: SlideTransition(
+        position: Tween<Offset>(
+          begin: const Offset(0, 0.03),
+          end: Offset.zero,
+        ).animate(_in),
+        child: widget.child,
       ),
-      child: child,
     );
   }
 }
@@ -588,24 +632,26 @@ class _FeatureCardState extends State<_FeatureCard> {
 }
 
 // ============================================================
-// STATS BAR — frosted glass (synchronized with the feature cards)
+// STATS BAR — translucent glass (synchronized with the feature cards)
 // ============================================================
 class _StatsBar extends StatelessWidget {
   const _StatsBar();
 
   @override
   Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(20),
-      child: BackdropFilter(
-        filter: ui.ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-        child: Container(
+    // NOTE: this used to be a BackdropFilter blur. Over a dark scrimmed photo
+    // the blur was nearly invisible, but it forced a full-width saveLayer +
+    // gaussian blur on every frame — including every frame of the entrance
+    // animation above it. A flat translucent fill reads the same and costs
+    // nothing.
+    return RepaintBoundary(
+      child: Container(
           width: double.infinity,
           padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 16),
           decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.08),
+            color: Colors.white.withValues(alpha: 0.10),
             borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: Colors.white.withValues(alpha: 0.14)),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.16)),
           ),
           child: const Row(
             children: [
@@ -652,7 +698,6 @@ class _StatsBar extends StatelessWidget {
             ],
           ),
         ),
-      ),
     );
   }
 }
@@ -759,8 +804,10 @@ class _AnimatedCountText extends StatefulWidget {
 
 class _AnimatedCountTextState extends State<_AnimatedCountText>
     with SingleTickerProviderStateMixin {
+  // Short on purpose: each tick re-lays out the number, four of these run at
+  // once, and a counter that crawls for ~2s reads as the page being slow.
   late final AnimationController _controller = AnimationController(
-    duration: const Duration(milliseconds: 1800),
+    duration: const Duration(milliseconds: 750),
     vsync: this,
   );
   late final Animation<double> _animation = Tween<double>(

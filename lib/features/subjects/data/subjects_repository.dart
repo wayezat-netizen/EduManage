@@ -127,7 +127,7 @@ class SubjectsRepository {
   }
 
   Future<List<SubjectModel>> fetchSubjects({String? searchTerm}) async {
-    await Future.delayed(const Duration(milliseconds: 300));
+
     if (searchTerm == null || searchTerm.trim().isEmpty) {
       return List.unmodifiable(_subjects);
     }
@@ -138,7 +138,7 @@ class SubjectsRepository {
   }
 
   Future<SubjectModel> fetchSubjectById(String id) async {
-    await Future.delayed(const Duration(milliseconds: 300));
+
     return _subjects.firstWhere((s) => s.id == id);
   }
 
@@ -149,7 +149,7 @@ class SubjectsRepository {
     String? teacherName,
     required String status,
   }) async {
-    await Future.delayed(const Duration(milliseconds: 300));
+
     final index = _subjects.indexWhere((s) => s.id == id);
     if (index != -1) {
       final existing = _subjects[index];
@@ -176,7 +176,7 @@ class SubjectsRepository {
     String? teacherName,
     required String status,
   }) async {
-    await Future.delayed(const Duration(milliseconds: 300));
+
     _subjects.add(
       SubjectModel(
         id: DateTime.now().millisecondsSinceEpoch.toString(),

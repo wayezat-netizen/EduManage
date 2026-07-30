@@ -47,9 +47,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
   @override
   void initState() {
     super.initState();
+    // Short: the staggered entrance should feel instant-but-alive, not like
+    // the page is still loading. Slices run inside this one clock.
     _entryController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1100),
+      duration: const Duration(milliseconds: 520),
     )..forward();
   }
 
@@ -118,7 +120,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
             return Row(
               children: [
                 // Branding panel — half the canvas, per the reference split.
-                Expanded(child: _buildBrandingPanel(t)),
+                // Isolated: it's static once the entrance lands, so nothing the
+                // form does (typing, focus, errors) repaints its gradient.
+                Expanded(
+                  child: RepaintBoundary(child: _buildBrandingPanel(t)),
+                ),
 
                 // Form panel — a calm lavender surface so the white fields
                 // read as raised cards rather than holes in the page.
@@ -129,7 +135,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          _buildTopBar(context, t, isDarkText: true),
+                          RepaintBoundary(
+                            child: _buildTopBar(context, t, isDarkText: true),
+                          ),
                           Expanded(
                             child: Center(
                               child: SingleChildScrollView(
@@ -141,10 +149,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                                   constraints: const BoxConstraints(
                                     maxWidth: 480,
                                   ),
-                                  child: _Reveal(
-                                    animation: _entryController,
-                                    start: 0.30,
-                                    child: _buildLoginForm(t),
+                                  // RepaintBoundary so typing repaints only
+                                  // the form — without it every keystroke also
+                                  // re-rasterised the panel's big soft shadow.
+                                  child: RepaintBoundary(
+                                    child: _Reveal(
+                                      animation: _entryController,
+                                      start: 0.30,
+                                      child: _buildLoginForm(t),
+                                    ),
                                   ),
                                 ),
                               ),
@@ -852,7 +865,14 @@ class _FeatureItem {
 /// Fades + lifts its child into place over a slice of a shared timeline, so a
 /// column of them arrives as a stagger instead of all at once.
 /// Collapses to a plain child when the platform asks for reduced motion.
-class _Reveal extends StatelessWidget {
+///
+/// PERF: the slice animation is built once (not per `build`), and the motion
+/// runs through [FadeTransition]/[SlideTransition] instead of rebuilding an
+/// `Opacity` + `Transform` wrapper on every tick. With eight of these on the
+/// login screen the old version meant eight rebuilds and eight live
+/// `saveLayer`s per frame; these animate at the render-object level and drop
+/// their layers when they finish.
+class _Reveal extends StatefulWidget {
   const _Reveal({
     required this.animation,
     required this.start,
@@ -868,26 +888,51 @@ class _Reveal extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) {
-    if (MediaQuery.of(context).disableAnimations) return child;
-    final slice = CurvedAnimation(
-      parent: animation,
+  State<_Reveal> createState() => _RevealState();
+}
+
+class _RevealState extends State<_Reveal> {
+  late Animation<double> _slice;
+  late Animation<Offset> _offset;
+
+  @override
+  void initState() {
+    super.initState();
+    _build();
+  }
+
+  @override
+  void didUpdateWidget(covariant _Reveal old) {
+    super.didUpdateWidget(old);
+    if (old.animation != widget.animation ||
+        old.start != widget.start ||
+        old.dy != widget.dy) {
+      _build();
+    }
+  }
+
+  void _build() {
+    _slice = CurvedAnimation(
+      parent: widget.animation,
       curve: Interval(
-        start.clamp(0.0, 1.0),
-        (start + 0.45).clamp(0.0, 1.0),
+        widget.start.clamp(0.0, 1.0),
+        (widget.start + 0.45).clamp(0.0, 1.0),
         curve: Curves.easeOutCubic,
       ),
     );
-    return AnimatedBuilder(
-      animation: slice,
-      builder: (context, child) => Opacity(
-        opacity: slice.value,
-        child: Transform.translate(
-          offset: Offset(0, dy * (1 - slice.value)),
-          child: child,
-        ),
-      ),
-      child: child,
+    // Fractional offset so no layout work is needed to translate.
+    _offset = Tween<Offset>(
+      begin: Offset(0, widget.dy / 100),
+      end: Offset.zero,
+    ).animate(_slice);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (MediaQuery.of(context).disableAnimations) return widget.child;
+    return FadeTransition(
+      opacity: _slice,
+      child: SlideTransition(position: _offset, child: widget.child),
     );
   }
 }

@@ -654,13 +654,6 @@ class AppNav {
 
     NavLeaf(
       NavItem(
-        path: 'transport',
-        label: 'Transport',
-        icon: Icons.directions_bus_rounded,
-      ),
-    ),
-    NavLeaf(
-      NavItem(
         path: 'settings',
         label: 'Settings',
         icon: Icons.settings_rounded,
@@ -837,13 +830,6 @@ class AppNav {
     ),
     NavSection(
       NavGroup('Reports', Icons.summarize_rounded, _financeReportItems),
-    ),
-    NavLeaf(
-      NavItem(
-        path: 'transport',
-        label: 'Transport',
-        icon: Icons.directions_bus_rounded,
-      ),
     ),
   ];
 

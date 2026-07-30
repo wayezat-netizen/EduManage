@@ -155,8 +155,9 @@ class MockAuthRepository implements AuthRepository {
     required String email,
     required String password,
   }) async {
-    // Small delay so the loading state is visible, like a real request.
-    await Future<void>.delayed(const Duration(milliseconds: 400));
+    // Brief pause so the button's loading state does not just flicker. Kept
+    // deliberately short — this is fake latency, and every ms of it is felt.
+    await Future<void>.delayed(const Duration(milliseconds: 120));
 
     final match = _accounts.where(
       (a) =>
@@ -178,7 +179,7 @@ class MockAuthRepository implements AuthRepository {
     required String fullName,
     required AppRole role,
   }) async {
-    await Future<void>.delayed(const Duration(milliseconds: 400));
+    await Future<void>.delayed(const Duration(milliseconds: 120));
     final id = role == AppRole.student
         ? 'std-${email.split('@').first}'
         : 'staff-${email.split('@').first}';

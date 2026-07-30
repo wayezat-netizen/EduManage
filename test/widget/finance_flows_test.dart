@@ -10,7 +10,6 @@ import 'package:edumanage/features/finance/presentation/pages/challan_page.dart'
 import 'package:edumanage/features/finance/presentation/pages/class_fee_plan_page.dart';
 import 'package:edumanage/features/finance/presentation/pages/new_classes_page.dart';
 import 'package:edumanage/features/finance/presentation/pages/scholarships_given_page.dart';
-import 'package:edumanage/features/finance/presentation/pages/transport_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -72,33 +71,6 @@ void main() {
     expect(find.byIcon(Icons.delete_outline_rounded), findsNWidgets(1));
   });
 
-  testWidgets('Transport: adding a route shows a new route card',
-      (tester) async {
-    await pumpPage(tester, const TransportPage());
-
-    // Two seeded routes.
-    expect(find.text('North Loop'), findsOneWidget);
-    expect(find.text('City Center'), findsOneWidget);
-
-    await tester.tap(find.widgetWithText(FilledButton, 'Add Route'));
-    await tester.pumpAndSettle();
-
-    // Fill the route dialog's five fields in order.
-    final fields = find.byType(TextFormField);
-    expect(fields, findsNWidgets(5));
-    await tester.enterText(fields.at(0), 'East Express');
-    await tester.enterText(fields.at(1), 'Van C (LEC-9999)');
-    await tester.enterText(fields.at(2), 'Adnan Khan');
-    await tester.enterText(fields.at(3), '25');
-    await tester.enterText(fields.at(4), '3000');
-
-    await tester.tap(find.widgetWithText(AppButton, 'Add'));
-    await tester.pumpAndSettle();
-
-    // New route card appears alongside the seeded ones.
-    expect(find.text('East Express'), findsOneWidget);
-    expect(find.text('North Loop'), findsOneWidget);
-  });
 
   testWidgets('Challan: Edit dialog updates a challan title', (tester) async {
     await pumpPage(tester, const ChallanPage());

@@ -26,13 +26,11 @@ import '../../data/repositories/mock/in_memory_challan_repository.dart';
 import '../../data/repositories/mock/in_memory_fee_plan_repository.dart';
 import '../../data/repositories/mock/in_memory_finance_directory_repository.dart';
 import '../../data/repositories/mock/in_memory_scholarship_repository.dart';
-import '../../data/repositories/mock/in_memory_transport_repository.dart';
 import '../../domain/repositories/challan_repository.dart';
 import '../../domain/repositories/fee_plan_repository.dart';
 import '../../domain/repositories/fee_report_repository.dart';
 import '../../domain/repositories/finance_directory_repository.dart';
 import '../../domain/repositories/scholarship_repository.dart';
-import '../../domain/repositories/transport_repository.dart';
 
 // ── PHASE-2 SWAP POINTS ──────────────────────────────────────────────────────
 // Each provider below returns the in-memory mock for Phase 1. In Phase 2, swap
@@ -51,10 +49,6 @@ final feePlanRepositoryProvider = Provider<FeePlanRepository>(
 
 final scholarshipRepositoryProvider = Provider<ScholarshipRepository>(
   (ref) => InMemoryScholarshipRepository(),
-);
-
-final transportRepositoryProvider = Provider<TransportRepository>(
-  (ref) => InMemoryTransportRepository(),
 );
 
 /// Read-only class/student roster. Phase 2: back with Ayesha's

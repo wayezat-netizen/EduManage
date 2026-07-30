@@ -215,12 +215,14 @@ class _ExpandableSectionState extends State<_ExpandableSection> {
           onShowHoverHighlight: (v) => setState(() => _isHovered = v),
           child: Tooltip(
             message: widget.group.label,
-            child: Theme(
-              data: Theme.of(context).copyWith(
-                cardColor: const Color(0xFF132452),
-              ),
-              child: PopupMenuButton<String>(
+            // The pop-out has to be dark: its rows are white-on-transparent.
+            // `color` is what Material 3 honours here — the old `cardColor`
+            // override was ignored, so the menu came up light and the labels
+            // were invisible against it.
+            child: PopupMenuButton<String>(
                 tooltip: '',
+                color: activeBg,
+                surfaceTintColor: Colors.transparent,
                 offset: const Offset(64, 0),
                 position: PopupMenuPosition.over,
                 shape: RoundedRectangleBorder(
@@ -289,7 +291,6 @@ class _ExpandableSectionState extends State<_ExpandableSection> {
               ),
             ),
           ),
-        ),
       );
     }
 
