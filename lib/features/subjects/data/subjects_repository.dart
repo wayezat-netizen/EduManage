@@ -1,5 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:edumanage/features/attendance/data/repositories/mock/mock_attendance_data.dart'
+    as roster;
 import 'subject_model.dart';
 
 /// Temporary offline mock — keeps subjects in memory instead of hitting Supabase.
@@ -15,111 +17,80 @@ class SubjectsRepository {
 
   static List<SubjectModel> _seedSubjects() {
     final list = <SubjectModel>[];
-    final sections = ['A', 'B', 'C', 'D'];
 
-    final classSubjects = {
-      1: ['English', 'Urdu', 'Mathematics', 'General Science', 'Islamiat', 'Computer', 'General Knowledge', 'Art'],
-      2: ['English', 'Urdu', 'Mathematics', 'General Science', 'Islamiat', 'Computer', 'General Knowledge', 'Art'],
-      3: ['English', 'Urdu', 'Mathematics', 'Science', 'Islamiat', 'Computer', 'Social Studies', 'Art'],
-      4: ['English', 'Urdu', 'Mathematics', 'Science', 'Islamiat', 'Computer', 'Social Studies'],
-      5: ['English', 'Urdu', 'Mathematics', 'Science', 'Islamiat', 'Computer', 'Social Studies'],
-      6: ['English', 'Urdu', 'Mathematics', 'General Science', 'Islamiat', 'Computer Science', 'History', 'Geography'],
-      7: ['English', 'Urdu', 'Mathematics', 'General Science', 'Islamiat', 'Computer Science', 'History', 'Geography'],
-      8: ['English', 'Urdu', 'Mathematics', 'General Science', 'Islamiat', 'Computer Science', 'Pakistan Studies'],
-      9: ['English', 'Urdu', 'Mathematics', 'Physics', 'Chemistry', 'Biology', 'Computer Science', 'Islamiat', 'Pakistan Studies'],
-      10: ['English', 'Urdu', 'Mathematics', 'Physics', 'Chemistry', 'Biology', 'Computer Science', 'Islamiat', 'Pakistan Studies'],
-    };
+    List<String> getSubjectsForClass(String classId) {
+      if (classId.contains('ece')) {
+        return ['English', 'Sindhi', 'Math', 'General Knowledge', 'Art'];
+      }
+      if (classId.contains('class-1') || classId.contains('class-2')) {
+        return ['English', 'Math', 'Sindhi', 'Science', 'S.St', 'Urdu', 'Islamiyat', 'Art'];
+      }
+      if (classId.contains('class-3') || classId.contains('class-4') || classId.contains('class-5')) {
+        return ['English', 'Math', 'Sindhi', 'Science', 'S.St', 'Urdu', 'Islamiyat', 'Art', 'Computer'];
+      }
+      if (classId.contains('class-6') || classId.contains('class-7') || classId.contains('class-8')) {
+        return ['English', 'Math', 'Science', 'S.St', 'Computer', 'Islamiat', 'H.Q', 'Urdu', 'Sindhi'];
+      }
+      if (classId.contains('class-9')) {
+        return ['English', 'Math', 'Biology', 'Computer Science', 'Chemistry', 'Physics', 'Islamiat', 'Sindhi'];
+      }
+      if (classId.contains('class-10')) {
+        return ['English', 'Math', 'Biology', 'Computer Science', 'Chemistry', 'Physics', 'Pakistan Study', 'Urdu'];
+      }
+      if (classId.contains('class-11')) {
+        return ['English', 'Physics', 'Urdu', 'Islamiat', 'Math', 'Biology', 'Chemistry', 'Computer Science'];
+      }
+      if (classId.contains('class-12')) {
+        return ['English', 'Physics', 'P.S', 'Sindhi', 'Math', 'Biology', 'Chemistry', 'Computer Science'];
+      }
+      return ['English', 'Math', 'Science'];
+    }
 
-    String? getTeacherIdAndName(String subject, int classNum, String section) {
-      if (subject == 'English') {
-        if (classNum <= 3) return 'staff-2|Fatima Noor';
-        if (classNum <= 7) return 'staff-9|Aisha Malik';
-        return 'staff-13|Sadia Yusuf';
+    String getSectionName(String classId) {
+      if (classId.contains('ece')) return 'ECE';
+      if (classId.contains('class-1') || classId.contains('class-2') || classId.contains('class-3') || classId.contains('class-4') || classId.contains('class-5')) {
+        return 'Junior';
       }
-      if (subject == 'Urdu') {
-        if (classNum <= 5) return 'staff-7|Hafsa Eman';
-        return 'staff-10|Muhammad Bilal';
+      if (classId.contains('class-6') || classId.contains('class-7') || classId.contains('class-8')) {
+        return 'Middle';
       }
-      if (subject == 'Mathematics') {
-        if (classNum <= 5) return 'staff-5|Ayesha Khan';
-        return 'staff-8|Tariq Mahmood';
+      if (classId.contains('class-9') || classId.contains('class-10')) {
+        return 'Board';
       }
-      if (subject == 'General Science' || subject == 'Science') {
-        if (classNum <= 3) return 'staff-6|Wayez Ahmad';
-        if (classNum <= 6) return 'staff-11|Zainab Bibi';
-        return 'staff-1|Ahmed Raza';
-      }
-      if (subject == 'Physics') {
-        if (classNum == 9) return 'staff-1|Ahmed Raza';
-        return 'staff-8|Tariq Mahmood';
-      }
-      if (subject == 'Chemistry') {
-        if (classNum == 10) return 'staff-1|Ahmed Raza';
-        return 'staff-6|Wayez Ahmad';
-      }
-      if (subject == 'Biology') {
-        return 'staff-6|Wayez Ahmad';
-      }
-      if (subject == 'Islamiat') {
-        if (classNum <= 5) return 'staff-7|Hafsa Eman';
-        return 'staff-10|Muhammad Bilal';
-      }
-      if (subject == 'Computer' || subject == 'Computer Science') {
-        if (classNum <= 5) return 'staff-5|Ayesha Khan';
-        if (classNum <= 8) return 'staff-12|Khurram Shahzad';
-        return 'staff-8|Tariq Mahmood';
-      }
-      if (subject == 'General Knowledge') {
-        if (classNum == 1) return 'staff-2|Fatima Noor';
-        return 'staff-11|Zainab Bibi';
-      }
-      if (subject == 'Art') {
-        if (classNum == 1) return 'staff-2|Fatima Noor';
-        if (classNum == 2) return 'staff-13|Sadia Yusuf';
-        if (classNum == 3) return 'staff-5|Ayesha Khan';
-        return 'staff-11|Zainab Bibi';
-      }
-      if (subject == 'Social Studies') {
-        return 'staff-9|Aisha Malik';
-      }
-      if (subject == 'History') {
-        if (classNum == 6) return 'staff-7|Hafsa Eman';
-        return 'staff-12|Khurram Shahzad';
-      }
-      if (subject == 'Geography') {
-        if (classNum == 6) return 'staff-12|Khurram Shahzad';
-        return 'staff-9|Aisha Malik';
-      }
-      if (subject == 'Pakistan Studies') {
-        return 'staff-10|Muhammad Bilal';
-      }
-      return null;
+      return 'Cambridge';
+    }
+
+    String getTeacherIdAndName(String subject, String classId) {
+      final seed = (subject + classId).codeUnits.fold<int>(0, (a, b) => a + b);
+      final staffId = (seed % 12) + 1; // staff-1 to staff-12
+      final teacherNames = [
+        'Ahmed Raza', 'Fatima Noor', 'Ayesha Khan', 'Wayez Ahmad',
+        'Hafsa Eman', 'Tariq Mahmood', 'Aisha Malik', 'Muhammad Bilal',
+        'Zainab Bibi', 'Khurram Shahzad', 'Sadia Yusuf', 'Zeeshan Ali'
+      ];
+      return 'staff-$staffId|${teacherNames[staffId - 1]}';
     }
 
     int idSeq = 1000;
-    for (int classNum = 1; classNum <= 10; classNum++) {
-      final subjects = classSubjects[classNum]!;
-      for (final sec in sections) {
-        final classId = 'class-$classNum${sec.toLowerCase()}';
-        final className = 'Class $classNum - $sec';
-        for (final subName in subjects) {
-          final teacher = getTeacherIdAndName(subName, classNum, sec);
-          final teacherParts = teacher?.split('|');
-          final teacherId = teacherParts?.first;
-          final teacherName = teacherParts?.last;
+    for (final c in roster.seedClasses) {
+      final subjects = getSubjectsForClass(c.id);
+      for (final subName in subjects) {
+        final teacher = getTeacherIdAndName(subName, c.id);
+        final teacherParts = teacher.split('|');
+        final teacherId = teacherParts.first;
+        final teacherName = teacherParts.last;
 
-          list.add(SubjectModel(
-            id: 'subj-${idSeq++}',
-            name: subName,
-            status: 'active',
-            classId: classId,
-            className: className,
-            sectionName: classNum <= 5 ? 'Junior' : (classNum <= 8 ? 'Middle' : 'Board'),
-            teacherId: teacherId,
-            teacherName: teacherName,
-            createdAt: DateTime.now(),
-          ));
-        }
+        list.add(SubjectModel(
+          id: 'subj-${idSeq++}',
+          name: subName,
+          status: 'active',
+          classId: c.id,
+          className: c.name,
+          sectionName: getSectionName(c.id),
+          teacherId: teacherId,
+          teacherName: teacherName,
+          createdAt: DateTime.now(),
+        ));
       }
     }
 

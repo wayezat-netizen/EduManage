@@ -9,8 +9,9 @@ import '../controllers/section_providers.dart';
 
 
 const _classTypeOptions = <String>[
-  'Nursery',
-  'Prep',
+  'ECE I',
+  'ECE II',
+  'ECE III',
   'Class 1',
   'Class 2',
   'Class 3',
@@ -21,6 +22,8 @@ const _classTypeOptions = <String>[
   'Class 8',
   'Class 9',
   'Class 10',
+  'Class 11',
+  'Class 12',
 ];
 
 const _departmentOptions = <String>['Junior', 'Middle', 'Board', 'Cambridge'];

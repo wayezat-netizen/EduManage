@@ -105,7 +105,7 @@ class _StartTermDialogState extends ConsumerState<_StartTermDialog> {
     final terms = ref.watch(termsProvider);
     final names =
         terms.valueOrNull?.map((t) => t.name).toList() ??
-        const ['Term 1', 'Term 2', 'Final Term'];
+        const ['First Term (Mid Term 2026-27)', 'Annual term (Final Term 2026-27)'];
     _term ??= names.isEmpty ? null : names.first;
     return AppDialog(
       title: 'Start Term Examination',

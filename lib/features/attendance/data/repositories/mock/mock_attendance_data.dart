@@ -12,56 +12,34 @@ import '../../../domain/entities/student_attendance.dart';
 /// sections have real classes: Junior + Middle (school grades), Board (SSC),
 /// Cambridge (O/A-Level).
 const seedClasses = <ClassInfo>[
-  // Class 1
-  ClassInfo(id: 'class-1a', name: 'Class 1 - A', studentCount: 7, curriculumType: CurriculumType.junior),
-  ClassInfo(id: 'class-1b', name: 'Class 1 - B', studentCount: 4, curriculumType: CurriculumType.junior),
-  ClassInfo(id: 'class-1c', name: 'Class 1 - C', studentCount: 4, curriculumType: CurriculumType.junior),
-  ClassInfo(id: 'class-1d', name: 'Class 1 - D', studentCount: 4, curriculumType: CurriculumType.junior),
-  // Class 2
-  ClassInfo(id: 'class-2a', name: 'Class 2 - A', studentCount: 4, curriculumType: CurriculumType.junior),
-  ClassInfo(id: 'class-2b', name: 'Class 2 - B', studentCount: 4, curriculumType: CurriculumType.junior),
-  ClassInfo(id: 'class-2c', name: 'Class 2 - C', studentCount: 4, curriculumType: CurriculumType.junior),
-  ClassInfo(id: 'class-2d', name: 'Class 2 - D', studentCount: 4, curriculumType: CurriculumType.junior),
-  // Class 3
-  ClassInfo(id: 'class-3a', name: 'Class 3 - A', studentCount: 4, curriculumType: CurriculumType.junior),
-  ClassInfo(id: 'class-3b', name: 'Class 3 - B', studentCount: 4, curriculumType: CurriculumType.junior),
-  ClassInfo(id: 'class-3c', name: 'Class 3 - C', studentCount: 4, curriculumType: CurriculumType.junior),
-  ClassInfo(id: 'class-3d', name: 'Class 3 - D', studentCount: 4, curriculumType: CurriculumType.junior),
-  // Class 4
-  ClassInfo(id: 'class-4a', name: 'Class 4 - A', studentCount: 4, curriculumType: CurriculumType.junior),
-  ClassInfo(id: 'class-4b', name: 'Class 4 - B', studentCount: 4, curriculumType: CurriculumType.junior),
-  ClassInfo(id: 'class-4c', name: 'Class 4 - C', studentCount: 4, curriculumType: CurriculumType.junior),
-  ClassInfo(id: 'class-4d', name: 'Class 4 - D', studentCount: 4, curriculumType: CurriculumType.junior),
-  // Class 5
-  ClassInfo(id: 'class-5a', name: 'Class 5 - A', studentCount: 4, curriculumType: CurriculumType.junior),
-  ClassInfo(id: 'class-5b', name: 'Class 5 - B', studentCount: 4, curriculumType: CurriculumType.junior),
-  ClassInfo(id: 'class-5c', name: 'Class 5 - C', studentCount: 4, curriculumType: CurriculumType.junior),
-  ClassInfo(id: 'class-5d', name: 'Class 5 - D', studentCount: 4, curriculumType: CurriculumType.junior),
-  // Class 6
-  ClassInfo(id: 'class-6a', name: 'Class 6 - A', studentCount: 4, curriculumType: CurriculumType.middle),
-  ClassInfo(id: 'class-6b', name: 'Class 6 - B', studentCount: 4, curriculumType: CurriculumType.middle),
-  ClassInfo(id: 'class-6c', name: 'Class 6 - C', studentCount: 4, curriculumType: CurriculumType.middle),
-  ClassInfo(id: 'class-6d', name: 'Class 6 - D', studentCount: 4, curriculumType: CurriculumType.middle),
-  // Class 7
-  ClassInfo(id: 'class-7a', name: 'Class 7 - A', studentCount: 4, curriculumType: CurriculumType.middle),
-  ClassInfo(id: 'class-7b', name: 'Class 7 - B', studentCount: 4, curriculumType: CurriculumType.middle),
-  ClassInfo(id: 'class-7c', name: 'Class 7 - C', studentCount: 4, curriculumType: CurriculumType.middle),
-  ClassInfo(id: 'class-7d', name: 'Class 7 - D', studentCount: 4, curriculumType: CurriculumType.middle),
-  // Class 8
-  ClassInfo(id: 'class-8a', name: 'Class 8 - A', studentCount: 4, curriculumType: CurriculumType.middle),
-  ClassInfo(id: 'class-8b', name: 'Class 8 - B', studentCount: 4, curriculumType: CurriculumType.middle),
-  ClassInfo(id: 'class-8c', name: 'Class 8 - C', studentCount: 4, curriculumType: CurriculumType.middle),
-  ClassInfo(id: 'class-8d', name: 'Class 8 - D', studentCount: 4, curriculumType: CurriculumType.middle),
-  // Class 9
-  ClassInfo(id: 'class-9a', name: 'Class 9 - A', studentCount: 4, curriculumType: CurriculumType.board),
-  ClassInfo(id: 'class-9b', name: 'Class 9 - B', studentCount: 4, curriculumType: CurriculumType.board),
-  ClassInfo(id: 'class-9c', name: 'Class 9 - C', studentCount: 4, curriculumType: CurriculumType.board),
-  ClassInfo(id: 'class-9d', name: 'Class 9 - D', studentCount: 4, curriculumType: CurriculumType.board),
-  // Class 10
-  ClassInfo(id: 'class-10a', name: 'Class 10 - A', studentCount: 4, curriculumType: CurriculumType.board),
-  ClassInfo(id: 'class-10b', name: 'Class 10 - B', studentCount: 4, curriculumType: CurriculumType.board),
-  ClassInfo(id: 'class-10c', name: 'Class 10 - C', studentCount: 4, curriculumType: CurriculumType.board),
-  ClassInfo(id: 'class-10d', name: 'Class 10 - D', studentCount: 4, curriculumType: CurriculumType.board),
+  // Girls Campus - ECE
+  ClassInfo(id: 'g-ece-1', name: 'ECE I (Girls)', studentCount: 15, curriculumType: CurriculumType.junior),
+  ClassInfo(id: 'g-ece-2', name: 'ECE II (Girls)', studentCount: 12, curriculumType: CurriculumType.junior),
+  ClassInfo(id: 'g-ece-3', name: 'ECE III (Girls)', studentCount: 14, curriculumType: CurriculumType.junior),
+  // Girls Campus - Classes 1 to 5 (Junior)
+  ClassInfo(id: 'g-class-1', name: 'Class 1 (Girls)', studentCount: 16, curriculumType: CurriculumType.junior),
+  ClassInfo(id: 'g-class-2', name: 'Class 2 (Girls)', studentCount: 18, curriculumType: CurriculumType.junior),
+  ClassInfo(id: 'g-class-3', name: 'Class 3 (Girls)', studentCount: 15, curriculumType: CurriculumType.junior),
+  ClassInfo(id: 'g-class-4', name: 'Class 4 (Girls)', studentCount: 17, curriculumType: CurriculumType.junior),
+  ClassInfo(id: 'g-class-5', name: 'Class 5 (Girls)', studentCount: 20, curriculumType: CurriculumType.junior),
+  // Girls Campus - Classes 6 to 8 (Middle)
+  ClassInfo(id: 'g-class-6', name: 'Class 6 (Girls)', studentCount: 19, curriculumType: CurriculumType.middle),
+  ClassInfo(id: 'g-class-7', name: 'Class 7 (Girls)', studentCount: 21, curriculumType: CurriculumType.middle),
+  ClassInfo(id: 'g-class-8', name: 'Class 8 (Girls)', studentCount: 18, curriculumType: CurriculumType.middle),
+  // Girls Campus - Classes 9 & 10 (Board - SSC)
+  ClassInfo(id: 'g-class-9a', name: 'Class 9 - A (Girls)', studentCount: 25, curriculumType: CurriculumType.board),
+  ClassInfo(id: 'g-class-9b', name: 'Class 9 - B (Girls)', studentCount: 24, curriculumType: CurriculumType.board),
+  ClassInfo(id: 'g-class-10a', name: 'Class 10 - A (Girls)', studentCount: 22, curriculumType: CurriculumType.board),
+  ClassInfo(id: 'g-class-10b', name: 'Class 10 - B (Girls)', studentCount: 21, curriculumType: CurriculumType.board),
+  // Girls Campus - Classes 11 & 12 (Cambridge - HSSC)
+  ClassInfo(id: 'g-class-11', name: 'Class 11 (Girls)', studentCount: 15, curriculumType: CurriculumType.cambridge),
+  ClassInfo(id: 'g-class-12', name: 'Class 12 (Girls)', studentCount: 16, curriculumType: CurriculumType.cambridge),
+
+  // Boys Campus - Classes 6 to 9 (Middle & Board)
+  ClassInfo(id: 'b-class-6', name: 'Class 6 (Boys)', studentCount: 22, curriculumType: CurriculumType.middle),
+  ClassInfo(id: 'b-class-7', name: 'Class 7 (Boys)', studentCount: 20, curriculumType: CurriculumType.middle),
+  ClassInfo(id: 'b-class-8', name: 'Class 8 (Boys)', studentCount: 24, curriculumType: CurriculumType.middle),
+  ClassInfo(id: 'b-class-9', name: 'Class 9 (Boys)', studentCount: 25, curriculumType: CurriculumType.board),
 ];
 
 /// Default roster (all present) per class id. The repository copies these so
@@ -70,46 +48,46 @@ Map<String, List<StudentAttendance>> seedRosters() {
   final map = <String, List<StudentAttendance>>{};
 
   // Existing static mappings to preserve compatibility with other modules:
-  map['class-1a'] = [
-    _row('demo-student-ayeshanaeem', 'Ayesha Naeem', '1A-01'),
-    _row('std-class-1a-1', 'Ayaan Khan', '1A-02'),
-    _row('std-class-1a-2', 'Fatima Noor', '1A-03'),
-    _row('std-class-1a-3', 'Hania Malik', '1A-04'),
+  map['g-class-1'] = [
+    _row('demo-student-ayeshanaeem', 'Ayesha Naeem', 'G1-01'),
+    _row('std-class-1a-1', 'Ayaan Khan', 'G1-02'),
+    _row('std-class-1a-2', 'Fatima Noor', 'G1-03'),
+    _row('std-class-1a-3', 'Hania Malik', 'G1-04'),
     // Demo student logins are seeded here so each account resolves to its OWN
     // roster identity (single source of truth). Without a row, an account would
     // resolve to no student — or to the wrong one via a fallback — leaking
     // another student's data (see student_providers.currentStudentIdProvider).
-    _row('demo-student', 'Ali Hassan', '1A-05'),
-    _row('demo-student-wayezamir', 'Wayez Amir', '1A-06'),
-    _row('demo-student-hafsaeman', 'Hafsa Eman', '1A-07'),
+    _row('demo-student', 'Ali Hassan', 'G1-05'),
+    _row('demo-student-wayezamir', 'Wayez Amir', 'G1-06'),
+    _row('demo-student-hafsaeman', 'Hafsa Eman', 'G1-07'),
   ];
-  map['class-6a'] = [
-    _row('std-01', 'Ayaan Khan', '6A-01'),
-    _row('std-02', 'Fatima Noor', '6A-02'),
-    _row('std-07', 'Hania Malik', '6A-03'),
-    _row('std-08', 'Usman Tariq', '6A-04'),
+  map['g-class-6'] = [
+    _row('std-01', 'Ayaan Khan', 'G6-01'),
+    _row('std-02', 'Fatima Noor', 'G6-02'),
+    _row('std-07', 'Hania Malik', 'G6-03'),
+    _row('std-08', 'Usman Tariq', 'G6-04'),
   ];
-  map['class-7b'] = [
-    _row('std-03', 'Hassan Raza', '7B-01'),
-    _row('std-04', 'Zainab Ali', '7B-02'),
-    _row('std-09', 'Areeba Javed', '7B-03'),
+  map['g-class-7'] = [
+    _row('std-03', 'Hassan Raza', 'G7-01'),
+    _row('std-04', 'Zainab Ali', 'G7-02'),
+    _row('std-09', 'Areeba Javed', 'G7-03'),
   ];
-  map['class-8a'] = [
-    _row('std-05', 'Bilal Ahmed', '8A-01'),
-    _row('std-06', 'Ibrahim Sheikh', '8A-02'),
-    _row('std-10', 'Maryam Iqbal', '8A-03'),
+  map['g-class-8'] = [
+    _row('std-05', 'Bilal Ahmed', 'G8-01'),
+    _row('std-06', 'Ibrahim Sheikh', 'G8-02'),
+    _row('std-10', 'Maryam Iqbal', 'G8-03'),
   ];
-  map['class-9a'] = [
-    _row('std-19', 'Ayesha Siddiqua', '9A-01'),
-    _row('std-20', 'Muhammad Ali', '9A-02'),
-    _row('std-21', 'Zainab Fatima', '9A-03'),
-    _row('std-22', 'Omar Farooq', '9A-04'),
-    _row('std-23', 'Fatima Zahra', '9A-05'),
-    _row('std-24', 'Hamza Ali', '9A-06'),
+  map['g-class-9a'] = [
+    _row('std-19', 'Ayesha Siddiqua', 'G9A-01'),
+    _row('std-20', 'Muhammad Ali', 'G9A-02'),
+    _row('std-21', 'Zainab Fatima', 'G9A-03'),
+    _row('std-22', 'Omar Farooq', 'G9A-04'),
+    _row('std-23', 'Fatima Zahra', 'G9A-05'),
+    _row('std-24', 'Hamza Ali', 'G9A-06'),
   ];
-  map['class-10a'] = [
-    _row('std-25', 'Mustafa Kamal', '10A-01'),
-    _row('std-26', 'Aisha Bibi', '10A-02'),
+  map['g-class-10a'] = [
+    _row('std-25', 'Mustafa Kamal', 'G10A-01'),
+    _row('std-26', 'Aisha Bibi', 'G10A-02'),
   ];
 
   // For all other classes, generate dynamically:
@@ -126,7 +104,7 @@ Map<String, List<StudentAttendance>> seedRosters() {
         _row(
           'std-${c.id}-$i',
           studentsList[(c.id.hashCode + i) % studentsList.length],
-          '${c.name.replaceAll("Class ", "").replaceAll(" - ", "")}-${i + 1}',
+          '${c.name.replaceAll("Class ", "").split(" ").first}-${i + 1}',
         )
     ];
   }

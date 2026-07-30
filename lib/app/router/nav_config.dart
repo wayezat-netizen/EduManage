@@ -448,7 +448,7 @@ class AppNav {
       NavGroup('Students', Icons.people_rounded, [
         NavItem(
           path: 'students',
-          label: 'Students',
+          label: 'Student By Sections/Classes',
           icon: Icons.people_rounded,
         ),
         NavItem(

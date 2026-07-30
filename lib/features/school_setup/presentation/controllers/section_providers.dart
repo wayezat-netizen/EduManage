@@ -9,12 +9,71 @@ import '../../domain/repositories/section_repository.dart';
 /// Offline-first School Setup storage. It survives app restarts until the
 /// Supabase School Setup tables are connected in a later phase.
 class LocalSectionRepository implements SectionRepository {
-static const _key = 'school_setup.sections.v1';
+  static const _key = 'school_setup.sections.v3_real_client_data_final';
 
-Future<List<Section>> _read() async {
-  final prefs = await SharedPreferences.getInstance();
-  final raw = prefs.getString(_key);
-  if (raw == null) return [];
+  Future<List<Section>> _read() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_key);
+    if (raw == null) {
+      final list = [
+        Section(
+          id: 'sec-girls-ece',
+          name: 'Girls Campus - ECE',
+          description: 'Early Childhood Education for Girls Campus',
+          groupType: 'junior',
+          createdAt: DateTime.now(),
+          classes: 3,
+          students: 41,
+        ),
+        Section(
+          id: 'sec-girls-primary',
+          name: 'Girls Campus - Primary',
+          description: 'Primary classes 1 to 5 for Girls Campus',
+          groupType: 'junior',
+          createdAt: DateTime.now(),
+          classes: 5,
+          students: 86,
+        ),
+        Section(
+          id: 'sec-girls-middle',
+          name: 'Girls Campus - Middle',
+          description: 'Middle classes 6 to 8 for Girls Campus',
+          groupType: 'middle',
+          createdAt: DateTime.now(),
+          classes: 3,
+          students: 58,
+        ),
+        Section(
+          id: 'sec-girls-ssc',
+          name: 'Girls Campus - SSC',
+          description: 'Secondary School classes 9 and 10 for Girls Campus',
+          groupType: 'board',
+          createdAt: DateTime.now(),
+          classes: 4,
+          students: 92,
+        ),
+        Section(
+          id: 'sec-girls-hssc',
+          name: 'Girls Campus - HSSC',
+          description: 'Higher Secondary classes 11 and 12 for Girls Campus',
+          groupType: 'cambridge',
+          createdAt: DateTime.now(),
+          classes: 2,
+          students: 31,
+        ),
+        Section(
+          id: 'sec-boys-middle-ssc',
+          name: 'Boys Campus',
+          description: 'Middle and Secondary classes 6 to 9 for Boys Campus',
+          groupType: 'middle',
+          createdAt: DateTime.now(),
+          classes: 4,
+          students: 91,
+        ),
+      ];
+      await _write(list);
+      return list;
+    }
   final decoded = jsonDecode(raw) as List<dynamic>;
   return decoded.map((item) {
     final map = Map<String, dynamic>.from(item as Map);

@@ -39,32 +39,64 @@ class SectionRef {
 
 const seedSections = <SectionRef>[
   SectionRef(
-    id: 'sec-junior',
-    name: 'Junior',
+    id: 'sec-girls-ece',
+    name: 'Girls Campus - ECE',
     curriculum: CurriculumType.junior,
   ),
   SectionRef(
-    id: 'sec-middle',
-    name: 'Middle',
+    id: 'sec-girls-primary',
+    name: 'Girls Campus - Primary',
+    curriculum: CurriculumType.junior,
+  ),
+  SectionRef(
+    id: 'sec-girls-middle',
+    name: 'Girls Campus - Middle',
     curriculum: CurriculumType.middle,
   ),
   SectionRef(
-    id: 'sec-board',
-    name: 'Board (SSC)',
+    id: 'sec-girls-ssc',
+    name: 'Girls Campus - SSC',
     curriculum: CurriculumType.board,
   ),
   SectionRef(
-    id: 'sec-cambridge',
-    name: 'Cambridge',
+    id: 'sec-girls-hssc',
+    name: 'Girls Campus - HSSC',
     curriculum: CurriculumType.cambridge,
+  ),
+  SectionRef(
+    id: 'sec-boys-middle-ssc',
+    name: 'Boys Campus',
+    curriculum: CurriculumType.middle,
   ),
 ];
 
-String _sectionIdForCurriculum(String curriculum) =>
-    seedSections.firstWhere((s) => s.curriculum == curriculum).id;
+String _sectionIdForClass(String classId, String curriculum) {
+  if (classId.startsWith('b-')) {
+    return 'sec-boys-middle-ssc';
+  }
+  if (classId.contains('ece')) return 'sec-girls-ece';
+  if (classId.contains('class-1') ||
+      classId.contains('class-2') ||
+      classId.contains('class-3') ||
+      classId.contains('class-4') ||
+      classId.contains('class-5')) {
+    return 'sec-girls-primary';
+  }
+  if (classId.contains('class-6') ||
+      classId.contains('class-7') ||
+      classId.contains('class-8')) {
+    return 'sec-girls-middle';
+  }
+  if (classId.contains('class-9') || classId.contains('class-10')) {
+    return 'sec-girls-ssc';
+  }
+  return 'sec-girls-hssc';
+}
 
-String _sectionNameForCurriculum(String curriculum) =>
-    seedSections.firstWhere((s) => s.curriculum == curriculum).name;
+String _sectionNameForId(String sectionId) {
+  final match = seedSections.where((s) => s.id == sectionId);
+  return match.isNotEmpty ? match.first.name : 'Junior';
+}
 
 // A tiny deterministic guardian-name generator (Father Name), so the roster
 // students get consistent guardian data without hand-writing 18 entries.
@@ -100,6 +132,8 @@ List<Student> seedStudents() {
   var i = 0;
   roster.seedRosters().forEach((classId, rows) {
     final curriculum = classCurriculum[classId]!;
+    final sectionId = _sectionIdForClass(classId, curriculum);
+    final sectionName = _sectionNameForId(sectionId);
     for (final r in rows) {
       final parts = r.studentName.split(' ');
       students.add(
@@ -112,9 +146,11 @@ List<Student> seedStudents() {
           registrationNumber: 'REG-${1000 + i}',
           classId: classId,
           className: classNames[classId],
-          sectionId: _sectionIdForCurriculum(curriculum),
-          sectionName: _sectionNameForCurriculum(curriculum),
-          gender: i.isEven ? 'Male' : 'Female',
+          sectionId: sectionId,
+          sectionName: sectionName,
+          gender: classId.startsWith('b-')
+              ? 'Male'
+              : (i.isEven ? 'Male' : 'Female'),
           nationality: 'Pakistani',
           dateOfBirth: DateTime(2012 - (i % 6), (i % 12) + 1, (i % 27) + 1),
           admissionDate: DateTime(2023, (i % 12) + 1, (i % 27) + 1),

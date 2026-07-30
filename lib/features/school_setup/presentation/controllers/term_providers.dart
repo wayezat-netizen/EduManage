@@ -10,9 +10,17 @@ class MockTermRepository implements TermRepository {
     Term(
       id: '1',
       schoolId: 'local-school-1',
-      academicYearId: '1',
-      academicYearName: '2025-2026',
-      name: 'Term 1',
+      academicYearId: 'academic-year-2026',
+      academicYearName: '2026-2027',
+      name: 'First Term (Mid Term 2026-27)',
+      createdAt: DateTime.now(),
+    ),
+    Term(
+      id: '2',
+      schoolId: 'local-school-1',
+      academicYearId: 'academic-year-2026',
+      academicYearName: '2026-2027',
+      name: 'Annual term (Final Term 2026-27)',
       createdAt: DateTime.now(),
     ),
   ];
