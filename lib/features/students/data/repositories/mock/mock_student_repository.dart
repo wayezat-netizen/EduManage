@@ -21,13 +21,12 @@ class MockStudentRepository implements StudentRepository {
         idOf: (s) => s.id,
       ) {
     final loaded = _store.readAll();
-    // Re-seed when the store predates the demo-student logins being added to the
-    // shared roster, so every student account has its own profile row (data
-    // isolation). `demo-student` is the newest seeded id.
+    // Re-seed when the store predates the demo-student logins or is not using client class data.
     final hasDemoLogins =
         loaded.any((s) => s.id == 'demo-student-ayeshanaeem') &&
         loaded.any((s) => s.id == 'demo-student');
-    if (_store.isEmpty || !hasDemoLogins) {
+    final isClientData = loaded.any((s) => s.classId != null && (s.classId!.startsWith('g-') || s.classId!.startsWith('b-')));
+    if (_store.isEmpty || !hasDemoLogins || !isClientData) {
       _store.clear();
       _students = seedStudents().toList();
       _store.putAll(_students);

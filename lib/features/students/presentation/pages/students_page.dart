@@ -77,7 +77,7 @@ class _StudentsPageState extends ConsumerState<StudentsPage> {
               // Header Row
               studentsAsync.when(
                 loading: () => const SizedBox.shrink(),
-                error: (_, __) => const SizedBox.shrink(),
+                error: (_, _) => const SizedBox.shrink(),
                 data: (students) => Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
@@ -194,7 +194,7 @@ class _StudentsPageState extends ConsumerState<StudentsPage> {
                           // Class filter dropdown
                           classesAsync.when(
                             loading: () => const SizedBox(width: 140, height: 42),
-                            error: (_, __) => const SizedBox(width: 140, height: 42),
+                            error: (_, _) => const SizedBox(width: 140, height: 42),
                             data: (classes) => Container(
                               height: 42,
                               padding: const EdgeInsets.symmetric(horizontal: 14),
@@ -651,7 +651,7 @@ class _StudentFormDialogState extends ConsumerState<_StudentFormDialog> {
                 loading: () => const LinearProgressIndicator(),
                 error: (_, _) => const Text('Could not load classes'),
                 data: (classes) => DropdownButtonFormField<String>(
-                  value: _selectedClassId,
+                  initialValue: _selectedClassId,
                   decoration: const InputDecoration(labelText: 'Class'),
                   items: classes
                       .map(
@@ -669,7 +669,7 @@ class _StudentFormDialogState extends ConsumerState<_StudentFormDialog> {
                 loading: () => const LinearProgressIndicator(),
                 error: (_, _) => const Text('Could not load sections'),
                 data: (sections) => DropdownButtonFormField<String>(
-                  value: _selectedSectionId,
+                  initialValue: _selectedSectionId,
                   decoration: const InputDecoration(labelText: 'Section'),
                   items: sections
                       .map(
@@ -693,7 +693,7 @@ class _StudentFormDialogState extends ConsumerState<_StudentFormDialog> {
               if (isEditing) ...[
                 const SizedBox(height: 8),
                 DropdownButtonFormField<String>(
-                  value: _status,
+                  initialValue: _status,
                   decoration: const InputDecoration(labelText: 'Status'),
                   items: const [
                     DropdownMenuItem(value: 'active', child: Text('Active')),

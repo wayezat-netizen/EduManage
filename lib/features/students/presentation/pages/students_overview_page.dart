@@ -7,13 +7,54 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/widgets.dart';
+import '../../../attendance/data/repositories/mock/mock_attendance_data.dart'
+    as roster;
 import '../../data/repositories/mock/mock_student_data.dart';
 import '../../domain/entities/student.dart';
 import '../../domain/repositories/student_repository.dart';
 import '../controllers/student_providers.dart';
 import '../widgets/student_detail_dialog.dart';
 import '../widgets/student_form_dialog.dart';
+
+class _ClassGroup {
+  final String title;
+  final List<String> classIds;
+  const _ClassGroup(this.title, this.classIds);
+}
+
+const _classGroups = [
+  _ClassGroup('Girls Campus - ECE & Primary', [
+    'g-ece-1',
+    'g-ece-2',
+    'g-ece-3',
+    'g-class-1',
+    'g-class-2',
+    'g-class-3',
+    'g-class-4',
+    'g-class-5',
+  ]),
+  _ClassGroup('Girls Campus - Middle & Secondary (SSC)', [
+    'g-class-6',
+    'g-class-7',
+    'g-class-8',
+    'g-class-9a',
+    'g-class-9b',
+    'g-class-10a',
+    'g-class-10b',
+  ]),
+  _ClassGroup('Girls Campus - Higher Secondary (HSSC)', [
+    'g-class-11',
+    'g-class-12',
+  ]),
+  _ClassGroup('Boys Campus - Middle & SSC', [
+    'b-class-6',
+    'b-class-7',
+    'b-class-8',
+    'b-class-9',
+  ]),
+];
 
 class StudentsOverviewPage extends ConsumerStatefulWidget {
   const StudentsOverviewPage({super.key, this.statusFilter});
@@ -28,10 +69,8 @@ class StudentsOverviewPage extends ConsumerStatefulWidget {
 }
 
 class _StudentsOverviewPageState extends ConsumerState<StudentsOverviewPage> {
-  String? _sectionId;
   String? _classId;
   String _search = '';
-  int? _birthdayMonth;
 
   static const _titles = <String, (String, String)>{
     StudentStatus.rejected: (
@@ -47,11 +86,26 @@ class _StudentsOverviewPageState extends ConsumerState<StudentsOverviewPage> {
   };
 
   @override
+  @override
   Widget build(BuildContext context) {
     final students = ref.watch(studentsProvider);
     final filter = widget.statusFilter;
+    final t = Theme.of(context).extension<AppTokens>()!;
+
+    String? currentClassName;
+    if (_classId != null) {
+      final match = roster.seedClasses.where((c) => c.id == _classId);
+      if (match.isNotEmpty) {
+        currentClassName = match.first.name;
+      }
+    }
+
     final (title, subtitle) = filter == null
-        ? ('Students', 'All students, grouped by section and class.')
+        ? (_classId != null
+            ? (currentClassName ?? 'Class Roster', 'Roster list of enrolled students.')
+            : (_search.trim().isNotEmpty
+                ? ('Search Results', 'Matching students across all sections.')
+                : ('Student By Sections/Classes', 'Select a campus class to view details, or search globally.')))
         : _titles[filter] ?? ('Students', '');
 
     return PageScaffold(
@@ -71,21 +125,54 @@ class _StudentsOverviewPageState extends ConsumerState<StudentsOverviewPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (filter == null)
-            _Filters(
-              sectionId: _sectionId,
-              classId: _classId,
-              search: _search,
-              birthdayMonth: _birthdayMonth,
-              onSection: (v) => setState(() {
-                _sectionId = v;
-                _classId = null;
-              }),
-              onClass: (v) => setState(() => _classId = v),
-              onSearch: (v) => setState(() => _search = v),
-              onBirthday: (v) => setState(() => _birthdayMonth = v),
+          if (filter == null) ...[
+            AppCard(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              child: Row(
+                children: [
+                  if (_classId != null) ...[
+                    TextButton.icon(
+                      onPressed: () => setState(() {
+                        _classId = null;
+                        _search = '';
+                      }),
+                      icon: const Icon(Icons.arrow_back_rounded, size: 16),
+                      label: const Text('Back to Sections'),
+                      style: TextButton.styleFrom(
+                        foregroundColor: t.royal,
+                        textStyle: const TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                    const SizedBox(width: 16),
+                    Container(width: 1, height: 24, color: t.border),
+                    const SizedBox(width: 16),
+                  ],
+                  Expanded(
+                    child: TextFormField(
+                      initialValue: _search,
+                      decoration: InputDecoration(
+                        hintText: _classId != null
+                            ? 'Search in this class (Name, Roll #, CNIC)...'
+                            : 'Global search by Name or Roll No...',
+                        isDense: true,
+                        prefixIcon: const Icon(Icons.search_rounded, size: 18),
+                        border: InputBorder.none,
+                        enabledBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
+                      ),
+                      onChanged: (v) => setState(() => _search = v),
+                    ),
+                  ),
+                  if (_search.trim().isNotEmpty)
+                    IconButton(
+                      icon: const Icon(Icons.close_rounded, size: 18),
+                      onPressed: () => setState(() => _search = ''),
+                    ),
+                ],
+              ),
             ),
-          if (filter == null) const SizedBox(height: 16),
+            const SizedBox(height: 20),
+          ],
           AsyncView<List<Student>>(
             value: students,
             refresh: studentsProvider,
@@ -93,172 +180,168 @@ class _StudentsOverviewPageState extends ConsumerState<StudentsOverviewPage> {
             emptyTitle: 'No students',
             builder: (all) {
               final q = _search.trim().toLowerCase();
-              final rows = all.where((s) {
-                if (filter != null) return s.status == filter;
-                if (s.status != StudentStatus.active) return false;
-                if (_sectionId != null && s.sectionId != _sectionId) {
-                  return false;
+
+              if (filter != null) {
+                final rows = all.where((s) => s.status == filter).toList();
+                if (rows.isEmpty) {
+                  return const EmptyState(
+                    icon: Icons.filter_alt_off_rounded,
+                    title: 'No students in this view',
+                  );
                 }
-                if (_classId != null && s.classId != _classId) {
-                  return false;
-                }
-                if (_birthdayMonth != null &&
-                    s.dateOfBirth?.month != _birthdayMonth) {
-                  return false;
-                }
-                if (q.isNotEmpty) {
-                  final hay =
-                      '${s.fullName} ${s.rollNumber ?? ''} ${s.bFormCnic ?? ''}'
-                          .toLowerCase();
-                  if (!hay.contains(q)) return false;
-                }
-                return true;
-              }).toList();
-              if (rows.isEmpty) {
-                return const EmptyState(
-                  icon: Icons.filter_alt_off_rounded,
-                  title: 'No students match',
-                );
+                return _StudentTable(rows: rows, statusFilter: filter);
               }
-              return _StudentTable(rows: rows, statusFilter: filter);
+
+              if (_classId == null && q.isNotEmpty) {
+                final rows = all.where((s) {
+                  if (s.status != StudentStatus.active) return false;
+                  final hay = '${s.fullName} ${s.rollNumber ?? ''} ${s.fatherName ?? ''}'.toLowerCase();
+                  return hay.contains(q);
+                }).toList();
+
+                if (rows.isEmpty) {
+                  return const EmptyState(
+                    icon: Icons.search_off_rounded,
+                    title: 'No matching students found',
+                  );
+                }
+
+                return _StudentTable(rows: rows, statusFilter: null);
+              }
+
+              if (_classId != null) {
+                final rows = all.where((s) {
+                  if (s.status != StudentStatus.active) return false;
+                  if (s.classId != _classId) return false;
+                  if (q.isNotEmpty) {
+                    final hay = '${s.fullName} ${s.rollNumber ?? ''} ${s.fatherName ?? ''}'.toLowerCase();
+                    return hay.contains(q);
+                  }
+                  return true;
+                }).toList();
+
+                if (rows.isEmpty) {
+                  return const EmptyState(
+                    icon: Icons.search_off_rounded,
+                    title: 'No students found in this class',
+                  );
+                }
+
+                return _StudentTable(rows: rows, statusFilter: null);
+              }
+
+              return _buildSectionsGrid(all, t);
             },
           ),
         ],
       ),
     );
   }
-}
 
-class _Filters extends ConsumerWidget {
-  const _Filters({
-    required this.sectionId,
-    required this.classId,
-    required this.search,
-    required this.birthdayMonth,
-    required this.onSection,
-    required this.onClass,
-    required this.onSearch,
-    required this.onBirthday,
-  });
+  Widget _buildSectionsGrid(List<Student> allStudents, AppTokens t) {
+    final studentCounts = <String, int>{};
+    for (final s in allStudents) {
+      if (s.status == StudentStatus.active && s.classId != null) {
+        studentCounts[s.classId!] = (studentCounts[s.classId!] ?? 0) + 1;
+      }
+    }
+    final classNames = {for (final c in roster.seedClasses) c.id: c.name};
 
-  final String? sectionId;
-  final String? classId;
-  final String search;
-  final int? birthdayMonth;
-  final ValueChanged<String?> onSection;
-  final ValueChanged<String?> onClass;
-  final ValueChanged<String> onSearch;
-  final ValueChanged<int?> onBirthday;
-
-  static const _months = [
-    'Jan',
-    'Feb',
-    'Mar',
-    'Apr',
-    'May',
-    'Jun',
-    'Jul',
-    'Aug',
-    'Sep',
-    'Oct',
-    'Nov',
-    'Dec',
-  ];
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final sections = ref.watch(sectionsListProvider);
-    final classes = ref.watch(classesListProvider);
-    return AppCard(
-      child: Wrap(
-        spacing: 16,
-        runSpacing: 12,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          SizedBox(
-            width: 260,
-            child: TextFormField(
-              initialValue: search,
-              decoration: const InputDecoration(
-                labelText: 'Search',
-                hintText: 'Name, roll #, or CNIC',
-                isDense: true,
-                prefixIcon: Icon(Icons.search_rounded, size: 18),
-              ),
-              onChanged: onSearch,
-            ),
-          ),
-          SizedBox(
-            width: 200,
-            child: DropdownButtonFormField<int?>(
-              initialValue: birthdayMonth,
-              isExpanded: true,
-              decoration: const InputDecoration(
-                labelText: "Students' Birthdays",
-                isDense: true,
-              ),
-              items: [
-                const DropdownMenuItem(value: null, child: Text('Any month')),
-                for (var m = 1; m <= 12; m++)
-                  DropdownMenuItem(value: m, child: Text(_months[m - 1])),
-              ],
-              onChanged: onBirthday,
-            ),
-          ),
-          SizedBox(
-            width: 220,
-            child: sections.maybeWhen(
-              data: (list) => DropdownButtonFormField<String?>(
-                initialValue: sectionId,
-                isExpanded: true,
-                decoration: const InputDecoration(
-                  labelText: 'Section',
-                  isDense: true,
-                ),
-                items: [
-                  const DropdownMenuItem(
-                    value: null,
-                    child: Text('All sections'),
-                  ),
-                  for (final s in list)
-                    DropdownMenuItem(
-                      value: s['id'] as String,
-                      child: Text(s['name'] as String),
-                    ),
-                ],
-                onChanged: onSection,
-              ),
-              orElse: () => const LinearProgressIndicator(),
-            ),
-          ),
-          SizedBox(
-            width: 220,
-            child: classes.maybeWhen(
-              data: (list) => DropdownButtonFormField<String?>(
-                initialValue: classId,
-                isExpanded: true,
-                decoration: const InputDecoration(
-                  labelText: 'Class',
-                  isDense: true,
-                ),
-                items: [
-                  const DropdownMenuItem(
-                    value: null,
-                    child: Text('All classes'),
-                  ),
-                  for (final c in list)
-                    DropdownMenuItem(
-                      value: c['id'] as String,
-                      child: Text(c['name'] as String),
-                    ),
-                ],
-                onChanged: onClass,
-              ),
-              orElse: () => const LinearProgressIndicator(),
-            ),
-          ),
-        ],
+    return GridView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+        maxCrossAxisExtent: 400,
+        mainAxisSpacing: 24,
+        crossAxisSpacing: 24,
+        mainAxisExtent: 360,
       ),
+      itemCount: _classGroups.length,
+      itemBuilder: (context, index) {
+        final group = _classGroups[index];
+        return AppCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 4,
+                    height: 18,
+                    decoration: BoxDecoration(
+                      color: t.royal,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      group.title,
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.bold,
+                        color: t.navy,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Divider(color: t.border),
+              const SizedBox(height: 8),
+              Expanded(
+                child: ListView.builder(
+                  itemCount: group.classIds.length,
+                  itemBuilder: (ctx, idx) {
+                    final cid = group.classIds[idx];
+                    final cname = classNames[cid] ?? cid;
+                    final count = studentCounts[cid] ?? 0;
+                    return InkWell(
+                      onTap: () => setState(() {
+                        _classId = cid;
+                        _search = '';
+                      }),
+                      hoverColor: t.royalLight.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(t.radiusSm),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              cname,
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w600,
+                                color: t.royal,
+                              ),
+                            ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: t.blueLt,
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Text(
+                                '$count',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.bold,
+                                  color: t.royal,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

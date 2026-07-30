@@ -98,10 +98,10 @@ List<ChallanFieldSpec> _fieldsForOneColumn({
   return [
     // "Name (Block Letters):"
     ChallanFieldSpec(
-      left: 175,
-      top: 338,
-      w: 310,
-      h: 30,
+      left: 235,
+      top: 340,
+      w: 255,
+      h: 24,
       text: applicantName,
       fontScale: 0.85,
     ),

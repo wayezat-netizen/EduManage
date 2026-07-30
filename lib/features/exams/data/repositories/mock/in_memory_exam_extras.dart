@@ -21,12 +21,19 @@ const _schoolId = 'demo-school';
 class InMemoryAcademicCalendarRepository implements AcademicCalendarRepository {
   final List<AcademicYear> _years = [
     AcademicYear(
+      id: 'ay-2026-27',
+      schoolId: _schoolId,
+      label: '2026–2027',
+      startDate: DateTime(2026, 8),
+      endDate: DateTime(2027, 6),
+      current: true,
+    ),
+    AcademicYear(
       id: 'ay-2025-26',
       schoolId: _schoolId,
       label: '2025–2026',
       startDate: DateTime(2025, 8),
       endDate: DateTime(2026, 6),
-      current: true,
     ),
     AcademicYear(
       id: 'ay-2024-25',
@@ -40,45 +47,31 @@ class InMemoryAcademicCalendarRepository implements AcademicCalendarRepository {
   final List<Term> _terms = [
     Term(
       id: 'term-1',
+      academicYearId: 'ay-2026-27',
+      name: 'First Term (Mid Term 2026-27)',
+      startDate: DateTime(2026, 8),
+      endDate: DateTime(2026, 12),
+    ),
+    Term(
+      id: 'term-final',
+      academicYearId: 'ay-2026-27',
+      name: 'Annual term (Final Term 2026-27)',
+      startDate: DateTime(2027, 1),
+      endDate: DateTime(2027, 6),
+    ),
+    Term(
+      id: 'term-1-25',
       academicYearId: 'ay-2025-26',
-      name: 'Term 1',
+      name: 'Term 1 (25-26)',
       startDate: DateTime(2025, 8),
       endDate: DateTime(2025, 11),
     ),
     Term(
-      id: 'term-2',
+      id: 'term-final-25',
       academicYearId: 'ay-2025-26',
-      name: 'Term 2',
-      startDate: DateTime(2025, 12),
-      endDate: DateTime(2026, 3),
-    ),
-    Term(
-      id: 'term-final',
-      academicYearId: 'ay-2025-26',
-      name: 'Final Term',
+      name: 'Final Term (25-26)',
       startDate: DateTime(2026, 4),
       endDate: DateTime(2026, 6),
-    ),
-    Term(
-      id: 'term-1-24',
-      academicYearId: 'ay-2024-25',
-      name: 'Term 1 (24-25)',
-      startDate: DateTime(2024, 8),
-      endDate: DateTime(2024, 11),
-    ),
-    Term(
-      id: 'term-2-24',
-      academicYearId: 'ay-2024-25',
-      name: 'Term 2 (24-25)',
-      startDate: DateTime(2024, 12),
-      endDate: DateTime(2025, 3),
-    ),
-    Term(
-      id: 'term-final-24',
-      academicYearId: 'ay-2024-25',
-      name: 'Final Term (24-25)',
-      startDate: DateTime(2025, 4),
-      endDate: DateTime(2025, 6),
     ),
   ];
 

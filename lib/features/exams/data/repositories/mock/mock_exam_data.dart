@@ -15,36 +15,49 @@ import '../../../domain/entities/mark.dart';
 
 const _schoolId = 'demo-school';
 
+List<ExamSubject> seedSubjectsForClass(String classId) {
+  List<String> subjectNames;
+  if (classId.contains('ece')) {
+    subjectNames = ['English', 'Sindhi', 'Math', 'General Knowledge', 'Art'];
+  } else if (classId.contains('class-1') || classId.contains('class-2')) {
+    subjectNames = ['English', 'Math', 'Sindhi', 'Science', 'S.St', 'Urdu', 'Islamiyat', 'Art'];
+  } else if (classId.contains('class-3') || classId.contains('class-4') || classId.contains('class-5')) {
+    subjectNames = ['English', 'Math', 'Sindhi', 'Science', 'S.St', 'Urdu', 'Islamiyat', 'Art', 'Computer'];
+  } else if (classId.contains('class-6') || classId.contains('class-7') || classId.contains('class-8')) {
+    subjectNames = ['English', 'Math', 'Science', 'S.St', 'Computer', 'Islamiat', 'H.Q', 'Urdu', 'Sindhi'];
+  } else if (classId.contains('class-9')) {
+    subjectNames = ['English', 'Math', 'Biology', 'Computer Science', 'Chemistry', 'Physics', 'Islamiat', 'Sindhi'];
+  } else if (classId.contains('class-10')) {
+    subjectNames = ['English', 'Math', 'Biology', 'Computer Science', 'Chemistry', 'Physics', 'Pakistan Study', 'Urdu'];
+  } else if (classId.contains('class-11')) {
+    subjectNames = ['English', 'Physics', 'Urdu', 'Islamiat', 'Math', 'Biology', 'Chemistry', 'Computer Science'];
+  } else if (classId.contains('class-12')) {
+    subjectNames = ['English', 'Physics', 'P.S', 'Sindhi', 'Math', 'Biology', 'Chemistry', 'Computer Science'];
+  } else {
+    subjectNames = ['English', 'Math', 'Science'];
+  }
+
+  return [
+    for (final name in subjectNames)
+      ExamSubject(
+        subjectId: name.toLowerCase().replaceAll(' ', '_'),
+        subjectName: name,
+        maxMarks: 100,
+      )
+  ];
+}
+
 /// The graded subjects for a curriculum track (each out of 100).
 List<ExamSubject> seedSubjects(String curriculumType) {
-  ExamSubject s(String id, String name) =>
-      ExamSubject(subjectId: id, subjectName: name, maxMarks: 100);
   return switch (curriculumType) {
-    CurriculumType.board => [
-      s('phy', 'Physics'),
-      s('chem', 'Chemistry'),
-      s('bio', 'Biology'),
-      s('math', 'Mathematics'),
-      s('eng', 'English'),
-    ],
-    CurriculumType.cambridge => [
-      s('math', 'Mathematics'),
-      s('phy', 'Physics'),
-      s('cs', 'Computer Science'),
-      s('eng', 'English'),
-    ],
-    // junior / middle share the general school subjects.
-    _ => [
-      s('eng', 'English'),
-      s('urd', 'Urdu'),
-      s('math', 'Mathematics'),
-      s('sci', 'Science'),
-      s('isl', 'Islamiat'),
-    ],
+    CurriculumType.board => seedSubjectsForClass('g-class-9a'),
+    CurriculumType.cambridge => seedSubjectsForClass('g-class-11'),
+    CurriculumType.middle => seedSubjectsForClass('g-class-6'),
+    _ => seedSubjectsForClass('g-class-1'),
   };
 }
 
-/// One "Mid Term" exam per roster class, tagged with that class's curriculum.
+/// One "Mid Term" and "Final Term" exam per roster class.
 List<Exam> seedExams() => [
   for (final c in roster.seedClasses) ...[
     Exam(
@@ -53,19 +66,19 @@ List<Exam> seedExams() => [
       curriculumType: c.curriculumType,
       classId: c.id,
       className: c.name,
-      termName: 'Term 1',
+      termName: 'First Term (Mid Term 2026-27)',
       name: 'Mid Term Examination',
-      subjects: seedSubjects(c.curriculumType),
+      subjects: seedSubjectsForClass(c.id),
     ),
     Exam(
-      id: 'exam-${c.id}-mid-24',
+      id: 'exam-${c.id}-final',
       schoolId: _schoolId,
       curriculumType: c.curriculumType,
       classId: c.id,
       className: c.name,
-      termName: 'Term 1 (24-25)',
-      name: 'Mid Term Exam 2024',
-      subjects: seedSubjects(c.curriculumType),
+      termName: 'Annual term (Final Term 2026-27)',
+      name: 'Final Term Examination',
+      subjects: seedSubjectsForClass(c.id),
     ),
   ]
 ];

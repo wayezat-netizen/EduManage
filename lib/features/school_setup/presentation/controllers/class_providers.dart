@@ -9,7 +9,7 @@ import '../../domain/entities/school_class.dart';
 import '../../domain/repositories/class_repository.dart';
 
 class LocalClassRepository implements ClassRepository {
-  static const _key = 'school_setup.classes.v2';
+  static const _key = 'school_setup.classes.v5_real_client_data_final';
   
   Map<String, String>? _getTeacherForClass(String name) {
     final match = RegExp(r'Class (\d+)').firstMatch(name);
@@ -37,9 +37,23 @@ class LocalClassRepository implements ClassRepository {
         final teacher = _getTeacherForClass(c.name);
         return SchoolClass(
           id: c.id,
-          sectionId: c.curriculumType == 'junior'
-              ? 'sec-junior'
-              : (c.curriculumType == 'middle' ? 'sec-middle' : 'sec-board'),
+          sectionId: c.id.startsWith('b-')
+              ? 'sec-boys-middle-ssc'
+              : (c.id.contains('ece')
+                  ? 'sec-girls-ece'
+                  : (c.id.contains('class-1') ||
+                          c.id.contains('class-2') ||
+                          c.id.contains('class-3') ||
+                          c.id.contains('class-4') ||
+                          c.id.contains('class-5')
+                      ? 'sec-girls-primary'
+                      : (c.id.contains('class-6') ||
+                              c.id.contains('class-7') ||
+                              c.id.contains('class-8')
+                          ? 'sec-girls-middle'
+                          : (c.id.contains('class-9') || c.id.contains('class-10')
+                              ? 'sec-girls-ssc'
+                              : 'sec-girls-hssc')))),
           name: c.name,
           studentCount: c.studentCount,
           classType: c.name.split(' - ').first,
