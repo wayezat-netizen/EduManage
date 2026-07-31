@@ -21,6 +21,7 @@ import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../domain/entities/admin_dashboard_summary.dart';
 import '../../domain/entities/fee_status_breakdown.dart';
 import '../../domain/entities/monthly_fee_point.dart';
+import '../../domain/entities/schedule_item.dart';
 import '../controllers/admin_dashboard_controller.dart';
 import '../widgets/admin_profile_menu.dart';
 
@@ -95,8 +96,8 @@ class _AdminDashboardView extends ConsumerWidget {
       // carries history. The Fees card's sparkline IS real (derived from the
       // monthly collection series); the others are static decorative trends.
       // The KPI row is the hero of this page, so these use the bold gradient
-      // surface. Tints stay inside the brand's cool family — royal, indigo,
-      // teal and sky — so four distinct tiles still read as one system.
+      // surface. Tints are one cohesive cool ramp — royal → blue → teal → cyan
+      // — so four distinct tiles still read as a single palette.
       kpis: [
         StatCard(
           bold: true,
@@ -111,7 +112,7 @@ class _AdminDashboardView extends ConsumerWidget {
         ),
         StatCard(
           bold: true,
-          tint: const Color(0xFF4F46E5),
+          tint: const Color(0xFF2563EB),
           label: 'Teaching & Staff',
           value: _thousands(summary.totalStaff),
           icon: Icons.groups_rounded,
@@ -138,7 +139,7 @@ class _AdminDashboardView extends ConsumerWidget {
         ),
         StatCard(
           bold: true,
-          tint: const Color(0xFF0284C7),
+          tint: const Color(0xFF0891B2),
           label: 'Attendance Today',
           value: '${(summary.attendanceTodayPct * 100).round()}%',
           icon: Icons.fact_check_rounded,
@@ -157,65 +158,24 @@ class _AdminDashboardView extends ConsumerWidget {
       secondaryChart: _FeeStatusCard(breakdown: summary.feeStatusBreakdown),
       tableCard: null,
       // Right rail: compact calendar on top, then today's schedule at the
-      // bottom absorbing the remaining height. The schedule now carries a full
-      // day's agenda — with Recent Admissions gone it is the rail's flexible
-      // member over a much taller band, and three rows spread across that much
-      // space read as a half-empty card rather than a schedule.
+      // bottom absorbing the remaining height. The schedule is now bound to
+      // real app data (summary.todaysSchedule from the in-memory repo); each
+      // item's category maps to a brand-cohesive color + icon, with amber/red
+      // reserved for time-sensitive rows so color still carries meaning.
       rail: [
         const CalendarCard(),
         ScheduleCard(
           title: "Today's Schedule",
           onViewAll: () => context.go('/admin/timetable'),
           entries: [
-            ScheduleEntry(
-              initials: 'AS',
-              title: 'Morning assembly',
-              time: '07:45 – 08:15 AM',
-              color: t.royal,
-              trailingIcon: Icons.campaign_rounded,
-            ),
-            ScheduleEntry(
-              initials: 'SM',
-              title: 'Staff sync — Exams',
-              time: '09:00 – 10:00 AM',
-              color: t.green,
-              trailingIcon: Icons.event_note_rounded,
-            ),
-            ScheduleEntry(
-              initials: 'AV',
-              title: 'Admissions panel — Grade 6',
-              time: '10:15 – 11:15 AM',
-              color: t.royalLight,
-              trailingIcon: Icons.how_to_reg_rounded,
-            ),
-            ScheduleEntry(
-              initials: 'AK',
-              title: 'Fee committee review',
-              time: '11:30 – 12:30 PM',
-              color: t.violet,
-              trailingIcon: Icons.groups_rounded,
-            ),
-            ScheduleEntry(
-              initials: 'LB',
-              title: 'Lab safety inspection',
-              time: '01:00 – 01:45 PM',
-              color: t.gold,
-              trailingIcon: Icons.science_rounded,
-            ),
-            ScheduleEntry(
-              initials: 'PB',
-              title: 'Parent–Teacher meeting',
-              time: '02:00 – 04:00 PM',
-              color: t.amber,
-              trailingIcon: Icons.timer_outlined,
-            ),
-            ScheduleEntry(
-              initials: 'TR',
-              title: 'Transport dispatch check',
-              time: '04:15 – 05:00 PM',
-              color: t.red,
-              trailingIcon: Icons.directions_bus_rounded,
-            ),
+            for (final item in summary.todaysSchedule)
+              ScheduleEntry(
+                initials: item.initials,
+                title: item.title,
+                time: item.time,
+                color: _scheduleColor(item.category, t),
+                trailingIcon: _scheduleIcon(item.category),
+              ),
           ],
         ),
       ],
@@ -236,6 +196,29 @@ class _AdminDashboardView extends ConsumerWidget {
     );
   }
 }
+
+/// Category → accent color. Kept inside the brand's cool family, with amber/
+/// red reserved for time-sensitive items (meetings, transport) so color still
+/// carries meaning rather than decoration.
+Color _scheduleColor(ScheduleCategory c, AppTokens t) => switch (c) {
+      ScheduleCategory.assembly => t.royal,
+      ScheduleCategory.staff => t.green,
+      ScheduleCategory.admissions => t.royalLight,
+      ScheduleCategory.meeting => t.amber,
+      ScheduleCategory.inspection => t.gold,
+      ScheduleCategory.transport => t.red,
+      ScheduleCategory.event => t.violet,
+    };
+
+IconData _scheduleIcon(ScheduleCategory c) => switch (c) {
+      ScheduleCategory.assembly => Icons.campaign_rounded,
+      ScheduleCategory.staff => Icons.event_note_rounded,
+      ScheduleCategory.admissions => Icons.how_to_reg_rounded,
+      ScheduleCategory.meeting => Icons.groups_rounded,
+      ScheduleCategory.inspection => Icons.science_rounded,
+      ScheduleCategory.transport => Icons.directions_bus_rounded,
+      ScheduleCategory.event => Icons.timer_outlined,
+    };
 
 /// Header search box. Submitting jumps to the Students directory (the widest
 /// searchable list) with the query — a real destination rather than a
@@ -1374,4 +1357,3 @@ List<double> _normalize(List<double> values) {
   if (span <= 0) return List.filled(values.length, 0.5);
   return [for (final v in values) (v - min) / span];
 }
-

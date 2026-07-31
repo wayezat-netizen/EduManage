@@ -8,8 +8,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/widgets.dart';
-import '../../domain/entities/school_profile.dart';
-import '../controllers/school_profile_providers.dart';
 
 /// Session-scoped school record. Persisting this belongs to the School Setup
 /// API; until then the values survive navigation but not a restart.
@@ -71,13 +69,11 @@ class SchoolDirectoryPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final school = ref.watch(schoolDirectoryProvider);
-    final profileAsync = ref.watch(schoolProfileProvider);
     final t = Theme.of(context).extension<AppTokens>()!;
 
     return PageScaffold(
       title: 'School Profile',
-      subtitle: 'Your school details, contact information and academic dates.',
-      breadcrumbs: const ['School Setup', 'School Profile'],
+      subtitle: '',
       icon: Icons.business_rounded,
       action: FilledButton.icon(
         onPressed: () => _edit(context, ref, school),
@@ -87,17 +83,16 @@ class SchoolDirectoryPage extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _IdentityCard(
-            school: school,
-            onChangeLogo: () => _pickSchoolLogo(context, ref),
-          ),
+          _IdentityCard(school: school),
           const SizedBox(height: 24),
           LayoutBuilder(
             builder: (context, constraints) {
-              final wide = constraints.maxWidth >= 900;
-              final cardWidth = wide
-                  ? (constraints.maxWidth - 32) / 3
-                  : constraints.maxWidth;
+              const gap = 16.0;
+              final maxW = constraints.maxWidth;
+
+              // 3 across on wide, 2 across on small/medium, 1 on very narrow.
+              final columns = maxW >= 900 ? 3 : (maxW >= 500 ? 2 : 1);
+              final cardWidth = (maxW - gap * (columns - 1)) / columns;
 
               final contact = _DetailCard(
                 width: cardWidth,
@@ -110,11 +105,6 @@ class SchoolDirectoryPage extends ConsumerWidget {
                   ('Website', school['website']),
                   ('Fax', school['fax']),
                 ],
-                footerLabel: 'View All Contact Details',
-                onFooterTap: () => AppSnackbar.info(
-                  context,
-                  'Full contact directory — Phase 2.',
-                ),
               );
               final address = _DetailCard(
                 width: cardWidth,
@@ -128,11 +118,6 @@ class SchoolDirectoryPage extends ConsumerWidget {
                   ('Postal Code', school['postalCode']),
                   ('Country', school['country']),
                 ],
-                footerLabel: 'View Full Address',
-                onFooterTap: () => AppSnackbar.info(
-                  context,
-                  'Map view — Phase 2.',
-                ),
               );
               final calendar = _DetailCard(
                 width: cardWidth,
@@ -145,46 +130,62 @@ class SchoolDirectoryPage extends ConsumerWidget {
                   ('Admission Start', school['admissionStart']),
                   ('Currency', school['currency']),
                 ],
-                footerLabel: 'View Academic Calendar',
-                onFooterTap: () => AppSnackbar.info(
-                  context,
-                  'Academic calendar detail view — Phase 2.',
-                ),
               );
 
-              if (!wide) {
+              final cards = [contact, address, calendar];
+
+              // Single column: simple stacked layout.
+              if (columns == 1) {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    contact,
-                    const SizedBox(height: 16),
-                    address,
-                    const SizedBox(height: 16),
-                    calendar,
+                    for (var i = 0; i < cards.length; i++) ...[
+                      if (i > 0) const SizedBox(height: gap),
+                      cards[i],
+                    ],
                   ],
                 );
               }
-              return IntrinsicHeight(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Expanded(child: contact),
-                    const SizedBox(width: 16),
-                    Expanded(child: address),
-                    const SizedBox(width: 16),
-                    Expanded(child: calendar),
+
+              // Multi-column: build rows of `columns`, each row equal-height.
+              // The last row is padded with empty Expanded slots so a lone card
+              // keeps its width and stays left-aligned (e.g. 3 cards in 2
+              // columns -> 2 + 1).
+              final rows = <Widget>[];
+              for (var i = 0; i < cards.length; i += columns) {
+                final rowChildren = <Widget>[];
+                for (var j = 0; j < columns; j++) {
+                  if (j > 0) rowChildren.add(const SizedBox(width: gap));
+                  final index = i + j;
+                  rowChildren.add(
+                    Expanded(
+                      child: index < cards.length
+                          ? cards[index]
+                          : const SizedBox(),
+                    ),
+                  );
+                }
+                rows.add(
+                  IntrinsicHeight(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: rowChildren,
+                    ),
+                  ),
+                );
+              }
+
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (var i = 0; i < rows.length; i++) ...[
+                    if (i > 0) const SizedBox(height: gap),
+                    rows[i],
                   ],
-                ),
+                ],
               );
             },
           ),
-          const SizedBox(height: 16),
-          // Quick-glance totals strip along the bottom of the page, matching
-          // the reference: four compact icon+number tiles in a single row
-          // (stacking to 2x2 on narrow screens), sourced from the real
-          // school-profile summary rather than the session-only directory
-          // fields above.
-          _QuickStatsRow(profileAsync: profileAsync),
         ],
       ),
     );
@@ -253,34 +254,14 @@ class SchoolDirectoryPage extends ConsumerWidget {
       },
     );
   }
-
-  Future<void> _pickSchoolLogo(BuildContext context, WidgetRef ref) async {
-    try {
-      final result = await FilePicker.platform.pickFiles(
-        type: FileType.image,
-        withData: true,
-      );
-      final bytes = result?.files.singleOrNull?.bytes;
-      if (bytes == null) return;
-      await ref.read(schoolDirectoryProvider.notifier).update({
-        'logo': base64Encode(bytes),
-      });
-      if (context.mounted) AppSnackbar.success(context, 'School logo updated.');
-    } catch (_) {
-      if (context.mounted) {
-        AppSnackbar.error(context, 'Could not select that image.');
-      }
-    }
-  }
 }
 
 /// The beautiful hero banner: school building image, white overlapping crest,
 /// and verified information chips.
 class _IdentityCard extends StatelessWidget {
-  const _IdentityCard({required this.school, required this.onChangeLogo});
+  const _IdentityCard({required this.school});
 
   final Map<String, String> school;
-  final VoidCallback onChangeLogo;
 
   @override
   Widget build(BuildContext context) {
@@ -303,14 +284,7 @@ class _IdentityCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Banner: photo is the base layer at full clarity, aligned to
-          // bottomCenter so the crop cuts into the sky rather than the
-          // building (BoxFit.cover on a wide, short banner otherwise crops
-          // from the image's vertical center, which was chopping the
-          // building's base off). A light gradient tint sits on top only
-          // for badge/text contrast — not a heavy opaque overlay — so the
-          // photo actually reads instead of looking like flat navy. Falls
-          // back to gradient + dot texture alone if the asset is missing.
+          // Banner
           ClipRRect(
             borderRadius: const BorderRadius.only(
               topLeft: Radius.circular(12),
@@ -358,11 +332,13 @@ class _IdentityCard extends StatelessWidget {
               ),
             ),
           ),
-          // Profile Overlapping section
+          // Profile overlapping section — smaller upward pull + a little
+          // top padding so the name/description no longer sit flush against
+          // the banner.
           Transform.translate(
-            offset: const Offset(0, -32),
+            offset: const Offset(0, -20),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
+              padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
               child: narrow
                   ? Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -421,6 +397,8 @@ class _IdentityCard extends StatelessWidget {
     );
   }
 
+  // Camera icon removed — crest is now a plain circular logo/initials
+  // avatar with no edit affordance layered on top of it.
   Widget _crestWidget(AppTokens t, String logoPath, String initials) {
     Uint8List? logoBytes;
     if (logoPath.isNotEmpty) {
@@ -430,67 +408,39 @@ class _IdentityCard extends StatelessWidget {
         // Old session-only file-name values fall back to the default crest.
       }
     }
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        Container(
-          width: 90,
-          height: 90,
-          decoration: BoxDecoration(
-            color: t.royal,
-            shape: BoxShape.circle,
-            border: Border.all(color: Colors.white, width: 4),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.15),
-                blurRadius: 8,
-                offset: const Offset(0, 4),
-              )
-            ],
-          ),
-          child: ClipOval(
-            child: logoBytes != null
-                ? Image.memory(logoBytes, fit: BoxFit.cover)
-                : Image.asset(
-                    'assets/images/school_logo.png',
-                    fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) => Center(
-                      child: Text(
-                        initials,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 24,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
+    return Container(
+      width: 90,
+      height: 90,
+      decoration: BoxDecoration(
+        color: t.royal,
+        shape: BoxShape.circle,
+        border: Border.all(color: Colors.white, width: 4),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.15),
+            blurRadius: 8,
+            offset: const Offset(0, 4),
+          )
+        ],
+      ),
+      child: ClipOval(
+        child: logoBytes != null
+            ? Image.memory(logoBytes, fit: BoxFit.cover)
+            : Image.asset(
+                'assets/images/school_logo.png',
+                fit: BoxFit.cover,
+                errorBuilder: (context, error, stackTrace) => Center(
+                  child: Text(
+                    initials,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 24,
+                      fontWeight: FontWeight.w800,
                     ),
-                  ),
-          ),
-        ),
-        Positioned(
-          right: -2,
-          bottom: -2,
-          child: Tooltip(
-            message: 'Change school logo',
-            child: Material(
-              color: t.royal,
-              shape: const CircleBorder(),
-              child: InkWell(
-                onTap: onChangeLogo,
-                customBorder: const CircleBorder(),
-                child: const Padding(
-                  padding: EdgeInsets.all(7),
-                  child: Icon(
-                    Icons.photo_camera_rounded,
-                    color: Colors.white,
-                    size: 16,
                   ),
                 ),
               ),
-            ),
-          ),
-        ),
-      ],
+      ),
     );
   }
 
@@ -499,40 +449,14 @@ class _IdentityCard extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Flexible(
-              child: Text(
-                name,
-                style: TextStyle(
-                  fontSize: narrow ? 21 : 24,
-                  fontWeight: FontWeight.w800,
-                  color: t.text,
-                  letterSpacing: -0.5,
-                ),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 8,
-                vertical: 4,
-              ),
-              decoration: BoxDecoration(
-                color: t.greenLt,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Text(
-                'Active Tenant',
-                style: TextStyle(
-                  color: t.green,
-                  fontSize: 10,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-          ],
+        Text(
+          name,
+          style: TextStyle(
+            fontSize: narrow ? 21 : 24,
+            fontWeight: FontWeight.w800,
+            color: t.text,
+            letterSpacing: -0.5,
+          ),
         ),
         const SizedBox(height: 4),
         Text(
@@ -599,8 +523,6 @@ class _DetailCard extends StatelessWidget {
     required this.icon,
     required this.entries,
     required this.accentColor,
-    this.footerLabel,
-    this.onFooterTap,
   });
 
   final double width;
@@ -608,8 +530,6 @@ class _DetailCard extends StatelessWidget {
   final IconData icon;
   final List<(String, String?)> entries;
   final Color accentColor;
-  final String? footerLabel;
-  final VoidCallback? onFooterTap;
 
   static const _hPadding = 20.0;
 
@@ -643,7 +563,6 @@ class _DetailCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Accent colored bar at top of card
           Container(
             height: 4,
             decoration: BoxDecoration(
@@ -754,42 +673,6 @@ class _DetailCard extends StatelessWidget {
                       ),
                   ],
                 ),
-                if (footerLabel != null) ...[
-                  const SizedBox(height: 4),
-                  InkWell(
-                    onTap: onFooterTap,
-                    borderRadius: BorderRadius.circular(t.radiusSm),
-                    child: Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.symmetric(
-                        vertical: 10,
-                        horizontal: 12,
-                      ),
-                      decoration: BoxDecoration(
-                        color: accentColor.withValues(alpha: 0.08),
-                        borderRadius: BorderRadius.circular(t.radiusSm),
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            footerLabel!,
-                            style: TextStyle(
-                              color: accentColor,
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          Icon(
-                            Icons.chevron_right_rounded,
-                            size: 17,
-                            color: accentColor,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
               ],
             ),
           ),
@@ -799,164 +682,7 @@ class _DetailCard extends StatelessWidget {
   }
 }
 
-/// Bottom quick-glance totals strip: "24 Total Classes · 386 Total Students ·
-/// 48 Total Teachers · 18 Total Subjects" — one row of compact icon+number
-/// tiles on wide screens, wrapping to a 2x2 grid on narrow ones. Reads the
-/// real [SchoolProfile] summary (not the session-only directory fields used
-/// by the cards above), so these numbers stay accurate once the repository
-/// is backed by Supabase instead of the current mock.
-class _QuickStatsRow extends StatelessWidget {
-  const _QuickStatsRow({required this.profileAsync});
-
-  final AsyncValue<SchoolProfile> profileAsync;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = Theme.of(context).extension<AppTokens>()!;
-
-    return profileAsync.when(
-      loading: () => _tiles(t, null),
-      error: (_, _) => _tiles(t, null),
-      data: (profile) => _tiles(t, profile),
-    );
-  }
-
-  Widget _tiles(AppTokens t, SchoolProfile? profile) {
-    final items = [
-      (
-        icon: Icons.account_balance_rounded,
-        color: t.royal,
-        value: profile?.totalClasses,
-        label: 'Total Classes',
-      ),
-      (
-        icon: Icons.groups_rounded,
-        color: t.green,
-        value: profile?.totalStudents,
-        label: 'Total Students',
-      ),
-      (
-        icon: Icons.school_rounded,
-        color: t.violet,
-        value: profile?.totalStaff,
-        label: 'Total Teachers',
-      ),
-      (
-        icon: Icons.menu_book_rounded,
-        color: t.amber,
-        value: profile?.totalSubjects,
-        label: 'Total Subjects',
-      ),
-    ];
-
-    return AppCard(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final wide = constraints.maxWidth >= 640;
-          final children = [
-            for (var i = 0; i < items.length; i++)
-              _QuickStatTile(
-                icon: items[i].icon,
-                color: items[i].color,
-                value: items[i].value,
-                label: items[i].label,
-              ),
-          ];
-
-          if (wide) {
-            return Row(
-              children: [
-                for (var i = 0; i < children.length; i++) ...[
-                  Expanded(child: children[i]),
-                  if (i != children.length - 1)
-                    Container(
-                      width: 1,
-                      height: 36,
-                      color: t.border,
-                      margin: const EdgeInsets.symmetric(horizontal: 4),
-                    ),
-                ],
-              ],
-            );
-          }
-
-          return Wrap(
-            spacing: 4,
-            runSpacing: 8,
-            children: [
-              for (final c in children)
-                SizedBox(width: (constraints.maxWidth - 4) / 2, child: c),
-            ],
-          );
-        },
-      ),
-    );
-  }
-}
-
-class _QuickStatTile extends StatelessWidget {
-  const _QuickStatTile({
-    required this.icon,
-    required this.color,
-    required this.value,
-    required this.label,
-  });
-
-  final IconData icon;
-  final Color color;
-  final int? value;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = Theme.of(context).extension<AppTokens>()!;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 38,
-            height: 38,
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(11),
-            ),
-            child: Icon(icon, size: 19, color: color),
-          ),
-          const SizedBox(width: 10),
-          Flexible(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  value == null ? '—' : '$value',
-                  style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w800,
-                    color: t.text,
-                  ),
-                ),
-                Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 11.5, color: t.gray),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Faint dot-grid texture painted in the top-left of the banner — the small
-/// decorative detail visible in the reference design, confined to a corner
-/// so it reads as texture rather than noise across the whole banner.
+/// Faint dot-grid texture painted in the top-left of the banner.
 class _DotGridPainter extends CustomPainter {
   const _DotGridPainter({required this.color});
 

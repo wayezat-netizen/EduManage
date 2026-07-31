@@ -19,11 +19,26 @@ const Color _muted = PortalPalette.muted;
 const Color _surface = PortalPalette.surface;
 const Color _fieldBorder = PortalPalette.fieldBorder;
 
+// ============================================================
+// RESPONSIVE BREAKPOINTS
+// ============================================================
+// kBpXs  — very small phones (iPhone SE, small Androids)
+// kBpSm  — regular phones / the "phone vs tablet" switch for the hero
+// kBpMd  — the wide/narrow layout switch (tablets and up go "wide")
+// kBpLg  — desktop widths where hero content starts getting a max-width cap
+const double kBpXs = 380;
+const double kBpSm = 600;
+const double kBpMd = 900;
+const double kBpLg = 1200;
+
 /// EduManage — Welcome / Role-Selection Portal.
 ///
 /// Mirrors the login screen's split: an immersive hero (over the campus photo)
 /// on the left, and a full-height solid panel on the right that holds the role
-/// selection. Below 900px it stacks into a single scroll.
+/// selection. Below 900px it stacks into a single scroll. Below 600px
+/// (regular phones) the hero/feature/stats content is dropped entirely —
+/// there's no room for it — and the screen shows only the role-selection
+/// card, centered over the background photo.
 class WelcomeScreen extends StatelessWidget {
   const WelcomeScreen({super.key});
 
@@ -37,10 +52,12 @@ class WelcomeScreen extends StatelessWidget {
       backgroundColor: _panelMid,
       body: LayoutBuilder(
         builder: (context, constraints) {
-          final isWide = constraints.maxWidth >= 900;
+          final width = constraints.maxWidth;
+          final isWide = width >= kBpMd;
           void onSelect(String r) => _goToLogin(context, r);
 
           if (isWide) {
+            final tight = width < 1100;
             return Row(
               children: [
                 // LEFT — hero over the campus photo (matches login flex 7).
@@ -52,9 +69,21 @@ class WelcomeScreen extends StatelessWidget {
                       const _HeroBackground(),
                       SafeArea(
                         child: Padding(
-                          padding: const EdgeInsets.fromLTRB(48, 32, 40, 32),
+                          padding: EdgeInsets.fromLTRB(
+                            tight ? 32 : 48,
+                            32,
+                            tight ? 28 : 40,
+                            32,
+                          ),
                           child: _EntranceAnimation(
-                            child: const _HeroContent(),
+                            child: ConstrainedBox(
+                              // Caps the hero column so text/cards don't
+                              // stretch edge-to-edge on ultra-wide monitors.
+                              constraints: BoxConstraints(
+                                maxWidth: width >= kBpLg ? 760 : double.infinity,
+                              ),
+                              child: const _HeroContent(),
+                            ),
                           ),
                         ),
                       ),
@@ -66,14 +95,48 @@ class WelcomeScreen extends StatelessWidget {
                   flex: 5,
                   child: _EntranceAnimation(
                     delayMs: 180,
-                    child: _PortalPanel(onSelect: onSelect),
+                    child: _PortalPanel(onSelect: onSelect, tightPadding: tight),
                   ),
                 ),
               ],
             );
           }
 
-          // NARROW — single scroll over the photo, portal as a rounded card.
+          // NARROW (< kBpMd) — single scroll over the photo.
+          final isXs = width < kBpXs;
+          final isSmallPhone = width < kBpSm;
+
+          if (isSmallPhone) {
+            // PHONES: no hero, no feature grid, no stats bar — just the
+            // role-selection card, centered on the screen over the photo.
+            // Keeps everything visible without scrolling on most devices,
+            // and still scrolls gracefully on the very shortest screens.
+            return Stack(
+              fit: StackFit.expand,
+              children: [
+                const _HeroBackground(compact: true),
+                SafeArea(
+                  child: Center(
+                    child: SingleChildScrollView(
+                      physics: const BouncingScrollPhysics(),
+                      padding: EdgeInsets.symmetric(
+                        horizontal: isXs ? 14 : 20,
+                        vertical: isXs ? 18 : 24,
+                      ),
+                      child: _EntranceAnimation(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 480),
+                          child: _PortalCardNarrow(onSelect: onSelect),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            );
+          }
+
+          // TABLETS (kBpSm – kBpMd): keep the full hero + portal card, stacked.
           return Stack(
             fit: StackFit.expand,
             children: [
@@ -263,6 +326,8 @@ class _HeroContent extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).extension<AppTokens>()!;
+    final width = MediaQuery.sizeOf(context).width;
+    final isXs = compact && width < kBpXs;
 
     final features = <_FeatureData>[
       _FeatureData(
@@ -307,7 +372,12 @@ class _HeroContent extends StatelessWidget {
 
     final header = _BrandHeader(compact: compact);
     final headline = _Headline(compact: compact);
-    final grid = _FeatureGrid(features: features, columns: compact ? 2 : 3);
+    // Very narrow phones (<380px) can't hold two tiles side by side without
+    // the text getting squeezed, so the grid drops to a single column there.
+    final grid = _FeatureGrid(
+      features: features,
+      columns: compact ? (isXs ? 1 : 2) : 3,
+    );
     final stats = const _StatsBar();
 
     if (compact) {
@@ -316,11 +386,11 @@ class _HeroContent extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           header,
-          const SizedBox(height: 28),
+          SizedBox(height: isXs ? 20 : 28),
           headline,
-          const SizedBox(height: 24),
+          SizedBox(height: isXs ? 18 : 24),
           grid,
-          const SizedBox(height: 16),
+          SizedBox(height: isXs ? 12 : 16),
           stats,
         ],
       );
@@ -348,6 +418,13 @@ class _BrandHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final width = MediaQuery.sizeOf(context).width;
+    final isXs = compact && width < kBpXs;
+
+    final logoSize = isXs ? 50.0 : (compact ? 58.0 : 64.0);
+    final nameFontSize = isXs ? 16.0 : (compact ? 18.0 : 20.0);
+    final locationFontSize = isXs ? 12.0 : 13.0;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
@@ -356,8 +433,8 @@ class _BrandHeader extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             Container(
-              width: 64,
-              height: 64,
+              width: logoSize,
+              height: logoSize,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 border: Border.all(color: Colors.white24, width: 2),
@@ -376,7 +453,7 @@ class _BrandHeader extends StatelessWidget {
                 ),
               ),
             ),
-            const SizedBox(width: 16),
+            SizedBox(width: isXs ? 12 : 16),
             Flexible(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -385,10 +462,10 @@ class _BrandHeader extends StatelessWidget {
                   Text(
                     'Future Foundation\nHigher Secondary School',
                     style: AppFont.display(
-                      const TextStyle(
+                      TextStyle(
                         color: Colors.white,
                         fontWeight: FontWeight.w700,
-                        fontSize: 20,
+                        fontSize: nameFontSize,
                         height: 1.18,
                         letterSpacing: -0.4,
                       ),
@@ -406,7 +483,7 @@ class _BrandHeader extends StatelessWidget {
                       Text(
                         'Khairpur, Pakistan',
                         style: TextStyle(
-                          fontSize: 13,
+                          fontSize: locationFontSize,
                           fontWeight: FontWeight.w600,
                           color: Colors.white.withValues(alpha: 0.7),
                         ),
@@ -439,7 +516,12 @@ class _Headline extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final size = compact ? 34.0 : 46.0;
+    final width = MediaQuery.sizeOf(context).width;
+    final isXs = compact && width < kBpXs;
+
+    final size = compact ? (isXs ? 26.0 : 34.0) : 46.0;
+    final subtitleSize = isXs ? 14.0 : 16.0;
+
     // One display-face style for both lines, so the gradient line sits on the
     // exact same metrics as the solid one.
     final headline = AppFont.display(
@@ -463,13 +545,13 @@ class _Headline extends StatelessWidget {
           ).createShader(rect),
           child: Text('Stronger Education.', style: headline),
         ),
-        const SizedBox(height: 16),
+        SizedBox(height: isXs ? 12 : 16),
         ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 520),
           child: Text(
             'All the tools you need to run your school efficiently & effectively.',
             style: TextStyle(
-              fontSize: 16,
+              fontSize: subtitleSize,
               height: 1.55,
               fontWeight: FontWeight.w500,
               color: Colors.white.withValues(alpha: 0.78),
@@ -639,6 +721,88 @@ class _StatsBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final width = MediaQuery.sizeOf(context).width;
+
+    const items = [
+      _StatItem(
+        icon: Icons.account_balance_rounded,
+        titlePrefix: 'Since ',
+        targetValue: 2021,
+        titleSuffix: '',
+        subtitle: 'Building Better Futures',
+      ),
+      _StatItem(
+        icon: Icons.groups_rounded,
+        titlePrefix: '',
+        targetValue: 1200,
+        titleSuffix: '+ Students',
+        subtitle: 'Growing Together',
+      ),
+      _StatItem(
+        icon: Icons.workspace_premium_rounded,
+        titlePrefix: '',
+        targetValue: 100,
+        titleSuffix: '% Commit',
+        subtitle: 'To Excellence',
+      ),
+      _StatItem(
+        icon: Icons.verified_user_rounded,
+        isStatic: true,
+        staticTitle: 'Safe & Secure',
+        targetValue: 0,
+        titleSuffix: '',
+        subtitle: 'Data protection first',
+      ),
+    ];
+
+    Widget content;
+    if (width < kBpXs) {
+      // Extra-small phones: four items stacked, each full width — the
+      // safest layout, nothing gets squeezed.
+      content = Column(
+        children: [
+          for (var i = 0; i < items.length; i++) ...[
+            if (i > 0) const SizedBox(height: 10),
+            items[i],
+          ],
+        ],
+      );
+    } else if (width < kBpSm) {
+      // Small phones: a 2x2 grid so each tile keeps enough breathing room.
+      content = Column(
+        children: [
+          Row(
+            children: [
+              Expanded(child: items[0]),
+              const SizedBox(width: 12),
+              Expanded(child: items[1]),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(child: items[2]),
+              const SizedBox(width: 12),
+              Expanded(child: items[3]),
+            ],
+          ),
+        ],
+      );
+    } else {
+      // Tablet and up: the original single row with dividers.
+      content = Row(
+        children: [
+          Expanded(child: items[0]),
+          const _StatDivider(),
+          Expanded(child: items[1]),
+          const _StatDivider(),
+          Expanded(child: items[2]),
+          const _StatDivider(),
+          Expanded(child: items[3]),
+        ],
+      );
+    }
+
     // NOTE: this used to be a BackdropFilter blur. Over a dark scrimmed photo
     // the blur was nearly invisible, but it forced a full-width saveLayer +
     // gaussian blur on every frame — including every frame of the entrance
@@ -646,58 +810,18 @@ class _StatsBar extends StatelessWidget {
     // nothing.
     return RepaintBoundary(
       child: Container(
-          width: double.infinity,
-          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 16),
-          decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.10),
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: Colors.white.withValues(alpha: 0.16)),
-          ),
-          child: const Row(
-            children: [
-              Expanded(
-                child: _StatItem(
-                  icon: Icons.account_balance_rounded,
-                  titlePrefix: 'Since ',
-                  targetValue: 2021,
-                  titleSuffix: '',
-                  subtitle: 'Building Better Futures',
-                ),
-              ),
-              _StatDivider(),
-              Expanded(
-                child: _StatItem(
-                  icon: Icons.groups_rounded,
-                  titlePrefix: '',
-                  targetValue: 1200,
-                  titleSuffix: '+ Students',
-                  subtitle: 'Growing Together',
-                ),
-              ),
-              _StatDivider(),
-              Expanded(
-                child: _StatItem(
-                  icon: Icons.workspace_premium_rounded,
-                  titlePrefix: '',
-                  targetValue: 100,
-                  titleSuffix: '% Commit',
-                  subtitle: 'To Excellence',
-                ),
-              ),
-              _StatDivider(),
-              Expanded(
-                child: _StatItem(
-                  icon: Icons.verified_user_rounded,
-                  isStatic: true,
-                  staticTitle: 'Safe & Secure',
-                  targetValue: 0,
-                  titleSuffix: '',
-                  subtitle: 'Data protection first',
-                ),
-              ),
-            ],
-          ),
+        width: double.infinity,
+        padding: EdgeInsets.symmetric(
+          horizontal: width < kBpXs ? 16 : 22,
+          vertical: width < kBpXs ? 14 : 16,
         ),
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: 0.10),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.16)),
+        ),
+        child: content,
+      ),
     );
   }
 }
@@ -858,8 +982,9 @@ class _StatDivider extends StatelessWidget {
 /// The full-height solid panel used on wide layouts (mirrors the login
 /// screen's right panel). Edge-to-edge surface, content centered vertically.
 class _PortalPanel extends StatelessWidget {
-  const _PortalPanel({required this.onSelect});
+  const _PortalPanel({required this.onSelect, this.tightPadding = false});
   final ValueChanged<String> onSelect;
+  final bool tightPadding;
 
   @override
   Widget build(BuildContext context) {
@@ -880,7 +1005,10 @@ class _PortalPanel extends StatelessWidget {
         child: Center(
           child: SingleChildScrollView(
             physics: const BouncingScrollPhysics(),
-            padding: const EdgeInsets.symmetric(horizontal: 48, vertical: 36),
+            padding: EdgeInsets.symmetric(
+              horizontal: tightPadding ? 32 : 48,
+              vertical: 36,
+            ),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 400),
               child: _PortalContent(onSelect: onSelect, large: true),
@@ -899,6 +1027,9 @@ class _PortalCardNarrow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final width = MediaQuery.sizeOf(context).width;
+    final isXs = width < kBpXs;
+
     return Container(
       decoration: BoxDecoration(
         color: _surface,
@@ -914,7 +1045,12 @@ class _PortalCardNarrow extends StatelessWidget {
         ],
       ),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(24, 30, 24, 24),
+        padding: EdgeInsets.fromLTRB(
+          isXs ? 16 : 24,
+          isXs ? 22 : 30,
+          isXs ? 16 : 24,
+          isXs ? 18 : 24,
+        ),
         child: _PortalContent(onSelect: onSelect, large: false),
       ),
     );
@@ -930,8 +1066,11 @@ class _PortalContent extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).extension<AppTokens>()!;
-    final logoSize = large ? 84.0 : 72.0;
-    final titleSize = large ? 28.0 : 24.0;
+    final width = MediaQuery.sizeOf(context).width;
+    final isXs = !large && width < kBpXs;
+
+    final logoSize = large ? 84.0 : (isXs ? 62.0 : 72.0);
+    final titleSize = large ? 28.0 : (isXs ? 21.0 : 24.0);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.center,
@@ -962,7 +1101,7 @@ class _PortalContent extends StatelessWidget {
             ),
           ),
         ),
-        SizedBox(height: large ? 22 : 18),
+        SizedBox(height: large ? 22 : (isXs ? 14 : 18)),
         RichText(
           textAlign: TextAlign.center,
           text: TextSpan(
@@ -995,7 +1134,7 @@ class _PortalContent extends StatelessWidget {
             height: 1.45,
           ),
         ),
-        SizedBox(height: large ? 34 : 28),
+        SizedBox(height: large ? 34 : (isXs ? 22 : 28)),
         // Each role keeps its own identity, now inside one violet family.
         _RoleTile(
           icon: Icons.admin_panel_settings_rounded,
@@ -1003,27 +1142,30 @@ class _PortalContent extends StatelessWidget {
           title: 'Administrator',
           subtitle: 'Full access to all modules, settings & management.',
           large: large,
+          compactPadding: isXs,
           onTap: () => onSelect('admin'),
         ),
-        const SizedBox(height: 14),
+        SizedBox(height: isXs ? 10 : 14),
         _RoleTile(
           icon: Icons.co_present_rounded,
           gradient: const [_accent, _accentLight],
           title: 'Teacher',
           subtitle: 'Manage classes, attendance, marks & timetable.',
           large: large,
+          compactPadding: isXs,
           onTap: () => onSelect('teacher'),
         ),
-        const SizedBox(height: 14),
+        SizedBox(height: isXs ? 10 : 14),
         _RoleTile(
           icon: Icons.school_rounded,
           gradient: [t.green, Color.lerp(t.green, _accent, 0.55)!],
           title: 'Student',
           subtitle: 'View your progress, attendance, fees & messages.',
           large: large,
+          compactPadding: isXs,
           onTap: () => onSelect('student'),
         ),
-        SizedBox(height: large ? 30 : 22),
+        SizedBox(height: large ? 30 : (isXs ? 18 : 22)),
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
@@ -1059,6 +1201,7 @@ class _RoleTile extends StatefulWidget {
     required this.subtitle,
     required this.onTap,
     required this.large,
+    this.compactPadding = false,
   });
 
   final IconData icon;
@@ -1067,6 +1210,7 @@ class _RoleTile extends StatefulWidget {
   final String subtitle;
   final VoidCallback onTap;
   final bool large;
+  final bool compactPadding;
 
   @override
   State<_RoleTile> createState() => _RoleTileState();
@@ -1091,7 +1235,7 @@ class _RoleTileState extends State<_RoleTile> {
   @override
   Widget build(BuildContext context) {
     final accent = widget.gradient.first;
-    final iconBox = widget.large ? 50.0 : 44.0;
+    final iconBox = widget.large ? 50.0 : (widget.compactPadding ? 40.0 : 44.0);
 
     return MouseRegion(
       cursor: SystemMouseCursors.click,
@@ -1108,8 +1252,8 @@ class _RoleTileState extends State<_RoleTile> {
           transform: _transform,
           transformAlignment: Alignment.center,
           padding: EdgeInsets.symmetric(
-            horizontal: 16,
-            vertical: widget.large ? 16 : 13,
+            horizontal: widget.compactPadding ? 12 : 16,
+            vertical: widget.large ? 16 : (widget.compactPadding ? 11 : 13),
           ),
           decoration: BoxDecoration(
             // Resting tiles are white on the lavender panel; hover keeps them
@@ -1155,10 +1299,10 @@ class _RoleTileState extends State<_RoleTile> {
                 child: Icon(
                   widget.icon,
                   color: Colors.white,
-                  size: widget.large ? 24 : 21,
+                  size: widget.large ? 24 : (widget.compactPadding ? 18 : 21),
                 ),
               ),
-              const SizedBox(width: 14),
+              SizedBox(width: widget.compactPadding ? 11 : 14),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1169,7 +1313,9 @@ class _RoleTileState extends State<_RoleTile> {
                       style: AppFont.display(
                         TextStyle(
                           fontWeight: FontWeight.w700,
-                          fontSize: widget.large ? 17 : 15.5,
+                          fontSize: widget.large
+                              ? 17
+                              : (widget.compactPadding ? 14.5 : 15.5),
                           color: _ink,
                           letterSpacing: -0.3,
                         ),
@@ -1178,8 +1324,12 @@ class _RoleTileState extends State<_RoleTile> {
                     const SizedBox(height: 3),
                     Text(
                       widget.subtitle,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: widget.large ? 12.5 : 11.5,
+                        fontSize: widget.large
+                            ? 12.5
+                            : (widget.compactPadding ? 11 : 11.5),
                         color: _muted,
                         height: 1.35,
                       ),

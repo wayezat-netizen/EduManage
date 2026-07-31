@@ -29,7 +29,6 @@ class _AcademicYearsPageState extends ConsumerState<AcademicYearsPage> {
     return PageScaffold(
       title: 'Academic Years',
       subtitle: 'Define school sessions and mark the one currently running.',
-      breadcrumbs: const ['School Setup', 'Academic Year'],
       icon: Icons.calendar_today_rounded,
       action: FilledButton.icon(
         onPressed: () => _openForm(),
@@ -54,7 +53,6 @@ class _AcademicYearsPageState extends ConsumerState<AcademicYearsPage> {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-            
               _summary(years, terms.length),
               const SizedBox(height: 24),
               AppDataTable<AcademicYear>(
@@ -66,18 +64,24 @@ class _AcademicYearsPageState extends ConsumerState<AcademicYearsPage> {
                   emptyTitle: 'No matching years',
                   emptyMessage: 'No academic year matches your search.',
                   header: AppToolbar(
-                    search: AppSearchField(
-                      hintText: 'Search academic years…',
-                      onChanged: (v) =>
-                          setState(() => _query = v.trim().toLowerCase()),
+                    // Left-aligned search in a Wrap so it starts from the left
+                    // and stays consistent with the other setup pages.
+                    search: Wrap(
+                      spacing: 12,
+                      runSpacing: 12,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        SizedBox(
+                          width: 320,
+                          child: AppSearchField(
+                            hintText: 'Search academic years…',
+                            onChanged: (v) => setState(
+                              () => _query = v.trim().toLowerCase(),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                    trailing: [
-                      AppResultCount(
-                        shown: filtered.length,
-                        total: years.length,
-                        noun: 'year',
-                      ),
-                    ],
                   ),
                   columns: [
                     AppColumn(
@@ -141,7 +145,6 @@ class _AcademicYearsPageState extends ConsumerState<AcademicYearsPage> {
                     ),
                   ],
                 ),
-              
             ],
           );
         },
@@ -157,36 +160,57 @@ class _AcademicYearsPageState extends ConsumerState<AcademicYearsPage> {
         .where((y) => y.startDate != null && y.startDate!.isAfter(now))
         .length;
 
-    return StatCardGrid(
-      children: [
-        StatCard(
-          label: 'Current Session',
-          value: current.isEmpty ? '—' : current.first.name,
-          icon: Icons.flag_rounded,
-          tint: t.green,
-          caption: current.isEmpty ? 'None marked current' : 'Active now',
-        ),
-        StatCard(
-          label: 'Total Years',
-          value: '${years.length}',
-          icon: Icons.calendar_today_rounded,
-          caption: 'Sessions on record',
-        ),
-        StatCard(
-          label: 'Terms Defined',
-          value: '$totalTerms',
-          icon: Icons.date_range_rounded,
-          tint: t.violet,
-          caption: 'Across all sessions',
-        ),
-        StatCard(
-          label: 'Upcoming',
-          value: '$upcoming',
-          icon: Icons.upcoming_outlined,
-          tint: t.amber,
-          caption: 'Yet to start',
-        ),
-      ],
+    final cards = <Widget>[
+      StatCard(
+        label: 'Current Session',
+        value: current.isEmpty ? '—' : current.first.name,
+        icon: Icons.flag_rounded,
+        tint: t.green,
+        caption: current.isEmpty ? 'None marked current' : 'Active now',
+      ),
+      StatCard(
+        label: 'Total Years',
+        value: '${years.length}',
+        icon: Icons.calendar_today_rounded,
+        caption: 'Sessions on record',
+      ),
+      StatCard(
+        label: 'Terms Defined',
+        value: '$totalTerms',
+        icon: Icons.date_range_rounded,
+        tint: t.violet,
+        caption: 'Across all sessions',
+      ),
+      StatCard(
+        label: 'Upcoming',
+        value: '$upcoming',
+        icon: Icons.upcoming_outlined,
+        tint: t.amber,
+        caption: 'Yet to start',
+      ),
+    ];
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        const gap = 12.0;
+        final width = constraints.maxWidth;
+
+        // 4 across on wide screens, otherwise 2 per row.
+        final columns = width >= 900 ? 4 : 2;
+
+        // Subtract the gaps between columns, then divide.
+        // Small epsilon avoids rounding overflow that can push a card down a row.
+        final itemWidth = ((width - gap * (columns - 1)) / columns) - 0.01;
+
+        return Wrap(
+          spacing: gap,
+          runSpacing: gap,
+          children: [
+            for (final card in cards)
+              SizedBox(width: itemWidth, child: card),
+          ],
+        );
+      },
     );
   }
 

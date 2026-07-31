@@ -14,6 +14,7 @@ import '../../../../teachers/data/repositories/mock/mock_staff_data.dart';
 import '../../../domain/entities/admin_dashboard_summary.dart';
 import '../../../domain/entities/fee_status_breakdown.dart';
 import '../../../domain/entities/monthly_fee_point.dart';
+import '../../../domain/entities/schedule_item.dart';
 import '../../../domain/repositories/dashboard_repository.dart';
 import 'mock_activity_data.dart';
 
@@ -53,6 +54,7 @@ class InMemoryDashboardRepository implements DashboardRepository {
         feeCollectionSeries: _feeSeries(collected, billed),
         feeStatusBreakdown: feeStatusBreakdown,
         recentActivity: seedActivity(),
+        todaysSchedule: _todaysSchedule(),
         studentsDeltaPct: 3.2,
         staffDelta: 2,
         feesDeltaPct: 11.0,
@@ -76,4 +78,39 @@ class InMemoryDashboardRepository implements DashboardRepository {
         ),
     ];
   }
+
+  /// Static mock rows for the "Today's Schedule" rail card (Phase-1). Swap
+  /// for a real `school_events`/`timetable` query in Phase 2.
+  List<ScheduleItem> _todaysSchedule() => const [
+        ScheduleItem(
+          initials: 'AS',
+          title: 'Morning Assembly',
+          time: '8:00 AM',
+          category: ScheduleCategory.assembly,
+        ),
+        ScheduleItem(
+          initials: 'ST',
+          title: 'Staff Meeting',
+          time: '10:30 AM',
+          category: ScheduleCategory.staff,
+        ),
+        ScheduleItem(
+          initials: 'AD',
+          title: 'New Admissions Review',
+          time: '12:00 PM',
+          category: ScheduleCategory.admissions,
+        ),
+        ScheduleItem(
+          initials: 'PT',
+          title: 'Parent-Teacher Meeting',
+          time: '2:00 PM',
+          category: ScheduleCategory.meeting,
+        ),
+        ScheduleItem(
+          initials: 'TR',
+          title: 'Transport Route Check',
+          time: '3:30 PM',
+          category: ScheduleCategory.transport,
+        ),
+      ];
 }

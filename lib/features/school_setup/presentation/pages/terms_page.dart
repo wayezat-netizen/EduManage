@@ -7,8 +7,6 @@ import '../../domain/entities/term.dart';
 import '../controllers/academic_year_providers.dart';
 import '../controllers/term_providers.dart';
 
-
-
 /// Terms — the reporting periods inside an academic year. Each term belongs to
 /// exactly one year, so the page is filterable by year and shows which term the
 /// school is currently sitting in.
@@ -39,7 +37,7 @@ class _TermsPageState extends ConsumerState<TermsPage> {
     return PageScaffold(
       title: 'Terms',
       subtitle: 'Divide each academic year into the periods you report on.',
-      breadcrumbs: const ['School Setup', 'Terms'],
+    
       icon: Icons.date_range_rounded,
       action: FilledButton.icon(
         onPressed: () => _openForm(),
@@ -62,13 +60,27 @@ class _TermsPageState extends ConsumerState<TermsPage> {
             return true;
           }).toList();
 
+          // Reusable controls so the toolbar can arrange them per screen size.
+          final searchField = AppSearchField(
+            hintText: 'Search terms…',
+            onChanged: (v) => setState(() => _query = v.trim().toLowerCase()),
+          );
+          final yearDropdown = years.isEmpty
+              ? null
+              : AppFilterDropdown<String>(
+                  label: 'Academic Year',
+                  value: _yearId,
+                  allLabel: 'All years',
+                  items: [for (final y in years) (y.id, y.name)],
+                  onChanged: (v) => setState(() => _yearId = v),
+                );
+
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-
               _summary(terms),
               const SizedBox(height: 24),
-            AppDataTable<Term>(
+              AppDataTable<Term>(
                   rows: filtered,
                   rowsPerPage: 12,
                   initialSortColumn: 0,
@@ -78,28 +90,40 @@ class _TermsPageState extends ConsumerState<TermsPage> {
                       'No term matches your search or filters. Try clearing '
                       'them to see everything.',
                   header: AppToolbar(
-                    search: AppSearchField(
-                      hintText: 'Search terms…',
-                      onChanged: (v) =>
-                          setState(() => _query = v.trim().toLowerCase()),
+                    // Everything lives in the left-aligned `search` slot so the
+                    // controls start from the left with no empty gap.
+                    search: LayoutBuilder(
+                      builder: (context, constraints) {
+                        const gap = 12.0;
+                        final isWide = constraints.maxWidth >= 640;
+
+                        if (isWide) {
+                          // Wide: search + year filter on one left-aligned line.
+                          return Wrap(
+                            spacing: gap,
+                            runSpacing: gap,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              SizedBox(width: 320, child: searchField),
+                              if (yearDropdown != null)
+                                SizedBox(width: 200, child: yearDropdown),
+                            ],
+                          );
+                        }
+
+                        // Small: full-width search, filter full-width below.
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            searchField,
+                            if (yearDropdown != null) ...[
+                              const SizedBox(height: gap),
+                              yearDropdown,
+                            ],
+                          ],
+                        );
+                      },
                     ),
-                    filters: [
-                      if (years.isNotEmpty)
-                        AppFilterDropdown<String>(
-                          label: 'Academic Year',
-                          value: _yearId,
-                          allLabel: 'All years',
-                          items: [for (final y in years) (y.id, y.name)],
-                          onChanged: (v) => setState(() => _yearId = v),
-                        ),
-                    ],
-                    trailing: [
-                      AppResultCount(
-                        shown: filtered.length,
-                        total: terms.length,
-                        noun: 'term',
-                      ),
-                    ],
                   ),
                   columns: [
                     AppColumn(
@@ -150,7 +174,6 @@ class _TermsPageState extends ConsumerState<TermsPage> {
                     ),
                   ],
                 ),
-              
             ],
           );
         },
@@ -189,36 +212,57 @@ class _TermsPageState extends ConsumerState<TermsPage> {
     final upcoming = terms.where((x) => _phaseOf(x) == _Phase.upcoming).length;
     final undated = terms.where((x) => _phaseOf(x) == _Phase.undated).length;
 
-    return StatCardGrid(
-      children: [
-        StatCard(
-          label: 'Total Terms',
-          value: '${terms.length}',
-          icon: Icons.date_range_rounded,
-          caption: 'Across all academic years',
-        ),
-        StatCard(
-          label: 'Running Now',
-          value: '$running',
-          icon: Icons.play_circle_outline_rounded,
-          tint: t.green,
-          caption: 'Currently in progress',
-        ),
-        StatCard(
-          label: 'Upcoming',
-          value: '$upcoming',
-          icon: Icons.upcoming_outlined,
-          tint: t.violet,
-          caption: 'Scheduled to start',
-        ),
-        StatCard(
-          label: 'Missing Dates',
-          value: '$undated',
-          icon: Icons.event_busy_outlined,
-          tint: t.amber,
-          caption: undated == 0 ? 'All terms dated' : 'Need start/end dates',
-        ),
-      ],
+    final cards = <Widget>[
+      StatCard(
+        label: 'Total Terms',
+        value: '${terms.length}',
+        icon: Icons.date_range_rounded,
+        caption: 'Across all academic years',
+      ),
+      StatCard(
+        label: 'Running Now',
+        value: '$running',
+        icon: Icons.play_circle_outline_rounded,
+        tint: t.green,
+        caption: 'Currently in progress',
+      ),
+      StatCard(
+        label: 'Upcoming',
+        value: '$upcoming',
+        icon: Icons.upcoming_outlined,
+        tint: t.violet,
+        caption: 'Scheduled to start',
+      ),
+      StatCard(
+        label: 'Missing Dates',
+        value: '$undated',
+        icon: Icons.event_busy_outlined,
+        tint: t.amber,
+        caption: undated == 0 ? 'All terms dated' : 'Need start/end dates',
+      ),
+    ];
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        const gap = 12.0;
+        final width = constraints.maxWidth;
+
+        // 4 across on wide screens, otherwise 2 per row.
+        final columns = width >= 900 ? 4 : 2;
+
+        // Subtract the gaps between columns, then divide.
+        // Small epsilon avoids rounding overflow that can push a card down a row.
+        final itemWidth = ((width - gap * (columns - 1)) / columns) - 0.01;
+
+        return Wrap(
+          spacing: gap,
+          runSpacing: gap,
+          children: [
+            for (final card in cards)
+              SizedBox(width: itemWidth, child: card),
+          ],
+        );
+      },
     );
   }
 

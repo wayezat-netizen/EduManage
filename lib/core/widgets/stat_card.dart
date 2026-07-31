@@ -4,14 +4,17 @@ import '../theme/app_tokens.dart';
 import '../theme/app_typography.dart';
 import 'app_card.dart';
 
+/// Height of the accent bar drawn across the top edge of a [StatCard].
+const double _kAccentBarHeight = 3.5;
+
 /// Dashboard KPI tile — icon badge, label, large value, optional growth badge,
 /// caption and sparkline. Used across every role dashboard (attendance %,
 /// revenue, student count, …).
 ///
 /// Two surfaces:
 /// * default — light card, tinted accent, colour spent only on the icon, the
-///   growth badge, a soft decorative wave in the corner, and the sparkline.
-///   Reads premium/enterprise.
+///   growth badge, a soft decorative wave in the corner, a top accent bar,
+///   and the sparkline. Reads premium/enterprise.
 /// * [bold] — full-bleed tinted gradient with white content and a glow. Used
 ///   on the admin front page, where the KPI row is the hero of the screen.
 ///   Opt-in per call site so the quieter dashboards are unaffected.
@@ -35,8 +38,8 @@ class StatCard extends StatelessWidget {
   final String value;
   final IconData icon;
 
-  /// Accent colour for the icon badge, wave, chevron + sparkline. Defaults to
-  /// the brand blue.
+  /// Accent colour for the icon badge, top bar, wave, chevron + sparkline.
+  /// Defaults to the brand blue.
   final Color? tint;
   final String? delta;
   final bool deltaPositive;
@@ -81,8 +84,21 @@ class StatCard extends StatelessWidget {
               Positioned.fill(
                 child: CustomPaint(painter: _WavePainter(accent)),
               ),
+              // Accent bar across the top edge (previously a left-edge
+              // stripe). The ClipRRect above rounds its top corners for us.
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                child: Container(height: _kAccentBarHeight, color: accent),
+              ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
+                padding: EdgeInsets.fromLTRB(
+                  18,
+                  16 + _kAccentBarHeight,
+                  18,
+                  14,
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
@@ -282,8 +298,20 @@ class _BoldStatCardState extends State<_BoldStatCard> {
               ),
             ),
           ),
+          // Thin light top edge so the bold surface echoes the same
+          // top-accent language as the default card (a solid accent colour
+          // would be invisible against the gradient, so this uses white).
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: Container(
+              height: _kAccentBarHeight,
+              color: Colors.white.withValues(alpha: 0.35),
+            ),
+          ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+            padding: EdgeInsets.fromLTRB(18, 16 + _kAccentBarHeight, 18, 16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
@@ -417,7 +445,8 @@ class _BoldStatCardState extends State<_BoldStatCard> {
 /// `Row(Expanded, SizedBox(width: 16), …)` that overflowed on phones.
 ///
 /// Column count is derived from the available width, so the same call site
-/// works on a phone (1 up), a tablet (2 up) and a desktop (up to [maxColumns]).
+/// works on a phone (1 up), a small tablet (2 up), a tablet (3 up) and a
+/// desktop (up to [maxColumns]).
 class StatCardGrid extends StatelessWidget {
   const StatCardGrid({super.key, required this.children, this.maxColumns = 4});
 
@@ -426,11 +455,15 @@ class StatCardGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const gap = 16.0;
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
-        // ~250px is the narrowest a stat tile reads well at.
+        // Tighter gap on phones so tiles don't feel cramped against the
+        // reduced side padding most phone layouts use.
+        final gap = width < 400 ? 12.0 : 16.0;
+        // ~250px is the narrowest a stat tile reads well at — this alone
+        // makes the grid go 1-up on phones, 2-up on small tablets and up to
+        // maxColumns on wider screens, with no manual breakpoints needed.
         var columns = (width / 250).floor().clamp(1, maxColumns);
         if (columns > children.length) columns = children.length;
         if (columns < 1) columns = 1;

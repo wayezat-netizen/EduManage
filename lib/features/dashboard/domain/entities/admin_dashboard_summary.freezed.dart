@@ -26,6 +26,8 @@ mixin _$AdminDashboardSummary {
   FeeStatusBreakdown get feeStatusBreakdown =>
       throw _privateConstructorUsedError;
   List<ActivityLogEntry> get recentActivity =>
+      throw _privateConstructorUsedError;
+  List<ScheduleItem> get todaysSchedule =>
       throw _privateConstructorUsedError; // Optional period-over-period deltas driving each KPI tile's badge.
   double? get studentsDeltaPct => throw _privateConstructorUsedError;
   int? get staffDelta => throw _privateConstructorUsedError;
@@ -54,6 +56,7 @@ abstract class $AdminDashboardSummaryCopyWith<$Res> {
     List<MonthlyFeePoint> feeCollectionSeries,
     FeeStatusBreakdown feeStatusBreakdown,
     List<ActivityLogEntry> recentActivity,
+    List<ScheduleItem> todaysSchedule,
     double? studentsDeltaPct,
     int? staffDelta,
     double? feesDeltaPct,
@@ -88,6 +91,7 @@ class _$AdminDashboardSummaryCopyWithImpl<
     Object? feeCollectionSeries = null,
     Object? feeStatusBreakdown = null,
     Object? recentActivity = null,
+    Object? todaysSchedule = null,
     Object? studentsDeltaPct = freezed,
     Object? staffDelta = freezed,
     Object? feesDeltaPct = freezed,
@@ -123,6 +127,10 @@ class _$AdminDashboardSummaryCopyWithImpl<
                 ? _value.recentActivity
                 : recentActivity // ignore: cast_nullable_to_non_nullable
                       as List<ActivityLogEntry>,
+            todaysSchedule: null == todaysSchedule
+                ? _value.todaysSchedule
+                : todaysSchedule // ignore: cast_nullable_to_non_nullable
+                      as List<ScheduleItem>,
             studentsDeltaPct: freezed == studentsDeltaPct
                 ? _value.studentsDeltaPct
                 : studentsDeltaPct // ignore: cast_nullable_to_non_nullable
@@ -174,6 +182,7 @@ abstract class _$$AdminDashboardSummaryImplCopyWith<$Res>
     List<MonthlyFeePoint> feeCollectionSeries,
     FeeStatusBreakdown feeStatusBreakdown,
     List<ActivityLogEntry> recentActivity,
+    List<ScheduleItem> todaysSchedule,
     double? studentsDeltaPct,
     int? staffDelta,
     double? feesDeltaPct,
@@ -206,6 +215,7 @@ class __$$AdminDashboardSummaryImplCopyWithImpl<$Res>
     Object? feeCollectionSeries = null,
     Object? feeStatusBreakdown = null,
     Object? recentActivity = null,
+    Object? todaysSchedule = null,
     Object? studentsDeltaPct = freezed,
     Object? staffDelta = freezed,
     Object? feesDeltaPct = freezed,
@@ -241,6 +251,10 @@ class __$$AdminDashboardSummaryImplCopyWithImpl<$Res>
             ? _value._recentActivity
             : recentActivity // ignore: cast_nullable_to_non_nullable
                   as List<ActivityLogEntry>,
+        todaysSchedule: null == todaysSchedule
+            ? _value._todaysSchedule
+            : todaysSchedule // ignore: cast_nullable_to_non_nullable
+                  as List<ScheduleItem>,
         studentsDeltaPct: freezed == studentsDeltaPct
             ? _value.studentsDeltaPct
             : studentsDeltaPct // ignore: cast_nullable_to_non_nullable
@@ -273,12 +287,14 @@ class _$AdminDashboardSummaryImpl implements _AdminDashboardSummary {
     required final List<MonthlyFeePoint> feeCollectionSeries,
     required this.feeStatusBreakdown,
     required final List<ActivityLogEntry> recentActivity,
+    required final List<ScheduleItem> todaysSchedule,
     this.studentsDeltaPct,
     this.staffDelta,
     this.feesDeltaPct,
     this.attendanceDeltaPct,
   }) : _feeCollectionSeries = feeCollectionSeries,
-       _recentActivity = recentActivity;
+       _recentActivity = recentActivity,
+       _todaysSchedule = todaysSchedule;
 
   @override
   final int totalStudents;
@@ -307,6 +323,14 @@ class _$AdminDashboardSummaryImpl implements _AdminDashboardSummary {
     return EqualUnmodifiableListView(_recentActivity);
   }
 
+  final List<ScheduleItem> _todaysSchedule;
+  @override
+  List<ScheduleItem> get todaysSchedule {
+    if (_todaysSchedule is EqualUnmodifiableListView) return _todaysSchedule;
+    // ignore: implicit_dynamic_type
+    return EqualUnmodifiableListView(_todaysSchedule);
+  }
+
   // Optional period-over-period deltas driving each KPI tile's badge.
   @override
   final double? studentsDeltaPct;
@@ -319,7 +343,7 @@ class _$AdminDashboardSummaryImpl implements _AdminDashboardSummary {
 
   @override
   String toString() {
-    return 'AdminDashboardSummary(totalStudents: $totalStudents, totalStaff: $totalStaff, attendanceTodayPct: $attendanceTodayPct, feesCollected: $feesCollected, feeCollectionSeries: $feeCollectionSeries, feeStatusBreakdown: $feeStatusBreakdown, recentActivity: $recentActivity, studentsDeltaPct: $studentsDeltaPct, staffDelta: $staffDelta, feesDeltaPct: $feesDeltaPct, attendanceDeltaPct: $attendanceDeltaPct)';
+    return 'AdminDashboardSummary(totalStudents: $totalStudents, totalStaff: $totalStaff, attendanceTodayPct: $attendanceTodayPct, feesCollected: $feesCollected, feeCollectionSeries: $feeCollectionSeries, feeStatusBreakdown: $feeStatusBreakdown, recentActivity: $recentActivity, todaysSchedule: $todaysSchedule, studentsDeltaPct: $studentsDeltaPct, staffDelta: $staffDelta, feesDeltaPct: $feesDeltaPct, attendanceDeltaPct: $attendanceDeltaPct)';
   }
 
   @override
@@ -345,6 +369,10 @@ class _$AdminDashboardSummaryImpl implements _AdminDashboardSummary {
               other._recentActivity,
               _recentActivity,
             ) &&
+            const DeepCollectionEquality().equals(
+              other._todaysSchedule,
+              _todaysSchedule,
+            ) &&
             (identical(other.studentsDeltaPct, studentsDeltaPct) ||
                 other.studentsDeltaPct == studentsDeltaPct) &&
             (identical(other.staffDelta, staffDelta) ||
@@ -365,6 +393,7 @@ class _$AdminDashboardSummaryImpl implements _AdminDashboardSummary {
     const DeepCollectionEquality().hash(_feeCollectionSeries),
     feeStatusBreakdown,
     const DeepCollectionEquality().hash(_recentActivity),
+    const DeepCollectionEquality().hash(_todaysSchedule),
     studentsDeltaPct,
     staffDelta,
     feesDeltaPct,
@@ -393,6 +422,7 @@ abstract class _AdminDashboardSummary implements AdminDashboardSummary {
     required final List<MonthlyFeePoint> feeCollectionSeries,
     required final FeeStatusBreakdown feeStatusBreakdown,
     required final List<ActivityLogEntry> recentActivity,
+    required final List<ScheduleItem> todaysSchedule,
     final double? studentsDeltaPct,
     final int? staffDelta,
     final double? feesDeltaPct,
@@ -412,7 +442,9 @@ abstract class _AdminDashboardSummary implements AdminDashboardSummary {
   @override
   FeeStatusBreakdown get feeStatusBreakdown;
   @override
-  List<ActivityLogEntry> get recentActivity; // Optional period-over-period deltas driving each KPI tile's badge.
+  List<ActivityLogEntry> get recentActivity;
+  @override
+  List<ScheduleItem> get todaysSchedule; // Optional period-over-period deltas driving each KPI tile's badge.
   @override
   double? get studentsDeltaPct;
   @override

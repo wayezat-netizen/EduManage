@@ -240,7 +240,7 @@ class DashboardShell extends StatelessWidget {
   Widget _boldBodyFixed(BuildContext context) {
     return LayoutBuilder(
       builder: (context, c) {
-        final twoCol = c.maxWidth >= 1040;
+        final twoCol = c.maxWidth >= 100;
 
         // Fixed, non-scrolling one-screen layout. This used to be gated on the
         // viewport also being at least `_boldFixedMinHeight` tall, which meant a
