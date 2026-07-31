@@ -37,22 +37,38 @@ class BoardGroupsPage extends ConsumerWidget {
         builder: (list) => AppDataTable<BoardGroup>(
           rows: list,
           columns: [
-            AppColumn(label: 'Name', cell: (g) => Text(g.name)),
-            AppColumn(label: 'Group Type', cell: (g) => Text(g.groupType)),
-            AppColumn(label: 'Class Type', cell: (g) => Text(g.classType)),
             AppColumn(
-              label: 'Locked',
-              cell: (g) => Text(g.locked ? 'Yes' : 'No'),
+              label: 'Name',
+              cell: (g) => NameCell(
+                g.name,
+                subtitle: g.groupType,
+                icon: Icons.workspace_premium_rounded,
+              ),
+            ),
+            AppColumn(label: 'Class Type', cell: (g) => TagCell(g.classType)),
+            AppColumn(
+              label: 'Status',
+              // A locked group is a state, not a yes/no field — the same badge
+              // the exam list uses for exactly the same idea.
+              cell: (g) => StatusBadge(
+                g.locked ? 'Locked' : 'Open',
+                tone: g.locked ? BadgeTone.neutral : BadgeTone.info,
+              ),
             ),
             AppColumn(
               label: '',
-              cell: (g) => TextButton(
-                onPressed: () async {
-                  await ref.read(boardRepositoryProvider).toggleLock(g.id);
-                  ref.invalidate(boardGroupsProvider);
-                },
-                child: Text(g.locked ? 'Unlock' : 'Lock'),
-              ),
+              cell: (g) => RowActions([
+                RowAction(
+                  icon: g.locked
+                      ? Icons.lock_open_rounded
+                      : Icons.lock_outline_rounded,
+                  tooltip: g.locked ? 'Unlock group' : 'Lock group',
+                  onPressed: () async {
+                    await ref.read(boardRepositoryProvider).toggleLock(g.id);
+                    ref.invalidate(boardGroupsProvider);
+                  },
+                ),
+              ]),
             ),
           ],
         ),
@@ -128,52 +144,58 @@ class _AddBoardExamPageState extends ConsumerState<AddBoardExamPage> {
       subtitle:
           'Create a board exam for a group (Assessment, Grand, Pre Board…).',
       child: AppCard(
-        child: groups.when(
-          loading: () => const LinearProgressIndicator(),
-          error: (e, _) => Text('Could not load groups: $e'),
-          data: (list) => Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _dd(
-                'Exam Type',
-                _examType,
-                BoardExamType.values,
-                (v) => setState(() => _examType = v),
-              ),
-              DropdownButtonFormField<String>(
-                initialValue: _groupId,
-                isExpanded: true,
-                decoration: const InputDecoration(labelText: 'Board Group'),
-                items: [
-                  for (final g in list)
-                    DropdownMenuItem(
-                      value: g.id,
-                      child: Text('${g.name} (${g.classType})'),
-                    ),
+        // The app's own field widgets, not bare Material ones: these carry the
+        // shared label/'*'/spacing treatment every other form in the app uses,
+        // so this page stopped being the one that looked unstyled.
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            AppDropdownField<String>(
+              label: 'Exam Type',
+              value: _examType,
+              items: [for (final v in BoardExamType.values) (v, v)],
+              onChanged: (v) => setState(() => _examType = v ?? _examType),
+              required: true,
+            ),
+            const SizedBox(height: 16),
+            AppDropdownField<String>(
+              label: 'Board Group',
+              value: _groupId,
+              itemsAsync: groups.whenData(
+                (list) => [
+                  for (final g in list) (g.id, '${g.name} (${g.classType})'),
                 ],
-                onChanged: (v) => setState(() => _groupId = v),
               ),
-              TextField(
-                controller: _name,
-                decoration: const InputDecoration(labelText: 'Exam Name'),
+              onChanged: (v) => setState(() => _groupId = v),
+              required: true,
+            ),
+            const SizedBox(height: 16),
+            AppTextField(
+              label: 'Exam Name',
+              controller: _name,
+              required: true,
+              // Rebuild so the Create button enables the moment a name is
+              // typed — before, it stayed greyed out until some other input
+              // happened to rebuild the page.
+              onChanged: (_) => setState(() {}),
+            ),
+            const SizedBox(height: 16),
+            AppTextField(label: 'Description', controller: _desc, maxLines: 2),
+            const SizedBox(height: 24),
+            Align(
+              alignment: Alignment.centerRight,
+              child: FilledButton.icon(
+                onPressed:
+                    (_groupId == null ||
+                        _name.text.trim().isEmpty ||
+                        groups.valueOrNull == null)
+                    ? null
+                    : () => _create(groups.value!),
+                icon: const Icon(Icons.add_rounded),
+                label: const Text('Create Board Exam'),
               ),
-              TextField(
-                controller: _desc,
-                decoration: const InputDecoration(labelText: 'Description'),
-              ),
-              const SizedBox(height: 16),
-              Align(
-                alignment: Alignment.centerRight,
-                child: FilledButton.icon(
-                  onPressed: (_groupId == null || _name.text.trim().isEmpty)
-                      ? null
-                      : () => _create(list),
-                  icon: const Icon(Icons.add_rounded),
-                  label: const Text('Create Board Exam'),
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -231,12 +253,20 @@ class StudentRegistryPage extends ConsumerWidget {
           return AppDataTable<BoardRegistryEntry>(
             rows: list,
             columns: [
-              AppColumn(label: 'Student', cell: (e) => Text(e.studentName)),
+              AppColumn(
+                label: 'Student',
+                cell: (e) =>
+                    NameCell(e.studentName, icon: Icons.person_rounded),
+              ),
               AppColumn(
                 label: 'Board Group',
-                cell: (e) => Text(groupNames[e.boardGroupId] ?? e.boardGroupId),
+                cell: (e) =>
+                    TagCell(groupNames[e.boardGroupId] ?? e.boardGroupId),
               ),
-              AppColumn(label: 'Year', cell: (e) => Text(e.academicYearId)),
+              AppColumn(
+                label: 'Year',
+                cell: (e) => ValueCell(e.academicYearId),
+              ),
             ],
           );
         },
@@ -274,34 +304,30 @@ class StudentRegistryPage extends ConsumerWidget {
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              DropdownButtonFormField<String>(
-                initialValue: studentId,
-                isExpanded: true,
-                decoration: const InputDecoration(labelText: 'Student'),
-                items: [
-                  for (final s in students)
-                    DropdownMenuItem(
-                      value: s.studentId,
-                      child: Text(s.studentName),
-                    ),
-                ],
+              AppDropdownField<String>(
+                label: 'Student',
+                value: studentId,
+                items: [for (final s in students) (s.studentId, s.studentName)],
                 onChanged: (v) => setLocal(() => studentId = v ?? studentId),
+                required: true,
               ),
-              DropdownButtonFormField<String>(
-                initialValue: groupId,
-                isExpanded: true,
-                decoration: const InputDecoration(labelText: 'Board Group'),
-                items: [
-                  for (final g in groups)
-                    DropdownMenuItem(value: g.id, child: Text(g.name)),
-                ],
+              const SizedBox(height: 16),
+              AppDropdownField<String>(
+                label: 'Board Group',
+                value: groupId,
+                items: [for (final g in groups) (g.id, g.name)],
                 onChanged: (v) => setLocal(() => groupId = v ?? groupId),
+                required: true,
               ),
-              const SizedBox(height: 8),
-              const Text(
-                'Note: changing a student\'s group deletes their entered '
-                'marks for the selected academic year.',
-                style: TextStyle(fontSize: 12),
+              const SizedBox(height: 16),
+              // A destructive side effect deserves the app's warning banner,
+              // not 12px grey prose that reads as a footnote.
+              const AlertBanner(
+                icon: Icons.warning_amber_rounded,
+                title: 'Changing the group clears marks',
+                message:
+                    'Marks already entered for this student in the selected '
+                    'academic year will be deleted.',
               ),
             ],
           ),
@@ -337,16 +363,3 @@ class StudentRegistryPage extends ConsumerWidget {
     ref.invalidate(boardRegistryProvider);
   }
 }
-
-Widget _dd(
-  String label,
-  String value,
-  List<String> values,
-  ValueChanged<String> onChanged,
-) => DropdownButtonFormField<String>(
-  initialValue: value,
-  isExpanded: true,
-  decoration: InputDecoration(labelText: label),
-  items: [for (final v in values) DropdownMenuItem(value: v, child: Text(v))],
-  onChanged: (v) => onChanged(v ?? value),
-);

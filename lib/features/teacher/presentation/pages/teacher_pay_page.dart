@@ -1,17 +1,16 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
 import '../../../../core/theme/app_tokens.dart';
+import '../../../../core/utils/money_format.dart';
 import '../../../../core/widgets/widgets.dart';
 import '../../../teachers/domain/entities/staff.dart';
 import '../../../teachers/presentation/controllers/current_staff_provider.dart';
 
-final _pkr = NumberFormat.simpleCurrency(name: 'Rs ', decimalDigits: 0);
 
 class _PayoutRecord {
   const _PayoutRecord({
@@ -133,10 +132,10 @@ class _PayViewState extends ConsumerState<_PayView> {
         children: [
           StatCardGrid(
             children: [
-              StatCard(label: 'Basic Salary', value: _pkr.format(_basic), icon: Icons.account_balance_wallet_rounded, tint: t.royal),
-              StatCard(label: 'Allowances', value: _pkr.format(_allowances), icon: Icons.add_card_rounded, tint: t.green),
-              StatCard(label: 'Deductions', value: _pkr.format(_deductions), icon: Icons.remove_circle_outline_rounded, tint: t.red),
-              StatCard(label: 'Net Salary', value: _pkr.format(_net), icon: Icons.savings_rounded, tint: t.amber),
+              StatCard(label: 'Basic Salary', value: formatPkr(_basic), icon: Icons.account_balance_wallet_rounded, tint: t.royal),
+              StatCard(label: 'Allowances', value: formatPkr(_allowances), icon: Icons.add_card_rounded, tint: t.green),
+              StatCard(label: 'Deductions', value: formatPkr(_deductions), icon: Icons.remove_circle_outline_rounded, tint: t.red),
+              StatCard(label: 'Net Salary', value: formatPkr(_net), icon: Icons.savings_rounded, tint: t.amber),
             ],
           ),
           const SizedBox(height: 16),
@@ -178,7 +177,7 @@ class _PayViewState extends ConsumerState<_PayView> {
                       showTitles: true,
                       reservedSize: 44,
                       getTitlesWidget: (v, m) => Text(
-                        _pkr.format(v).replaceAll('Rs ', ''),
+                        formatPkr(v).replaceAll('Rs ', ''),
                         style: TextStyle(color: t.grayLt, fontSize: 9),
                       ),
                     ),
@@ -203,7 +202,7 @@ class _PayViewState extends ConsumerState<_PayView> {
                     getTooltipColor: (_) => t.navy,
                     getTooltipItems: (spots) => [
                       for (final s in spots)
-                        LineTooltipItem(_pkr.format(s.y), const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+                        LineTooltipItem(formatPkr(s.y), const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
                     ],
                   ),
                 ),
@@ -252,17 +251,19 @@ class _PayViewState extends ConsumerState<_PayView> {
           AppDataTable<_PayoutRecord>(
             rows: _payouts,
             columns: [
-              AppColumn(label: 'Month', cell: (r) => Text(r.month, style: const TextStyle(fontWeight: FontWeight.w600))),
-              AppColumn(label: 'Basic Salary', numeric: true, cell: (r) => Text(_pkr.format(r.basic))),
-              AppColumn(label: 'Allowances', numeric: true, cell: (r) => Text(_pkr.format(r.allowances))),
+              AppColumn(label: 'Month', cell: (r) => NameCell(r.month)),
+              AppColumn(label: 'Basic Salary', numeric: true, cell: (r) => MoneyCell(r.basic)),
+              AppColumn(label: 'Allowances', numeric: true, cell: (r) => MoneyCell(r.allowances, tone: t.green)),
               AppColumn(label: 'Status', cell: (r) => StatusBadge.forStatus(r.status)),
               AppColumn(
                 label: '',
-                cell: (r) => TextButton.icon(
-                  onPressed: () => _showPayslip(r),
-                  icon: const Icon(Icons.receipt_long_rounded, size: 16),
-                  label: const Text('Pay Check'),
-                ),
+                cell: (r) => RowActions([
+                  RowAction(
+                    icon: Icons.receipt_long_rounded,
+                    tooltip: 'Pay check',
+                    onPressed: () => _showPayslip(r),
+                  ),
+                ]),
               ),
             ],
           ),
@@ -284,24 +285,31 @@ class _PayViewState extends ConsumerState<_PayView> {
           AppDataTable<_IncrementRecord>(
             rows: _increments,
             columns: [
-              AppColumn(label: 'Date', cell: (r) => Text(r.date, style: const TextStyle(fontWeight: FontWeight.w600))),
-              AppColumn(label: 'Old Basic', numeric: true, cell: (r) => Text(_pkr.format(r.oldBasic))),
-              AppColumn(label: 'New Basic', numeric: true, cell: (r) => Text(_pkr.format(r.newBasic))),
+              AppColumn(label: 'Date', cell: (r) => NameCell(r.date)),
+              AppColumn(label: 'Old Basic', numeric: true, cell: (r) => MoneyCell(r.oldBasic)),
+              AppColumn(label: 'New Basic', numeric: true, cell: (r) => MoneyCell(r.newBasic, strong: true)),
               AppColumn(
                 label: 'Increment',
                 numeric: true,
-                cell: (r) => Text(
-                  '+${_pkr.format(r.hikeAmount)} (${r.hikePercent.toStringAsFixed(1)}%)',
-                  style: TextStyle(color: t.green, fontWeight: FontWeight.w700),
+                // MoneyCell's note line carries the percentage, so the raise
+                // and what it works out to stop competing on one line.
+                cell: (r) => MoneyCell(
+                  r.hikeAmount,
+                  tone: t.green,
+                  strong: true,
+                  note: '+${r.hikePercent.toStringAsFixed(1)}%',
+                  noteTone: t.green,
                 ),
               ),
               AppColumn(
                 label: '',
-                cell: (r) => TextButton.icon(
-                  onPressed: () => _showIncrementDetail(r),
-                  icon: const Icon(Icons.visibility_rounded, size: 16),
-                  label: const Text('View'),
-                ),
+                cell: (r) => RowActions([
+                  RowAction(
+                    icon: Icons.visibility_rounded,
+                    tooltip: 'View increment',
+                    onPressed: () => _showIncrementDetail(r),
+                  ),
+                ]),
               ),
             ],
           ),
@@ -319,11 +327,11 @@ class _PayViewState extends ConsumerState<_PayView> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Previous Basic Salary: ${_pkr.format(r.oldBasic)}'),
+            Text('Previous Basic Salary: ${formatPkr(r.oldBasic)}'),
             const SizedBox(height: 6),
-            Text('New Basic Salary: ${_pkr.format(r.newBasic)}'),
+            Text('New Basic Salary: ${formatPkr(r.newBasic)}'),
             const SizedBox(height: 6),
-            Text('Increment Amount: ${_pkr.format(r.hikeAmount)} (${r.hikePercent.toStringAsFixed(1)}%)'),
+            Text('Increment Amount: ${formatPkr(r.hikeAmount)} (${r.hikePercent.toStringAsFixed(1)}%)'),
             const SizedBox(height: 6),
             Text('Reason: ${r.reason}'),
           ],
@@ -347,11 +355,11 @@ class _PayViewState extends ConsumerState<_PayView> {
             Text('Employee: ${widget.staff.fullName}'),
             Text('Post: ${widget.staff.post}'),
             const Divider(height: 20),
-            Text('Basic Salary: ${_pkr.format(r.basic)}'),
-            Text('Allowances: ${_pkr.format(r.allowances)}'),
-            Text('Deductions: - ${_pkr.format(r.deductions)}'),
+            Text('Basic Salary: ${formatPkr(r.basic)}'),
+            Text('Allowances: ${formatPkr(r.allowances)}'),
+            Text('Deductions: - ${formatPkr(r.deductions)}'),
             const Divider(height: 20),
-            Text('Net Payable: ${_pkr.format(r.net)}', style: const TextStyle(fontWeight: FontWeight.w800)),
+            Text('Net Payable: ${formatPkr(r.net)}', style: const TextStyle(fontWeight: FontWeight.w800)),
           ],
         ),
         actions: [
@@ -382,11 +390,11 @@ class _PayViewState extends ConsumerState<_PayView> {
               pw.Text('Employee: ${widget.staff.fullName}'),
               pw.Text('Post: ${widget.staff.post}'),
               pw.Divider(),
-              pw.Text('Basic Salary: ${_pkr.format(r.basic)}'),
-              pw.Text('Allowances: ${_pkr.format(r.allowances)}'),
-              pw.Text('Deductions: -${_pkr.format(r.deductions)}'),
+              pw.Text('Basic Salary: ${formatPkr(r.basic)}'),
+              pw.Text('Allowances: ${formatPkr(r.allowances)}'),
+              pw.Text('Deductions: -${formatPkr(r.deductions)}'),
               pw.Divider(),
-              pw.Text('Net Payable: ${_pkr.format(r.net)}', style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
+              pw.Text('Net Payable: ${formatPkr(r.net)}', style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
             ],
           ),
         ),

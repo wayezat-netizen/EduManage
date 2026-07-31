@@ -1,6 +1,6 @@
 /// Admin dashboard — school-wide KPIs (students, staff, fees, attendance), a
-/// fee-collection trend chart, a compact fee-status donut chart, the most
-/// recent admissions, an events calendar, and a cross-module activity feed.
+/// fee-collection trend chart, a compact fee-status donut chart, an events
+/// calendar, today's schedule, and a cross-module activity feed.
 /// Reads [AdminDashboardSummary] via the controller; renders loading / error
 /// / data states (screen DoD).
 library;
@@ -14,14 +14,14 @@ import 'package:fl_chart/fl_chart.dart';
 import '../widgets/notification_bell.dart';
 import '../../../../core/error/failure.dart';
 import '../../../../core/theme/app_tokens.dart';
+import '../../../../core/theme/app_typography.dart';
+import '../../../../core/utils/money_format.dart';
 import '../../../../core/widgets/widgets.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
-import '../../../students/domain/entities/registration.dart';
 import '../../domain/entities/admin_dashboard_summary.dart';
 import '../../domain/entities/fee_status_breakdown.dart';
 import '../../domain/entities/monthly_fee_point.dart';
 import '../controllers/admin_dashboard_controller.dart';
-import '../controllers/dashboard_providers.dart';
 import '../widgets/admin_profile_menu.dart';
 
 class DashboardPage extends ConsumerWidget {
@@ -60,7 +60,6 @@ class _AdminDashboardView extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final admissions = ref.watch(recentAdmissionsProvider);
     final t = Theme.of(context).extension<AppTokens>()!;
 
     // Decorative sparkline for the Fees card, derived from the real monthly
@@ -128,7 +127,7 @@ class _AdminDashboardView extends ConsumerWidget {
           bold: true,
           tint: const Color(0xFF0E7490),
           label: 'Fees Collected (July)',
-          value: _pkr(summary.feesCollected),
+          value: formatPkr(summary.feesCollected),
           icon: Icons.payments_rounded,
           delta: '11%',
           caption: 'vs last month',
@@ -157,21 +156,37 @@ class _AdminDashboardView extends ConsumerWidget {
       ),
       secondaryChart: _FeeStatusCard(breakdown: summary.feeStatusBreakdown),
       tableCard: null,
-      // Right rail: compact calendar on top, then recent admissions,
-      // and today's schedule at the bottom absorbing remaining height.
+      // Right rail: compact calendar on top, then today's schedule at the
+      // bottom absorbing the remaining height. The schedule now carries a full
+      // day's agenda — with Recent Admissions gone it is the rail's flexible
+      // member over a much taller band, and three rows spread across that much
+      // space read as a half-empty card rather than a schedule.
       rail: [
         const CalendarCard(),
-        _RecentAdmissionsCard(admissions: admissions),
         ScheduleCard(
           title: "Today's Schedule",
           onViewAll: () => context.go('/admin/timetable'),
           entries: [
+            ScheduleEntry(
+              initials: 'AS',
+              title: 'Morning assembly',
+              time: '07:45 – 08:15 AM',
+              color: t.royal,
+              trailingIcon: Icons.campaign_rounded,
+            ),
             ScheduleEntry(
               initials: 'SM',
               title: 'Staff sync — Exams',
               time: '09:00 – 10:00 AM',
               color: t.green,
               trailingIcon: Icons.event_note_rounded,
+            ),
+            ScheduleEntry(
+              initials: 'AV',
+              title: 'Admissions panel — Grade 6',
+              time: '10:15 – 11:15 AM',
+              color: t.royalLight,
+              trailingIcon: Icons.how_to_reg_rounded,
             ),
             ScheduleEntry(
               initials: 'AK',
@@ -181,11 +196,25 @@ class _AdminDashboardView extends ConsumerWidget {
               trailingIcon: Icons.groups_rounded,
             ),
             ScheduleEntry(
+              initials: 'LB',
+              title: 'Lab safety inspection',
+              time: '01:00 – 01:45 PM',
+              color: t.gold,
+              trailingIcon: Icons.science_rounded,
+            ),
+            ScheduleEntry(
               initials: 'PB',
               title: 'Parent–Teacher meeting',
               time: '02:00 – 04:00 PM',
               color: t.amber,
               trailingIcon: Icons.timer_outlined,
+            ),
+            ScheduleEntry(
+              initials: 'TR',
+              title: 'Transport dispatch check',
+              time: '04:15 – 05:00 PM',
+              color: t.red,
+              trailingIcon: Icons.directions_bus_rounded,
             ),
           ],
         ),
@@ -433,7 +462,7 @@ class _FeeCollectionCard extends StatelessWidget {
                     getTooltipItems: (spots) => [
                       for (final s in spots)
                         LineTooltipItem(
-                          _pkr(s.y),
+                          formatPkr(s.y),
                           const TextStyle(
                             color: Colors.white,
                             fontWeight: FontWeight.w700,
@@ -594,6 +623,7 @@ class _FeeStatusCard extends StatelessWidget {
                             breakdown.overdueCount.toDouble(),
                           ],
                           colors: [t.royal, t.amber, t.red],
+                          centerLabel: 'challans',
                           strokeWidth: (donut * 0.17).clamp(9.0, 18.0),
                         ),
                       ),
@@ -684,29 +714,78 @@ class _FeeStatusLegendRow extends StatelessWidget {
   }
 }
 
-/// Simple ring/donut chart built with a CustomPainter — no chart package
-/// dependency required. Draws one arc segment per value, starting at 12
-/// o'clock, clockwise.
+/// Ring/donut chart built with a CustomPainter — no chart package dependency.
+/// Draws one arc segment per value, starting at 12 o'clock, clockwise.
+///
+/// The ring sweeps open once on first build and the centre total counts up with
+/// it. [TweenAnimationBuilder] with a constant `end` animates on entry and then
+/// stays put, so a provider tick re-rendering the card does not replay it.
 class _DonutChart extends StatelessWidget {
   const _DonutChart({
     required this.values,
     required this.colors,
+    required this.centerLabel,
     this.strokeWidth = 16,
   });
 
   final List<double> values;
   final List<Color> colors;
+
+  /// Caption under the centre total, e.g. `challans`.
+  final String centerLabel;
   final double strokeWidth;
 
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).extension<AppTokens>()!;
-    return CustomPaint(
-      painter: _DonutChartPainter(
-        values: values,
-        colors: colors,
-        strokeWidth: strokeWidth,
-        backgroundColor: t.border2,
+    final total = values.fold<double>(0, (a, b) => a + b);
+    return RepaintBoundary(
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0, end: 1),
+        duration: const Duration(milliseconds: 900),
+        curve: Curves.easeOutCubic,
+        builder: (context, progress, _) => CustomPaint(
+          painter: _DonutChartPainter(
+            values: values,
+            colors: colors,
+            strokeWidth: strokeWidth,
+            backgroundColor: t.border2,
+            progress: progress,
+          ),
+          child: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  _thousands((total * progress).round()),
+                  maxLines: 1,
+                  style: AppFont.display(
+                    TextStyle(
+                      color: t.text,
+                      fontSize: strokeWidth * 1.45,
+                      height: 1,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.6,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  centerLabel,
+                  maxLines: 1,
+                  style: TextStyle(
+                    color: t.grayLt,
+                    fontSize: strokeWidth * 0.52,
+                    height: 1,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 0.3,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -718,12 +797,16 @@ class _DonutChartPainter extends CustomPainter {
     required this.colors,
     required this.strokeWidth,
     required this.backgroundColor,
+    required this.progress,
   });
 
   final List<double> values;
   final List<Color> colors;
   final double strokeWidth;
   final Color backgroundColor;
+
+  /// 0..1 sweep of the whole ring, driven by the entry animation.
+  final double progress;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -735,40 +818,71 @@ class _DonutChartPainter extends CustomPainter {
       size.height - strokeWidth,
     );
 
-    // Track background (shows if total is 0, or as a subtle base ring).
+    // Track: a hairline-thin base ring rather than a full-width one. At full
+    // stroke it read as a fourth grey segment competing with the data; inset
+    // and thinned it reads as the groove the ring sits in.
     final trackPaint = Paint()
       ..color = backgroundColor
       ..style = PaintingStyle.stroke
-      ..strokeWidth = strokeWidth;
+      ..strokeWidth = strokeWidth * 0.55
+      ..strokeCap = StrokeCap.round;
     canvas.drawArc(rect, 0, 2 * math.pi, false, trackPaint);
 
-    if (total <= 0) return;
+    if (total <= 0 || progress <= 0) return;
 
-    double startAngle = -math.pi / 2;
+    // Rounded caps overlap at the joins, so segments are drawn largest-last —
+    // otherwise a small segment's cap is buried under its neighbour and the
+    // ring looks like it has fewer bands than the legend lists.
+    final order = [for (var i = 0; i < values.length; i++) i]
+      ..sort((a, b) => values[b].compareTo(values[a]));
+
+    // Where each segment starts, in draw-independent order.
+    final starts = <int, double>{};
+    var cursor = -math.pi / 2;
     for (var i = 0; i < values.length; i++) {
+      starts[i] = cursor;
+      cursor += (values[i] / total) * 2 * math.pi;
+    }
+
+    for (final i in order) {
       if (values[i] <= 0) continue;
-      final sweep = (values[i] / total) * 2 * math.pi;
+      final sweep = (values[i] / total) * 2 * math.pi * progress;
+      if (sweep <= 0) continue;
+      final base = colors[i % colors.length];
+      // A sweep gradient across the segment's own arc gives the band depth —
+      // it catches light at its leading edge the way a physical ring would,
+      // instead of reading as flat vector fill.
+      final shader = SweepGradient(
+        startAngle: starts[i]!,
+        endAngle: starts[i]! + math.max(sweep, 0.001),
+        colors: [
+          Color.lerp(base, Colors.white, 0.28)!,
+          base,
+          Color.lerp(base, Colors.black, 0.12)!,
+        ],
+        stops: const [0.0, 0.55, 1.0],
+        transform: GradientRotation(starts[i]!),
+      ).createShader(rect);
+
       final segmentPaint = Paint()
-        ..color = colors[i % colors.length]
+        ..shader = shader
         ..style = PaintingStyle.stroke
         ..strokeWidth = strokeWidth
-        ..strokeCap = StrokeCap.butt;
-      // Tiny gap between segments for separation.
-      const gap = 0.02;
-      canvas.drawArc(
-        rect,
-        startAngle + gap / 2,
-        (sweep - gap).clamp(0, sweep),
-        false,
-        segmentPaint,
-      );
-      startAngle += sweep;
+        ..strokeCap = StrokeCap.round;
+
+      // Inset the ends so the rounded caps of adjacent bands don't merge into
+      // one continuous ring. Skipped when a single band owns the whole circle.
+      final gap = values.where((v) => v > 0).length > 1 ? 0.055 : 0.0;
+      final drawSweep = (sweep - gap).clamp(0.0, sweep);
+      if (drawSweep <= 0) continue;
+      canvas.drawArc(rect, starts[i]! + gap / 2, drawSweep, false, segmentPaint);
     }
   }
 
   @override
   bool shouldRepaint(covariant _DonutChartPainter oldDelegate) {
-    return oldDelegate.values != values ||
+    return oldDelegate.progress != progress ||
+        oldDelegate.values != values ||
         oldDelegate.colors != colors ||
         oldDelegate.strokeWidth != strokeWidth ||
         oldDelegate.backgroundColor != backgroundColor;
@@ -785,164 +899,6 @@ String _thousands(int value) {
     buf.write(whole[i]);
   }
   return buf.toString();
-}
-
-class _RecentAdmissionsCard extends StatelessWidget {
-  const _RecentAdmissionsCard({required this.admissions});
-
-  final AsyncValue<List<Registration>> admissions;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = Theme.of(context).extension<AppTokens>()!;
-    return AppCard(
-      padding: const EdgeInsets.fromLTRB(14, 10, 14, 6),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'Recent Admissions',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: t.text,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              InkWell(
-                onTap: () => context.go('/admin/admission'),
-                child: Text(
-                  'View all',
-                  style: TextStyle(
-                    color: t.royal,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 2),
-          // Compact glance list (not the full AppDataTable, and NOT AsyncView —
-          // its loading/empty states are full-page-sized and would balloon this
-          // card). Handling the AsyncValue inline keeps the card a small, fixed
-          // height in every state so the dashboard fits one non-scrolling
-          // screen; the full sortable table is a tap away via "View all".
-          admissions.when(
-            loading: () => _admissionsPlaceholder(t, 'Loading…'),
-            error: (_, _) => _admissionsPlaceholder(t, 'Could not load'),
-            data: (list) => list.isEmpty
-                ? _admissionsPlaceholder(t, 'No recent admissions')
-                : Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      for (final r in list.take(4))
-                        _AdmissionRow(registration: r),
-                    ],
-                  ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _admissionsPlaceholder(AppTokens t, String label) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 14),
-    child: Center(
-      child: Text(label, style: TextStyle(color: t.gray, fontSize: 12.5)),
-    ),
-  );
-}
-
-/// One row in the dashboard's Recent Admissions glance — laid out like the
-/// design reference: avatar + name, then class · fee, a status badge, the
-/// registration date, and an overflow action.
-class _AdmissionRow extends StatelessWidget {
-  const _AdmissionRow({required this.registration});
-
-  final Registration registration;
-
-  static const _months = [
-    'Jan',
-    'Feb',
-    'Mar',
-    'Apr',
-    'May',
-    'Jun',
-    'Jul',
-    'Aug',
-    'Sep',
-    'Oct',
-    'Nov',
-    'Dec',
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    final t = Theme.of(context).extension<AppTokens>()!;
-    final r = registration;
-    final name = [r.firstName, r.lastName]
-        .map((part) => part.trim())
-        .where((part) => part.isNotEmpty)
-        .join(' ');
-    final displayName = name.isEmpty ? 'New applicant' : name;
-    final fee = feeForClassName(r.className);
-    final classAndFee = fee != null
-        ? '${r.className ?? '—'} · ${_pkr(fee)}'
-        : (r.className ?? '—');
-    final d = r.createdDate;
-    final date = '${d.day} ${_months[d.month - 1]} ${d.year}';
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3.5),
-      child: Row(
-        children: [
-          Avatar.forName(displayName, size: 30),
-          const SizedBox(width: 11),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  displayName,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: t.text,
-                    fontWeight: FontWeight.w600,
-                    fontSize: 13,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  '$classAndFee · $date',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: t.gray, fontSize: 11.5),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 12),
-          StatusBadge.forStatus(r.status),
-          IconButton(
-            icon: Icon(Icons.more_vert_rounded, size: 17, color: t.grayLt),
-            tooltip: 'Open in Admissions',
-            visualDensity: VisualDensity.compact,
-            onPressed: () => context.go('/admin/admission'),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 // ---------------------------------------------------------------------------
@@ -1068,9 +1024,11 @@ class _CalendarCardState extends State<CalendarCard> {
           child: Text(
             label,
             style: TextStyle(
-              color: t.gray,
-              fontSize: 8.5,
+              color: t.grayLt,
+              fontSize: 10,
+              height: 1,
               fontWeight: FontWeight.w700,
+              letterSpacing: 0.4,
             ),
           ),
         ),
@@ -1108,9 +1066,9 @@ class _CalendarCardState extends State<CalendarCard> {
     // past this size. This is what stops the day cells from ballooning
     // into giant squares when DashboardShell collapses to a single column.
     return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 300),
+      constraints: const BoxConstraints(maxWidth: 320),
       child: AppCard(
-        padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
@@ -1118,12 +1076,36 @@ class _CalendarCardState extends State<CalendarCard> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  '${_monthNames[_visibleMonth.month - 1]} ${_visibleMonth.year}',
-                  style: TextStyle(
-                    color: t.text,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        _monthNames[_visibleMonth.month - 1],
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppFont.display(
+                          TextStyle(
+                            color: t.text,
+                            fontSize: 16,
+                            height: 1.1,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.3,
+                          ),
+                        ),
+                      ),
+                      Text(
+                        '${_visibleMonth.year}',
+                        style: TextStyle(
+                          color: t.grayLt,
+                          fontSize: 11,
+                          height: 1.2,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: 0.4,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
                 Row(
@@ -1133,7 +1115,7 @@ class _CalendarCardState extends State<CalendarCard> {
                       icon: Icons.chevron_left_rounded,
                       onTap: () => _shift(-1),
                     ),
-                    const SizedBox(width: 4),
+                    const SizedBox(width: 6),
                     _CalNavButton(
                       icon: Icons.chevron_right_rounded,
                       onTap: () => _shift(1),
@@ -1142,7 +1124,7 @@ class _CalendarCardState extends State<CalendarCard> {
                 ),
               ],
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: 10),
             // Fixed cell size (not width-relative aspect ratio) — each day
             // cell is always ~34x22px regardless of how wide the parent slot
             // is, so there's no scenario where this grid can stretch out.
@@ -1154,7 +1136,10 @@ class _CalendarCardState extends State<CalendarCard> {
             // so the builder bought nothing. Plain rows do the same job.
             for (var row = 0; row * 7 < cells.length; row++)
               SizedBox(
-                height: 18,
+                // The header row of weekday initials needs less height than the
+                // day cells, which now carry a tap target rather than just a
+                // glyph.
+                height: row == 0 ? 18 : 30,
                 child: Row(
                   children: [
                     for (var col = 0; col < 7; col++)
@@ -1166,20 +1151,17 @@ class _CalendarCardState extends State<CalendarCard> {
                   ],
                 ),
               ),
-            const SizedBox(height: 4),
-            // Compact selected-day line (no legend / boxed strip — the
-            // reference calendar is just the month grid with event dots).
-            Text(
-              selectedEvent != null
-                  ? '$selectedLabel · ${selectedEvent.title}'
-                  : '$selectedLabel · No events',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: selectedEvent != null ? t.royal : t.gray,
-                fontSize: 10.5,
-                fontWeight: FontWeight.w600,
-              ),
+            const SizedBox(height: 12),
+            // The selected day gets a real strip rather than one line of muted
+            // prose: a tinted panel carrying the event's own category colour, so
+            // the same colour that marked the dot in the grid explains itself
+            // here. A day with nothing on it stays deliberately flat.
+            _CalendarSelectionStrip(
+              label: selectedLabel,
+              event: selectedEvent,
+              tone: selectedEvent == null
+                  ? null
+                  : _colorFor(selectedEvent.type, t),
             ),
           ],
         ),
@@ -1217,11 +1199,28 @@ class _CalendarDayCell extends StatelessWidget {
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
       child: Container(
-        margin: const EdgeInsets.all(1),
+        margin: const EdgeInsets.all(2),
         decoration: BoxDecoration(
-          color: filled ? t.royal : Colors.transparent,
-          borderRadius: BorderRadius.circular(6),
-          border: outlined ? Border.all(color: t.royal, width: 1.2) : null,
+          // Today is a solid brand chip; a selected other-day is an outlined
+          // one. A day that merely carries an event gets a faint wash, so the
+          // month reads as "these are the busy days" before you tap anything.
+          color: filled
+              ? t.royal
+              : (dotColor != null
+                    ? dotColor!.withValues(alpha: 0.09)
+                    : Colors.transparent),
+          borderRadius: BorderRadius.circular(9),
+          border: outlined ? Border.all(color: t.royal, width: 1.4) : null,
+          boxShadow: filled
+              ? [
+                  BoxShadow(
+                    color: t.royal.withValues(alpha: 0.34),
+                    blurRadius: 8,
+                    offset: const Offset(0, 3),
+                    spreadRadius: -3,
+                  ),
+                ]
+              : null,
         ),
         child: Stack(
           alignment: Alignment.center,
@@ -1229,27 +1228,109 @@ class _CalendarDayCell extends StatelessWidget {
             Text(
               '$day',
               style: TextStyle(
-                color: filled ? Colors.white : (outlined ? t.royal : t.text),
-                fontSize: 10,
+                color: filled
+                    ? Colors.white
+                    : (outlined ? t.royal : (dotColor ?? t.text)),
+                fontSize: 12.5,
+                height: 1,
                 fontWeight: (filled || outlined || dotColor != null)
                     ? FontWeight.w700
-                    : FontWeight.w400,
+                    : FontWeight.w500,
+                fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
             if (dotColor != null)
               Positioned(
-                bottom: 1,
+                bottom: 3,
                 child: Container(
-                  width: 3.5,
-                  height: 3.5,
+                  width: 4,
+                  height: 4,
                   decoration: BoxDecoration(
-                    color: dotColor,
+                    color: filled ? Colors.white : dotColor,
                     shape: BoxShape.circle,
                   ),
                 ),
               ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// The panel under the month grid describing whichever day is selected. Carries
+/// the event's category colour so the dot in the grid and the explanation below
+/// it are visibly the same thing.
+class _CalendarSelectionStrip extends StatelessWidget {
+  const _CalendarSelectionStrip({
+    required this.label,
+    required this.event,
+    required this.tone,
+  });
+
+  final String label;
+  final _CalendarEvent? event;
+  final Color? tone;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).extension<AppTokens>()!;
+    final e = event;
+    final c = tone ?? t.grayLt;
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 180),
+      curve: Curves.easeOut,
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+      decoration: BoxDecoration(
+        color: e == null ? t.bg2 : c.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: e == null ? t.border : c.withValues(alpha: 0.22),
+        ),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 3,
+            height: 26,
+            decoration: BoxDecoration(
+              color: e == null ? t.border2 : c,
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: t.text,
+                    fontSize: 11.5,
+                    height: 1.2,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 1),
+                Text(
+                  e?.title ?? 'No events scheduled',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: e == null ? t.grayLt : c,
+                    fontSize: 11,
+                    height: 1.25,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -1270,14 +1351,14 @@ class _CalNavButton extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(6),
       child: Container(
-        width: 20,
-        height: 20,
+        width: 26,
+        height: 26,
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: t.royal.withValues(alpha: 0.10),
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(9),
         ),
-        child: Icon(icon, size: 12, color: t.royal),
+        child: Icon(icon, size: 16, color: t.royal),
       ),
     );
   }
@@ -1294,13 +1375,3 @@ List<double> _normalize(List<double> values) {
   return [for (final v in values) (v - min) / span];
 }
 
-/// Compact PKR formatting with thousands separators (e.g. `Rs 27,000`).
-String _pkr(double amount) {
-  final whole = amount.round().toString();
-  final buf = StringBuffer();
-  for (var i = 0; i < whole.length; i++) {
-    if (i > 0 && (whole.length - i) % 3 == 0) buf.write(',');
-    buf.write(whole[i]);
-  }
-  return 'Rs $buf';
-}

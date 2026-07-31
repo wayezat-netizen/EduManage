@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../error/error_boundary.dart';
 import '../error/failure.dart';
 import '../theme/app_tokens.dart';
+import '../theme/app_typography.dart';
 import 'empty_state.dart';
 
 /// A dialog content width that never overflows a phone: [max] on roomy screens,
@@ -67,17 +68,32 @@ class PageScaffold extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         if (icon != null && !narrow) ...[
+          // A solid brand tile with a white glyph, not a 10%-tint wash: the
+          // heading needs one high-contrast anchor to start on, and the faint
+          // version read as part of the page background.
           Container(
-            width: 42,
-            height: 42,
+            width: 46,
+            height: 46,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: t.royal.withValues(alpha: 0.10),
-              borderRadius: BorderRadius.circular(12),
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [t.royalLight, t.royalHover],
+              ),
+              borderRadius: BorderRadius.circular(13),
+              boxShadow: [
+                BoxShadow(
+                  color: t.royal.withValues(alpha: 0.30),
+                  blurRadius: 14,
+                  offset: const Offset(0, 6),
+                  spreadRadius: -4,
+                ),
+              ],
             ),
-            child: Icon(icon, color: t.royal, size: 21),
+            child: Icon(icon, color: Colors.white, size: 22),
           ),
-          const SizedBox(width: 14),
+          const SizedBox(width: 15),
         ],
         Expanded(
           child: Column(
@@ -86,11 +102,18 @@ class PageScaffold extends StatelessWidget {
             children: [
               Text(
                 title,
-                style: TextStyle(
-                  fontSize: narrow ? 21 : 25,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: -0.4,
-                  color: t.text,
+                // Outfit, the app's display face — page titles were the one
+                // heading still set in the body face, which is why they read
+                // as large body text rather than as the page's headline. Same
+                // treatment as the dashboard greeting.
+                style: AppFont.display(
+                  TextStyle(
+                    fontSize: narrow ? 23 : 28,
+                    height: 1.1,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.7,
+                    color: t.text,
+                  ),
                 ),
               ),
               // An empty subtitle renders nothing at all — pages whose own
@@ -149,7 +172,15 @@ class PageScaffold extends StatelessWidget {
                     Wrap(spacing: 10, runSpacing: 10, children: trailing),
                   ],
                 ),
-              SizedBox(height: narrow ? 20 : 26),
+              // A hairline closes the header band, so the title reads as the
+              // page's masthead instead of floating loose above the first
+              // card. The gaps around it are sized to add up to exactly the
+              // old single gap (20 narrow / 26 wide), so pages that are tuned
+              // to fit one screen — School Profile, the dashboards — don't get
+              // taller just because the heading gained a rule.
+              SizedBox(height: narrow ? 8 : 12),
+              Divider(height: 1, thickness: 1, color: t.border),
+              SizedBox(height: narrow ? 11 : 13),
               child,
             ],
           ),

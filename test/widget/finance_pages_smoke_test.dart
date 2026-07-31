@@ -36,15 +36,19 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('Challan page renders seeded challans (post AppDataTable migration)',
-      (tester) async {
-    await pumpPage(tester, const ChallanPage());
-    expect(find.text('Fee Challans'), findsOneWidget);
-    expect(find.text('Ayaan Khan'), findsWidgets);
-    expect(find.text('Pay'), findsWidgets); // action column still wired
-  });
+  testWidgets(
+    'Challan page renders seeded challans (post AppDataTable migration)',
+    (tester) async {
+      await pumpPage(tester, const ChallanPage());
+      expect(find.text('Fee Challans'), findsOneWidget);
+      expect(find.text('Ayaan Khan'), findsWidgets);
+      expect(find.text('Pay'), findsWidgets); // action column still wired
+    },
+  );
 
-  testWidgets('Complete Fee Reports shows the 3 audit variants', (tester) async {
+  testWidgets('Complete Fee Reports shows the 3 audit variants', (
+    tester,
+  ) async {
     await pumpPage(tester, const CompleteFeeReportsPage());
     // Complete Finance Report (default) shows the grand-total tiles.
     expect(find.text('Total Expected (Grand Total)'), findsOneWidget);

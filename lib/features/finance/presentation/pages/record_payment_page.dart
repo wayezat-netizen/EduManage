@@ -16,7 +16,7 @@ import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/widgets.dart';
 import '../../domain/entities/fee_challan.dart';
 import '../controllers/challan_controller.dart';
-import '../finance_format.dart';
+import '../../../../core/utils/money_format.dart';
 
 Future<void> openRecordPaymentPage(BuildContext context, FeeChallan challan) =>
     Navigator.of(context).push<void>(
@@ -120,25 +120,99 @@ class _RecordPaymentPageState extends ConsumerState<_RecordPaymentPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                // What is owed, led by the figure the counter is about to
+                // take — the same numbers as before, but the outstanding
+                // balance now reads as the headline rather than as the last
+                // line of a list.
                 AppCard(
+                  padding: EdgeInsets.zero,
                   child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      _line(t, 'Challan amount', formatPkr(_c.amount)),
-                      if (_c.arrears > 0)
-                        _line(
-                          t,
-                          'Carried forward',
-                          formatPkr(_c.arrears),
-                          tint: t.amber,
+                      Container(
+                        padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [t.royal, t.royalHover],
+                          ),
+                          borderRadius: BorderRadius.only(
+                            topLeft: Radius.circular(t.radiusLg),
+                            topRight: Radius.circular(t.radiusLg),
+                          ),
                         ),
-                      _line(t, 'Already paid', formatPkr(_c.amountPaid)),
-                      const Divider(height: 20),
-                      _line(
-                        t,
-                        'Outstanding',
-                        formatPkr(_c.balance),
-                        strong: true,
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    'OUTSTANDING',
+                                    style: TextStyle(
+                                      fontSize: 10.5,
+                                      letterSpacing: 0.9,
+                                      fontWeight: FontWeight.w700,
+                                      color: Colors.white.withValues(
+                                        alpha: 0.75,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 5),
+                                  Text(
+                                    formatPkr(_c.balance),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 28,
+                                      height: 1.05,
+                                      letterSpacing: -0.8,
+                                      fontWeight: FontWeight.w800,
+                                      fontFeatures: [
+                                        FontFeature.tabularFigures(),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Container(
+                              width: 42,
+                              height: 42,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: 0.18),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: const Icon(
+                                Icons.account_balance_wallet_rounded,
+                                color: Colors.white,
+                                size: 20,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            _line(t, 'Challan amount', formatPkr(_c.amount)),
+                            if (_c.arrears > 0)
+                              _line(
+                                t,
+                                'Carried forward',
+                                formatPkr(_c.arrears),
+                                tint: t.amber,
+                              ),
+                            _line(t, 'Already paid', formatPkr(_c.amountPaid)),
+                          ],
+                        ),
                       ),
                     ],
                   ),
@@ -148,48 +222,62 @@ class _RecordPaymentPageState extends ConsumerState<_RecordPaymentPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: AppTextField(
-                              label: 'Amount received',
-                              controller: _amount,
-                              keyboardType: const TextInputType.numberWithOptions(
-                                decimal: true,
-                              ),
-                              prefixText: 'Rs ',
-                              validator: (v) {
-                                final n = double.tryParse(v.trim());
-                                if (n == null || n <= 0) {
-                                  return 'Enter an amount';
-                                }
-                                if (n > _c.balance) {
-                                  return 'More than the '
-                                      '${formatPkr(_c.balance)} outstanding';
-                                }
-                                return null;
-                              },
+                      // Side by side where there is room; stacked on a phone,
+                      // where two half-width fields are unusable.
+                      LayoutBuilder(
+                        builder: (context, c) {
+                          final amountField = AppTextField(
+                            label: 'Amount received',
+                            controller: _amount,
+                            keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true,
                             ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: DropdownButtonFormField<String>(
-                              initialValue: _method,
-                              decoration: const InputDecoration(
-                                labelText: 'Method',
-                                isDense: true,
-                              ),
-                              items: [
-                                for (final m in PaymentMethod.values)
-                                  DropdownMenuItem(
-                                    value: m,
-                                    child: Text(PaymentMethod.labelOf(m)),
-                                  ),
+                            prefixText: 'Rs ',
+                            validator: (v) {
+                              final n = double.tryParse(v.trim());
+                              if (n == null || n <= 0) {
+                                return 'Enter an amount';
+                              }
+                              if (n > _c.balance) {
+                                return 'More than the '
+                                    '${formatPkr(_c.balance)} outstanding';
+                              }
+                              return null;
+                            },
+                          );
+                          final methodField = DropdownButtonFormField<String>(
+                            initialValue: _method,
+                            decoration: const InputDecoration(
+                              labelText: 'Method',
+                              isDense: true,
+                            ),
+                            items: [
+                              for (final m in PaymentMethod.values)
+                                DropdownMenuItem(
+                                  value: m,
+                                  child: Text(PaymentMethod.labelOf(m)),
+                                ),
+                            ],
+                            onChanged: (v) => setState(() => _method = v!),
+                          );
+                          if (c.maxWidth < 460) {
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                amountField,
+                                const SizedBox(height: 12),
+                                methodField,
                               ],
-                              onChanged: (v) => setState(() => _method = v!),
-                            ),
-                          ),
-                        ],
+                            );
+                          }
+                          return Row(
+                            children: [
+                              Expanded(child: amountField),
+                              const SizedBox(width: 12),
+                              Expanded(child: methodField),
+                            ],
+                          );
+                        },
                       ),
                       const SizedBox(height: 12),
                       // The amounts a counter actually keys in. Halves and
@@ -304,13 +392,7 @@ class _RecordPaymentPageState extends ConsumerState<_RecordPaymentPage> {
     );
   }
 
-  Widget _line(
-    AppTokens t,
-    String k,
-    String v, {
-    bool strong = false,
-    Color? tint,
-  }) => Padding(
+  Widget _line(AppTokens t, String k, String v, {Color? tint}) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 3),
     child: Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -319,9 +401,10 @@ class _RecordPaymentPageState extends ConsumerState<_RecordPaymentPage> {
         Text(
           v,
           style: TextStyle(
-            fontSize: strong ? 15 : 13,
-            fontWeight: strong ? FontWeight.w800 : FontWeight.w600,
-            color: tint ?? (strong ? t.royal : t.text),
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            color: tint ?? t.text,
+            fontFeatures: const [FontFeature.tabularFigures()],
           ),
         ),
       ],
@@ -412,9 +495,7 @@ class _ChallanLedgerPage extends ConsumerWidget {
               message: '$e',
             ),
             data: (all) {
-              final mine = all
-                  .where((p) => p.challanId == challan.id)
-                  .toList()
+              final mine = all.where((p) => p.challanId == challan.id).toList()
                 ..sort((a, b) => a.paidDate.compareTo(b.paidDate));
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -460,40 +541,55 @@ class _ChallanLedgerPage extends ConsumerWidget {
                     const EmptyState(
                       icon: Icons.receipt_outlined,
                       title: 'No payments recorded',
-                      message: 'Nothing has been received against this '
+                      message:
+                          'Nothing has been received against this '
                           'challan yet.',
                     )
                   else
                     AppDataTable<dynamic>(
                       rows: mine,
+                      itemLabel: 'receipts',
+                      emptyIcon: Icons.receipt_outlined,
+                      emptyTitle: 'No payments recorded',
                       columns: [
                         AppColumn(
                           label: 'Receipt',
-                          cell: (p) => Text(p.receiptNo as String),
+                          cell: (p) => NameCell(p.receiptNo as String),
                         ),
                         AppColumn(
                           label: 'Date',
-                          cell: (p) => Text(formatDate(p.paidDate as DateTime)),
+                          cell: (p) => ValueCell(
+                            formatDate(p.paidDate as DateTime),
+                            muted: true,
+                          ),
                         ),
                         AppColumn(
                           label: 'Method',
-                          cell: (p) =>
-                              Text(PaymentMethod.labelOf(p.method as String)),
+                          cell: (p) => TagCell(
+                            PaymentMethod.labelOf(p.method as String),
+                          ),
                         ),
                         AppColumn(
                           label: 'Amount',
                           numeric: true,
-                          cell: (p) => Text(formatPkr(p.amount as double)),
+                          cell: (p) => MoneyCell(
+                            p.amount as double,
+                            strong: true,
+                            tone: t.green,
+                          ),
                         ),
                         AppColumn(
                           label: 'Balance after',
                           numeric: true,
-                          cell: (p) =>
-                              Text(formatPkr(p.balanceAfter as double)),
+                          cell: (p) => MoneyCell(
+                            p.balanceAfter as double,
+                            dashWhenZero: true,
+                          ),
                         ),
                         AppColumn(
                           label: 'Note',
-                          cell: (p) => Text((p.note as String?) ?? '—'),
+                          cell: (p) =>
+                              ValueCell(p.note as String?, maxWidth: 220),
                         ),
                       ],
                     ),
@@ -511,13 +607,24 @@ class _ChallanLedgerPage extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(label, style: TextStyle(fontSize: 11.5, color: t.gray)),
+          Text(
+            label.toUpperCase(),
+            style: TextStyle(
+              fontSize: 10,
+              letterSpacing: 0.8,
+              fontWeight: FontWeight.w700,
+              color: t.gray,
+            ),
+          ),
+          const SizedBox(height: 3),
           Text(
             value,
             style: TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w800,
+              letterSpacing: -0.2,
               color: tint ?? t.text,
+              fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
         ],

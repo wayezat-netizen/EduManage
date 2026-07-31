@@ -6,10 +6,10 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/widgets.dart';
 import '../../domain/entities/fee_plan.dart';
 import '../controllers/fee_plan_controllers.dart';
-import '../finance_format.dart';
 import '../widgets/fee_plan_forms.dart';
 
 class ClassFeePlanPage extends ConsumerWidget {
@@ -21,10 +21,11 @@ class ClassFeePlanPage extends ConsumerWidget {
     return PageScaffold(
       title: 'Class Fee Plans',
       subtitle: 'Default fee schedules applied per class.',
-      action: FilledButton.icon(
+      icon: Icons.groups_rounded,
+      action: AppButton(
+        label: 'New Class Plan',
+        icon: Icons.add_rounded,
         onPressed: () => showClassPlanForm(context),
-        icon: const Icon(Icons.add_rounded),
-        label: const Text('New Class Plan'),
       ),
       child: AsyncView<List<FeePlan>>(
         value: plans,
@@ -35,16 +36,45 @@ class ClassFeePlanPage extends ConsumerWidget {
         builder: (list) => Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const AppCard(
-              padding: EdgeInsets.all(14),
-              child: Text(
-                'You can select a class here, or configure a specific student from New Admission / Student Fee Plan.',
-              ),
-            ),
+            const _PlanScopeHint(),
             const SizedBox(height: 16),
             _ClassPlanTable(plans: list),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// The "where does this apply" note. Was a bare sentence in a card; now it
+/// reads as an information callout, in the same tinted-glyph shape the rest of
+/// the module uses for guidance.
+class _PlanScopeHint extends StatelessWidget {
+  const _PlanScopeHint();
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).extension<AppTokens>()!;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 13, 16, 13),
+      decoration: BoxDecoration(
+        color: t.blueLt,
+        borderRadius: BorderRadius.circular(t.radius),
+        border: Border.all(color: t.royal.withValues(alpha: 0.18)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.lightbulb_outline_rounded, size: 18, color: t.royal),
+          const SizedBox(width: 11),
+          Expanded(
+            child: Text(
+              'You can select a class here, or configure a specific student '
+              'from New Admission / Student Fee Plan.',
+              style: TextStyle(fontSize: 12.5, color: t.text, height: 1.4),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -60,48 +90,47 @@ class _ClassPlanTable extends ConsumerWidget {
     return AppDataTable<FeePlan>(
       rows: plans,
       initialSortColumn: 0,
+      itemLabel: 'class plans',
+      emptyIcon: Icons.request_quote_rounded,
+      emptyTitle: 'No class plans yet',
       columns: [
         AppColumn(
           label: 'Class',
-          cell: (p) => Text(p.className),
+          cell: (p) => NameCell(p.className),
           sortBy: (p) => p.className,
         ),
         AppColumn(
           label: 'Base Total',
           numeric: true,
-          cell: (p) => Text(formatPkr(p.baseTotal)),
+          cell: (p) => MoneyCell(p.baseTotal, strong: true),
           sortBy: (p) => p.baseTotal,
         ),
         AppColumn(
           label: 'Late Fee',
           numeric: true,
-          cell: (p) => Text(formatPkr(p.lateFee)),
+          cell: (p) => MoneyCell(p.lateFee, dashWhenZero: true),
         ),
         AppColumn(
           label: 'Increase %',
-          cell: (p) => Text(
-            p.increaseFeePercent == null
-                ? '—'
-                : '${p.increaseFeePercent!.toStringAsFixed(0)}%',
-          ),
+          cell: (p) => p.increaseFeePercent == null
+              ? const ValueCell(null)
+              : TagCell('${p.increaseFeePercent!.toStringAsFixed(0)}%'),
         ),
         AppColumn(
           label: '',
-          cell: (p) => Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              IconButton(
-                tooltip: 'Edit',
-                icon: const Icon(Icons.edit_outlined, size: 18),
-                onPressed: () => showClassPlanForm(context, existing: p),
-              ),
-              IconButton(
-                tooltip: 'Delete',
-                icon: const Icon(Icons.delete_outline_rounded, size: 18),
-                onPressed: () => _confirmDelete(context, ref, p),
-              ),
-            ],
-          ),
+          cell: (p) => RowActions([
+            RowAction(
+              icon: Icons.edit_outlined,
+              tooltip: 'Edit',
+              onPressed: () => showClassPlanForm(context, existing: p),
+            ),
+            RowAction(
+              icon: Icons.delete_outline_rounded,
+              tooltip: 'Delete',
+              danger: true,
+              onPressed: () => _confirmDelete(context, ref, p),
+            ),
+          ]),
         ),
       ],
     );

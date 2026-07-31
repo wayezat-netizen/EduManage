@@ -74,7 +74,6 @@ class _ClassesPageState extends ConsumerState<ClassesPage> {
             'Add your first class to start assigning students, subjects and '
             'timetables.',
         builder: (rows) {
-          final t = Theme.of(context).extension<AppTokens>()!;
           final filtered = rows.where((c) {
             final haystack = [
               c.name,

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/error/failure.dart';
 import '../../../../core/theme/app_tokens.dart';
+import '../../../../core/utils/money_format.dart';
 import '../../../../core/widgets/widgets.dart';
 import '../../../students/domain/entities/student.dart';
 import '../../../subjects/data/subject_model.dart';
@@ -150,7 +151,9 @@ class _SummaryView extends ConsumerWidget {
         ),
         StatCard(
           label: 'Fees Due',
-          value: summary.hasDues ? 'Rs ${summary.feesDue.round()}' : 'Cleared',
+          // Was 'Rs ${x.round()}' — no thousands separators, so a big balance
+          // read as one long digit run and disagreed with every other screen.
+          value: summary.hasDues ? formatPkr(summary.feesDue) : 'Cleared',
           icon: Icons.payments_rounded,
           tint: summary.hasDues ? t.red : t.green,
         ),

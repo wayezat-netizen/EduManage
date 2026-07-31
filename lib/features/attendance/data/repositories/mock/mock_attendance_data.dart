@@ -42,9 +42,27 @@ const seedClasses = <ClassInfo>[
   ClassInfo(id: 'b-class-9', name: 'Class 9 (Boys)', studentCount: 25, curriculumType: CurriculumType.board),
 ];
 
+Map<String, List<StudentAttendance>>? _rosterCache;
+int _rosterCacheExtras = -1;
+
 /// Default roster (all present) per class id. The repository copies these so
 /// edits + saves don't mutate the seed.
+///
+/// Memoized: this builds ~300 [StudentAttendance] objects across every class,
+/// and it is the single source of truth the whole app reads students from — so
+/// it was being called from inside per-row `.where()` predicates and rebuilding
+/// the entire map for every row of every table, on every frame. The only input
+/// that can change the result is [additionalRosterStudents], which is
+/// append-only (auth registration), so its length is a sufficient cache key.
+///
+/// Callers must treat the result as read-only; every current one either reads
+/// or copies out with `List.of(...)`. Do not mutate the returned map or lists —
+/// they are now shared, not freshly built per call.
 Map<String, List<StudentAttendance>> seedRosters() {
+  final cached = _rosterCache;
+  if (cached != null && _rosterCacheExtras == additionalRosterStudents.length) {
+    return cached;
+  }
   final map = <String, List<StudentAttendance>>{};
 
   // Existing static mappings to preserve compatibility with other modules:
@@ -123,6 +141,8 @@ Map<String, List<StudentAttendance>> seedRosters() {
     map[extra.classId] = list;
   }
 
+  _rosterCache = map;
+  _rosterCacheExtras = additionalRosterStudents.length;
   return map;
 }
 

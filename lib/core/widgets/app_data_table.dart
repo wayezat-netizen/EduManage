@@ -169,52 +169,52 @@ class _AppDataTableState<T> extends State<AppDataTable<T>> {
               ),
             )
           else
-          // The table is stretched to at least the container width so the
-          // heading band (and every row's hover/divider) fills the whole card
-          // instead of stopping at the intrinsic text width and leaving a dead
-          // white gap on the right. It still scrolls horizontally when the
-          // columns genuinely need more room than the viewport.
-          LayoutBuilder(
-            builder: (context, constraints) => SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: ConstrainedBox(
-                constraints: BoxConstraints(minWidth: constraints.maxWidth),
-                child: DataTable(
-                  sortColumnIndex: _sortColumn,
-                  sortAscending: _ascending,
-                  // Styling (heading band, row heights, spacing, text styles) is
-                  // inherited from the app-wide `dataTableTheme`.
-                  showBottomBorder: false,
-                  dividerThickness: 1,
-                  columns: [
-                    for (var i = 0; i < widget.columns.length; i++)
-                      DataColumn(
-                        label: Text(widget.columns[i].label.toUpperCase()),
-                        numeric: widget.columns[i].numeric,
-                        onSort: widget.columns[i].sortBy == null
-                            ? null
-                            : _resort,
-                      ),
-                  ],
-                  rows: [
-                    for (final row in pageRows)
-                      DataRow(
-                        // Subtle row hover — the enterprise "this row is live" cue.
-                        color: WidgetStateProperty.resolveWith(
-                          (states) => states.contains(WidgetState.hovered)
-                              ? t.bg2
-                              : null,
+            // The table is stretched to at least the container width so the
+            // heading band (and every row's hover/divider) fills the whole card
+            // instead of stopping at the intrinsic text width and leaving a dead
+            // white gap on the right. It still scrolls horizontally when the
+            // columns genuinely need more room than the viewport.
+            LayoutBuilder(
+              builder: (context, constraints) => SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minWidth: constraints.maxWidth),
+                  child: DataTable(
+                    sortColumnIndex: _sortColumn,
+                    sortAscending: _ascending,
+                    // Styling (heading band, row heights, spacing, text styles) is
+                    // inherited from the app-wide `dataTableTheme`.
+                    showBottomBorder: false,
+                    dividerThickness: 1,
+                    columns: [
+                      for (var i = 0; i < widget.columns.length; i++)
+                        DataColumn(
+                          label: Text(widget.columns[i].label.toUpperCase()),
+                          numeric: widget.columns[i].numeric,
+                          onSort: widget.columns[i].sortBy == null
+                              ? null
+                              : _resort,
                         ),
-                        cells: [
-                          for (final col in widget.columns)
-                            DataCell(col.cell(row)),
-                        ],
-                      ),
-                  ],
+                    ],
+                    rows: [
+                      for (final row in pageRows)
+                        DataRow(
+                          // Subtle row hover — the enterprise "this row is live" cue.
+                          color: WidgetStateProperty.resolveWith(
+                            (states) => states.contains(WidgetState.hovered)
+                                ? t.bg2
+                                : null,
+                          ),
+                          cells: [
+                            for (final col in widget.columns)
+                              DataCell(col.cell(row)),
+                          ],
+                        ),
+                    ],
+                  ),
                 ),
               ),
             ),
-          ),
           if (widget.rows.isNotEmpty)
             _Pager(
               page: _page,
@@ -275,67 +275,91 @@ class _Pager extends StatelessWidget {
     // caller passes a rowsPerPage that isn't in rowsPerPageOptions.
     final options = {rowsPerPage, ...rowsPerPageOptions}.toList()..sort();
 
+    final countLabel = Text(
+      countText,
+      style: TextStyle(
+        color: t.gray,
+        fontSize: 12.5,
+        fontWeight: FontWeight.w500,
+      ),
+    );
+
+    final controls = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          'Rows per page',
+          style: TextStyle(
+            color: t.gray,
+            fontSize: 12.5,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+        const SizedBox(width: 8),
+        _RowsPerPageDropdown(
+          value: rowsPerPage,
+          options: options,
+          onChanged: onRowsPerPageChanged,
+        ),
+        const SizedBox(width: 12),
+        _PagerButton(
+          icon: Icons.chevron_left_rounded,
+          onPressed: onPrev,
+          tooltip: 'Previous',
+        ),
+        const SizedBox(width: 6),
+        for (final index in _visiblePages)
+          Padding(
+            padding: const EdgeInsets.only(right: 6),
+            child: _PageNumberButton(
+              number: index + 1,
+              selected: index == page,
+              onPressed: index == page ? null : () => onPageSelected(index),
+            ),
+          ),
+        _PagerButton(
+          icon: Icons.chevron_right_rounded,
+          onPressed: onNext,
+          tooltip: 'Next',
+        ),
+      ],
+    );
+
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
         border: Border(top: BorderSide(color: t.border)),
       ),
-      child: Wrap(
-        alignment: WrapAlignment.spaceBetween,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: 16,
-        runSpacing: 10,
-        children: [
-          Text(
-            countText,
-            style: TextStyle(
-              color: t.gray,
-              fontSize: 12.5,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                'Rows per page',
-                style: TextStyle(
-                  color: t.gray,
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w500,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          // The controls are a fixed-width cluster: caption + page-size
+          // dropdown + up to five page buttons. On a phone that cluster is
+          // wider than the card, and a Wrap can't help because the overflow is
+          // *inside* one of its children. So below this width the count moves
+          // to its own line and the cluster scrolls sideways — the same escape
+          // hatch the table body itself uses — instead of overflowing.
+          if (constraints.maxWidth < 620) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                countLabel,
+                const SizedBox(height: 10),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: controls,
                 ),
-              ),
-              const SizedBox(width: 8),
-              _RowsPerPageDropdown(
-                value: rowsPerPage,
-                options: options,
-                onChanged: onRowsPerPageChanged,
-              ),
-              const SizedBox(width: 12),
-              _PagerButton(
-                icon: Icons.chevron_left_rounded,
-                onPressed: onPrev,
-                tooltip: 'Previous',
-              ),
-              const SizedBox(width: 6),
-              for (final index in _visiblePages)
-                Padding(
-                  padding: const EdgeInsets.only(right: 6),
-                  child: _PageNumberButton(
-                    number: index + 1,
-                    selected: index == page,
-                    onPressed:
-                        index == page ? null : () => onPageSelected(index),
-                  ),
-                ),
-              _PagerButton(
-                icon: Icons.chevron_right_rounded,
-                onPressed: onNext,
-                tooltip: 'Next',
-              ),
-            ],
-          ),
-        ],
+              ],
+            );
+          }
+          return Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 16,
+            runSpacing: 10,
+            children: [countLabel, controls],
+          );
+        },
       ),
     );
   }
@@ -378,7 +402,11 @@ class _RowsPerPageDropdown extends StatelessWidget {
         child: DropdownButton<int>(
           value: value,
           isDense: true,
-          icon: Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: t.gray),
+          icon: Icon(
+            Icons.keyboard_arrow_down_rounded,
+            size: 18,
+            color: t.gray,
+          ),
           style: TextStyle(
             color: t.text,
             fontSize: 12.5,
@@ -432,11 +460,7 @@ class _PagerButton extends StatelessWidget {
                 border: Border.all(color: t.border),
               ),
               alignment: Alignment.center,
-              child: Icon(
-                icon,
-                size: 18,
-                color: enabled ? t.text : t.grayLt,
-              ),
+              child: Icon(icon, size: 18, color: enabled ? t.text : t.grayLt),
             ),
           ),
         ),

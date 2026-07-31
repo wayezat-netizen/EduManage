@@ -929,7 +929,7 @@ class _RevealState extends State<_Reveal> {
 
   @override
   Widget build(BuildContext context) {
-    if (MediaQuery.of(context).disableAnimations) return widget.child;
+    if (MediaQuery.disableAnimationsOf(context)) return widget.child;
     return FadeTransition(
       opacity: _slice,
       child: SlideTransition(position: _offset, child: widget.child),

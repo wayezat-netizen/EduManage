@@ -241,7 +241,7 @@ class _AnimatedContentState extends State<_AnimatedContent>
 
   @override
   Widget build(BuildContext context) {
-    if (MediaQuery.of(context).disableAnimations) return widget.child;
+    if (MediaQuery.disableAnimationsOf(context)) return widget.child;
     return FadeTransition(
       opacity: _fade,
       child: SlideTransition(

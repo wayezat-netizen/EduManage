@@ -17,7 +17,7 @@ import '../../domain/entities/fee_plan.dart';
 import '../../domain/entities/finance_report.dart';
 import '../controllers/fee_plan_controllers.dart';
 import '../controllers/finance_report_providers.dart';
-import '../finance_format.dart';
+import '../../../../core/utils/money_format.dart';
 
 enum _Report { complete, detailed, studentPlan }
 
@@ -57,48 +57,54 @@ class _CompleteFeeReportsPageState
       subtitle: widget.dedicatedView
           ? 'Dedicated finance report view.'
           : 'Choose a report, then open it in a dedicated view.',
+      icon: Icons.assessment_rounded,
       action: widget.dedicatedView
           ? null
-          : FilledButton.icon(
+          : AppButton(
+              label: 'Open Report',
+              icon: Icons.open_in_new_rounded,
               onPressed: () {
-                final base = GoRouterState.of(context).uri.path.startsWith(
-                  '/finance',
-                )
+                final base =
+                    GoRouterState.of(context).uri.path.startsWith('/finance')
                     ? '/finance'
                     : '/admin';
                 context.push(
                   '$base/reports-complete/view?report=${_report.index}',
                 );
               },
-              icon: const Icon(Icons.open_in_new_rounded),
-              label: const Text('Open Report'),
             ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (!widget.dedicatedView) ...[
-            SegmentedButton<_Report>(
-              segments: const [
-                ButtonSegment(
-                  value: _Report.complete,
-                  label: Text('Complete Finance Report'),
-                  icon: Icon(Icons.summarize_rounded),
-                ),
-                ButtonSegment(
-                  value: _Report.detailed,
-                  label: Text('Detailed Finance Report'),
-                  icon: Icon(Icons.table_rows_rounded),
-                ),
-                ButtonSegment(
-                  value: _Report.studentPlan,
-                  label: Text('Student Fee Plan'),
-                  icon: Icon(Icons.person_rounded),
-                ),
-              ],
-              selected: {_report},
-              onSelectionChanged: (s) => setState(() => _report = s.first),
+            // Three long segment labels are wider than a phone, so the picker
+            // scrolls sideways instead of overflowing its row.
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: SegmentedButton<_Report>(
+                showSelectedIcon: false,
+                segments: const [
+                  ButtonSegment(
+                    value: _Report.complete,
+                    label: Text('Complete Finance Report'),
+                    icon: Icon(Icons.summarize_rounded, size: 18),
+                  ),
+                  ButtonSegment(
+                    value: _Report.detailed,
+                    label: Text('Detailed Finance Report'),
+                    icon: Icon(Icons.table_rows_rounded, size: 18),
+                  ),
+                  ButtonSegment(
+                    value: _Report.studentPlan,
+                    label: Text('Student Fee Plan'),
+                    icon: Icon(Icons.person_rounded, size: 18),
+                  ),
+                ],
+                selected: {_report},
+                onSelectionChanged: (s) => setState(() => _report = s.first),
+              ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 20),
           ],
           switch (_report) {
             _Report.complete => const _CompleteReport(),
@@ -131,83 +137,130 @@ class _CompleteReport extends ConsumerWidget {
       emptyIcon: Icons.assessment_rounded,
       emptyTitle: 'No fee data',
       builder: (r) {
+        final t = Theme.of(context).extension<AppTokens>()!;
         final s = r.summary;
+        // The same twelve figures as before, split into the two questions they
+        // answer — how much money, and how many challans — and rendered with
+        // the shared [StatCard] so this report matches every other KPI surface
+        // in the app instead of using a tile only this page knows about.
+        // [StatCardGrid] reflows them 1-up on a phone and 3-up on a desktop.
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Wrap(
-              spacing: 16,
-              runSpacing: 16,
-              children: [
-                _Tile(
-                  label: 'Total Expected (Grand Total)',
-                  value: formatPkr(s.expected),
-                ),
-                _Tile(label: 'Paid Fee', value: formatPkr(s.collected)),
-                _Tile(label: 'Remaining Fee', value: formatPkr(s.pending)),
-                _Tile(
-                  label: 'Installments (Total)',
-                  value: '${r.totalChallans}',
-                ),
-                _Tile(label: 'Installments Paid', value: '${r.paidChallans}'),
-                _Tile(
-                  label: 'Installments Remaining',
-                  value: '${r.remainingChallans}',
-                ),
-                // Part-settled and rolled-forward challans are the two states
-                // a plain paid/unpaid split hides, and both are exactly what a
-                // bursar chases.
-                _Tile(
-                  label: 'Part Paid',
-                  value: '${r.partialChallans}',
-                ),
-                _Tile(
-                  label: 'Carried Forward',
-                  value: '${r.carriedForwardChallans}',
-                ),
-                _Tile(label: 'Arrears', value: formatPkr(s.arrears)),
-                _Tile(label: 'Overdue', value: formatPkr(s.overdue)),
-                _Tile(
-                  label: 'Collection Rate',
-                  value: '${(s.collectionRate * 100).toStringAsFixed(0)}%',
-                ),
-                _Tile(label: 'Defaulters', value: '${s.defaulters}'),
-              ],
+            // Label only, no description: the band is here to separate the
+            // money tiles from the challan-count tiles, and a sentence under
+            // each one just pushes the figures further down the page.
+            PageSection(
+              title: 'Money',
+              child: StatCardGrid(
+                maxColumns: 3,
+                children: [
+                  StatCard(
+                    label: 'Total Expected (Grand Total)',
+                    value: formatPkr(s.expected),
+                    icon: Icons.request_quote_rounded,
+                    tint: t.royal,
+                    showChevron: false,
+                  ),
+                  StatCard(
+                    label: 'Paid Fee',
+                    value: formatPkr(s.collected),
+                    icon: Icons.check_circle_rounded,
+                    tint: t.green,
+                    showChevron: false,
+                  ),
+                  StatCard(
+                    label: 'Remaining Fee',
+                    value: formatPkr(s.pending),
+                    icon: Icons.hourglass_bottom_rounded,
+                    tint: t.amber,
+                    showChevron: false,
+                  ),
+                  StatCard(
+                    label: 'Arrears',
+                    value: formatPkr(s.arrears),
+                    icon: Icons.history_rounded,
+                    tint: t.amber,
+                    caption: 'carried forward from an earlier month',
+                    showChevron: false,
+                  ),
+                  StatCard(
+                    label: 'Overdue',
+                    value: formatPkr(s.overdue),
+                    icon: Icons.report_problem_rounded,
+                    tint: t.red,
+                    caption: s.defaulters == 1
+                        ? '1 defaulter'
+                        : '${s.defaulters} defaulters',
+                    showChevron: false,
+                  ),
+                  StatCard(
+                    label: 'Collection Rate',
+                    value: '${(s.collectionRate * 100).toStringAsFixed(0)}%',
+                    icon: Icons.insights_rounded,
+                    tint: t.royal,
+                    showChevron: false,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 22),
+            // Part Paid and Carried Forward are the two states a plain
+            // paid/unpaid split hides, and both are exactly what a bursar
+            // chases — which is why they get their own tiles here.
+            PageSection(
+              title: 'Installments',
+              child: StatCardGrid(
+                maxColumns: 3,
+                children: [
+                  StatCard(
+                    label: 'Installments (Total)',
+                    value: '${r.totalChallans}',
+                    icon: Icons.receipt_long_rounded,
+                    tint: t.royal,
+                    showChevron: false,
+                  ),
+                  StatCard(
+                    label: 'Installments Paid',
+                    value: '${r.paidChallans}',
+                    icon: Icons.task_alt_rounded,
+                    tint: t.green,
+                    showChevron: false,
+                  ),
+                  StatCard(
+                    label: 'Installments Remaining',
+                    value: '${r.remainingChallans}',
+                    icon: Icons.pending_actions_rounded,
+                    tint: t.amber,
+                    showChevron: false,
+                  ),
+                  StatCard(
+                    label: 'Part Paid',
+                    value: '${r.partialChallans}',
+                    icon: Icons.donut_large_rounded,
+                    tint: t.amber,
+                    showChevron: false,
+                  ),
+                  StatCard(
+                    label: 'Carried Forward',
+                    value: '${r.carriedForwardChallans}',
+                    icon: Icons.move_down_rounded,
+                    tint: t.violet,
+                    showChevron: false,
+                  ),
+                  StatCard(
+                    label: 'Defaulters',
+                    value: '${s.defaulters}',
+                    icon: Icons.person_off_rounded,
+                    tint: t.red,
+                    showChevron: false,
+                  ),
+                ],
+              ),
             ),
           ],
         );
       },
-    );
-  }
-}
-
-class _Tile extends StatelessWidget {
-  const _Tile({required this.label, required this.value});
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = Theme.of(context).extension<AppTokens>()!;
-    return SizedBox(
-      width: 220,
-      child: AppCard(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(label, style: TextStyle(color: t.gray, fontSize: 12)),
-            const SizedBox(height: 6),
-            Text(
-              value,
-              style: TextStyle(
-                color: t.text,
-                fontSize: 22,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }
@@ -233,9 +286,18 @@ class _DetailedReportState extends ConsumerState<_DetailedReport> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         SegmentedButton<bool>(
+          showSelectedIcon: false,
           segments: const [
-            ButtonSegment(value: true, label: Text('By Class')),
-            ButtonSegment(value: false, label: Text('By Student')),
+            ButtonSegment(
+              value: true,
+              label: Text('By Class'),
+              icon: Icon(Icons.groups_rounded, size: 18),
+            ),
+            ButtonSegment(
+              value: false,
+              label: Text('By Student'),
+              icon: Icon(Icons.person_rounded, size: 18),
+            ),
           ],
           selected: {_byClass},
           onSelectionChanged: (s) => setState(() => _byClass = s.first),
@@ -264,39 +326,49 @@ class _ReportTable extends StatelessWidget {
     return AppDataTable<NamedSummary>(
       rows: rows,
       initialSortColumn: 0,
+      itemLabel: byClass ? 'classes' : 'students',
+      emptyIcon: Icons.assessment_rounded,
+      emptyTitle: 'No fee data',
       columns: [
         AppColumn(
           label: byClass ? 'Class' : 'Student',
-          cell: (r) => Text(r.label),
+          cell: (r) => NameCell(r.label),
           sortBy: (r) => r.label,
         ),
         AppColumn(
           label: byClass ? 'Challans' : 'Class',
-          cell: (r) => Text(r.sublabel ?? '—'),
+          // A class name is a tag; a challan count is a plain value.
+          cell: (r) =>
+              byClass ? ValueCell(r.sublabel) : TagCell(r.sublabel ?? ''),
         ),
         AppColumn(
           label: 'Expected',
           numeric: true,
-          cell: (r) => Text(formatPkr(r.summary.expected)),
+          cell: (r) => MoneyCell(r.summary.expected),
           sortBy: (r) => r.summary.expected,
         ),
         AppColumn(
           label: 'Collected',
           numeric: true,
-          cell: (r) => Text(formatPkr(r.summary.collected)),
+          cell: (r) => Builder(
+            builder: (context) => MoneyCell(
+              r.summary.collected,
+              tone: Theme.of(context).extension<AppTokens>()!.green,
+            ),
+          ),
           sortBy: (r) => r.summary.collected,
         ),
         AppColumn(
           label: 'Pending',
           numeric: true,
-          cell: (r) => Text(formatPkr(r.summary.pending)),
+          cell: (r) =>
+              MoneyCell(r.summary.pending, strong: true, dashWhenZero: true),
           sortBy: (r) => r.summary.pending,
         ),
         AppColumn(
           label: 'Collected %',
           numeric: true,
-          cell: (r) =>
-              Text('${(r.summary.collectionRate * 100).toStringAsFixed(0)}%'),
+          cell: (r) => RateCell(r.summary.collectionRate),
           sortBy: (r) => r.summary.collectionRate,
         ),
       ],
@@ -320,27 +392,30 @@ class _StudentPlanReport extends ConsumerWidget {
       builder: (list) => AppDataTable<FeePlan>(
         rows: list,
         initialSortColumn: 0,
+        itemLabel: 'plans',
+        emptyIcon: Icons.person_rounded,
+        emptyTitle: 'No student plans',
         columns: [
           AppColumn(
             label: 'Student',
-            cell: (p) => Text(p.studentName ?? '—'),
+            cell: (p) => NameCell(p.studentName ?? '—'),
             sortBy: (p) => p.studentName ?? '',
           ),
-          AppColumn(label: 'Class', cell: (p) => Text(p.className)),
+          AppColumn(label: 'Class', cell: (p) => TagCell(p.className)),
           AppColumn(
             label: 'Base Total',
             numeric: true,
-            cell: (p) => Text(formatPkr(p.baseTotal)),
+            cell: (p) => MoneyCell(p.baseTotal, strong: true),
             sortBy: (p) => p.baseTotal,
           ),
           AppColumn(
             label: 'Late Fee',
             numeric: true,
-            cell: (p) => Text(formatPkr(p.lateFee)),
+            cell: (p) => MoneyCell(p.lateFee, dashWhenZero: true),
           ),
           AppColumn(
             label: 'Installments',
-            cell: (p) => Text(p.installments?.toString() ?? '—'),
+            cell: (p) => ValueCell(p.installments?.toString()),
           ),
         ],
       ),

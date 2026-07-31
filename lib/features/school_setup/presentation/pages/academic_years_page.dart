@@ -44,7 +44,6 @@ class _AcademicYearsPageState extends ConsumerState<AcademicYearsPage> {
         emptyMessage:
             'Create a session (e.g. 2026-2027) before adding terms or exams.',
         builder: (years) {
-          final t = Theme.of(context).extension<AppTokens>()!;
           int termsIn(AcademicYear y) =>
               terms.where((t) => t.academicYearId == y.id).length;
 

@@ -41,19 +41,22 @@ class ExamListPage extends ConsumerWidget {
           columns: [
             AppColumn(
               label: 'Class',
-              cell: (e) => Text(e.className),
+              cell: (e) => NameCell(
+                e.className,
+                subtitle: e.name,
+                icon: Icons.class_rounded,
+              ),
               sortBy: (e) => e.className,
             ),
             AppColumn(
               label: 'Term',
-              cell: (e) => Text(e.termName),
+              cell: (e) => TagCell(e.termName),
               sortBy: (e) => e.termName,
             ),
-            AppColumn(label: 'Exam', cell: (e) => Text(e.name)),
             AppColumn(
               label: 'Subjects',
               numeric: true,
-              cell: (e) => Text('${e.subjects.length}'),
+              cell: (e) => CountCell(e.subjects.length),
             ),
             AppColumn(
               label: 'Status',
@@ -105,7 +108,10 @@ class _StartTermDialogState extends ConsumerState<_StartTermDialog> {
     final terms = ref.watch(termsProvider);
     final names =
         terms.valueOrNull?.map((t) => t.name).toList() ??
-        const ['First Term (Mid Term 2026-27)', 'Annual term (Final Term 2026-27)'];
+        const [
+          'First Term (Mid Term 2026-27)',
+          'Annual term (Final Term 2026-27)',
+        ];
     _term ??= names.isEmpty ? null : names.first;
     return AppDialog(
       title: 'Start Term Examination',
@@ -118,13 +124,12 @@ class _StartTermDialogState extends ConsumerState<_StartTermDialog> {
             'Generates one exam per class in this curriculum for the term.',
           ),
           const SizedBox(height: 16),
-          DropdownButtonFormField<String>(
-            initialValue: _term,
-            decoration: const InputDecoration(labelText: 'Term', isDense: true),
-            items: [
-              for (final n in names) DropdownMenuItem(value: n, child: Text(n)),
-            ],
+          AppDropdownField<String>(
+            label: 'Term',
+            value: _term,
+            items: [for (final n in names) (n, n)],
             onChanged: (v) => setState(() => _term = v),
+            required: true,
           ),
         ],
       ),

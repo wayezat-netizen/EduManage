@@ -16,7 +16,7 @@ import '../../domain/entities/finance_summary.dart';
 // One door: every challan form, action and provider this page needs comes
 // from the fee workflow module.
 import '../fee_workflow.dart';
-import '../finance_format.dart';
+import '../../../../core/utils/money_format.dart';
 
 class ChallanPage extends ConsumerStatefulWidget {
   const ChallanPage({super.key});
@@ -79,27 +79,29 @@ class _ChallanPageState extends ConsumerState<ChallanPage> {
     return PageScaffold(
       title: 'Fee Challans',
       subtitle: 'Issue, track, and settle student fee challans.',
+      icon: Icons.receipt_long_rounded,
+      // Shared [AppButton] rather than raw Material buttons, so the three
+      // actions share one height, radius and label ramp instead of the
+      // outlined pair sitting a few pixels taller than the filled one. The
+      // busy spinner is the button's own, replacing the hand-rolled icon swap.
       actions: [
-        OutlinedButton.icon(
+        AppButton(
+          label: 'Print Challan For Class',
+          icon: Icons.print_outlined,
+          variant: AppButtonVariant.ghost,
           onPressed: _openPrintClassDialog,
-          icon: const Icon(Icons.print_outlined),
-          label: const Text('Print Challan For Class'),
         ),
-        OutlinedButton.icon(
+        AppButton(
+          label: 'Run Month End',
+          icon: Icons.event_repeat_rounded,
+          variant: AppButtonVariant.ghost,
+          loading: _busy,
           onPressed: _busy ? null : _runMonthEnd,
-          icon: _busy
-              ? const SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : const Icon(Icons.event_repeat_rounded),
-          label: const Text('Run Month End'),
         ),
-        FilledButton.icon(
+        AppButton(
+          label: 'Generate Challans',
+          icon: Icons.add_rounded,
           onPressed: _openGenerateDialog,
-          icon: const Icon(Icons.add_rounded),
-          label: const Text('Generate Challans'),
         ),
       ],
       child: challans.when(
@@ -281,14 +283,22 @@ class _CollectionsStrip extends StatelessWidget {
                       fontSize: 11.5,
                       fontWeight: FontWeight.w700,
                       color: t.text,
+                      fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
                   const Spacer(),
-                  Text(
-                    '${s.partiallyPaid} part paid · '
-                    '${challans.length} challan'
-                    '${challans.length == 1 ? "" : "s"}',
-                    style: TextStyle(fontSize: 11.5, color: t.gray),
+                  // Flexible, so a long caption ellipsizes on a phone instead
+                  // of overflowing the row.
+                  Flexible(
+                    child: Text(
+                      '${s.partiallyPaid} part paid · '
+                      '${challans.length} challan'
+                      '${challans.length == 1 ? "" : "s"}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.end,
+                      style: TextStyle(fontSize: 11.5, color: t.gray),
+                    ),
                   ),
                 ],
               ),
@@ -306,9 +316,7 @@ class _CollectionsStrip extends StatelessWidget {
                     minHeight: 7,
                     backgroundColor: t.bg2,
                     valueColor: AlwaysStoppedAnimation(
-                      v >= 0.75
-                          ? t.green
-                          : (v >= 0.4 ? t.amber : t.red),
+                      v >= 0.75 ? t.green : (v >= 0.4 ? t.amber : t.red),
                     ),
                   ),
                 ),
@@ -377,6 +385,9 @@ class _MoneyTile extends StatelessWidget {
                   fontWeight: FontWeight.w800,
                   letterSpacing: -0.3,
                   color: t.text,
+                  // Even digit widths, so the four figures across the strip
+                  // line up instead of drifting with their digit shapes.
+                  fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
               if (footnote != null)
@@ -413,30 +424,38 @@ class _ChallanTable extends ConsumerWidget {
       rows: challans,
       initialSortColumn: 6, // due date
       header: header,
+      itemLabel: 'challans',
       emptyIcon: Icons.filter_alt_off_rounded,
       emptyTitle: emptyTitle,
       emptyMessage: emptyMessage,
       columns: [
         AppColumn(
-          label: 'Challan No',
-          cell: (c) => Text(c.challanNo ?? c.id),
+          // "Challan #" rather than "Challan No" — the heading was wider than
+          // the CH-0000 codes beneath it and set the column's width.
+          label: 'Challan #',
+          cell: (c) => NameCell(c.challanNo ?? c.id),
           sortBy: (c) => c.challanNo ?? c.id,
         ),
         AppColumn(
           label: 'Student',
-          cell: (c) => Text(c.studentName),
+          cell: (c) => NameCell(c.studentName),
           sortBy: (c) => c.studentName,
         ),
         AppColumn(
           label: 'Class',
-          cell: (c) => Text(c.className),
+          cell: (c) => TagCell(c.className),
           sortBy: (c) => c.className,
         ),
-        AppColumn(label: 'Title', cell: (c) => Text(c.title)),
         AppColumn(
-          label: 'Installment',
-          cell: (c) => Text(
-            c.installmentNumber == null ? '—' : '#${c.installmentNumber}',
+          label: 'Title',
+          cell: (c) => ValueCell(c.title, muted: true, maxWidth: 220),
+        ),
+        AppColumn(
+          // Abbreviated: the full word is five times wider than the "#1" it
+          // labels, and that one heading was costing the table ~60px.
+          label: 'Inst.',
+          cell: (c) => ValueCell(
+            c.installmentNumber == null ? null : '#${c.installmentNumber}',
           ),
         ),
         AppColumn(
@@ -446,17 +465,17 @@ class _ChallanTable extends ConsumerWidget {
           cell: (c) => Builder(
             builder: (context) {
               final t = Theme.of(context).extension<AppTokens>()!;
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(formatPkr(c.payable)),
-                  if (c.arrears > 0)
-                    Text(
-                      'incl. ${formatPkr(c.arrears)} arrears',
-                      style: TextStyle(fontSize: 10.5, color: t.amber),
-                    ),
-                ],
+              return MoneyCell(
+                c.payable,
+                // Spelled out on purpose — `challan_page_test.dart` guards
+                // that arrears are surfaced in words, not abbreviated away.
+                // It is the widest cell in the table, so it sets the Payable
+                // column's width; that cost is accepted rather than traded for
+                // a cryptic "b/f".
+                note: c.arrears > 0
+                    ? 'incl. ${formatPkr(c.arrears)} arrears'
+                    : null,
+                noteTone: t.amber,
               );
             },
           ),
@@ -480,10 +499,10 @@ class _ChallanTable extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.end,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(formatPkr(c.received)),
+                  MoneyCell(c.received, tone: t.green),
                   const SizedBox(height: 4),
                   SizedBox(
-                    width: 62,
+                    width: 54,
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(999),
                       child: TweenAnimationBuilder<double>(
@@ -517,15 +536,11 @@ class _ChallanTable extends ConsumerWidget {
           cell: (c) => Builder(
             builder: (context) {
               final t = Theme.of(context).extension<AppTokens>()!;
-              if (c.balance == 0) {
-                return Text('—', style: TextStyle(color: t.grayLt));
-              }
-              return Text(
-                formatPkr(c.balance),
-                style: TextStyle(
-                  fontWeight: FontWeight.w700,
-                  color: c.isOverdue ? t.red : t.text,
-                ),
+              return MoneyCell(
+                c.balance,
+                strong: true,
+                dashWhenZero: true,
+                tone: c.isOverdue ? t.red : t.text,
               );
             },
           ),
@@ -533,7 +548,21 @@ class _ChallanTable extends ConsumerWidget {
         ),
         AppColumn(
           label: 'Due Date',
-          cell: (c) => Text(formatDate(c.dueDate)),
+          cell: (c) => Builder(
+            builder: (context) {
+              final t = Theme.of(context).extension<AppTokens>()!;
+              // A date that has passed on an unsettled challan is the whole
+              // point of the column, so it carries the warning colour.
+              return Text(
+                formatDate(c.dueDate),
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: c.isOverdue ? FontWeight.w600 : FontWeight.w400,
+                  color: c.isOverdue ? t.red : t.gray,
+                ),
+              );
+            },
+          ),
           sortBy: (c) => c.dueDate,
         ),
         AppColumn(
@@ -542,29 +571,41 @@ class _ChallanTable extends ConsumerWidget {
         ),
         AppColumn(
           label: '',
+          // Same four actions, but the three icons now come from the shared
+          // [RowActions], whose 32px compact hit targets replace the bare
+          // IconButton's 48px default — ~50px of the table's width was going
+          // into padding around three glyphs. Receive keeps its label: it is
+          // the primary action on this screen.
           cell: (c) => Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               if (c.balance > 0 && c.status != FeeStatus.carriedOver)
                 TextButton(
                   onPressed: () => openRecordPaymentPage(context, c),
+                  style: TextButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    minimumSize: const Size(0, 32),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
                   child: const Text('Receive'),
                 ),
-              IconButton(
-                tooltip: 'Payment history',
-                icon: const Icon(Icons.receipt_rounded, size: 18),
-                onPressed: () => openChallanLedgerPage(context, c),
-              ),
-              IconButton(
-                tooltip: 'Edit',
-                icon: const Icon(Icons.edit_outlined, size: 18),
-                onPressed: () => openEditChallanForm(context, c),
-              ),
-              IconButton(
-                tooltip: 'Print',
-                icon: const Icon(Icons.print_outlined, size: 18),
-                onPressed: () => showChallanPrintPreview(context, [c]),
-              ),
+              RowActions([
+                RowAction(
+                  icon: Icons.receipt_rounded,
+                  tooltip: 'Payment history',
+                  onPressed: () => openChallanLedgerPage(context, c),
+                ),
+                RowAction(
+                  icon: Icons.edit_outlined,
+                  tooltip: 'Edit',
+                  onPressed: () => openEditChallanForm(context, c),
+                ),
+                RowAction(
+                  icon: Icons.print_outlined,
+                  tooltip: 'Print',
+                  onPressed: () => showChallanPrintPreview(context, [c]),
+                ),
+              ]),
             ],
           ),
         ),

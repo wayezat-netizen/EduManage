@@ -32,6 +32,17 @@ class ScheduleEntry {
   final Color color;
 }
 
+/// Laid-out height of one agenda row, measured (57px for the first, 58px for
+/// each one after it — the extra pixel is the divider). Used to work out how
+/// many rows fit the height the rail hands this card.
+///
+/// Note it is the title+time text column that sets this, not the 32px avatar:
+/// 13px title + 2px gap + 11.5px time lays out to ~40px, so the row is taller
+/// than the avatar suggests. Deriving it from the avatar gives 51 and silently
+/// overflows by a few pixels per row — measure this again if the row's type
+/// sizes change.
+const double _scheduleRowHeight = 58;
+
 /// A titled agenda list: colored bar + gradient avatar + title + time per row,
 /// with an optional "view all" link in the footer.
 class ScheduleCard extends StatelessWidget {
@@ -57,9 +68,8 @@ class ScheduleCard extends StatelessWidget {
         TextStyle(color: t.text, fontSize: 15, fontWeight: FontWeight.w700),
       ),
     );
-    final rows = [
-      for (var i = 0; i < entries.length; i++)
-        _row(t, entries[i], first: i == 0),
+    List<Widget> rowsFor(int count) => [
+      for (var i = 0; i < count; i++) _row(t, entries[i], first: i == 0),
     ];
     final footer = onViewAll == null
         ? null
@@ -100,10 +110,29 @@ class ScheduleCard extends StatelessWidget {
               children: [
                 header,
                 const SizedBox(height: 6),
+                // Render only the rows that actually fit. The dashboard is a
+                // fixed, non-scrolling page, so a rail shorter than the agenda
+                // has to drop entries rather than overflow — the footer link is
+                // already there to reach the rest.
+                //
+                // The measurement happens *inside* the Expanded rather than
+                // from the card's own height: that way the header and footer
+                // have already been subtracted by the layout itself, so there
+                // are no estimated chrome heights to drift out of date. Only
+                // the row height is a constant, and that one is exact.
                 Expanded(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: rows,
+                  child: LayoutBuilder(
+                    builder: (context, rc) {
+                      // n rows occupy `58n - 1` (every row after the first adds
+                      // a 1px divider), so n <= (H + 1) / 58.
+                      final fits = ((rc.maxHeight + 1) / _scheduleRowHeight)
+                          .floor()
+                          .clamp(0, entries.length);
+                      return Column(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: rowsFor(fits),
+                      );
+                    },
                   ),
                 ),
                 ?footer,
@@ -116,7 +145,7 @@ class ScheduleCard extends StatelessWidget {
             children: [
               header,
               const SizedBox(height: 4),
-              ...rows,
+              ...rowsFor(entries.length),
               ?footer,
             ],
           );

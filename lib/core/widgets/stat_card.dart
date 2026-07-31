@@ -79,9 +79,7 @@ class StatCard extends StatelessWidget {
               // tinted to the card's accent so it reads as a family with the
               // icon badge rather than a separate decoration.
               Positioned.fill(
-                child: CustomPaint(
-                  painter: _WavePainter(accent),
-                ),
+                child: CustomPaint(painter: _WavePainter(accent)),
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
@@ -442,8 +440,14 @@ class StatCardGrid extends StatelessWidget {
           spacing: gap,
           runSpacing: gap,
           children: [
+            // Each tile is its own raster layer. A stat tile is a blurred
+            // shadow over a CustomPaint, and re-rasterizing a grid of them on
+            // every frame is what makes a scrolling page of KPIs feel heavy —
+            // the same lift that fixed scroll lag on the form card.
             for (final child in children)
-              SizedBox(width: tileWidth, child: child),
+              RepaintBoundary(
+                child: SizedBox(width: tileWidth, child: child),
+              ),
           ],
         );
       },
@@ -471,10 +475,7 @@ class _WavePainter extends CustomPainter {
       ..cubicTo(w * 1.02, h * 0.48, w * 1.02, h * 0.30, w, h * 0.10)
       ..lineTo(w, h)
       ..close();
-    canvas.drawPath(
-      back,
-      Paint()..color = color.withValues(alpha: 0.06),
-    );
+    canvas.drawPath(back, Paint()..color = color.withValues(alpha: 0.06));
 
     // Front layer — tighter curve, slightly darker, sits closer to the corner.
     final front = Path()
@@ -483,10 +484,7 @@ class _WavePainter extends CustomPainter {
       ..cubicTo(w * 1.02, h * 0.62, w * 1.02, h * 0.46, w, h * 0.30)
       ..lineTo(w, h)
       ..close();
-    canvas.drawPath(
-      front,
-      Paint()..color = color.withValues(alpha: 0.09),
-    );
+    canvas.drawPath(front, Paint()..color = color.withValues(alpha: 0.09));
   }
 
   @override

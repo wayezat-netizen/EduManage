@@ -30,7 +30,7 @@ class _AppCardState extends State<AppCard> {
   Widget build(BuildContext context) {
     final t = Theme.of(context).extension<AppTokens>()!;
     final interactive = widget.onTap != null;
-    final reduceMotion = MediaQuery.of(context).disableAnimations;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final lifted = interactive && _hovered && !reduceMotion;
 
     final decorated = AnimatedContainer(
@@ -71,7 +71,16 @@ class _AppCardState extends State<AppCard> {
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
-      child: GestureDetector(onTap: widget.onTap, child: decorated),
+      // Isolate the hover animation. It animates a blurred `boxShadow`, which
+      // Skia re-rasterises on every one of the 140ms of frames; without a
+      // boundary that repaint is charged to the nearest enclosing layer, so
+      // hovering one card in a grid repainted its siblings too. Only
+      // interactive cards get the extra layer — a static card never animates,
+      // and a boundary it doesn't need is pure cost. Same reasoning as the
+      // per-tile boundary in StatCardGrid.
+      child: RepaintBoundary(
+        child: GestureDetector(onTap: widget.onTap, child: decorated),
+      ),
     );
   }
 }

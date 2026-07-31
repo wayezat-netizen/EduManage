@@ -286,17 +286,25 @@ class _OldStudentRegistrationPageState
                 return AppDataTable<Student>(
                   rows: old,
                   columns: [
-                    AppColumn(label: 'Name', cell: (s) => Text(s.fullName)),
+                    AppColumn(
+                      label: 'Name',
+                      cell: (s) => NameCell(
+                        s.fullName,
+                        subtitle: s.rollNumber,
+                        icon: Icons.person_rounded,
+                      ),
+                    ),
                     AppColumn(
                       label: 'Current Class',
-                      cell: (s) => Text(s.className ?? '—'),
+                      cell: (s) => TagCell(s.className ?? ''),
                     ),
                     AppColumn(
                       label: 'Academic History',
-                      cell: (s) => Text(
+                      // ValueCell already clamps to two lines with an ellipsis
+                      // and renders an em dash when the note is empty.
+                      cell: (s) => ValueCell(
                         (s.legacyHistoryNote ?? '').replaceAll('\n', '  •  '),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
+                        maxWidth: 380,
                       ),
                     ),
                   ],

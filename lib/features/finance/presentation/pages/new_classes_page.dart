@@ -21,6 +21,7 @@ class NewClassesPage extends ConsumerWidget {
     return PageScaffold(
       title: 'List of New Classes',
       subtitle: 'Classes that still need a fee plan.',
+      icon: Icons.class_rounded,
       child: AsyncView<List<ClassRef>>(
         value: classes,
         refresh: classesWithoutPlanProvider,
@@ -30,18 +31,26 @@ class NewClassesPage extends ConsumerWidget {
         builder: (list) => AppDataTable<ClassRef>(
           rows: list,
           initialSortColumn: 0,
+          itemLabel: 'classes',
+          emptyIcon: Icons.check_circle_outline_rounded,
+          emptyTitle: 'All classes have a fee plan',
           columns: [
             AppColumn(
               label: 'Class',
-              cell: (c) => Text(c.name),
+              cell: (c) => NameCell(
+                c.name,
+                icon: Icons.class_rounded,
+                subtitle: 'No fee plan configured',
+              ),
               sortBy: (c) => c.name,
             ),
             AppColumn(
               label: '',
-              cell: (c) => FilledButton.tonalIcon(
+              cell: (c) => AppButton(
+                label: 'Create Plan',
+                icon: Icons.add_rounded,
+                variant: AppButtonVariant.ghost,
                 onPressed: () => showClassPlanForm(context, forClass: c),
-                icon: const Icon(Icons.add_rounded, size: 18),
-                label: const Text('Create Plan'),
               ),
             ),
           ],

@@ -218,16 +218,20 @@ class _AwardScholarshipPageState extends ConsumerState<_AwardScholarshipPage> {
                               ),
                               const SizedBox(height: 16),
                               SegmentedButton<_AwardMode>(
+                                showSelectedIcon: false,
                                 segments: const [
                                   ButtonSegment(
                                     value: _AwardMode.percentage,
                                     label: Text('Percentage'),
-                                    icon: Icon(Icons.percent_rounded),
+                                    icon: Icon(Icons.percent_rounded, size: 18),
                                   ),
                                   ButtonSegment(
                                     value: _AwardMode.amount,
                                     label: Text('Flat Amount'),
-                                    icon: Icon(Icons.payments_rounded),
+                                    icon: Icon(
+                                      Icons.payments_rounded,
+                                      size: 18,
+                                    ),
                                   ),
                                 ],
                                 selected: {_mode},
@@ -323,27 +327,132 @@ class _ScholarshipReview extends StatelessWidget {
   final double discountedAmount;
 
   @override
-  Widget build(BuildContext context) => Column(
-    mainAxisSize: MainAxisSize.min,
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Text('Student: ${student.name} — ${student.className}'),
-      Text('Scholarship type: ${type.label}'),
-      Text('Scholarship on: ${scope.label}'),
-      Text('Percentage: ${percentage ?? 'Flat amount'}'),
-      const Divider(height: 28),
-      Text('Total fee: Rs ${totalFee.toStringAsFixed(0)}'),
-      Text('Discounted amount: Rs ${discountedAmount.toStringAsFixed(0)}'),
-      Text(
-        'Net amount: Rs ${(totalFee - discountedAmount).toStringAsFixed(0)}',
-        style: const TextStyle(fontWeight: FontWeight.bold),
-      ),
-      if (totalFee == 0) ...[
-        const SizedBox(height: 12),
-        const Text(
-          'No student fee plan exists yet. Create the fee plan first so the calculation can use its total.',
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).extension<AppTokens>()!;
+    // The same seven facts as before, but read as a record: who the award is
+    // for on top, then the arithmetic, with the figure that will actually be
+    // billed given its own tinted band. Nothing is recalculated here.
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Avatar.forName(student.name, size: 44),
+            const SizedBox(width: 12),
+            Expanded(
+              child: NameCell(student.name, subtitle: student.className),
+            ),
+          ],
         ),
+        const Divider(height: 26),
+        _ReviewRow('Scholarship type', type.label),
+        _ReviewRow('Scholarship on', scope.label),
+        _ReviewRow('Percentage', percentage ?? 'Flat amount'),
+        const Divider(height: 26),
+        _ReviewRow('Total fee', 'Rs ${totalFee.toStringAsFixed(0)}'),
+        _ReviewRow(
+          'Discounted amount',
+          '− Rs ${discountedAmount.toStringAsFixed(0)}',
+          tint: t.green,
+        ),
+        const SizedBox(height: 12),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: BoxDecoration(
+            color: t.blueLt,
+            borderRadius: BorderRadius.circular(t.radius),
+            border: Border.all(color: t.royal.withValues(alpha: 0.20)),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Net amount',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: t.text,
+                  ),
+                ),
+              ),
+              Text(
+                'Rs ${(totalFee - discountedAmount).toStringAsFixed(0)}',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.4,
+                  color: t.royal,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (totalFee == 0) ...[
+          const SizedBox(height: 14),
+          Container(
+            padding: const EdgeInsets.all(13),
+            decoration: BoxDecoration(
+              color: t.amberLt,
+              borderRadius: BorderRadius.circular(t.radius),
+              border: Border.all(color: t.amber.withValues(alpha: 0.35)),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.warning_amber_rounded, size: 18, color: t.amber),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'No student fee plan exists yet. Create the fee plan '
+                    'first so the calculation can use its total.',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      color: t.text,
+                      height: 1.4,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ],
-    ],
-  );
+    );
+  }
+}
+
+/// One `label · value` line of the award review.
+class _ReviewRow extends StatelessWidget {
+  const _ReviewRow(this.label, this.value, {this.tint});
+
+  final String label;
+  final String value;
+  final Color? tint;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).extension<AppTokens>()!;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(label, style: TextStyle(fontSize: 12.5, color: t.gray)),
+          ),
+          const SizedBox(width: 12),
+          Text(
+            value,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: tint ?? t.text,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }

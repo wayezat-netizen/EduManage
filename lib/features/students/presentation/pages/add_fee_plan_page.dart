@@ -16,7 +16,7 @@ import '../../../finance/domain/entities/fee_plan.dart';
 import '../../../finance/domain/entities/finance_refs.dart';
 import '../../../finance/domain/entities/scholarship.dart';
 import '../../../finance/presentation/controllers/finance_providers.dart';
-import '../../../finance/presentation/finance_format.dart';
+import '../../../../core/utils/money_format.dart';
 import '../../../finance/presentation/widgets/fee_plan_forms.dart';
 import '../../data/repositories/mock/mock_student_data.dart' show StudentStatus;
 import '../../domain/entities/student.dart';
@@ -223,33 +223,50 @@ class _StudentTable extends ConsumerWidget {
     return AppDataTable<Student>(
       rows: students,
       columns: [
-        AppColumn(label: 'Student Name', cell: (s) => Text(s.fullName)),
-        AppColumn(label: 'Roll #', cell: (s) => Text(s.rollNumber ?? '—')),
-        AppColumn(label: 'Class', cell: (s) => Text(s.className ?? '—')),
-        AppColumn(label: 'Father Name', cell: (s) => Text(s.fatherName ?? '—')),
         AppColumn(
-          label: 'Details',
-          cell: (s) => TextButton.icon(
-            onPressed: () => _showFeeDetails(context, ref, s),
-            icon: const Icon(Icons.visibility_rounded, size: 18),
-            label: const Text('View Student Details'),
+          label: 'Student Name',
+          cell: (s) => NameCell(
+            s.fullName,
+            subtitle: s.rollNumber,
+            icon: Icons.person_rounded,
           ),
         ),
+        AppColumn(label: 'Class', cell: (s) => TagCell(s.className ?? '')),
+        AppColumn(label: 'Father Name', cell: (s) => ValueCell(s.fatherName)),
+        // Two labelled buttons per row cost more width than the four data
+        // columns combined. "Add Fee Plan" is what the page is for, so it
+        // keeps its label; the detail view becomes an icon action.
         AppColumn(
-          label: 'Action',
-          cell: (s) => FilledButton.tonalIcon(
-            onPressed: () async {
-              await showStudentPlanForm(
-                context,
-                forStudent: StudentRef(
-                  id: s.id,
-                  name: s.fullName,
-                  className: s.className ?? '—',
+          label: '',
+          cell: (s) => Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextButton(
+                onPressed: () async {
+                  await showStudentPlanForm(
+                    context,
+                    forStudent: StudentRef(
+                      id: s.id,
+                      name: s.fullName,
+                      className: s.className ?? '—',
+                    ),
+                  );
+                },
+                style: TextButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  minimumSize: const Size(0, 32),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
-              );
-            },
-            icon: const Icon(Icons.add_rounded, size: 18),
-            label: const Text('Add Fee Plan'),
+                child: const Text('Add Fee Plan'),
+              ),
+              RowActions([
+                RowAction(
+                  icon: Icons.visibility_rounded,
+                  tooltip: 'View student details',
+                  onPressed: () => _showFeeDetails(context, ref, s),
+                ),
+              ]),
+            ],
           ),
         ),
       ],

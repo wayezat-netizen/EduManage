@@ -7,7 +7,6 @@ import '../../../../core/widgets/widgets.dart';
 import '../../domain/entities/section.dart';
 import '../controllers/class_providers.dart';
 import '../controllers/section_providers.dart';
-import '../widgets/setup_page_intro.dart';
 
 
 /// Sections — the top level of the school's academic structure. Classes hang
@@ -50,7 +49,6 @@ class _SectionsPageState extends ConsumerState<SectionsPage> {
             'Sections are the top level of your school structure. Create one to '
             'start adding classes.',
         builder: (sections) {
-          final t = Theme.of(context).extension<AppTokens>()!;
           int classesIn(Section s) =>
               classes.where((c) => c.sectionId == s.id).length;
 

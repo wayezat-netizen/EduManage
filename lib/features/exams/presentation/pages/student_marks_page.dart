@@ -11,6 +11,7 @@ import '../../domain/entities/exam.dart';
 import '../../domain/entities/exam_result.dart';
 import '../controllers/exam_providers.dart';
 import '../exam_format.dart';
+import '../widgets/exam_cells.dart';
 
 import '../../../student/presentation/controllers/student_providers.dart';
 
@@ -57,9 +58,10 @@ class StudentMarksPage extends ConsumerWidget {
           );
           return AsyncView<StudentExamResult?>(
             value: card,
-            refresh: reportCardProvider(
-              (exam: exam, studentId: resolvedStudentId),
-            ),
+            refresh: reportCardProvider((
+              exam: exam,
+              studentId: resolvedStudentId,
+            )),
             builder: (result) {
               if (result == null) {
                 return const EmptyState(
@@ -77,16 +79,15 @@ class StudentMarksPage extends ConsumerWidget {
                     columns: [
                       AppColumn(
                         label: 'Subject',
-                        cell: (s) => Text(s.subjectName),
+                        cell: (s) => NameCell(
+                          s.subjectName,
+                          icon: Icons.menu_book_rounded,
+                        ),
                       ),
                       AppColumn(
                         label: 'Marks',
                         numeric: true,
-                        cell: (s) => Text(
-                          s.isEntered
-                              ? '${formatMarks(s.obtained!)} / ${formatMarks(s.maxMarks)}'
-                              : '—',
-                        ),
+                        cell: (s) => MarksCell(s.obtained, s.maxMarks),
                       ),
                       AppColumn(
                         label: 'Result',

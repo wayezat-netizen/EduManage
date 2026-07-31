@@ -53,34 +53,33 @@ class _StartCambridgeExamPageState
       subtitle:
           'Create a Cambridge exam (Quiz / Week / Mock / Final Term / Monthly).',
       child: AppCard(
+        // The app's own field widgets, matching Add Board Exam and every
+        // other form in the portal.
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            DropdownButtonFormField<String>(
-              initialValue: _examType,
-              isExpanded: true,
-              decoration: const InputDecoration(labelText: 'Exam Type'),
-              items: [
-                for (final t in _cambridgeExamTypes)
-                  DropdownMenuItem(value: t, child: Text(t)),
-              ],
+            AppDropdownField<String>(
+              label: 'Exam Type',
+              value: _examType,
+              items: [for (final t in _cambridgeExamTypes) (t, t)],
               onChanged: (v) => setState(() => _examType = v ?? _examType),
-            ),
-            DropdownButtonFormField<String>(
-              initialValue: _classId,
-              isExpanded: true,
-              decoration: const InputDecoration(labelText: 'Class'),
-              items: [
-                for (final c in cambridgeClasses)
-                  DropdownMenuItem(value: c.id, child: Text(c.name)),
-              ],
-              onChanged: (v) => setState(() => _classId = v),
-            ),
-            TextField(
-              controller: _name,
-              decoration: const InputDecoration(labelText: 'Exam Name'),
+              required: true,
             ),
             const SizedBox(height: 16),
+            AppDropdownField<String>(
+              label: 'Class',
+              value: _classId,
+              items: [for (final c in cambridgeClasses) (c.id, c.name)],
+              onChanged: (v) => setState(() => _classId = v),
+              required: true,
+            ),
+            const SizedBox(height: 16),
+            AppTextField(
+              label: 'Exam Name',
+              controller: _name,
+              hintText: 'Defaults to the exam type when left blank',
+            ),
+            const SizedBox(height: 24),
             Align(
               alignment: Alignment.centerRight,
               child: FilledButton.icon(
@@ -139,19 +138,25 @@ class CambridgeAddStudentsPage extends ConsumerWidget {
         builder: (list) => AppDataTable<CambridgeEnrollment>(
           rows: list,
           columns: [
-            AppColumn(label: 'Student', cell: (e) => Text(e.studentName)),
-            AppColumn(label: 'Subject', cell: (e) => Text(e.subjectName)),
-            AppColumn(label: 'Class Type', cell: (e) => Text(e.classType)),
+            AppColumn(
+              label: 'Student',
+              cell: (e) => NameCell(e.studentName, icon: Icons.person_rounded),
+            ),
+            AppColumn(label: 'Subject', cell: (e) => TagCell(e.subjectName)),
+            AppColumn(label: 'Class Type', cell: (e) => ValueCell(e.classType)),
             AppColumn(
               label: '',
-              cell: (e) => IconButton(
-                tooltip: 'Remove',
-                icon: const Icon(Icons.delete_outline_rounded, size: 18),
-                onPressed: () async {
-                  await ref.read(cambridgeRepositoryProvider).unenroll(e.id);
-                  ref.invalidate(cambridgeEnrollmentsProvider);
-                },
-              ),
+              cell: (e) => RowActions([
+                RowAction(
+                  icon: Icons.delete_outline_rounded,
+                  tooltip: 'Remove enrollment',
+                  danger: true,
+                  onPressed: () async {
+                    await ref.read(cambridgeRepositoryProvider).unenroll(e.id);
+                    ref.invalidate(cambridgeEnrollmentsProvider);
+                  },
+                ),
+              ]),
             ),
           ],
         ),

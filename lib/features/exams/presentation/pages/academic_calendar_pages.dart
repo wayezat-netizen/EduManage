@@ -10,8 +10,6 @@ import '../../../../core/widgets/widgets.dart';
 import '../../domain/entities/academic_calendar.dart';
 import '../controllers/exam_providers.dart';
 
-String _d(DateTime d) => '${d.day}/${d.month}/${d.year}';
-
 class AcademicYearPage extends ConsumerWidget {
   const AcademicYearPage({super.key});
 
@@ -34,14 +32,19 @@ class AcademicYearPage extends ConsumerWidget {
         builder: (list) => AppDataTable<AcademicYear>(
           rows: list,
           columns: [
-            AppColumn(label: 'Year', cell: (y) => Text(y.label)),
-            AppColumn(label: 'Start', cell: (y) => Text(_d(y.startDate))),
-            AppColumn(label: 'End', cell: (y) => Text(_d(y.endDate))),
+            AppColumn(
+              label: 'Year',
+              cell: (y) => NameCell(y.label, icon: Icons.event_rounded),
+            ),
+            AppColumn(label: 'Start', cell: (y) => DateCell(y.startDate)),
+            AppColumn(label: 'End', cell: (y) => DateCell(y.endDate)),
             AppColumn(
               label: 'Current',
+              // The old bare tick had no counterpart on the other rows, so a
+              // year's status only read as "current" or as nothing at all.
               cell: (y) => y.current
-                  ? const Icon(Icons.check_circle_rounded, size: 18)
-                  : const SizedBox.shrink(),
+                  ? const StatusBadge('Current', tone: BadgeTone.success)
+                  : const StatusBadge('Past', tone: BadgeTone.neutral),
             ),
           ],
         ),
@@ -107,14 +110,17 @@ class TermsPage extends ConsumerWidget {
           return AppDataTable<Term>(
             rows: list,
             columns: [
-              AppColumn(label: 'Term', cell: (t) => Text(t.name)),
+              AppColumn(
+                label: 'Term',
+                cell: (t) => NameCell(t.name, icon: Icons.date_range_rounded),
+              ),
               AppColumn(
                 label: 'Academic Year',
                 cell: (t) =>
-                    Text(yearLabels[t.academicYearId] ?? t.academicYearId),
+                    TagCell(yearLabels[t.academicYearId] ?? t.academicYearId),
               ),
-              AppColumn(label: 'Start', cell: (t) => Text(_d(t.startDate))),
-              AppColumn(label: 'End', cell: (t) => Text(_d(t.endDate))),
+              AppColumn(label: 'Start', cell: (t) => DateCell(t.startDate)),
+              AppColumn(label: 'End', cell: (t) => DateCell(t.endDate)),
             ],
           );
         },

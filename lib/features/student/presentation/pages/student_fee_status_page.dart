@@ -18,7 +18,7 @@ import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/widgets.dart';
 import '../../../finance/domain/entities/fee_challan.dart';
 import '../../../finance/presentation/challan_pdf.dart';
-import '../../../finance/presentation/finance_format.dart';
+import '../../../../core/utils/money_format.dart';
 import '../../../finance/presentation/pages/challan_view_page.dart';
 import '../../../students/domain/entities/student.dart';
 import '../controllers/student_providers.dart';

@@ -103,38 +103,48 @@ void main() {
     });
   }
 
-  // At a typical maximized-window height the bold admin front page must be
-  // fixed on one screen: no *page* scroll, and the main column (KPIs, charts,
-  // Recent Admissions) laid out whole. The right rail is the one exception —
-  // it now carries five cards (calendar, attendance, remarks, top students,
-  // agenda), far more than one screen's worth, so it scrolls inside its own
-  // fixed slot rather than overflowing. Exactly one scroll view is expected,
-  // and it must be the rail's.
-  testWidgets('Admin dashboard lays out fixed — nothing scrolls at 1920x940', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(1920, 940);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: adminOverrides,
-        child: MaterialApp(
-          theme: AppThemes.themeFor(AppThemeId.cleanBlue),
-          home: const Scaffold(body: DashboardPage()),
-        ),
-      ),
+  // The bold admin front page is specified to never scroll on a desktop-width
+  // window, at ANY height — the height gate that used to drop it into a
+  // scrolling fallback is gone. Both a tall and a short window are checked,
+  // and neither may overflow either: the schedule card drops the agenda rows
+  // that don't fit rather than running past the bottom. The short case is the
+  // one that regressed silently when ScheduleCard's row-height constant was
+  // derived instead of measured.
+  for (final size in const [Size(1920, 940), Size(1366, 768), Size(1280, 620)]) {
+    testWidgets(
+      'Admin dashboard lays out fixed — nothing scrolls at '
+      '${size.width ~/ 1}x${size.height ~/ 1}',
+      (tester) async {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: adminOverrides,
+            child: MaterialApp(
+              theme: AppThemes.themeFor(AppThemeId.cleanBlue),
+              home: const Scaffold(body: DashboardPage()),
+            ),
+          ),
+        );
+        await tester.pump();
+        // Long enough for the donut's 900ms entry sweep to finish, so a
+        // mid-animation frame can't hide a layout problem.
+        await tester.pump(const Duration(milliseconds: 1200));
+
+        expect(tester.takeException(), isNull, reason: 'overflowed at $size');
+        // The rail holds just the calendar + the agenda (which stretches into
+        // the leftover height), so it fits without a scroll view of its own —
+        // and the page itself must never scroll.
+        expect(find.byType(SingleChildScrollView), findsNothing);
+        expect(find.text("Today's Schedule"), findsOneWidget);
+        // Recent Admissions was removed from the rail so the agenda could take
+        // the whole leftover height; asserted absent so it doesn't drift back.
+        expect(find.text('Recent Admissions'), findsNothing);
+      },
     );
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
-    // The rail now holds just the calendar + the agenda (which stretches into
-    // the leftover height), so it fits without a scroll view of its own —
-    // and the page itself must still never scroll.
-    expect(find.byType(SingleChildScrollView), findsNothing);
-    expect(find.text("Today's Schedule"), findsOneWidget);
-    expect(find.text('Recent Admissions'), findsOneWidget);
-  });
+  }
 
   testWidgets('Teacher dashboard renders class KPIs', (tester) async {
     tester.view.physicalSize = const Size(1300, 2200);

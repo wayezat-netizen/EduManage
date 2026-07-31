@@ -5,10 +5,11 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/widgets.dart';
 import '../../domain/entities/scholarship.dart';
 import '../controllers/scholarship_controller.dart';
-import '../finance_format.dart';
+import '../../../../core/utils/money_format.dart';
 import '../widgets/scholarship_dialog.dart';
 
 class ScholarshipPage extends ConsumerWidget {
@@ -20,10 +21,11 @@ class ScholarshipPage extends ConsumerWidget {
     return PageScaffold(
       title: 'Scholarships',
       subtitle: 'Award and track student scholarships.',
-      action: FilledButton.icon(
+      icon: Icons.volunteer_activism_rounded,
+      action: AppButton(
+        label: 'Award Scholarship',
+        icon: Icons.add_rounded,
         onPressed: () => showAwardScholarshipDialog(context),
-        icon: const Icon(Icons.add_rounded),
-        label: const Text('Award Scholarship'),
       ),
       child: AsyncView<List<Scholarship>>(
         value: scholarships,
@@ -34,23 +36,44 @@ class ScholarshipPage extends ConsumerWidget {
         builder: (list) => AppDataTable<Scholarship>(
           rows: list,
           initialSortColumn: 0,
+          itemLabel: 'scholarships',
+          emptyIcon: Icons.volunteer_activism_rounded,
+          emptyTitle: 'No scholarships yet',
           columns: [
             AppColumn(
               label: 'Student',
-              cell: (s) => Text(s.studentName),
+              cell: (s) => NameCell(s.studentName),
               sortBy: (s) => s.studentName,
             ),
             AppColumn(
               label: 'Class',
-              cell: (s) => Text(s.className),
+              cell: (s) => TagCell(s.className),
               sortBy: (s) => s.className,
             ),
-            AppColumn(label: 'Type', cell: (s) => Text(s.type.label)),
-            AppColumn(label: 'Applies To', cell: (s) => Text(s.scope.label)),
+            AppColumn(label: 'Type', cell: (s) => ValueCell(s.type.label)),
+            AppColumn(
+              label: 'Applies To',
+              cell: (s) => ValueCell(s.scope.label, muted: true),
+            ),
             AppColumn(
               label: 'Value',
               numeric: true,
-              cell: (s) => Text(scholarshipValueLabel(s)),
+              // A discount is money off, so it carries the same weight and
+              // tabular figures as every other amount in the module.
+              cell: (s) => Builder(
+                builder: (context) {
+                  final t = Theme.of(context).extension<AppTokens>()!;
+                  return Text(
+                    scholarshipValueLabel(s),
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: t.green,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  );
+                },
+              ),
             ),
             AppColumn(
               label: 'Status',

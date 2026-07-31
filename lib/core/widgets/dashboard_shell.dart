@@ -49,17 +49,6 @@ class DashboardShell extends StatelessWidget {
   /// inside the available space instead of stretching.
   static const double _maxContentWidth = 1680;
 
-  /// Minimum body height the bold layout needs to lay everything out on one
-  /// screen without scrolling. The admin front page was restructured to three
-  /// main-column rows (KPIs · charts · Transport+Admissions side by side) with
-  /// height-adaptive charts and a rail whose agenda fills the remaining space,
-  /// so it now lays out cleanly in ~557px of body height (measured) — down from
-  /// ~690px. That lets the fixed, non-scrolling one-screen layout engage on
-  /// essentially any real laptop/desktop window at 100% zoom, even with the
-  /// overdue-fees banner showing. Below this — an unusually short window or
-  /// heavy OS display scaling — we still fall back to a graceful scroll.
-  static const double _boldFixedMinHeight = 610;
-
   /// Fixed chart-pair height. Charts need *some* bounded height to render
   /// (the line chart inside is Expanded internally), and giving them a fixed
   /// number here — instead of an Expanded that eats "whatever's left" — is
@@ -252,12 +241,15 @@ class DashboardShell extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, c) {
         final twoCol = c.maxWidth >= 1040;
-        final tallEnough = c.maxHeight >= _boldFixedMinHeight;
 
-        // Fixed, non-scrolling one-screen layout — the requested behaviour when
-        // there's a normal desktop's worth of height. Row stretch gives both
-        // columns the full height; each distributes it internally with Expanded.
-        if (twoCol && tallEnough) {
+        // Fixed, non-scrolling one-screen layout. This used to be gated on the
+        // viewport also being at least `_boldFixedMinHeight` tall, which meant a
+        // short desktop window silently fell back to a scrolling page — the
+        // dashboard is specified to never scroll, so the gate is gone. Fitting
+        // is the layout's job instead: the chart pair (left) and the agenda
+        // (right) are the flexible members and both compress, and ScheduleCard
+        // renders only the agenda rows that fit the height it is given.
+        if (twoCol) {
           return Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

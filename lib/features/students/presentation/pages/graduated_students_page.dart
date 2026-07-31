@@ -105,26 +105,34 @@ class _GraduatedStudentsPageState extends ConsumerState<GraduatedStudentsPage> {
                 AppDataTable<Student>(
                   rows: rows,
                   columns: [
-                    AppColumn(label: 'Name', cell: (s) => Text(s.fullName)),
                     AppColumn(
-                      label: 'Roll #',
-                      cell: (s) => Text(s.rollNumber ?? '—'),
+                      label: 'Name',
+                      cell: (s) => NameCell(
+                        s.fullName,
+                        subtitle: s.rollNumber,
+                        icon: Icons.school_rounded,
+                      ),
                     ),
                     AppColumn(
                       label: 'Class',
-                      cell: (s) => Text(s.className ?? '—'),
+                      cell: (s) => TagCell(s.className ?? ''),
                     ),
                     AppColumn(
                       label: 'Graduation Year',
-                      cell: (s) => Text('${s.graduationYear ?? '—'}'),
+                      numeric: true,
+                      cell: (s) => s.graduationYear == null
+                          ? const ValueCell(null)
+                          : CountCell(s.graduationYear!),
                     ),
                     AppColumn(
                       label: '',
-                      cell: (s) => TextButton.icon(
-                        onPressed: () => showStudentDetail(context, s),
-                        icon: const Icon(Icons.person_search_rounded, size: 18),
-                        label: const Text('View Profile'),
-                      ),
+                      cell: (s) => RowActions([
+                        RowAction(
+                          icon: Icons.person_search_rounded,
+                          tooltip: 'View profile',
+                          onPressed: () => showStudentDetail(context, s),
+                        ),
+                      ]),
                     ),
                   ],
                 ),

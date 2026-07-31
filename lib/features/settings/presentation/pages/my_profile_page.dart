@@ -70,14 +70,16 @@ class MyProfileNotifier extends StateNotifier<MyProfileData> {
     this.userId, {
     required String initialName,
     required String initialEmail,
-  }) : super(MyProfileData(
-          fullName: initialName,
-          email: initialEmail,
-          phoneNumber: '',
-          address: '',
-          latitude: 51.505,
-          longitude: -0.09,
-        )) {
+  }) : super(
+         MyProfileData(
+           fullName: initialName,
+           email: initialEmail,
+           phoneNumber: '',
+           address: '',
+           latitude: 51.505,
+           longitude: -0.09,
+         ),
+       ) {
     _loadFromPrefs();
   }
 
@@ -166,23 +168,56 @@ class MyProfileNotifier extends StateNotifier<MyProfileData> {
       if (kDebugMode) print('Error saving banner for $userId: $e');
     }
   }
+
+  /// Drops the uploaded picture so the page falls back to the default artwork.
+  /// The stored key is removed rather than blanked, so a later load doesn't
+  /// try to base64-decode an empty string.
+  Future<void> removeAvatar() async {
+    state = state.copyWith(clearAvatar: true);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_avatarKey);
+    } catch (e) {
+      if (kDebugMode) print('Error removing avatar for $userId: $e');
+    }
+  }
+
+  Future<void> removeBanner() async {
+    state = state.copyWith(clearBanner: true);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_bannerKey);
+    } catch (e) {
+      if (kDebugMode) print('Error removing banner for $userId: $e');
+    }
+  }
 }
 
 /// FAMILY provider keyed by userId — this is what makes each account's
 /// profile independent. `app_shell.dart` and this page must both call it as
 /// `myProfileProvider(userId)`, not `myProfileProvider` (no more bare call).
 final myProfileProvider =
-    StateNotifierProvider.family<MyProfileNotifier, MyProfileData, String>(
-        (ref, userId) {
-  final user = ref.watch(authControllerProvider).valueOrNull;
-  return MyProfileNotifier(
-    userId,
-    // Seeds the REAL logged-in user's name/email immediately — this is the
-    // fix for Bug 2 (no more flash of hardcoded "Admin User").
-    initialName: user?.fullName ?? 'User',
-    initialEmail: user?.email ?? '',
-  );
-});
+    StateNotifierProvider.family<MyProfileNotifier, MyProfileData, String>((
+      ref,
+      userId,
+    ) {
+      final user = ref.watch(authControllerProvider).valueOrNull;
+      return MyProfileNotifier(
+        userId,
+        // Seeds the REAL logged-in user's name/email immediately — this is the
+        // fix for Bug 2 (no more flash of hardcoded "Admin User").
+        initialName: user?.fullName ?? 'User',
+        initialEmail: user?.email ?? '',
+      );
+    });
+
+/// Artwork shown until the user uploads their own banner. Referenced by both
+/// the banner itself and the "View" preview, so the two can't drift apart.
+const String _defaultBannerUrl =
+    'https://images.unsplash.com/photo-1434030216411-0b793f4b4173?q=80&w=1200';
+
+/// The three things you can do to a profile picture or banner.
+enum _PhotoAction { view, change, remove }
 
 class MyProfilePage extends ConsumerStatefulWidget {
   const MyProfilePage({super.key});
@@ -223,6 +258,164 @@ class _MyProfilePageState extends ConsumerState<MyProfilePage> {
     super.dispose();
   }
 
+  void _runPhotoAction(_PhotoAction action, bool isAvatar) {
+    switch (action) {
+      case _PhotoAction.view:
+        _viewImage(isAvatar);
+      case _PhotoAction.change:
+        _pickImage(isAvatar);
+      case _PhotoAction.remove:
+        _removeImage(isAvatar);
+    }
+  }
+
+  /// View / Change / Remove, shared by the avatar's camera button and the
+  /// banner. Remove is disabled while the default artwork is showing — there is
+  /// nothing of the user's to take away, and a live-but-inert item reads as a
+  /// bug.
+  List<PopupMenuEntry<_PhotoAction>> _photoMenuItems({
+    required bool isAvatar,
+    required bool hasCustom,
+  }) {
+    final t = Theme.of(context).extension<AppTokens>()!;
+    final noun = isAvatar ? 'picture' : 'banner';
+    return [
+      PopupMenuItem(
+        value: _PhotoAction.view,
+        child: ListTile(
+          dense: true,
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.visibility_rounded, size: 19),
+          title: Text('View $noun'),
+        ),
+      ),
+      PopupMenuItem(
+        value: _PhotoAction.change,
+        child: ListTile(
+          dense: true,
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.upload_rounded, size: 19),
+          title: Text('Change $noun'),
+        ),
+      ),
+      PopupMenuItem(
+        value: _PhotoAction.remove,
+        enabled: hasCustom,
+        child: ListTile(
+          dense: true,
+          enabled: hasCustom,
+          contentPadding: EdgeInsets.zero,
+          leading: Icon(
+            Icons.delete_outline_rounded,
+            size: 19,
+            color: hasCustom ? t.red : null,
+          ),
+          title: Text(
+            'Remove $noun',
+            style: TextStyle(color: hasCustom ? t.red : null),
+          ),
+        ),
+      ),
+    ];
+  }
+
+  /// Full-bleed preview of whichever picture was tapped. [InteractiveViewer]
+  /// so a banner that is wider than the dialog can still be inspected.
+  void _viewImage(bool isAvatar) {
+    final t = Theme.of(context).extension<AppTokens>()!;
+    final userId = ref.read(authControllerProvider).valueOrNull?.id ?? _userId;
+    final profile = ref.read(myProfileProvider(userId));
+    final bytes = isAvatar ? profile.avatarBytes : profile.bannerBytes;
+
+    showDialog<void>(
+      context: context,
+      barrierColor: Colors.black.withValues(alpha: 0.82),
+      builder: (ctx) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.all(28),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Align(
+              alignment: Alignment.centerRight,
+              child: IconButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                icon: const Icon(Icons.close_rounded),
+                color: Colors.white,
+                tooltip: 'Close',
+              ),
+            ),
+            const SizedBox(height: 4),
+            Flexible(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(t.radiusLg),
+                child: InteractiveViewer(
+                  maxScale: 4,
+                  child: bytes != null
+                      ? Image.memory(bytes, fit: BoxFit.contain)
+                      : (isAvatar
+                            ? Image.asset(
+                                'assets/images/school_logo.png',
+                                fit: BoxFit.contain,
+                              )
+                            : Image.network(
+                                _defaultBannerUrl,
+                                fit: BoxFit.contain,
+                              )),
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              bytes == null
+                  ? (isAvatar
+                        ? 'Default profile picture'
+                        : 'Default banner image')
+                  : (isAvatar ? 'Your profile picture' : 'Your banner image'),
+              style: const TextStyle(
+                color: Colors.white70,
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _removeImage(bool isAvatar) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final themeTokens = Theme.of(context).extension<AppTokens>()!;
+    final ok = await ConfirmDialog.show(
+      context,
+      title: isAvatar ? 'Remove profile picture?' : 'Remove banner?',
+      message: isAvatar
+          ? 'Your profile picture goes back to the school logo. You can upload a new one at any time.'
+          : 'Your banner goes back to the default image. You can upload a new one at any time.',
+      confirmLabel: 'Remove',
+      destructive: true,
+    );
+    if (!ok || !mounted) return;
+
+    final userId = ref.read(authControllerProvider).valueOrNull?.id ?? _userId;
+    final notifier = ref.read(myProfileProvider(userId).notifier);
+    if (isAvatar) {
+      await notifier.removeAvatar();
+    } else {
+      await notifier.removeBanner();
+    }
+    if (!mounted) return;
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          isAvatar ? 'Profile picture removed.' : 'Banner removed.',
+        ),
+        backgroundColor: themeTokens.green,
+      ),
+    );
+  }
+
   Future<void> _pickImage(bool isAvatar) async {
     final messenger = ScaffoldMessenger.of(context);
     final themeTokens = Theme.of(context).extension<AppTokens>()!;
@@ -240,16 +433,22 @@ class _MyProfilePageState extends ConsumerState<MyProfilePage> {
         final userId =
             ref.read(authControllerProvider).valueOrNull?.id ?? _userId;
         if (isAvatar) {
-          await ref.read(myProfileProvider(userId).notifier).updateAvatar(bytes);
+          await ref
+              .read(myProfileProvider(userId).notifier)
+              .updateAvatar(bytes);
         } else {
-          await ref.read(myProfileProvider(userId).notifier).updateBanner(bytes);
+          await ref
+              .read(myProfileProvider(userId).notifier)
+              .updateBanner(bytes);
         }
         if (mounted) {
           messenger.showSnackBar(
             SnackBar(
-              content: Text(isAvatar
-                  ? 'Profile picture updated successfully!'
-                  : 'Banner updated successfully!'),
+              content: Text(
+                isAvatar
+                    ? 'Profile picture updated successfully!'
+                    : 'Banner updated successfully!',
+              ),
               backgroundColor: themeTokens.green,
             ),
           );
@@ -294,143 +493,178 @@ class _MyProfilePageState extends ConsumerState<MyProfilePage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        InkWell(
-                          onTap: () => _pickImage(false),
-                          child: Container(
-                            height: 180,
-                            decoration: BoxDecoration(
-                              color: t.navyMid,
-                              borderRadius: const BorderRadius.only(
-                                topLeft: Radius.circular(12),
-                                topRight: Radius.circular(12),
-                              ),
-                              image: profile.bannerBytes != null
-                                  ? DecorationImage(
-                                      image: MemoryImage(profile.bannerBytes!),
-                                      fit: BoxFit.cover,
-                                    )
-                                  : const DecorationImage(
-                                      image: NetworkImage(
-                                        'https://images.unsplash.com/photo-1434030216411-0b793f4b4173?q=80&w=1200',
-                                      ),
-                                      fit: BoxFit.cover,
-                                    ),
+                    // Sized to the banner PLUS the 40px the avatar overhangs
+                    // by. The Stack used to be only as tall as the banner, so
+                    // the avatar's bottom 40px — which is where the camera
+                    // button sits — rendered outside the Stack's box. With
+                    // `Clip.none` that still paints, but Flutter does not hit
+                    // test outside a parent's bounds, so the camera button was
+                    // completely untappable. The trailing gap below shrank by
+                    // the same 40px, so nothing moves visually.
+                    SizedBox(
+                      height: 220,
+                      child: Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          PopupMenuButton<_PhotoAction>(
+                            tooltip: 'Banner options',
+                            padding: EdgeInsets.zero,
+                            position: PopupMenuPosition.under,
+                            itemBuilder: (_) => _photoMenuItems(
+                              isAvatar: false,
+                              hasCustom: profile.bannerBytes != null,
                             ),
+                            onSelected: (a) => _runPhotoAction(a, false),
+                            child: Container(
+                              height: 180,
+                              decoration: BoxDecoration(
+                                color: t.navyMid,
+                                borderRadius: const BorderRadius.only(
+                                  topLeft: Radius.circular(12),
+                                  topRight: Radius.circular(12),
+                                ),
+                                image: profile.bannerBytes != null
+                                    ? DecorationImage(
+                                        image: MemoryImage(
+                                          profile.bannerBytes!,
+                                        ),
+                                        fit: BoxFit.cover,
+                                      )
+                                    : const DecorationImage(
+                                        image: NetworkImage(_defaultBannerUrl),
+                                        fit: BoxFit.cover,
+                                      ),
+                              ),
+                              child: Stack(
+                                children: [
+                                  Container(
+                                    decoration: BoxDecoration(
+                                      gradient: LinearGradient(
+                                        begin: Alignment.topCenter,
+                                        end: Alignment.bottomCenter,
+                                        colors: [
+                                          Colors.black.withValues(alpha: 0.4),
+                                          Colors.transparent,
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                  Positioned(
+                                    right: 12,
+                                    top: 12,
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                        vertical: 6,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: Colors.black.withValues(
+                                          alpha: 0.6,
+                                        ),
+                                        borderRadius: BorderRadius.circular(20),
+                                      ),
+                                      child: const Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(
+                                            Icons.photo_camera_rounded,
+                                            color: Colors.white,
+                                            size: 14,
+                                          ),
+                                          SizedBox(width: 4),
+                                          Text(
+                                            'Change Banner',
+                                            style: TextStyle(
+                                              color: Colors.white,
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          Positioned(
+                            left: 24,
+                            // 0, not -40: the Stack is now 220 tall (banner
+                            // 180 + the 40px overhang) so the avatar sits in
+                            // exactly the same place while staying inside its
+                            // parent's box, which is what makes the camera
+                            // button hit-testable.
+                            bottom: 0,
                             child: Stack(
                               children: [
                                 Container(
+                                  width: 90,
+                                  height: 90,
                                   decoration: BoxDecoration(
-                                    gradient: LinearGradient(
-                                      begin: Alignment.topCenter,
-                                      end: Alignment.bottomCenter,
-                                      colors: [
-                                        Colors.black.withValues(alpha: 0.4),
-                                        Colors.transparent,
-                                      ],
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: Colors.white,
+                                      width: 4,
                                     ),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: Colors.black.withValues(
+                                          alpha: 0.1,
+                                        ),
+                                        blurRadius: 8,
+                                        offset: const Offset(0, 4),
+                                      ),
+                                    ],
+                                  ),
+                                  child: ClipOval(
+                                    child: profile.avatarBytes != null
+                                        ? Image.memory(
+                                            profile.avatarBytes!,
+                                            fit: BoxFit.cover,
+                                          )
+                                        : Image.asset(
+                                            'assets/images/school_logo.png',
+                                            fit: BoxFit.cover,
+                                          ),
                                   ),
                                 ),
                                 Positioned(
-                                  right: 12,
-                                  top: 12,
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 10,
-                                      vertical: 6,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: Colors.black.withValues(alpha: 0.6),
-                                      borderRadius: BorderRadius.circular(20),
-                                    ),
-                                    child: const Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Icon(
-                                          Icons.photo_camera_rounded,
+                                  right: 0,
+                                  bottom: 0,
+                                  child: Material(
+                                    color: t.royal,
+                                    shape: const CircleBorder(),
+                                    clipBehavior: Clip.antiAlias,
+                                    child: PopupMenuButton<_PhotoAction>(
+                                      tooltip: 'Profile picture options',
+                                      padding: EdgeInsets.zero,
+                                      position: PopupMenuPosition.under,
+                                      itemBuilder: (_) => _photoMenuItems(
+                                        isAvatar: true,
+                                        hasCustom: profile.avatarBytes != null,
+                                      ),
+                                      onSelected: (a) =>
+                                          _runPhotoAction(a, true),
+                                      child: const SizedBox(
+                                        width: 30,
+                                        height: 30,
+                                        child: Icon(
+                                          Icons.camera_alt_rounded,
                                           color: Colors.white,
-                                          size: 14,
+                                          size: 15,
                                         ),
-                                        SizedBox(width: 4),
-                                        Text(
-                                          'Change Banner',
-                                          style: TextStyle(
-                                            color: Colors.white,
-                                            fontSize: 11,
-                                            fontWeight: FontWeight.w600,
-                                          ),
-                                        ),
-                                      ],
+                                      ),
                                     ),
                                   ),
                                 ),
                               ],
                             ),
                           ),
-                        ),
-                        Positioned(
-                          left: 24,
-                          bottom: -40,
-                          child: Stack(
-                            children: [
-                              Container(
-                                width: 90,
-                                height: 90,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  border: Border.all(
-                                    color: Colors.white,
-                                    width: 4,
-                                  ),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: Colors.black.withValues(alpha: 0.1),
-                                      blurRadius: 8,
-                                      offset: const Offset(0, 4),
-                                    )
-                                  ],
-                                ),
-                                child: ClipOval(
-                                  child: profile.avatarBytes != null
-                                      ? Image.memory(
-                                          profile.avatarBytes!,
-                                          fit: BoxFit.cover,
-                                        )
-                                      : Image.asset(
-                                          'assets/images/school_logo.png',
-                                          fit: BoxFit.cover,
-                                        ),
-                                ),
-                              ),
-                              Positioned(
-                                right: 0,
-                                bottom: 0,
-                                child: Material(
-                                  color: t.royal,
-                                  shape: const CircleBorder(),
-                                  child: InkWell(
-                                    onTap: () => _pickImage(true),
-                                    customBorder: const CircleBorder(),
-                                    child: const SizedBox(
-                                      width: 30,
-                                      height: 30,
-                                      child: Icon(
-                                        Icons.camera_alt_rounded,
-                                        color: Colors.white,
-                                        size: 15,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                    const SizedBox(height: 52),
+                    const SizedBox(height: 12),
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 24),
                       child: Column(
@@ -485,8 +719,8 @@ class _MyProfilePageState extends ConsumerState<MyProfilePage> {
                       ),
                       validator: (value) =>
                           (value == null || value.trim().isEmpty)
-                              ? 'Full name is required'
-                              : null,
+                          ? 'Full name is required'
+                          : null,
                     ),
                     const SizedBox(height: 18),
                     TextFormField(
@@ -554,7 +788,9 @@ class _MyProfilePageState extends ConsumerState<MyProfilePage> {
                             );
                           },
                           style: OutlinedButton.styleFrom(
-                            side: BorderSide(color: t.royal.withValues(alpha: 0.5)),
+                            side: BorderSide(
+                              color: t.royal.withValues(alpha: 0.5),
+                            ),
                             foregroundColor: t.royal,
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(8),
@@ -710,11 +946,13 @@ class _MapSimulatorState extends State<MapSimulator> {
                   onTapUp: (details) {
                     setState(() {
                       _markerOffset = details.localPosition;
-                      final lat = 51.505 -
+                      final lat =
+                          51.505 -
                           (_markerOffset.dy - 120 - _panOffset.dy) *
                               0.00015 /
                               _zoom;
-                      final lng = -0.09 +
+                      final lng =
+                          -0.09 +
                           (_markerOffset.dx - mapWidth / 2 - _panOffset.dx) *
                               0.00030 /
                               _zoom;
@@ -768,7 +1006,7 @@ class _MapSimulatorState extends State<MapSimulator> {
                           color: Colors.black.withValues(alpha: 0.1),
                           blurRadius: 4,
                           offset: const Offset(0, 2),
-                        )
+                        ),
                       ],
                     ),
                     child: Text(
@@ -840,18 +1078,10 @@ class _SimulatedMapPainter extends CustomPainter {
       ..strokeWidth = 1.0;
     const gridSpacing = 40.0;
     for (double x = -400; x < size.width + 400; x += gridSpacing) {
-      canvas.drawLine(
-        Offset(x, -200),
-        Offset(x, size.height + 200),
-        gridPaint,
-      );
+      canvas.drawLine(Offset(x, -200), Offset(x, size.height + 200), gridPaint);
     }
     for (double y = -200; y < size.height + 200; y += gridSpacing) {
-      canvas.drawLine(
-        Offset(-400, y),
-        Offset(size.width + 400, y),
-        gridPaint,
-      );
+      canvas.drawLine(Offset(-400, y), Offset(size.width + 400, y), gridPaint);
     }
 
     final riverPaint = Paint()
@@ -965,9 +1195,13 @@ class _SimulatedMapPainter extends CustomPainter {
     final shadowPaint = Paint()..color = Colors.black26;
 
     final visualMarkerX =
-        (markerOffset.dx - size.width / 2) * zoom + size.width / 2 + panOffset.dx;
+        (markerOffset.dx - size.width / 2) * zoom +
+        size.width / 2 +
+        panOffset.dx;
     final visualMarkerY =
-        (markerOffset.dy - size.height / 2) * zoom + size.height / 2 + panOffset.dy;
+        (markerOffset.dy - size.height / 2) * zoom +
+        size.height / 2 +
+        panOffset.dy;
 
     canvas.drawCircle(Offset(visualMarkerX, visualMarkerY), 4, shadowPaint);
 

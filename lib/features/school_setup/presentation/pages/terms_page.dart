@@ -55,7 +55,6 @@ class _TermsPageState extends ConsumerState<TermsPage> {
             'Add a term (e.g. Term 1) to an academic year to start scheduling '
             'exams and reports.',
         builder: (terms) {
-          final t = Theme.of(context).extension<AppTokens>()!;
           final filtered = terms.where((term) {
             final haystack = '${term.name} ${yearName(term)}'.toLowerCase();
             if (!haystack.contains(_query)) return false;

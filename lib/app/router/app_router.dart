@@ -148,7 +148,7 @@ CustomTransitionPage<void> _fadeThroughPage(GoRouterState state, Widget child) {
     reverseTransitionDuration: const Duration(milliseconds: 180),
     child: child,
     transitionsBuilder: (context, animation, secondaryAnimation, child) {
-      if (MediaQuery.of(context).disableAnimations) return child;
+      if (MediaQuery.disableAnimationsOf(context)) return child;
       // Incoming: a very short hold so the old screen can clear, then focus.
       final enter = CurvedAnimation(
         parent: animation,

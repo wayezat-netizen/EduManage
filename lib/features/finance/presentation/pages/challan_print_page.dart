@@ -12,7 +12,7 @@ import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/widgets.dart';
 import '../../domain/entities/fee_challan.dart';
 import '../controllers/challan_controller.dart';
-import '../finance_format.dart';
+import '../../../../core/utils/money_format.dart';
 
 const _challanArtwork = 'assets/images/future_foundation_challan.png';
 const _artworkWidth = 1024.0;

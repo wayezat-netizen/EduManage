@@ -7,10 +7,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/constants/app_constants.dart';
+import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/widgets.dart';
 import '../../domain/entities/exam_result.dart';
 import '../controllers/exam_providers.dart';
-import '../exam_format.dart';
 
 /// Per-class pass/fail rollup for all Middle exams.
 final _successProvider = FutureProvider<List<_ClassSuccess>>((ref) async {
@@ -95,6 +95,7 @@ class ClassSuccessTablePage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final t = Theme.of(context).extension<AppTokens>()!;
     final rows = ref.watch(_successProvider);
     return PageScaffold(
       title: 'Classes Success Table',
@@ -109,22 +110,27 @@ class ClassSuccessTablePage extends ConsumerWidget {
         builder: (list) => AppDataTable<_ClassSuccess>(
           rows: list,
           columns: [
-            AppColumn(label: 'Class', cell: (r) => Text(r.className)),
-            AppColumn(label: 'Exam', cell: (r) => Text(r.examName)),
+            AppColumn(
+              label: 'Class',
+              cell: (r) => NameCell(r.className, subtitle: r.examName),
+            ),
             AppColumn(
               label: 'Passed',
               numeric: true,
-              cell: (r) => Text('${r.passed}'),
+              // Green/red pills rather than two bare integers, so a class in
+              // trouble is visible from the shape of the column instead of
+              // only from reading both numbers and comparing them.
+              cell: (r) => TagCell('${r.passed}', tone: t.green),
             ),
             AppColumn(
               label: 'Failed',
               numeric: true,
-              cell: (r) => Text('${r.failed}'),
+              cell: (r) => TagCell('${r.failed}', tone: t.red),
             ),
             AppColumn(
               label: 'Average %',
               numeric: true,
-              cell: (r) => Text(formatPercent(r.averagePercent)),
+              cell: (r) => RateCell.percent(r.averagePercent),
               sortBy: (r) => r.averagePercent,
             ),
           ],
@@ -151,12 +157,15 @@ class FailStudentsPage extends ConsumerWidget {
         builder: (list) => AppDataTable<_FailRow>(
           rows: list,
           columns: [
-            AppColumn(label: 'Student', cell: (r) => Text(r.studentName)),
-            AppColumn(label: 'Class', cell: (r) => Text(r.className)),
+            AppColumn(
+              label: 'Student',
+              cell: (r) => NameCell(r.studentName, icon: Icons.person_rounded),
+            ),
+            AppColumn(label: 'Class', cell: (r) => TagCell(r.className)),
             AppColumn(
               label: 'Percentage',
               numeric: true,
-              cell: (r) => Text(formatPercent(r.percentage)),
+              cell: (r) => RateCell.percent(r.percentage),
               sortBy: (r) => r.percentage,
             ),
           ],

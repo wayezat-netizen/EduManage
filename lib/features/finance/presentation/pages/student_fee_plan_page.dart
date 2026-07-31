@@ -9,7 +9,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/widgets/widgets.dart';
 import '../../domain/entities/fee_plan.dart';
 import '../controllers/fee_plan_controllers.dart';
-import '../finance_format.dart';
 import '../widgets/fee_plan_forms.dart';
 
 class StudentFeePlanPage extends ConsumerWidget {
@@ -21,10 +20,11 @@ class StudentFeePlanPage extends ConsumerWidget {
     return PageScaffold(
       title: 'Student Fee Plans',
       subtitle: 'Per-student fee overrides and installment schedules.',
-      action: FilledButton.icon(
+      icon: Icons.person_rounded,
+      action: AppButton(
+        label: 'New Student Plan',
+        icon: Icons.add_rounded,
         onPressed: () => showStudentPlanForm(context),
-        icon: const Icon(Icons.add_rounded),
-        label: const Text('New Student Plan'),
       ),
       child: AsyncView<List<FeePlan>>(
         value: plans,
@@ -48,49 +48,50 @@ class _StudentPlanTable extends ConsumerWidget {
     return AppDataTable<FeePlan>(
       rows: plans,
       initialSortColumn: 0,
+      itemLabel: 'student plans',
+      emptyIcon: Icons.person_rounded,
+      emptyTitle: 'No student plans yet',
       columns: [
         AppColumn(
           label: 'Student',
-          cell: (p) => Text(p.studentName ?? '—'),
+          cell: (p) => NameCell(p.studentName ?? '—'),
           sortBy: (p) => p.studentName ?? '',
         ),
         AppColumn(
           label: 'Class',
-          cell: (p) => Text(p.className),
+          cell: (p) => TagCell(p.className),
           sortBy: (p) => p.className,
         ),
         AppColumn(
           label: 'Base Total',
           numeric: true,
-          cell: (p) => Text(formatPkr(p.baseTotal)),
+          cell: (p) => MoneyCell(p.baseTotal, strong: true),
           sortBy: (p) => p.baseTotal,
         ),
         AppColumn(
           label: 'Late Fee',
           numeric: true,
-          cell: (p) => Text(formatPkr(p.lateFee)),
+          cell: (p) => MoneyCell(p.lateFee, dashWhenZero: true),
         ),
         AppColumn(
           label: 'Installments',
-          cell: (p) => Text(p.installments?.toString() ?? '—'),
+          cell: (p) => ValueCell(p.installments?.toString()),
         ),
         AppColumn(
           label: '',
-          cell: (p) => Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              IconButton(
-                tooltip: 'Edit',
-                icon: const Icon(Icons.edit_outlined, size: 18),
-                onPressed: () => showStudentPlanForm(context, existing: p),
-              ),
-              IconButton(
-                tooltip: 'Delete',
-                icon: const Icon(Icons.delete_outline_rounded, size: 18),
-                onPressed: () => _confirmDelete(context, ref, p),
-              ),
-            ],
-          ),
+          cell: (p) => RowActions([
+            RowAction(
+              icon: Icons.edit_outlined,
+              tooltip: 'Edit',
+              onPressed: () => showStudentPlanForm(context, existing: p),
+            ),
+            RowAction(
+              icon: Icons.delete_outline_rounded,
+              tooltip: 'Delete',
+              danger: true,
+              onPressed: () => _confirmDelete(context, ref, p),
+            ),
+          ]),
         ),
       ],
     );

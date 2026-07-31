@@ -35,7 +35,7 @@ import '../domain/entities/fee_challan.dart';
 import '../domain/entities/fee_plan.dart';
 import 'controllers/challan_controller.dart';
 import 'controllers/fee_plan_controllers.dart';
-import 'finance_format.dart';
+import '../../../core/utils/money_format.dart';
 import 'pages/record_payment_page.dart';
 
 // The module's public surface. Callers import this file alone.

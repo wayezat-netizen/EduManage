@@ -7,12 +7,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/constants/app_constants.dart';
+import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/widgets.dart';
 import '../../domain/entities/scholarship.dart';
 import '../../domain/entities/fee_plan.dart';
 import '../controllers/scholarship_controller.dart';
 import '../controllers/fee_plan_controllers.dart';
-import '../finance_format.dart';
+import '../../../../core/utils/money_format.dart';
 import 'scholarship_page.dart' show scholarshipValueLabel;
 
 class ScholarshipsGivenPage extends ConsumerStatefulWidget {
@@ -30,17 +31,22 @@ class _ScholarshipsGivenPageState extends ConsumerState<ScholarshipsGivenPage> {
   @override
   Widget build(BuildContext context) {
     final scholarships = ref.watch(scholarshipControllerProvider);
+    // Counts come off the rows already loaded, so each tab says how much work
+    // sits behind it before you open it.
+    final all = scholarships.valueOrNull ?? const <Scholarship>[];
     return PageScaffold(
       title: 'Scholarships Given',
       subtitle: 'Review, approve, or reject awarded scholarships.',
+      icon: Icons.fact_check_rounded,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _StatusFilter(
             selected: _filter,
+            scholarships: all,
             onChanged: (v) => setState(() => _filter = v),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 20),
           AsyncView<List<Scholarship>>(
             value: scholarships,
             refresh: scholarshipControllerProvider,
@@ -65,10 +71,18 @@ class _ScholarshipsGivenPageState extends ConsumerState<ScholarshipsGivenPage> {
   }
 }
 
+/// The status tabs. Themed to the app's tokens rather than left on Material's
+/// default chip, so the selected state is the same brand pill the sidebar and
+/// pager use — and each tab carries its own count.
 class _StatusFilter extends StatelessWidget {
-  const _StatusFilter({required this.selected, required this.onChanged});
+  const _StatusFilter({
+    required this.selected,
+    required this.scholarships,
+    required this.onChanged,
+  });
 
   final String? selected;
+  final List<Scholarship> scholarships;
   final ValueChanged<String?> onChanged;
 
   @override
@@ -80,15 +94,90 @@ class _StatusFilter extends StatelessWidget {
       (ScholarshipStatus.rejected, 'Rejected'),
     ];
     return Wrap(
-      spacing: 8,
+      spacing: 10,
+      runSpacing: 10,
       children: [
         for (final (value, label) in options)
-          ChoiceChip(
-            label: Text(label),
+          _FilterPill(
+            label: label,
+            count: value == null
+                ? scholarships.length
+                : scholarships.where((s) => s.status == value).length,
             selected: selected == value,
-            onSelected: (_) => onChanged(value),
+            onTap: () => onChanged(value),
           ),
       ],
+    );
+  }
+}
+
+class _FilterPill extends StatelessWidget {
+  const _FilterPill({
+    required this.label,
+    required this.count,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final int count;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).extension<AppTokens>()!;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(999),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          curve: Curves.easeOut,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+          decoration: BoxDecoration(
+            color: selected ? t.royal : t.surface,
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(color: selected ? t.royal : t.border2),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  color: selected ? Colors.white : t.text,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 7,
+                  vertical: 1.5,
+                ),
+                decoration: BoxDecoration(
+                  color: selected
+                      ? Colors.white.withValues(alpha: 0.22)
+                      : t.bg2,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  '$count',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: selected ? Colors.white : t.gray,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -101,32 +190,50 @@ class _Table extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final plans = ref.watch(studentFeePlanControllerProvider).valueOrNull ?? [];
-    final classPlans = ref.watch(classFeePlanControllerProvider).valueOrNull ?? [];
+    final classPlans =
+        ref.watch(classFeePlanControllerProvider).valueOrNull ?? [];
     return AppDataTable<Scholarship>(
       rows: rows,
       initialSortColumn: 0,
+      itemLabel: 'awards',
+      emptyIcon: Icons.fact_check_rounded,
+      emptyTitle: 'No scholarships to review',
       columns: [
         AppColumn(
           label: 'Sr#',
-          cell: (s) => Text(_serial(s)),
+          cell: (s) => ValueCell(_serial(s), muted: true),
           sortBy: (s) => _serial(s),
         ),
         AppColumn(
           label: 'Name',
-          cell: (s) => Text(s.studentName),
+          // The class the award belongs to rides along under the name rather
+          // than claiming a column of its own.
+          cell: (s) => NameCell(s.studentName, subtitle: s.className),
           sortBy: (s) => s.studentName,
         ),
-        AppColumn(label: 'Roll No.', cell: (s) => Text('ADM-${_serial(s).padLeft(3, '0')}')),
-        AppColumn(label: 'Type', cell: (s) => Text(s.type.label)),
-        AppColumn(label: 'Scholarship %', cell: (s) => Text(s.percentLabel)),
+        AppColumn(
+          label: 'Roll No.',
+          cell: (s) => ValueCell('ADM-${_serial(s).padLeft(3, '0')}'),
+        ),
+        AppColumn(label: 'Type', cell: (s) => TagCell(s.type.label)),
+        AppColumn(
+          label: 'Scholarship %',
+          cell: (s) => ValueCell(s.percentLabel),
+        ),
         AppColumn(
           label: 'Discounted Amount',
           numeric: true,
-          cell: (s) => Text(formatPkr(_discountFor(s, plans, classPlans))),
+          cell: (s) => Builder(
+            builder: (context) => MoneyCell(
+              _discountFor(s, plans, classPlans),
+              strong: true,
+              tone: Theme.of(context).extension<AppTokens>()!.green,
+            ),
+          ),
         ),
         AppColumn(
           label: 'Awarded',
-          cell: (s) => Text(formatDate(s.awardedDate)),
+          cell: (s) => ValueCell(formatDate(s.awardedDate), muted: true),
           sortBy: (s) => s.awardedDate,
         ),
         AppColumn(
@@ -138,23 +245,25 @@ class _Table extends ConsumerWidget {
           cell: (s) => Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              IconButton(
-                tooltip: 'View details',
-                icon: const Icon(Icons.visibility_outlined, size: 18),
-                onPressed: () =>
-                    _view(context, s, _discountFor(s, plans, classPlans)),
-              ),
+              RowActions([
+                RowAction(
+                  icon: Icons.visibility_outlined,
+                  tooltip: 'View details',
+                  onPressed: () =>
+                      _view(context, s, _discountFor(s, plans, classPlans)),
+                ),
+              ]),
               if (s.status == ScholarshipStatus.pending) ...[
-                    TextButton(
-                      onPressed: () =>
-                          _decide(context, ref, s, ScholarshipStatus.approved),
-                      child: const Text('Approve'),
-                    ),
-                    TextButton(
-                      onPressed: () =>
-                          _decide(context, ref, s, ScholarshipStatus.rejected),
-                      child: const Text('Reject'),
-                    ),
+                TextButton(
+                  onPressed: () =>
+                      _decide(context, ref, s, ScholarshipStatus.approved),
+                  child: const Text('Approve'),
+                ),
+                TextButton(
+                  onPressed: () =>
+                      _decide(context, ref, s, ScholarshipStatus.rejected),
+                  child: const Text('Reject'),
+                ),
               ],
             ],
           ),
@@ -218,16 +327,19 @@ class _Table extends ConsumerWidget {
     context: context,
     builder: (_) => AppDialog(
       title: 'Scholarship Details',
+      icon: Icons.volunteer_activism_rounded,
+      // The same six facts, but laid out as a labelled record rather than six
+      // sentences, so a value can be found without reading the whole card.
       content: Column(
         mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Student: ${scholarship.studentName}'),
-          Text('Class: ${scholarship.className}'),
-          Text('Type: ${scholarship.type.label}'),
-          Text('Scholarship on: ${scholarship.scope.label}'),
-          Text('Discounted amount: ${formatPkr(discount)}'),
-          Text('Status: ${scholarship.status}'),
+          _DetailRow('Student', scholarship.studentName),
+          _DetailRow('Class', scholarship.className),
+          _DetailRow('Type', scholarship.type.label),
+          _DetailRow('Scholarship on', scholarship.scope.label),
+          _DetailRow('Discounted amount', formatPkr(discount), emphasis: true),
+          _DetailRow('Status', scholarship.status, badge: true),
         ],
       ),
       actions: [
@@ -239,4 +351,54 @@ class _Table extends ConsumerWidget {
       ],
     ),
   );
+}
+
+/// One `label · value` line of the details dialog, with a hairline rule
+/// between rows so the pairs stay readable as the list grows.
+class _DetailRow extends StatelessWidget {
+  const _DetailRow(
+    this.label,
+    this.value, {
+    this.emphasis = false,
+    this.badge = false,
+  });
+
+  final String label;
+  final String value;
+  final bool emphasis;
+  final bool badge;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).extension<AppTokens>()!;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 7),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          SizedBox(
+            width: 130,
+            child: Text(label, style: TextStyle(fontSize: 12.5, color: t.gray)),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: badge
+                ? Align(
+                    alignment: Alignment.centerRight,
+                    child: StatusBadge.forStatus(value),
+                  )
+                : Text(
+                    value,
+                    textAlign: TextAlign.end,
+                    style: TextStyle(
+                      fontSize: emphasis ? 14.5 : 13,
+                      fontWeight: emphasis ? FontWeight.w800 : FontWeight.w600,
+                      color: emphasis ? t.green : t.text,
+                    ),
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
 }

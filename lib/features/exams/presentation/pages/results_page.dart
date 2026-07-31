@@ -12,6 +12,7 @@ import '../../domain/entities/exam_result.dart';
 import '../controllers/exam_list_controller.dart';
 import '../controllers/exam_providers.dart';
 import '../exam_format.dart';
+import '../widgets/exam_cells.dart';
 import 'report_card_page.dart';
 
 class ResultsPage extends ConsumerStatefulWidget {
@@ -38,28 +39,20 @@ class _ResultsPageState extends ConsumerState<ResultsPage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           AppCard(
-            child: exams.when(
-              loading: () => const LinearProgressIndicator(),
-              error: (e, _) => Text('Error: $e'),
-              data: (list) => SizedBox(
-                width: 280,
-                child: DropdownButtonFormField<Exam>(
-                  initialValue: _exam,
-                  isExpanded: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Exam',
-                    isDense: true,
-                  ),
-                  hint: const Text('Select an exam'),
-                  items: [
-                    for (final e in list)
-                      DropdownMenuItem(
-                        value: e,
-                        child: Text('${e.className} · ${e.termName}'),
-                      ),
+            // AppDropdownField already renders the loading/error states for an
+            // AsyncValue, so the picker matches every other filter in the app
+            // instead of flashing a bare progress bar inside the card.
+            child: SizedBox(
+              width: 280,
+              child: AppDropdownField<Exam>(
+                label: 'Exam',
+                value: _exam,
+                itemsAsync: exams.whenData(
+                  (list) => [
+                    for (final e in list) (e, '${e.className} · ${e.termName}'),
                   ],
-                  onChanged: (e) => setState(() => _exam = e),
                 ),
+                onChanged: (e) => setState(() => _exam = e),
               ),
             ),
           ),
@@ -98,34 +91,29 @@ class _ResultsTable extends ConsumerWidget {
         columns: [
           AppColumn(
             label: 'Student',
-            cell: (r) => Text(r.studentName),
+            cell: (r) => NameCell(r.studentName, icon: Icons.person_rounded),
             sortBy: (r) => r.studentName,
           ),
           for (var i = 0; i < exam.subjects.length; i++)
             AppColumn(
               label: exam.subjects[i].subjectName,
               numeric: true,
-              cell: (r) => Text(
-                r.scores[i].isEntered
-                    ? formatMarks(r.scores[i].obtained!)
-                    : '—',
-              ),
+              cell: (r) =>
+                  MarksCell(r.scores[i].obtained, r.scores[i].maxMarks),
             ),
           AppColumn(
             label: 'Total',
             numeric: true,
-            cell: (r) => Text(
-              '${formatMarks(r.obtainedTotal)}/${formatMarks(r.maxTotal)}',
-            ),
+            cell: (r) => MarksCell(r.obtainedTotal, r.maxTotal, strong: true),
             sortBy: (r) => r.obtainedTotal,
           ),
           AppColumn(
             label: '%',
             numeric: true,
-            cell: (r) => Text(formatPercent(r.percentage)),
+            cell: (r) => RateCell.percent(r.percentage),
             sortBy: (r) => r.percentage,
           ),
-          AppColumn(label: 'Grade', cell: (r) => Text(r.grade)),
+          AppColumn(label: 'Grade', cell: (r) => GradeCell(r.grade)),
           AppColumn(
             label: 'Result',
             cell: (r) => StatusBadge(
@@ -135,14 +123,19 @@ class _ResultsTable extends ConsumerWidget {
           ),
           AppColumn(
             label: '',
-            cell: (r) => TextButton.icon(
-              onPressed: () => context.push(
-                '/admin/report-card/view',
-                extra: ReportCardRouteData(exam: exam, result: r),
+            // The full-width text button made the last column as wide as the
+            // subject columns; every other table in the app ends in the same
+            // compact icon action.
+            cell: (r) => RowActions([
+              RowAction(
+                icon: Icons.visibility_rounded,
+                tooltip: 'View result',
+                onPressed: () => context.push(
+                  '/admin/report-card/view',
+                  extra: ReportCardRouteData(exam: exam, result: r),
+                ),
               ),
-              icon: const Icon(Icons.visibility_rounded, size: 18),
-              label: const Text('View Result'),
-            ),
+            ]),
           ),
         ],
       ),

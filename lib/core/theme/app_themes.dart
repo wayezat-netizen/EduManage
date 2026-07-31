@@ -356,8 +356,12 @@ class AppThemes {
         headingRowHeight: 46,
         dataRowMinHeight: 52,
         dataRowMaxHeight: 60,
-        columnSpacing: 28,
-        horizontalMargin: 20,
+        // 28px between columns was airy enough that a wide table (the challan
+        // ledger runs to eleven columns) spent ~100px on gaps alone and had to
+        // scroll sideways on a laptop. 18 still separates the columns clearly
+        // while letting the widest tables fit the page.
+        columnSpacing: 16,
+        horizontalMargin: 16,
         dividerThickness: 1,
         headingTextStyle: TextStyle(
           color: t.gray,

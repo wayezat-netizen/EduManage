@@ -88,24 +88,20 @@ class _QueueTable extends ConsumerWidget {
       columns: [
         AppColumn(
           label: 'Name',
-          cell: (r) => Text('${r.firstName} ${r.lastName}'),
+          cell: (r) => NameCell(
+            '${r.firstName} ${r.lastName}',
+            subtitle: r.id.toUpperCase(),
+            icon: Icons.person_rounded,
+          ),
           sortBy: (r) => r.firstName,
         ),
-        AppColumn(label: 'Reg #', cell: (r) => Text(r.id.toUpperCase())),
-        AppColumn(label: 'Class', cell: (r) => Text(r.className ?? '—')),
-        AppColumn(label: 'Section', cell: (r) => Text(r.sectionName ?? '—')),
-        AppColumn(
-          label: 'Test Date',
-          cell: (r) => Text(
-            r.entryTestDate == null
-                ? '—'
-                : '${r.entryTestDate!.day}/${r.entryTestDate!.month}/${r.entryTestDate!.year}',
-          ),
-        ),
+        AppColumn(label: 'Class', cell: (r) => TagCell(r.className ?? '')),
+        AppColumn(label: 'Section', cell: (r) => ValueCell(r.sectionName)),
+        AppColumn(label: 'Test Date', cell: (r) => DateCell(r.entryTestDate)),
         if (status == RegistrationStatus.rejected)
           AppColumn(
             label: 'Reason',
-            cell: (r) => Text(r.rejectionReason ?? '—'),
+            cell: (r) => ValueCell(r.rejectionReason, maxWidth: 240),
           ),
         AppColumn(
           label: '',
@@ -124,38 +120,59 @@ class _RowActions extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // Five labelled buttons made this the widest column on the page by a wide
+    // margin. Only the decision that moves the row forward keeps its label —
+    // the rest become the shared 32px icon actions, as on the challan table.
+    final rejected = status == RegistrationStatus.rejected;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        TextButton(
-          onPressed: () => _payment(context),
-          child: const Text('Registration Payment'),
-        ),
-        if (status == RegistrationStatus.rejected)
+        if (rejected)
           TextButton(
             onPressed: () => _reopen(context, ref),
+            style: TextButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              minimumSize: const Size(0, 32),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
             child: const Text('Re-Open'),
           )
-        else ...[
-          FilledButton.tonal(
+        else
+          TextButton(
             onPressed: () =>
                 context.push('/admin/admission/process', extra: reg),
+            style: TextButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              minimumSize: const Size(0, 32),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
             child: const Text('Process'),
           ),
-          const SizedBox(width: 4),
-          TextButton(
-            onPressed: () => _approve(context, ref),
-            child: const Text('Approve'),
+        RowActions([
+          RowAction(
+            icon: Icons.payments_outlined,
+            tooltip: 'Registration payment',
+            onPressed: () => _payment(context),
           ),
-          TextButton(
-            onPressed: () => _reconsider(context, ref),
-            child: const Text('Reconsider'),
-          ),
-          TextButton(
-            onPressed: () => _reject(context, ref),
-            child: const Text('Reject'),
-          ),
-        ],
+          if (!rejected) ...[
+            RowAction(
+              icon: Icons.check_circle_outline_rounded,
+              tooltip: 'Approve admission',
+              onPressed: () => _approve(context, ref),
+            ),
+            RowAction(
+              icon: Icons.history_rounded,
+              tooltip: 'Reconsider',
+              onPressed: () => _reconsider(context, ref),
+            ),
+            RowAction(
+              icon: Icons.cancel_outlined,
+              tooltip: 'Reject',
+              danger: true,
+              onPressed: () => _reject(context, ref),
+            ),
+          ],
+        ]),
       ],
     );
   }

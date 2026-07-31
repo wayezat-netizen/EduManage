@@ -12,7 +12,7 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
 import '../../../../core/theme/app_tokens.dart';
-import '../../../finance/presentation/finance_format.dart';
+import '../../../../core/utils/money_format.dart';
 
 /// One line on the challan's fee breakdown.
 typedef ChallanLine = ({String label, double amount});

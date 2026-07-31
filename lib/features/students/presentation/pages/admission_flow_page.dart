@@ -30,7 +30,7 @@ import '../../../../core/widgets/widgets.dart';
 import '../../../finance/domain/entities/fee_plan.dart';
 import '../../../finance/domain/entities/scholarship.dart';
 import '../../../finance/presentation/controllers/finance_providers.dart';
-import '../../../finance/presentation/finance_format.dart';
+import '../../../../core/utils/money_format.dart';
 import '../../domain/entities/registration.dart';
 import '../../domain/entities/student.dart';
 import '../controllers/student_providers.dart';

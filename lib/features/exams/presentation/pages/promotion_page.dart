@@ -12,6 +12,7 @@ import '../../domain/entities/exam_result.dart';
 import '../controllers/exam_list_controller.dart';
 import '../controllers/exam_providers.dart';
 import '../exam_format.dart';
+import '../widgets/exam_cells.dart';
 
 class PromotionPage extends ConsumerStatefulWidget {
   const PromotionPage({super.key});
@@ -40,48 +41,32 @@ class _PromotionPageState extends ConsumerState<PromotionPage> {
               children: [
                 SizedBox(
                   width: 180,
-                  child: DropdownButtonFormField<String>(
-                    initialValue: _curriculum,
-                    isExpanded: true,
-                    decoration: const InputDecoration(
-                      labelText: 'Curriculum',
-                      isDense: true,
-                    ),
+                  child: AppDropdownField<String>(
+                    label: 'Curriculum',
+                    value: _curriculum,
                     items: [
-                      for (final c in examCurricula)
-                        DropdownMenuItem(
-                          value: c,
-                          child: Text(curriculumLabel(c)),
-                        ),
+                      for (final c in examCurricula) (c, curriculumLabel(c)),
                     ],
                     onChanged: (c) => setState(() {
-                      _curriculum = c!;
+                      _curriculum = c ?? _curriculum;
                       _exam = null;
                     }),
                   ),
                 ),
                 SizedBox(
                   width: 240,
-                  child: exams.when(
-                    loading: () => const LinearProgressIndicator(),
-                    error: (e, _) => Text('Error: $e'),
-                    data: (list) => DropdownButtonFormField<Exam>(
-                      initialValue: _exam,
-                      isExpanded: true,
-                      decoration: const InputDecoration(
-                        labelText: 'Exam',
-                        isDense: true,
-                      ),
-                      hint: const Text('Select exam'),
-                      items: [
+                  // Same picker as Results — AppDropdownField renders the
+                  // AsyncValue's loading/error states itself.
+                  child: AppDropdownField<Exam>(
+                    label: 'Exam',
+                    value: _exam,
+                    itemsAsync: exams.whenData(
+                      (list) => [
                         for (final e in list)
-                          DropdownMenuItem(
-                            value: e,
-                            child: Text('${e.className} · ${e.termName}'),
-                          ),
+                          (e, '${e.className} · ${e.termName}'),
                       ],
-                      onChanged: (e) => setState(() => _exam = e),
                     ),
+                    onChanged: (e) => setState(() => _exam = e),
                   ),
                 ),
               ],
@@ -136,15 +121,17 @@ class _PromotionPanel extends ConsumerWidget {
               columns: [
                 AppColumn(
                   label: 'Student',
-                  cell: (r) => Text(r.studentName),
+                  cell: (r) =>
+                      NameCell(r.studentName, icon: Icons.person_rounded),
                   sortBy: (r) => r.studentName,
                 ),
                 AppColumn(
                   label: '%',
                   numeric: true,
-                  cell: (r) => Text(formatPercent(r.percentage)),
+                  cell: (r) => RateCell.percent(r.percentage),
                   sortBy: (r) => r.percentage,
                 ),
+                AppColumn(label: 'Grade', cell: (r) => GradeCell(r.grade)),
                 AppColumn(
                   label: 'Eligibility',
                   cell: (r) => StatusBadge(
