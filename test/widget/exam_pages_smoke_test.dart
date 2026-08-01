@@ -5,6 +5,9 @@
 
 import 'package:edumanage/core/constants/app_constants.dart';
 import 'package:edumanage/core/theme/app_themes.dart';
+import 'package:edumanage/features/attendance/data/repositories/mock/mock_attendance_data.dart'
+    as roster;
+import 'package:edumanage/features/exams/data/repositories/mock/mock_exam_data.dart';
 import 'package:edumanage/features/exams/presentation/pages/exam_list_page.dart';
 import 'package:edumanage/features/exams/presentation/pages/marks_entry_page.dart';
 import 'package:edumanage/features/exams/presentation/pages/promotion_page.dart';
@@ -15,7 +18,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/hive_test_env.dart';
+
+/// True when at least one class of [curriculum] is visible on screen. The exam
+/// tables are paginated and sorted, so naming a single expected class couples
+/// the test to both the roster's spelling and the current sort order.
+bool _anyClassListed(String curriculum) => roster.seedClasses
+    .where((c) => c.curriculumType == curriculum)
+    .any((c) => find.text(c.name).evaluate().isNotEmpty);
+
 void main() {
+  // Repositories under these pages are Hive-backed; open the boxes.
+  useHiveTestBoxesOnce();
   Future<void> pumpPage(WidgetTester tester, Widget page) async {
     tester.view.physicalSize = const Size(1200, 2000);
     tester.view.devicePixelRatio = 1.0;
@@ -38,7 +52,10 @@ void main() {
       const ExamListPage(curriculumType: CurriculumType.junior),
     );
     expect(find.text('Junior Examination'), findsOneWidget);
-    expect(find.text('Grade 6 - A'), findsWidgets); // a junior class exam
+    // Class names come from the shared roster, and the table is paginated and
+    // sorted — so assert that SOME junior class is listed rather than naming
+    // one, which would depend on both the current names and the sort order.
+    expect(_anyClassListed(CurriculumType.junior), isTrue);
   });
 
   testWidgets('Board Examination lists the SSC classes', (tester) async {
@@ -47,7 +64,7 @@ void main() {
       const ExamListPage(curriculumType: CurriculumType.board),
     );
     expect(find.text('Board Examination'), findsOneWidget);
-    expect(find.text('SSC - IX'), findsWidgets);
+    expect(_anyClassListed(CurriculumType.board), isTrue);
   });
 
   testWidgets('Marks Entry renders its selectors', (tester) async {
@@ -85,10 +102,16 @@ void main() {
 
   testWidgets('Student Marks & Grades renders the demo student\'s result',
       (tester) async {
-    // std-02 (Fatima Noor, Grade 6 - A) has seeded mid-term marks.
+    // std-02 (Fatima Noor) has seeded mid-term marks.
     await pumpPage(tester, const StudentMarksPage(studentId: 'std-02'));
     expect(find.text('Marks & Grades'), findsOneWidget);
-    expect(find.text('Mid Term Examination · Term 1'), findsOneWidget);
+    // The page renders '<exam name> · <term name>'; both come from the seed, so
+    // read them from it rather than hardcoding a term that gets renamed.
+    final midTerm = seedExams().firstWhere((e) => e.name.contains('Mid Term'));
+    expect(
+      find.text('${midTerm.name} · ${midTerm.termName}'),
+      findsWidgets,
+    );
   });
 
   testWidgets('Student Report Card renders the demo student\'s card',

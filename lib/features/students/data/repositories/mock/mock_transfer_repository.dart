@@ -3,6 +3,7 @@
 library;
 
 import '../../../../../core/persistence/hive_boxes.dart';
+import '../../../../../core/persistence/id_sequence.dart';
 import '../../../../../core/persistence/json_box_store.dart';
 import '../../../domain/entities/student_transfer.dart';
 import '../../../domain/repositories/student_repository.dart';
@@ -44,11 +45,18 @@ class MockTransferRepository implements TransferRepository {
     } else {
       _transfers = _store.readAll();
     }
+    // One counter mints both directions, so it must clear the highest of the
+    // two — see [highestSequenceAcross].
+    _seq = highestSequenceAcross(
+      _transfers.map((t) => t.id),
+      const ['trf-in-', 'trf-out-'],
+      floor: 100,
+    );
   }
 
   final JsonBoxStore<StudentTransfer> _store;
   late final List<StudentTransfer> _transfers;
-  var _seq = 100;
+  late int _seq;
 
   @override
   Future<List<StudentTransfer>> fetchTransfers() async =>

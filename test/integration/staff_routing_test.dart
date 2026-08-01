@@ -7,6 +7,7 @@ import 'package:edumanage/app/app.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import '../support/hive_test_env.dart';
 
 void _drain(WidgetTester tester) {
   while (true) {
@@ -26,7 +27,10 @@ Future<void> _tap(WidgetTester tester, String label) async {
   _drain(tester);
 }
 
+
 void main() {
+  // Repositories under these pages are Hive-backed; open the boxes.
+  useHiveTestBoxesOnce();
   testWidgets('Admin: clicking a staff name opens the Teacher Detail page',
       (tester) async {
     tester.view.physicalSize = const Size(1400, 1900);
@@ -55,18 +59,24 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     await tester.pumpAndSettle();
     _drain(tester);
-    expect(find.text('School Portal'), findsOneWidget);
+    expect(find.text('Admin Portal'), findsOneWidget);
 
     // Staff group → Staff Dashboard.
     await _tap(tester, 'Staff');
     await _tap(tester, 'Staff Dashboard');
-    expect(find.text('Headcount across posts and status.'), findsOneWidget);
+    expect(
+      find.text('Headcount by status, and the full active roster.'),
+      findsOneWidget,
+    );
 
     // Click a seeded staff member's name → the Teacher Detail route resolves.
     await _tap(tester, 'Ahmed Raza');
-    expect(find.text('Teacher Detail'), findsOneWidget);
+    // The detail page is titled with the person's own name and carries a
+    // 'Staff Detail' breadcrumb (it serves teaching and non-teaching staff).
+    expect(find.text('Ahmed Raza'), findsWidgets);
+    expect(find.text('Staff Detail'), findsWidgets);
     expect(find.text('Personal Information'), findsOneWidget);
-    expect(find.text('Teacher Site Authentication Detail'), findsOneWidget);
+    expect(find.text('Site Authentication'), findsOneWidget);
     // No GoRouter "Page Not Found" fallback.
     expect(find.textContaining('no routes for location'), findsNothing);
   });

@@ -1376,13 +1376,39 @@ class _HelpTile extends StatelessWidget {
   const _HelpTile({required this.t});
   final AppTokens t;
 
+  /// Signed-out users have no in-app channel to reach anyone, so the useful
+  /// answer here is the school's own contact details.
+  Future<void> _showHelp(BuildContext context) => showDialog<void>(
+    context: context,
+    builder: (context) => AlertDialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      icon: const Icon(Icons.headset_mic_rounded, color: _accent, size: 28),
+      title: const Text('Need help signing in?'),
+      content: const Text(
+        'Your school administrator issues and resets portal accounts.\n\n'
+        'Reach the school office during working hours, or ask your class '
+        'teacher to pass the request on, and they can restore your access '
+        'from the admin portal.',
+        style: TextStyle(height: 1.45),
+      ),
+      actions: [
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Got it'),
+        ),
+      ],
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     return Material(
       color: Colors.transparent,
       child: InkWell(
         borderRadius: BorderRadius.circular(14),
-        onTap: () {},
+        // The tile advertises a chevron and a hover state, so it has to lead
+        // somewhere — it used to be an empty handler.
+        onTap: () => _showHelp(context),
         child: Container(
           width: double.infinity,
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),

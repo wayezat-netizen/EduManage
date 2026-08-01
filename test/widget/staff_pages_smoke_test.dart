@@ -17,7 +17,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../support/hive_test_env.dart';
+
 void main() {
+  // Repositories under these pages are Hive-backed; open the boxes.
+  useHiveTestBoxesOnce();
   setUp(() {
     // The mock staff repository persists through SharedPreferences.
     SharedPreferences.setMockInitialValues({});

@@ -14,7 +14,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/hive_test_env.dart';
+
 void main() {
+  // Repositories under these pages are Hive-backed; open the boxes.
+  useHiveTestBoxesOnce();
   // Three real Recent-Admissions rows so the overflow tests measure the card
   // at its true (data) height, not the shorter empty-state placeholder.
   final sampleAdmissions = <Registration>[
@@ -48,7 +52,12 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    // Bounded pumps, not `pumpAndSettle`: the admin dashboard's donut keeps a
+    // slow ambient sheen running by design, so the frame queue never empties.
+    // Long enough here for the 1.9s entry sweep to finish, so no assertion can
+    // land on a half-drawn frame.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 2200));
   }
 
   testWidgets('Admin dashboard renders school-wide KPIs', (tester) async {
@@ -57,11 +66,13 @@ void main() {
     expect(find.text('Teaching & Staff'), findsOneWidget);
     expect(find.text('Fees Collected (July)'), findsOneWidget);
     expect(find.text('Attendance Today'), findsOneWidget);
-    expect(find.text('Fee Collection'), findsOneWidget);
+    expect(find.text('Fee Collection Activity'), findsOneWidget);
     expect(find.text('Fee Status'), findsOneWidget);
-    expect(find.text('Recent Admissions'), findsOneWidget);
-    // The dashboard ends after Recent Admissions + the rail's schedule — the
-    // Transport hero and Campus Directory cards were removed in the redesign.
+    // The dashboard ends after the charts + the rail's agenda. Recent
+    // Admissions was later pulled out of the rail so the agenda could take the
+    // whole leftover height — the fixed-layout tests below assert it stays out,
+    // so this test must not expect it back.
+    expect(find.text('Recent Admissions'), findsNothing);
     expect(find.text("Today's Schedule"), findsOneWidget);
   });
 

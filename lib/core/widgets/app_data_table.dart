@@ -45,6 +45,7 @@ class AppDataTable<T> extends StatefulWidget {
     this.emptyIcon = Icons.inbox_outlined,
     this.emptyAction,
     this.itemLabel,
+    this.compactBelow = 720,
   });
 
   final List<T> rows;
@@ -75,6 +76,13 @@ class AppDataTable<T> extends StatefulWidget {
   /// classes". Omit for a bare "Showing 1–12 of 21".
   final String? itemLabel;
 
+  /// Below this width the grid is replaced by one stacked card per row: the
+  /// first column becomes the card's title, the rest become label/value lines
+  /// and the actions column moves to the bottom. An eight-column table on a
+  /// phone is otherwise a single visible column plus a sideways drag.
+  /// Pass `0` to always keep the grid.
+  final double compactBelow;
+
   @override
   State<AppDataTable<T>> createState() => _AppDataTableState<T>();
 }
@@ -91,6 +99,10 @@ class _AppDataTableState<T> extends State<AppDataTable<T>> {
   /// full sort of the table's data.
   List<T>? _sorted;
 
+  /// Owned by the table so the [Scrollbar] and the body it scrolls share one
+  /// controller (a Scrollbar without one can't attach to the inner view).
+  final ScrollController _hScroll = ScrollController();
+
   @override
   void initState() {
     super.initState();
@@ -100,12 +112,24 @@ class _AppDataTableState<T> extends State<AppDataTable<T>> {
   }
 
   @override
+  void dispose() {
+    _hScroll.dispose();
+    super.dispose();
+  }
+
+  @override
   void didUpdateWidget(covariant AppDataTable<T> oldWidget) {
     super.didUpdateWidget(oldWidget);
     // Keep the current page valid if the row count shrank (e.g. after a filter).
     final maxPage = _maxPage;
     if (_page > maxPage) _page = maxPage;
+    // Identity alone is not enough: a caller that mutates its list in place
+    // hands back the SAME instance, so the cached sort would stay on screen
+    // after rows were added or removed. Comparing the length as well catches
+    // that. (An in-place edit that keeps the length is undetectable from here —
+    // callers should hand over a new list, which every caller currently does.)
     if (!identical(oldWidget.rows, widget.rows) ||
+        oldWidget.rows.length != widget.rows.length ||
         oldWidget.columns != widget.columns) {
       _sorted = null;
     }
@@ -175,45 +199,68 @@ class _AppDataTableState<T> extends State<AppDataTable<T>> {
             // white gap on the right. It still scrolls horizontally when the
             // columns genuinely need more room than the viewport.
             LayoutBuilder(
-              builder: (context, constraints) => SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(minWidth: constraints.maxWidth),
-                  child: DataTable(
-                    sortColumnIndex: _sortColumn,
-                    sortAscending: _ascending,
-                    // Styling (heading band, row heights, spacing, text styles) is
-                    // inherited from the app-wide `dataTableTheme`.
-                    showBottomBorder: false,
-                    dividerThickness: 1,
-                    columns: [
-                      for (var i = 0; i < widget.columns.length; i++)
-                        DataColumn(
-                          label: Text(widget.columns[i].label.toUpperCase()),
-                          numeric: widget.columns[i].numeric,
-                          onSort: widget.columns[i].sortBy == null
-                              ? null
-                              : _resort,
-                        ),
-                    ],
-                    rows: [
+              builder: (context, constraints) {
+                if (constraints.maxWidth < widget.compactBelow) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
                       for (final row in pageRows)
-                        DataRow(
-                          // Subtle row hover — the enterprise "this row is live" cue.
-                          color: WidgetStateProperty.resolveWith(
-                            (states) => states.contains(WidgetState.hovered)
-                                ? t.bg2
-                                : null,
-                          ),
-                          cells: [
-                            for (final col in widget.columns)
-                              DataCell(col.cell(row)),
-                          ],
-                        ),
+                        _CompactRow<T>(row: row, columns: widget.columns),
                     ],
+                  );
+                }
+                return Scrollbar(
+                  controller: _hScroll,
+                  // Always visible when the columns overflow: without a thumb the
+                  // fact that more columns exist off-screen was undiscoverable.
+                  thumbVisibility: true,
+                  child: SingleChildScrollView(
+                    controller: _hScroll,
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        minWidth: constraints.maxWidth,
+                      ),
+                      child: DataTable(
+                        sortColumnIndex: _sortColumn,
+                        sortAscending: _ascending,
+                        // Styling (heading band, row heights, spacing, text styles) is
+                        // inherited from the app-wide `dataTableTheme`.
+                        showBottomBorder: false,
+                        dividerThickness: 1,
+                        columns: [
+                          for (var i = 0; i < widget.columns.length; i++)
+                            DataColumn(
+                              label: Text(
+                                widget.columns[i].label.toUpperCase(),
+                              ),
+                              numeric: widget.columns[i].numeric,
+                              onSort: widget.columns[i].sortBy == null
+                                  ? null
+                                  : _resort,
+                            ),
+                        ],
+                        rows: [
+                          for (final row in pageRows)
+                            DataRow(
+                              // Subtle row hover — the enterprise "this row is live" cue.
+                              color: WidgetStateProperty.resolveWith(
+                                (states) => states.contains(WidgetState.hovered)
+                                    ? t.bg2
+                                    : null,
+                              ),
+                              cells: [
+                                for (final col in widget.columns)
+                                  DataCell(col.cell(row)),
+                              ],
+                            ),
+                        ],
+                      ),
+                    ),
                   ),
-                ),
-              ),
+                );
+              },
             ),
           if (widget.rows.isNotEmpty)
             _Pager(
@@ -230,6 +277,85 @@ class _AppDataTableState<T> extends State<AppDataTable<T>> {
                 _rowsPerPage = value;
                 _page = 0;
               }),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One table row rendered as a stacked card for narrow viewports.
+///
+/// The first column is the card's identity (it is always the name/title column
+/// by convention), a column labelled `Actions` — or one with no label, which is
+/// how action columns are declared — is pinned to the bottom right, and
+/// everything else becomes a `LABEL   value` line.
+class _CompactRow<T> extends StatelessWidget {
+  const _CompactRow({required this.row, required this.columns});
+
+  final T row;
+  final List<AppColumn<T>> columns;
+
+  bool _isActions(AppColumn<T> c) =>
+      c.label.trim().isEmpty || c.label.toLowerCase() == 'actions';
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).extension<AppTokens>()!;
+    final title = columns.isEmpty ? null : columns.first;
+    final actions = columns.where(_isActions).toList();
+    final details = [
+      for (var i = 1; i < columns.length; i++)
+        if (!_isActions(columns[i])) columns[i],
+    ];
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: t.border)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (title != null && !_isActions(title)) ...[
+            Align(alignment: Alignment.centerLeft, child: title.cell(row)),
+            const SizedBox(height: 10),
+          ],
+          for (final col in details)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 7),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(
+                    width: 104,
+                    child: Text(
+                      col.label.toUpperCase(),
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.5,
+                        color: t.grayLt,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: col.cell(row),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          if (actions.isNotEmpty)
+            Align(
+              alignment: Alignment.centerRight,
+              child: Wrap(
+                spacing: 4,
+                children: [for (final col in actions) col.cell(row)],
+              ),
             ),
         ],
       ),

@@ -1,12 +1,45 @@
 import 'dart:typed_data';
 
+import '../../../../../core/persistence/hive_boxes.dart';
+import '../../../../../core/persistence/id_sequence.dart';
+import '../../../../../core/persistence/json_box_store.dart';
 import '../../../domain/entities/homework_item.dart';
 import '../../../domain/entities/homework_submission.dart';
+import '../../persistence/homework_json.dart';
 
 class InMemoryHomeworkRepository {
+  InMemoryHomeworkRepository() {
+    // Assigned homework and student submissions are now durable — a teacher's
+    // whole assignment list used to reset to empty on every launch.
+    _items.addAll(_itemStore.read(_itemsKey));
+    _submissions.addAll(_submissionStore.read(_submissionsKey));
+    // One counter mints both `hw-…` and `hwsub-…`; resume past whichever is
+    // higher so a restart can never re-issue a live id.
+    _seq = highestSequenceAcross(
+      [..._items.map((i) => i.id), ..._submissions.map((s) => s.id)],
+      const ['hw-', 'hwsub-'],
+    );
+  }
+
+  // Two lists, two keys, one box — the keys never collide, so this stays a
+  // single Hive box while each list keeps its own decoder.
+  static const _itemsKey = 'items';
+  static const _submissionsKey = 'submissions';
+
+  final _itemStore = JsonListStore<HomeworkItem>(
+    HiveBoxes.homework,
+    encode: homeworkItemToJson,
+    decode: homeworkItemFromJson,
+  );
+  final _submissionStore = JsonListStore<HomeworkSubmission>(
+    HiveBoxes.homework,
+    encode: homeworkSubmissionToJson,
+    decode: homeworkSubmissionFromJson,
+  );
+
   final List<HomeworkItem> _items = [];
   final List<HomeworkSubmission> _submissions = [];
-  var _seq = 0;
+  late int _seq;
 
   List<HomeworkItem> fetchForClass(String classId) =>
       _items.where((h) => h.classId == classId).toList()..sort((a, b) => b.assignedAt.compareTo(a.assignedAt));
@@ -41,6 +74,7 @@ class InMemoryHomeworkRepository {
       attachmentBytes: attachmentBytes,
     );
     _items.add(item);
+    persistInBackground(_itemStore.put(_itemsKey, _items), 'homework list');
     return item;
   }
 
@@ -64,6 +98,10 @@ class InMemoryHomeworkRepository {
       dueDate: dueDate,
     );
     _submissions.add(submission);
+    persistInBackground(
+      _submissionStore.put(_submissionsKey, _submissions),
+      'homework submissions',
+    );
     return submission;
   }
 

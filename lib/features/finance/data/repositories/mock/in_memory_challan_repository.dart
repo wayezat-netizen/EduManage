@@ -8,7 +8,10 @@ import 'package:fpdart/fpdart.dart';
 import '../../../../../core/constants/app_constants.dart';
 import '../../../../../core/error/failure.dart';
 import '../../../../../core/persistence/hive_boxes.dart';
+import '../../../../../core/persistence/id_sequence.dart';
 import '../../../../../core/persistence/json_box_store.dart';
+import '../../../../attendance/data/repositories/mock/mock_attendance_data.dart'
+    as roster;
 import '../../../domain/entities/fee_challan.dart';
 import '../../../domain/entities/fee_payment.dart';
 import '../../../domain/entities/fee_plan.dart';
@@ -30,11 +33,20 @@ class InMemoryChallanRepository implements ChallanRepository {
     } else {
       _challans = _store.readAll();
     }
+    // Resume the counter past whatever is already on disk. Starting from the
+    // constant would re-mint ids that exist in the box, and the store is keyed
+    // by id — the new challan would overwrite the old one.
+    _seq = highestSequence(_challans.map((c) => c.id), 'chal-', floor: 100);
+    _receiptSeq = highestSequence(
+      _payments.map((p) => p.id),
+      'pay-',
+      floor: 1000,
+    );
   }
 
   final JsonBoxStore<FeeChallan> _store;
   late final List<FeeChallan> _challans;
-  var _seq = 100;
+  late int _seq;
 
   /// Receipts. Separate box: a challan is a demand, a payment is a fact, and
   /// the two have different lifetimes (a challan can be edited; a receipt
@@ -46,10 +58,26 @@ class InMemoryChallanRepository implements ChallanRepository {
     idOf: (p) => p.id,
   );
   late final List<FeePayment> _payments = _paymentStore.readAll();
-  var _receiptSeq = 1000;
+  late int _receiptSeq;
 
   static String _period(DateTime d) =>
       '${d.year}-${d.month.toString().padLeft(2, '0')}';
+
+  /// [from] advanced by [months], clamped to the last day of the target month.
+  ///
+  /// `DateTime(y, m + n, day)` silently rolls overflow forward: a plan created
+  /// on 31 January produced `DateTime(2026, 2, 31)` → **3 March**, so
+  /// instalments 1 and 2 both landed in March and February was never billed.
+  static DateTime _addMonths(DateTime from, int months) {
+    final target = DateTime(from.year, from.month + months);
+    // Day 0 of the following month is the last day of the target month.
+    final lastDay = DateTime(target.year, target.month + 1, 0).day;
+    return DateTime(
+      target.year,
+      target.month,
+      from.day < lastDay ? from.day : lastDay,
+    );
+  }
 
   @override
   Future<Either<Failure, List<FeeChallan>>> fetchChallans() async =>
@@ -337,7 +365,7 @@ class InMemoryChallanRepository implements ChallanRepository {
               : '$title — Tuition ($n/$count)',
           amount: schedule.amounts[n - 1],
           issueDate: now,
-          dueDate: DateTime(now.year, now.month + n, now.day),
+          dueDate: _addMonths(now, n),
           status: FeeStatus.pending,
           challanNo: 'CH-${plan.id}-I$n',
           installmentNumber: n,
@@ -356,11 +384,26 @@ class InMemoryChallanRepository implements ChallanRepository {
     required double amount,
     required DateTime dueDate,
   }) async {
-    // Re-issue for every distinct student currently seen in the target class.
-    final students = {
-      for (final c in _challans)
-        if (c.className == className) c.studentId: c.studentName,
-    };
+    // Every student enrolled in the class, taken from the shared roster —
+    // the single source of truth for who is in a class.
+    //
+    // This used to derive its recipients from the EXISTING challans, so a
+    // student who had never been billed was silently skipped and a brand-new
+    // class reported "No students found for that class" even when it was full.
+    final students = <String, String>{};
+    for (final cls in roster.seedClasses) {
+      if (cls.name != className) continue;
+      for (final student in roster.seedRosters()[cls.id] ?? const []) {
+        students[student.studentId] = student.studentName;
+      }
+    }
+    // Fall back to anyone already billed under this class name, so a class that
+    // is not in the roster (e.g. a renamed or archived one) still re-issues.
+    for (final c in _challans) {
+      if (c.className == className) {
+        students.putIfAbsent(c.studentId, () => c.studentName);
+      }
+    }
     if (students.isEmpty) {
       return const Left(ValidationFailure('No students found for that class.'));
     }

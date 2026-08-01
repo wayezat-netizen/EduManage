@@ -124,6 +124,13 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/login',
+        redirect: (_, state) {
+          // A bare or unrecognised `/login` has no portal to check against, so
+          // the wrong-portal guard in signIn() silently switches off. Send
+          // those back to the picker instead of serving an unguarded form.
+          final role = state.uri.queryParameters['role'];
+          return _loginRoles.contains(role) ? null : '/welcome';
+        },
         pageBuilder: (_, state) => _fadeThroughPage(
           state,
           LoginScreen(role: state.uri.queryParameters['role'] ?? ''),
@@ -177,6 +184,10 @@ CustomTransitionPage<void> _fadeThroughPage(GoRouterState state, Widget child) {
     },
   );
 }
+
+/// The portals the welcome screen offers, and the only `role` values `/login`
+/// accepts — each maps to an [AppRole] that `signIn` enforces.
+const _loginRoles = {'admin', 'teacher', 'student'};
 
 /// Every role owns a shell (build_plan §1.1: admin, teacher, student, finance).
 const _shellRoles = [
@@ -356,8 +367,8 @@ Widget _pageFor(AppRole role, NavItem item) => switch ((role, item.path)) {
   (AppRole.admin, 'view-sms') => const ViewSmsPage(),
   // Phase 4: real two-way messaging inbox with teachers.
   (AppRole.admin, 'messages') => const AdminMessagesPage(),
-  // Settings (shared).
-  (AppRole.admin, 'settings') => const SettingsPage(),
+  // Settings (shared by every role — the page itself is role-agnostic).
+  (_, 'settings') => const SettingsPage(),
   // Attendance (audit §B.5). Edit reuses the shared Mark screen (date + roster
   // + save); Reports + Holidays are admin-specific.
   (AppRole.admin, 'attendance-marking') => const MarkAttendancePage(),

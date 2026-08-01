@@ -2,22 +2,88 @@
 
 import 'package:fpdart/fpdart.dart';
 
+import '../../../../../core/persistence/hive_boxes.dart';
+import '../../../../../core/persistence/id_sequence.dart';
+import '../../../../../core/persistence/json_box_store.dart';
 import '../../../domain/entities/message.dart';
 import '../../../domain/entities/message_thread.dart';
 import '../../../domain/repositories/message_repository.dart';
+import '../../persistence/messaging_json.dart';
 
 class MockMessageRepository implements MessageRepository {
   MockMessageRepository() {
-    _seed();
+    // Conversations are now durable. A student↔teacher exchange used to be
+    // wiped on every launch, which for a messaging feature reads as the app
+    // losing the conversation rather than as a missing feature.
+    final storedThreads = _threadStore.readAll();
+    if (storedThreads.isEmpty) {
+      _seed();
+      _persistThreads();
+      for (final entry in _messagesByThread.entries) {
+        persistInBackground(
+          _messageStore.put(entry.key, entry.value),
+          'seed messages',
+        );
+      }
+    } else {
+      for (final t in storedThreads) {
+        _threads[t.id] = t;
+        _messagesByThread[t.id] = _messageStore.read(_messagesKey(t.id));
+      }
+    }
+    _idSeq = highestSequenceAcross(
+      [
+        ..._threads.keys,
+        for (final list in _messagesByThread.values) ...list.map((m) => m.id),
+      ],
+      const ['msg-', 'thread-'],
+      floor: 1000,
+    );
   }
+
+  // Separate boxes: thread headers are one row each, while a thread's messages
+  // are stored as one list under the thread id. Keeping them apart means each
+  // store's decoder only ever sees its own shape.
+  static String _messagesKey(String threadId) => threadId;
+
+  final _threadStore = JsonBoxStore<MessageThread>(
+    HiveBoxes.messageThreads,
+    encode: messageThreadToJson,
+    decode: messageThreadFromJson,
+    idOf: (t) => t.id,
+  );
+  final _messageStore = JsonListStore<Message>(
+    HiveBoxes.messages,
+    encode: messageToJson,
+    decode: messageFromJson,
+  );
 
   final Map<String, List<Message>> _messagesByThread = {};
   final Map<String, MessageThread> _threads = {};
   final Map<String, StreamController<List<Message>>> _messageControllers = {};
   final _threadsController = StreamController<List<MessageThread>>.broadcast();
-  int _idSeq = 1000;
+  late int _idSeq;
 
   String _nextId() => 'msg-${_idSeq++}';
+
+  void _persistThreads() {
+    for (final t in _threads.values) {
+      persistInBackground(_threadStore.put(t), 'thread ${t.id}');
+    }
+  }
+
+  /// Mirror a thread's header and its message list to disk. Write-behind: the
+  /// in-memory maps have already been updated and are what every read uses.
+  void _persistThread(String threadId, List<Message> messages) {
+    persistInBackground(
+      _messageStore.put(_messagesKey(threadId), messages),
+      'messages for $threadId',
+    );
+    final thread = _threads[threadId];
+    if (thread != null) {
+      persistInBackground(_threadStore.put(thread), 'thread $threadId');
+    }
+  }
 
   void _seed() {
     final studentTeacherThread = MessageThread(
@@ -96,6 +162,11 @@ class MockMessageRepository implements MessageRepository {
     );
     _threads[thread.id] = thread;
     _messagesByThread[thread.id] = [];
+    persistInBackground(_threadStore.put(thread), 'thread ${thread.id}');
+    persistInBackground(
+      _messageStore.put(_messagesKey(thread.id), const []),
+      'messages for ${thread.id}',
+    );
     _threadsController.add(_threads.values.toList());
     return Right(thread);
   }
@@ -140,6 +211,7 @@ class MockMessageRepository implements MessageRepository {
       unreadForA: isPartyA ? thread.unreadForA : thread.unreadForA + 1,
       unreadForB: isPartyA ? thread.unreadForB + 1 : thread.unreadForB,
     );
+    _persistThread(threadId, list);
     _threadsController.add(_threads.values.toList());
 
     return Right(message);
@@ -169,6 +241,7 @@ class MockMessageRepository implements MessageRepository {
     _messagesByThread[threadId] = [
       for (final m in msgs) m.senderId != readerId ? m.copyWith(isRead: true) : m,
     ];
+    _persistThread(threadId, _messagesByThread[threadId]!);
     _msgController(threadId).add(List.unmodifiable(_messagesByThread[threadId]!));
     _threadsController.add(_threads.values.toList());
     return const Right(unit);

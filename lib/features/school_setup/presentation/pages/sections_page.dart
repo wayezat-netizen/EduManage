@@ -52,8 +52,7 @@ class _SectionsPageState extends ConsumerState<SectionsPage> {
           final groups = {
             for (final s in sections)
               if (s.groupType case final g? when g.isNotEmpty) g,
-          }.toList()
-            ..sort();
+          }.toList()..sort();
 
           final filtered = sections.where((s) {
             final haystack = [
@@ -105,47 +104,9 @@ class _SectionsPageState extends ConsumerState<SectionsPage> {
                     'No section matches your search or filters. Try clearing '
                     'them to see everything.',
                 header: AppToolbar(
-                  search: LayoutBuilder(
-                    builder: (context, constraints) {
-                      const gap = 12.0;
-                      // Wide enough to fit search + both dropdowns on one line.
-                      final isWide = constraints.maxWidth >= 640;
-
-                      if (isWide) {
-                        // Wide: single left-aligned row of fixed-width controls.
-                        return Wrap(
-                          spacing: gap,
-                          runSpacing: gap,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            SizedBox(width: 320, child: searchField),
-                            SizedBox(width: 170, child: statusDropdown),
-                            if (groupDropdown != null)
-                              SizedBox(width: 170, child: groupDropdown),
-                          ],
-                        );
-                      }
-
-                      // Small: full-width search, then the two dropdowns share
-                      // a single line below via Expanded.
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          searchField,
-                          const SizedBox(height: gap),
-                          Row(
-                            children: [
-                              Expanded(child: statusDropdown),
-                              if (groupDropdown != null) ...[
-                                const SizedBox(width: gap),
-                                Expanded(child: groupDropdown),
-                              ],
-                            ],
-                          ),
-                        ],
-                      );
-                    },
-                  ),
+                  compact: true,
+                  search: searchField,
+                  filters: [statusDropdown, ?groupDropdown],
                 ),
                 columns: [
                   AppColumn(
@@ -204,9 +165,7 @@ class _SectionsPageState extends ConsumerState<SectionsPage> {
                         icon: s.isLocked
                             ? Icons.lock_open_rounded
                             : Icons.lock_outline_rounded,
-                        tooltip: s.isLocked
-                            ? 'Unlock section'
-                            : 'Lock section',
+                        tooltip: s.isLocked ? 'Unlock section' : 'Lock section',
                         onPressed: () => _toggleLock(s),
                       ),
                     ]),
@@ -272,8 +231,7 @@ class _SectionsPageState extends ConsumerState<SectionsPage> {
           spacing: gap,
           runSpacing: gap,
           children: [
-            for (final card in cards)
-              SizedBox(width: itemWidth, child: card),
+            for (final card in cards) SizedBox(width: itemWidth, child: card),
           ],
         );
       },

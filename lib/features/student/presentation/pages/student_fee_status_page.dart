@@ -232,7 +232,20 @@ class _FeeRowState extends ConsumerState<_FeeRow> {
                     ),
                   ),
                 ),
-                error: (_, _) => const SizedBox(width: 40),
+                // Keep the control's footprint and explain why it is off,
+                // instead of having the download button vanish without a word.
+                error: (_, _) => const SizedBox(
+                  width: 40,
+                  height: 40,
+                  child: Tooltip(
+                    message: "Couldn't load your record — download unavailable",
+                    child: Icon(
+                      Icons.file_download_off_rounded,
+                      size: 18,
+                      color: Colors.grey,
+                    ),
+                  ),
+                ),
                 data: (student) => _isDownloading
                     ? const SizedBox(
                         width: 40,

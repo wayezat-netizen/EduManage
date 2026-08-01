@@ -5,6 +5,7 @@ import '../theme/app_tokens.dart';
 import 'app_button.dart';
 import 'app_card.dart';
 import 'app_dialog.dart';
+import 'app_page_route.dart';
 import 'app_snackbar.dart';
 import 'app_text_field.dart';
 
@@ -281,9 +282,10 @@ class AppFormBuilderState extends State<AppFormBuilder> {
       builder: (context, constraints) {
         // ~250px is the narrowest a labelled input stays readable at — kept
         // tight so fields pack in and no field is wider than it needs to be.
-        final columns = (constraints.maxWidth / 250)
-            .floor()
-            .clamp(1, widget.maxColumns);
+        final columns = (constraints.maxWidth / 250).floor().clamp(
+          1,
+          widget.maxColumns,
+        );
         if (columns <= 1) return _stacked();
 
         final cell = (constraints.maxWidth - gap * (columns - 1)) / columns;
@@ -312,9 +314,7 @@ class AppFormBuilderState extends State<AppFormBuilder> {
       case SectionHeader():
         return [(_buildSpec(spec), columns)];
       case FieldRow(:final fields):
-        return [
-          for (final f in fields) ..._cellsFor(f, columns),
-        ];
+        return [for (final f in fields) ..._cellsFor(f, columns)];
       // Textareas get double width so the extra lines are actually usable.
       case TextSpec(maxLines: final lines) when lines > 1:
         return [(_buildSpec(spec), columns < 2 ? 1 : 2)];
@@ -599,8 +599,8 @@ class AppFormPage extends StatefulWidget {
     List<String>? breadcrumbs,
   }) async {
     final result = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(
-        builder: (_) => AppFormPage(
+      appPageRoute(
+        (_) => AppFormPage(
           title: title,
           fields: fields,
           initialValues: initialValues,
@@ -824,9 +824,17 @@ class _AppFormViewState extends State<AppFormView> {
       ],
     );
 
-    final footer = Row(
-      mainAxisAlignment: MainAxisAlignment.end,
-      children: [cancel, const SizedBox(width: 12), submit],
+    // Wrap, not Row: Cancel + Save need ~354px side by side, so on a narrow
+    // card (a phone at 420px leaves the card 350px) the pair overflowed by 4px
+    // — in the SHARED form footer, i.e. on every add/edit page in the app.
+    // A Wrap lays out identically while they fit and drops Save onto its own
+    // right-aligned line when they don't.
+    final footer = Wrap(
+      alignment: WrapAlignment.end,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 12,
+      runSpacing: 8,
+      children: [cancel, submit],
     );
 
     // The card's inner column: optional icon header, the form grid, and the
@@ -936,4 +944,3 @@ class _AppFormViewState extends State<AppFormView> {
     );
   }
 }
-

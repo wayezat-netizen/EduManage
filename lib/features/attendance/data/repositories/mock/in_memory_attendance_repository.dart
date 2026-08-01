@@ -8,16 +8,31 @@ import 'package:fpdart/fpdart.dart';
 
 import '../../../../../core/constants/app_constants.dart';
 import '../../../../../core/error/failure.dart';
+import '../../../../../core/persistence/hive_boxes.dart';
+import '../../../../../core/persistence/json_box_store.dart';
 import '../../../domain/entities/class_info.dart';
 import '../../../domain/entities/student_attendance.dart';
 import '../../../domain/repositories/attendance_repository.dart';
+import '../../persistence/attendance_json.dart';
 import 'mock_attendance_data.dart';
 
 class InMemoryAttendanceRepository implements AttendanceRepository {
-  InMemoryAttendanceRepository() : _rosters = seedRosters();
+  InMemoryAttendanceRepository() : _rosters = seedRosters() {
+    // Marked attendance is now durable. It used to live only in `_saved`, so a
+    // teacher who marked a full class, saw "Attendance saved." and restarted
+    // the app found the day blank again — while the Fees module beside it
+    // remembered everything.
+    _saved.addAll(_store.readAll());
+  }
 
   /// Default roster per class id.
   final Map<String, List<StudentAttendance>> _rosters;
+
+  final _store = JsonListStore<StudentAttendance>(
+    HiveBoxes.attendance,
+    encode: studentAttendanceToJson,
+    decode: studentAttendanceFromJson,
+  );
 
   /// Saved marks keyed by `"$classId|$yyyy-mm-dd"`.
   final Map<String, List<StudentAttendance>> _saved = {};
@@ -61,7 +76,9 @@ class InMemoryAttendanceRepository implements AttendanceRepository {
     if (invalid) {
       return const Left(ValidationFailure('Invalid attendance status.'));
     }
-    _saved[_key(classId, date)] = List.of(entries);
+    final key = _key(classId, date);
+    _saved[key] = List.of(entries);
+    persistInBackground(_store.put(key, _saved[key]!), 'attendance $key');
     return const Right(unit);
   }
 }

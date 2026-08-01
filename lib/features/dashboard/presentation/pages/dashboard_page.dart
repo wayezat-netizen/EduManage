@@ -700,10 +700,17 @@ class _FeeStatusLegendRow extends StatelessWidget {
 /// Ring/donut chart built with a CustomPainter — no chart package dependency.
 /// Draws one arc segment per value, starting at 12 o'clock, clockwise.
 ///
-/// The ring sweeps open once on first build and the centre total counts up with
-/// it. [TweenAnimationBuilder] with a constant `end` animates on entry and then
-/// stays put, so a provider tick re-rendering the card does not replay it.
-class _DonutChart extends StatelessWidget {
+/// Two animations run here. On entry the ring draws itself round the circle
+/// once (segment by segment, cumulatively) while the whole chart scales up and
+/// the centre total counts along with it — the controller only ever runs
+/// forward, so a provider tick re-rendering the card does not replay it. After
+/// that a slow sheen keeps travelling round the ring so the card reads as live
+/// rather than as a flat static graphic.
+/// Sweep easing for the donut's entry: a soft start and a long, gently
+/// decelerating tail, so the ring never appears to jerk into or out of motion.
+const Cubic _kDonutSweep = Cubic(0.5, 0.0, 0.15, 1.0);
+
+class _DonutChart extends StatefulWidget {
   const _DonutChart({
     required this.values,
     required this.colors,
@@ -719,56 +726,134 @@ class _DonutChart extends StatelessWidget {
   final double strokeWidth;
 
   @override
+  State<_DonutChart> createState() => _DonutChartState();
+}
+
+class _DonutChartState extends State<_DonutChart>
+    with TickerProviderStateMixin {
+  late final AnimationController _entry;
+
+  /// Free-running phase for the travelling sheen and the ring's breathing.
+  late final AnimationController _idle;
+
+  @override
+  void initState() {
+    super.initState();
+    // Built here rather than lazily: a `late` controller creates its ticker on
+    // first access, which can happen while the element is deactivating and
+    // throws "Looking up a deactivated widget's ancestor".
+    _entry = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1900),
+    )..forward();
+    _idle = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 9000),
+    )..addStatusListener(_onIdleStatus);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Reduce-motion (and any harness that disables animations) gets the ring
+    // fully drawn and standing still instead of an ambient loop at all.
+    if (MediaQuery.maybeOf(context)?.disableAnimations ?? false) {
+      _entry.value = 1;
+      _idle.stop();
+    } else if (!_idle.isAnimating && _laps < _kIdleLaps) {
+      _idle.forward(from: 0);
+    }
+  }
+
+  /// The sheen orbits a few times after the card arrives, then rests.
+  ///
+  /// It used to loop forever, which looks the same to a user — nobody watches a
+  /// KPI card for a minute — but costs a repaint every frame for as long as the
+  /// dashboard is open, and means the frame queue never empties: any test that
+  /// boots the app and waits for it to settle would hang instead.
+  static const _kIdleLaps = 3;
+  int _laps = 0;
+
+  void _onIdleStatus(AnimationStatus status) {
+    if (status != AnimationStatus.completed) return;
+    _laps++;
+    if (_laps < _kIdleLaps && mounted) _idle.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _entry.dispose();
+    _idle.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).extension<AppTokens>()!;
-    final total = values.fold<double>(0, (a, b) => a + b);
+    final total = widget.values.fold<double>(0, (a, b) => a + b);
     return RepaintBoundary(
-      child: TweenAnimationBuilder<double>(
-        tween: Tween(begin: 0, end: 1),
-        duration: const Duration(milliseconds: 900),
-        curve: Curves.easeOutCubic,
-        builder: (context, progress, _) => CustomPaint(
-          painter: _DonutChartPainter(
-            values: values,
-            colors: colors,
-            strokeWidth: strokeWidth,
-            backgroundColor: t.border2,
-            progress: progress,
-          ),
-          child: Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  _thousands((total * progress).round()),
-                  maxLines: 1,
-                  style: AppFont.display(
-                    TextStyle(
-                      color: t.text,
-                      fontSize: strokeWidth * 1.45,
-                      height: 1,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.6,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  centerLabel,
-                  maxLines: 1,
-                  style: TextStyle(
-                    color: t.grayLt,
-                    fontSize: strokeWidth * 0.52,
-                    height: 1,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: 0.3,
-                  ),
-                ),
-              ],
+      child: AnimatedBuilder(
+        animation: Listenable.merge([_entry, _idle]),
+        builder: (context, _) {
+          // Eased at both ends: the ring creeps away from 12 o'clock rather
+          // than snapping, and glides to a stop instead of braking — no visible
+          // velocity step anywhere in the sweep.
+          final progress = _kDonutSweep.transform(_entry.value);
+          // Centre label trails the ring slightly so the number lands as the
+          // sweep closes instead of sitting there through the whole draw.
+          final labelFade = Curves.easeInOut.transform(
+            ((_entry.value - 0.28) / 0.5).clamp(0.0, 1.0),
+          );
+          return CustomPaint(
+            painter: _DonutChartPainter(
+              values: widget.values,
+              colors: widget.colors,
+              strokeWidth: widget.strokeWidth,
+              backgroundColor: t.border2,
+              progress: progress,
+              phase: _idle.value,
             ),
-          ),
-        ),
+            child: Center(
+              child: Opacity(
+                opacity: labelFade,
+                child: Transform.translate(
+                  offset: Offset(0, (1 - labelFade) * 8),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        _thousands((total * progress).round()),
+                        maxLines: 1,
+                        style: AppFont.display(
+                          TextStyle(
+                            color: t.text,
+                            fontSize: widget.strokeWidth * 1.45,
+                            height: 1,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.6,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        widget.centerLabel,
+                        maxLines: 1,
+                        style: TextStyle(
+                          color: t.grayLt,
+                          fontSize: widget.strokeWidth * 0.52,
+                          height: 1,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: 0.3,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
       ),
     );
   }
@@ -781,6 +866,7 @@ class _DonutChartPainter extends CustomPainter {
     required this.strokeWidth,
     required this.backgroundColor,
     required this.progress,
+    required this.phase,
   });
 
   final List<double> values;
@@ -790,6 +876,9 @@ class _DonutChartPainter extends CustomPainter {
 
   /// 0..1 sweep of the whole ring, driven by the entry animation.
   final double progress;
+
+  /// 0..1 free-running phase for the travelling sheen and the breathing scale.
+  final double phase;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -801,6 +890,20 @@ class _DonutChartPainter extends CustomPainter {
       size.height - strokeWidth,
     );
 
+    // Everything is painted into one layer so the sheen at the end can tint
+    // only the pixels the ring actually covers (srcATop), and so the entry
+    // scale-up applies to the ring as a whole.
+    canvas.saveLayer(Offset.zero & size, Paint());
+    // Scale only ever stays at or below 1 — overshooting would push the outer
+    // edge of the stroke past the widget's bounds and clip it.
+    final breathe = 1 - 0.012 * (1 - math.cos(phase * 2 * math.pi)) / 2;
+    final scale = (0.9 + 0.1 * progress) * breathe;
+    final center = Offset(size.width / 2, size.height / 2);
+    canvas
+      ..translate(center.dx, center.dy)
+      ..scale(scale)
+      ..translate(-center.dx, -center.dy);
+
     // Track: a hairline-thin base ring rather than a full-width one. At full
     // stroke it read as a fourth grey segment competing with the data; inset
     // and thinned it reads as the groove the ring sits in.
@@ -811,7 +914,10 @@ class _DonutChartPainter extends CustomPainter {
       ..strokeCap = StrokeCap.round;
     canvas.drawArc(rect, 0, 2 * math.pi, false, trackPaint);
 
-    if (total <= 0 || progress <= 0) return;
+    if (total <= 0 || progress <= 0) {
+      canvas.restore();
+      return;
+    }
 
     // Rounded caps overlap at the joins, so segments are drawn largest-last —
     // otherwise a small segment's cap is buried under its neighbour and the
@@ -827,9 +933,15 @@ class _DonutChartPainter extends CustomPainter {
       cursor += (values[i] / total) * 2 * math.pi;
     }
 
+    // The entry draws the ring the way a pen would: one continuous line round
+    // the circle, so the bands arrive one after another instead of all three
+    // growing at once.
+    final drawnTo = -math.pi / 2 + 2 * math.pi * progress;
+
     for (final i in order) {
       if (values[i] <= 0) continue;
-      final sweep = (values[i] / total) * 2 * math.pi * progress;
+      final full = (values[i] / total) * 2 * math.pi;
+      final sweep = (drawnTo - starts[i]!).clamp(0.0, full);
       if (sweep <= 0) continue;
       final base = colors[i % colors.length];
       // A sweep gradient across the segment's own arc gives the band depth —
@@ -860,11 +972,36 @@ class _DonutChartPainter extends CustomPainter {
       if (drawSweep <= 0) continue;
       canvas.drawArc(rect, starts[i]! + gap / 2, drawSweep, false, segmentPaint);
     }
+
+    // Travelling sheen: a soft light band orbiting the ring. Drawn srcATop
+    // inside the layer so it lights the bands themselves and never leaks into
+    // the gaps between them or the hole in the middle.
+    final sheenStrength = 0.34 * progress;
+    final sheenCentre = -math.pi / 2 + phase * 2 * math.pi;
+    final sheenPaint = Paint()
+      ..shader = SweepGradient(
+        colors: [
+          Colors.white.withValues(alpha: 0),
+          Colors.white.withValues(alpha: 0),
+          Colors.white.withValues(alpha: sheenStrength),
+          Colors.white.withValues(alpha: 0),
+          Colors.white.withValues(alpha: 0),
+        ],
+        stops: const [0.0, 0.42, 0.5, 0.58, 1.0],
+        transform: GradientRotation(sheenCentre - math.pi),
+      ).createShader(rect)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = strokeWidth * 1.1
+      ..blendMode = BlendMode.srcATop;
+    canvas.drawArc(rect, 0, 2 * math.pi, false, sheenPaint);
+
+    canvas.restore();
   }
 
   @override
   bool shouldRepaint(covariant _DonutChartPainter oldDelegate) {
     return oldDelegate.progress != progress ||
+        oldDelegate.phase != phase ||
         oldDelegate.values != values ||
         oldDelegate.colors != colors ||
         oldDelegate.strokeWidth != strokeWidth ||

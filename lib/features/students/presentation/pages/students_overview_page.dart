@@ -86,7 +86,6 @@ class _StudentsOverviewPageState extends ConsumerState<StudentsOverviewPage> {
   };
 
   @override
-  @override
   Widget build(BuildContext context) {
     final students = ref.watch(studentsProvider);
     final filter = widget.statusFilter;
@@ -102,10 +101,19 @@ class _StudentsOverviewPageState extends ConsumerState<StudentsOverviewPage> {
 
     final (title, subtitle) = filter == null
         ? (_classId != null
-            ? (currentClassName ?? 'Class Roster', 'Roster list of enrolled students.')
-            : (_search.trim().isNotEmpty
-                ? ('Search Results', 'Matching students across all sections.')
-                : ('Student By Sections/Classes', 'Select a campus class to view details, or search globally.')))
+              ? (
+                  currentClassName ?? 'Class Roster',
+                  'Roster list of enrolled students.',
+                )
+              : (_search.trim().isNotEmpty
+                    ? (
+                        'Search Results',
+                        'Matching students across all sections.',
+                      )
+                    : (
+                        'Student By Sections/Classes',
+                        'Select a campus class to view details, or search globally.',
+                      )))
         : _titles[filter] ?? ('Students', '');
 
     return PageScaffold(
@@ -113,11 +121,9 @@ class _StudentsOverviewPageState extends ConsumerState<StudentsOverviewPage> {
       subtitle: subtitle,
       action: filter == null
           ? FilledButton.icon(
-              onPressed: () => Navigator.of(context).push<void>(
-                MaterialPageRoute(
-                  builder: (_) => const StudentFormDialog(),
-                ),
-              ),
+              onPressed: () => Navigator.of(
+                context,
+              ).push<void>(appPageRoute((_) => const StudentFormDialog())),
               icon: const Icon(Icons.person_add_rounded),
               label: const Text('Add Student'),
             )
@@ -127,48 +133,50 @@ class _StudentsOverviewPageState extends ConsumerState<StudentsOverviewPage> {
         children: [
           if (filter == null) ...[
             AppCard(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              child: Row(
-                children: [
-                  if (_classId != null) ...[
-                    TextButton.icon(
-                      onPressed: () => setState(() {
-                        _classId = null;
-                        _search = '';
-                      }),
-                      icon: const Icon(Icons.arrow_back_rounded, size: 16),
-                      label: const Text('Back to Sections'),
-                      style: TextButton.styleFrom(
-                        foregroundColor: t.royal,
-                        textStyle: const TextStyle(fontWeight: FontWeight.bold),
-                      ),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              child: LayoutBuilder(
+                builder: (context, c) {
+                  final searchField = AppSearchField(
+                    key: ValueKey(_classId),
+                    hintText: _classId != null
+                        ? 'Search in this class (name, roll #, CNIC)…'
+                        : 'Global search by name, roll # or father…',
+                    onChanged: (v) => setState(() => _search = v),
+                  );
+                  if (_classId == null) return searchField;
+
+                  final back = TextButton.icon(
+                    onPressed: () => setState(() {
+                      _classId = null;
+                      _search = '';
+                    }),
+                    icon: const Icon(Icons.arrow_back_rounded, size: 16),
+                    label: const Text('Back to Sections'),
+                    style: TextButton.styleFrom(
+                      foregroundColor: t.royal,
+                      textStyle: const TextStyle(fontWeight: FontWeight.bold),
                     ),
-                    const SizedBox(width: 16),
-                    Container(width: 1, height: 24, color: t.border),
-                    const SizedBox(width: 16),
-                  ],
-                  Expanded(
-                    child: TextFormField(
-                      initialValue: _search,
-                      decoration: InputDecoration(
-                        hintText: _classId != null
-                            ? 'Search in this class (Name, Roll #, CNIC)...'
-                            : 'Global search by Name or Roll No...',
-                        isDense: true,
-                        prefixIcon: const Icon(Icons.search_rounded, size: 18),
-                        border: InputBorder.none,
-                        enabledBorder: InputBorder.none,
-                        focusedBorder: InputBorder.none,
-                      ),
-                      onChanged: (v) => setState(() => _search = v),
-                    ),
-                  ),
-                  if (_search.trim().isNotEmpty)
-                    IconButton(
-                      icon: const Icon(Icons.close_rounded, size: 18),
-                      onPressed: () => setState(() => _search = ''),
-                    ),
-                ],
+                  );
+
+                  // The Back button is a fixed ~170px; below this the search
+                  // box it sits beside would be starved to a few characters,
+                  // so the two stack instead.
+                  if (c.maxWidth < 560) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [back, const SizedBox(height: 10), searchField],
+                    );
+                  }
+                  return Row(
+                    children: [
+                      back,
+                      const SizedBox(width: 16),
+                      Container(width: 1, height: 24, color: t.border),
+                      const SizedBox(width: 16),
+                      Expanded(child: searchField),
+                    ],
+                  );
+                },
               ),
             ),
             const SizedBox(height: 20),
@@ -195,7 +203,9 @@ class _StudentsOverviewPageState extends ConsumerState<StudentsOverviewPage> {
               if (_classId == null && q.isNotEmpty) {
                 final rows = all.where((s) {
                   if (s.status != StudentStatus.active) return false;
-                  final hay = '${s.fullName} ${s.rollNumber ?? ''} ${s.fatherName ?? ''}'.toLowerCase();
+                  final hay =
+                      '${s.fullName} ${s.rollNumber ?? ''} ${s.fatherName ?? ''}'
+                          .toLowerCase();
                   return hay.contains(q);
                 }).toList();
 
@@ -214,7 +224,9 @@ class _StudentsOverviewPageState extends ConsumerState<StudentsOverviewPage> {
                   if (s.status != StudentStatus.active) return false;
                   if (s.classId != _classId) return false;
                   if (q.isNotEmpty) {
-                    final hay = '${s.fullName} ${s.rollNumber ?? ''} ${s.fatherName ?? ''}'.toLowerCase();
+                    final hay =
+                        '${s.fullName} ${s.rollNumber ?? ''} ${s.fatherName ?? ''}'
+                            .toLowerCase();
                     return hay.contains(q);
                   }
                   return true;
@@ -247,101 +259,115 @@ class _StudentsOverviewPageState extends ConsumerState<StudentsOverviewPage> {
     }
     final classNames = {for (final c in roster.seedClasses) c.id: c.name};
 
-    return GridView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-        maxCrossAxisExtent: 400,
-        mainAxisSpacing: 24,
-        crossAxisSpacing: 24,
-        mainAxisExtent: 360,
-      ),
-      itemCount: _classGroups.length,
-      itemBuilder: (context, index) {
-        final group = _classGroups[index];
-        return AppCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    width: 4,
-                    height: 18,
-                    decoration: BoxDecoration(
-                      color: t.royal,
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      group.title,
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.bold,
-                        color: t.navy,
-                      ),
-                    ),
-                  ),
-                ],
+    // A Wrap rather than a fixed-extent GridView: each card sizes to the number
+    // of classes it holds, so no group is clipped and — crucially — no card
+    // needs its own inner scrollable. An inner ListView here swallowed the
+    // mouse wheel on desktop and fought the page scroll on touch.
+    return LayoutBuilder(
+      builder: (context, c) {
+        const gap = 24.0;
+        final columns = (c.maxWidth / 400).floor().clamp(1, 3);
+        final width = (c.maxWidth - gap * (columns - 1)) / columns;
+        return Wrap(
+          spacing: gap,
+          runSpacing: gap,
+          children: [
+            for (final group in _classGroups)
+              SizedBox(
+                width: width,
+                child: _classGroupCard(group, studentCounts, classNames, t),
               ),
-              const SizedBox(height: 12),
-              Divider(color: t.border),
-              const SizedBox(height: 8),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _classGroupCard(
+    _ClassGroup group,
+    Map<String, int> studentCounts,
+    Map<String, String> classNames,
+    AppTokens t,
+  ) {
+    return AppCard(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 4,
+                height: 18,
+                decoration: BoxDecoration(
+                  color: t.royal,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              const SizedBox(width: 8),
               Expanded(
-                child: ListView.builder(
-                  itemCount: group.classIds.length,
-                  itemBuilder: (ctx, idx) {
-                    final cid = group.classIds[idx];
-                    final cname = classNames[cid] ?? cid;
-                    final count = studentCounts[cid] ?? 0;
-                    return InkWell(
-                      onTap: () => setState(() {
-                        _classId = cid;
-                        _search = '';
-                      }),
-                      hoverColor: t.royalLight.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(t.radiusSm),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(
-                              cname,
-                              style: TextStyle(
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w600,
-                                color: t.royal,
-                              ),
-                            ),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: t.blueLt,
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              child: Text(
-                                '$count',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.bold,
-                                  color: t.royal,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    );
-                  },
+                child: Text(
+                  group.title,
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.bold,
+                    color: t.navy,
+                  ),
                 ),
               ),
             ],
           ),
-        );
-      },
+          const SizedBox(height: 12),
+          Divider(color: t.border),
+          const SizedBox(height: 8),
+          for (final cid in group.classIds)
+            InkWell(
+              onTap: () => setState(() {
+                _classId = cid;
+                _search = '';
+              }),
+              hoverColor: t.royalLight.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(t.radiusSm),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        classNames[cid] ?? cid,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w600,
+                          color: t.royal,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: t.blueLt,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        '${studentCounts[cid] ?? 0}',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                          color: t.royal,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }
@@ -360,32 +386,44 @@ class _StudentTable extends ConsumerWidget {
       columns: [
         AppColumn(
           label: 'Name',
-          cell: (s) => Text(s.fullName),
-          sortBy: (s) => s.fullName,
+          cell: (s) => NameCell(
+            s.fullName,
+            subtitle: s.registrationNumber,
+            icon: Icons.person_rounded,
+          ),
+          sortBy: (s) => s.fullName.toLowerCase(),
         ),
-        AppColumn(label: 'Roll #', cell: (s) => Text(s.rollNumber ?? '—')),
+        AppColumn(
+          label: 'Roll #',
+          cell: (s) => ValueCell(s.rollNumber),
+          sortBy: (s) => s.rollNumber ?? '',
+        ),
         AppColumn(
           label: 'Class',
-          cell: (s) => Text(s.className ?? '—'),
+          cell: (s) => ValueCell(s.className),
           sortBy: (s) => s.className ?? '',
         ),
-        AppColumn(label: 'Section', cell: (s) => Text(s.sectionName ?? '—')),
-        AppColumn(label: 'Father', cell: (s) => Text(s.fatherName ?? '—')),
+        AppColumn(label: 'Section', cell: (s) => ValueCell(s.sectionName)),
+        AppColumn(
+          label: 'Father',
+          cell: (s) => ValueCell(s.fatherName, maxWidth: 200),
+        ),
         // Status views surface their own defining metadata as a column.
         if (statusFilter == StudentStatus.expelled)
           AppColumn(
             label: 'Reason',
-            cell: (s) => Text(s.expulsionReason ?? '—'),
+            cell: (s) => ValueCell(s.expulsionReason, maxWidth: 220),
           )
         else if (statusFilter == StudentStatus.graduated)
           AppColumn(
             label: 'Grad. Year',
-            cell: (s) => Text(s.graduationYear?.toString() ?? '—'),
+            numeric: true,
+            cell: (s) => ValueCell(s.graduationYear?.toString()),
           )
         else if (statusFilter == StudentStatus.frozen)
           AppColumn(
             label: 'Hold Reason',
-            cell: (s) => Text(s.freezeReason ?? '—'),
+            cell: (s) => ValueCell(s.freezeReason, maxWidth: 220),
           )
         else
           AppColumn(
@@ -421,9 +459,7 @@ class _RowActions extends ConsumerWidget {
           tooltip: 'Edit',
           icon: const Icon(Icons.edit_outlined, size: 18),
           onPressed: () => Navigator.of(context).push<void>(
-            MaterialPageRoute(
-              builder: (_) => StudentFormDialog(existing: student),
-            ),
+            appPageRoute((_) => StudentFormDialog(existing: student)),
           ),
         ),
         PopupMenuButton<String>(

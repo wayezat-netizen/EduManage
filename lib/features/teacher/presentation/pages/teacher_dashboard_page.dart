@@ -596,6 +596,10 @@ class TeacherDashboardPage extends ConsumerWidget {
         ],
       ),
     );
+    // Dialog-scoped controllers: owned here, disposed here once the route is
+    // gone. Without this each open leaked a pair.
+    titleCtrl.dispose();
+    bodyCtrl.dispose();
   }
 
   Widget _buildPerformanceGraph(
@@ -837,6 +841,8 @@ class TeacherDashboardPage extends ConsumerWidget {
         ],
       ),
     );
+    marksCtrl.dispose();
+    remarksCtrl.dispose();
   }
 
   Widget _buildGroupsCard(AppTokens t) {
@@ -1263,6 +1269,8 @@ class TeacherDashboardPage extends ConsumerWidget {
         ),
       ),
     );
+    titleCtrl.dispose();
+    timeCtrl.dispose();
   }
 }
 

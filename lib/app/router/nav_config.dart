@@ -652,13 +652,7 @@ class AppNav {
 
     NavHeading('System'),
 
-    NavLeaf(
-      NavItem(
-        path: 'settings',
-        label: 'Settings',
-        icon: Icons.settings_rounded,
-      ),
-    ),
+    NavLeaf(_settings),
   ];
 
   // ── TEACHER ────────────────────────────────────────────────────────────────
@@ -734,7 +728,18 @@ class AppNav {
     NavLeaf(
       NavItem(path: 'notices', label: 'Notices', icon: Icons.campaign_rounded),
     ),
+    // Settings is a shared, all-roles page (theme switch + account), but only
+    // Admin used to carry the leaf — and routes are generated from these lists,
+    // so it was unreachable for everyone else.
+    NavLeaf(_settings),
   ];
+
+  /// The shared Settings leaf. One definition, reused by every role's menu.
+  static const _settings = NavItem(
+    path: 'settings',
+    label: 'Settings',
+    icon: Icons.settings_rounded,
+  );
 
   // ── STUDENT ──────────────────────────────────────────────────────────────
   // Student surface (parent-view merged in) — build_plan §4A. All read-only,
@@ -796,6 +801,7 @@ class AppNav {
         icon: Icons.chat_rounded,
       ),
     ),
+    NavLeaf(_settings),
   ];
 
   // ── FINANCE (accountant) — build_plan §4C ────────────────────────────────
@@ -831,6 +837,7 @@ class AppNav {
     NavSection(
       NavGroup('Reports', Icons.summarize_rounded, _financeReportItems),
     ),
+    NavLeaf(_settings),
   ];
 
   /// The nav tree for a role.

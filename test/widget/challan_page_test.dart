@@ -10,6 +10,7 @@ import 'package:edumanage/features/finance/presentation/pages/challan_page.dart'
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import '../support/hive_test_env.dart';
 
 FeeChallan _challan({
   required String id,
@@ -110,7 +111,10 @@ class _StubChallans extends ChallanController {
   Future<List<FeeChallan>> build() async => _rows;
 }
 
+
 void main() {
+  // Repositories under these pages are Hive-backed; open the boxes.
+  useHiveTestBoxesOnce();
   for (final size in const [Size(1920, 1080), Size(1366, 900)]) {
     testWidgets('challan page renders without overflow at $size', (
       tester,

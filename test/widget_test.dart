@@ -12,6 +12,7 @@ import 'package:edumanage/features/auth/presentation/pages/login_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'support/hive_test_env.dart';
 
 /// Signed-out stand-in so the page never touches Supabase during the test.
 class _SignedOutAuthController extends AuthController {
@@ -19,7 +20,10 @@ class _SignedOutAuthController extends AuthController {
   Future<AppUser?> build() async => null;
 }
 
+
 void main() {
+  // Repositories under these pages are Hive-backed; open the boxes.
+  useHiveTestBoxesOnce();
   testWidgets('Login screen renders its core fields, themed for the role',
       (tester) async {
     // Ayesha's login card is a fixed 440px width tuned for the 'Outfit' font,
@@ -51,7 +55,13 @@ void main() {
 
     // The login card rendered (its title is a RichText, so key off stable
     // plain-text elements of the form instead).
-    expect(find.text('EduManage'), findsOneWidget);
+    // The brand is a RichText ('<Role> Portal'), so `find.text` cannot see it.
+    expect(
+      find.byWidgetPredicate(
+        (w) => w is RichText && w.text.toPlainText().contains('Portal'),
+      ),
+      findsWidgets,
+    );
     expect(find.text('Remember Me'), findsOneWidget);
     // Ayesha's screen uses two TextFields with standalone label Text widgets.
     expect(find.byType(TextField), findsNWidgets(2));

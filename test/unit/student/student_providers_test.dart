@@ -3,7 +3,12 @@ import 'package:edumanage/features/student/presentation/controllers/student_prov
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../support/hive_test_env.dart';
+
 void main() {
+  // The repositories under test are Hive-backed, so the boxes must be open.
+  useHiveTestBoxes();
+
   group('Student module', () {
     test('dashboard summary exposes hasDues', () async {
       final s = (await InMemoryStudentRepository().dashboard())

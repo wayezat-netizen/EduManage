@@ -2,7 +2,13 @@
 /// scale. Derived from an [Exam]'s subjects + a student's [Mark]s so the
 /// aggregation lives in exactly one place.
 ///
-/// Grade scale: A+ ≥80, A ≥70, B ≥60, C ≥50, D ≥40, F <40 (pass mark 40%).
+/// Grade scale: A+ ≥90, A ≥80, B+ ≥70, B ≥60, C ≥50, D ≥40, R <40 (pass mark
+/// 40%). `R` is "reappear" rather than `F`.
+///
+/// NOTE: this comment previously described a different scale (A+ ≥80, A ≥70,
+/// B ≥60 … F) than the code below implements. The code is the source of truth —
+/// corroborated by `GradeCell` in the Examination UI, which independently
+/// documents and tones the same seven grades (A+, A, B+, B, C, D, R).
 /// The audit (Part D) leaves the reference site's exact formula unconfirmed, so
 /// this is a sensible standard used consistently across the module.
 ///

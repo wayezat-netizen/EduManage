@@ -32,6 +32,7 @@ import 'package:edumanage/features/finance/presentation/controllers/finance_dash
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import '../support/hive_test_env.dart';
 
 /// Serves a fixed [FinanceSummary] so the dashboard's *data* layout is what
 /// gets measured. Without this the page only ever renders its empty state
@@ -85,7 +86,10 @@ class _StubChallans extends ChallanController {
   ];
 }
 
+
 void main() {
+  // Repositories under these pages are Hive-backed; open the boxes.
+  useHiveTestBoxesOnce();
   Future<void> pumpAt(
     WidgetTester tester,
     Widget page,

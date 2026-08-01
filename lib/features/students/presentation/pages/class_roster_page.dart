@@ -1,9 +1,23 @@
+/// Class Roster — every student placed in one class, with the lifecycle
+/// actions (edit, expel/left, freeze, graduate, transfer) an admin or class
+/// teacher performs from the list.
+///
+/// Pushed as its own route from the Teacher module's Classes page, so it wraps
+/// its body in a [Scaffold]; the body itself is a plain [PageScaffold] and an
+/// [AppDataTable], the same chrome and the same table primitive as every other
+/// list screen in the app.
+library;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../controllers/student_providers.dart';
+import '../../../../core/theme/app_tokens.dart';
+import '../../../../core/widgets/widgets.dart';
+import '../../data/repositories/mock/mock_student_data.dart';
 import '../../domain/entities/student.dart';
 import '../../domain/repositories/student_repository.dart';
+import '../controllers/student_providers.dart';
+import '../widgets/student_form_dialog.dart';
 import 'student_detail_page.dart';
 
 class ClassRosterPage extends ConsumerWidget {
@@ -18,85 +32,164 @@ class ClassRosterPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final t = Theme.of(context).extension<AppTokens>()!;
     final rosterAsync = ref.watch(classRosterProvider(classId));
 
     return Scaffold(
-      appBar: AppBar(title: Text(className)),
-      body: rosterAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('Error: $e')),
-        data: (students) {
-          if (students.isEmpty) {
-            return const Center(
-              child: Text('Is class mein koi student nahi hai.'),
-            );
-          }
-          return ListView.separated(
-            padding: const EdgeInsets.all(12),
-            itemCount: students.length,
-            separatorBuilder: (_, _) => const Divider(height: 1),
-            itemBuilder: (context, index) {
-              final s = students[index];
-              return _StudentTile(
-                srNo: index + 1,
-                student: s,
-                onAction: (action) => _handleAction(context, ref, s, action),
-              );
-            },
-          );
-        },
+      backgroundColor: t.bg,
+      body: SafeArea(
+        child: PageScaffold(
+          title: className,
+          subtitle: 'Enrolled students, their placement and lifecycle actions.',
+          breadcrumbs: ['Classes', className],
+          icon: Icons.groups_rounded,
+          actions: [
+            OutlinedButton.icon(
+              onPressed: () => Navigator.of(context).maybePop(),
+              icon: const Icon(Icons.arrow_back_rounded, size: 18),
+              label: const Text('Back'),
+            ),
+          ],
+          child: AsyncView<List<Student>>(
+            value: rosterAsync,
+            refresh: classRosterProvider(classId),
+            emptyIcon: Icons.person_off_rounded,
+            emptyTitle: 'No students in this class',
+            emptyMessage:
+                'Nobody is placed in this class yet. Students appear here once '
+                'they are admitted and assigned to it.',
+            builder: (students) => AppDataTable<Student>(
+              rows: students,
+              rowsPerPage: 12,
+              initialSortColumn: 0,
+              itemLabel: 'students',
+              emptyIcon: Icons.person_off_rounded,
+              emptyTitle: 'No students in this class',
+              columns: _columns(context, ref, t),
+            ),
+          ),
+        ),
       ),
     );
   }
 
-  Future<void> _handleAction(
+  List<AppColumn<Student>> _columns(
+    BuildContext context,
+    WidgetRef ref,
+    AppTokens t,
+  ) => [
+    AppColumn(
+      label: 'Name',
+      sortBy: (s) => s.fullName.toLowerCase(),
+      cell: (s) => InkWell(
+        onTap: () => Navigator.of(
+          context,
+        ).push<void>(appPageRoute((_) => StudentDetailPage(student: s))),
+        borderRadius: BorderRadius.circular(t.radiusSm),
+        child: NameCell(
+          s.fullName,
+          subtitle: s.registrationNumber,
+          icon: Icons.person_rounded,
+        ),
+      ),
+    ),
+    AppColumn(
+      label: 'Roll #',
+      sortBy: (s) => s.rollNumber ?? '',
+      cell: (s) => ValueCell(s.rollNumber),
+    ),
+    AppColumn(
+      label: 'Father',
+      sortBy: (s) => s.fatherName ?? '',
+      cell: (s) => ValueCell(s.fatherName),
+    ),
+    AppColumn(
+      label: 'Guardian Phone',
+      sortBy: (s) => s.guardianPhone ?? '',
+      cell: (s) => ValueCell(s.guardianPhone, maxWidth: 180),
+    ),
+    AppColumn(
+      label: 'Status',
+      sortBy: (s) => s.status,
+      cell: (s) => StatusBadge.forStatus(s.status),
+    ),
+    AppColumn(
+      label: 'Actions',
+      cell: (s) => RowActions([
+        RowAction(
+          icon: Icons.visibility_outlined,
+          tooltip: 'View full record',
+          onPressed: () => Navigator.of(
+            context,
+          ).push<void>(appPageRoute((_) => StudentDetailPage(student: s))),
+        ),
+        RowAction(
+          icon: Icons.edit_outlined,
+          tooltip: 'Edit student',
+          onPressed: () => _editStudent(context, ref, s),
+        ),
+        RowAction(
+          icon: Icons.swap_horiz_rounded,
+          tooltip: 'Transfer to another class',
+          onPressed: () => _showTransferDialog(context, ref, s),
+        ),
+        RowAction(
+          icon: Icons.ac_unit_rounded,
+          tooltip: 'Freeze record',
+          onPressed: () => _confirmAndSetStatus(
+            context,
+            ref,
+            s,
+            newStatus: StudentStatus.frozen,
+            title: 'Freeze record',
+            message:
+                'Put ${s.fullName} on a temporary hold? They stay on the roster '
+                'but are excluded from active lists.',
+            reasonPrompt: true,
+          ),
+        ),
+        RowAction(
+          icon: Icons.school_outlined,
+          tooltip: 'Mark as graduated',
+          onPressed: () => _confirmAndSetStatus(
+            context,
+            ref,
+            s,
+            newStatus: StudentStatus.graduated,
+            title: 'Mark as graduated',
+            message: 'Mark ${s.fullName} as graduated?',
+            askGraduationYear: true,
+          ),
+        ),
+        RowAction(
+          icon: Icons.person_remove_outlined,
+          tooltip: 'Expel / mark as left',
+          danger: true,
+          onPressed: () => _confirmAndSetStatus(
+            context,
+            ref,
+            s,
+            newStatus: StudentStatus.expelled,
+            title: 'Confirm expel / left',
+            message:
+                'Mark ${s.fullName} as left or expelled? This removes them from '
+                'the active roster.',
+            reasonPrompt: true,
+          ),
+        ),
+      ]),
+    ),
+  ];
+
+  Future<void> _editStudent(
     BuildContext context,
     WidgetRef ref,
     Student student,
-    _RosterAction action,
   ) async {
-    switch (action) {
-      case _RosterAction.edit:
-        // TODO: apna existing edit-student route yahan lagayein
-        break;
-      case _RosterAction.expel:
-        await _confirmAndSetStatus(
-          context,
-          ref,
-          student,
-          newStatus: 'expelled',
-          title: 'Expel / Left Confirm Karein',
-          message:
-              '${student.fullName} ko "Left/Expelled" mark karna chahte hain? Ye reverse nahi hoga.',
-          reasonPrompt: true,
-        );
-        break;
-      case _RosterAction.freeze:
-        await _confirmAndSetStatus(
-          context,
-          ref,
-          student,
-          newStatus: 'frozen',
-          title: 'Freeze Confirm Karein',
-          message: '${student.fullName} ka record freeze karna chahte hain?',
-          reasonPrompt: true,
-        );
-        break;
-      case _RosterAction.graduate:
-        await _confirmAndSetStatus(
-          context,
-          ref,
-          student,
-          newStatus: 'graduated',
-          title: 'Graduate Confirm Karein',
-          message: '${student.fullName} ko "Graduated" mark karna chahte hain?',
-          askGraduationYear: true,
-        );
-        break;
-      case _RosterAction.transfer:
-        await _showTransferDialog(context, ref, student);
-        break;
-    }
+    await Navigator.of(
+      context,
+    ).push<void>(appPageRoute((_) => StudentFormDialog(existing: student)));
+    ref.invalidate(classRosterProvider(classId));
   }
 
   Future<void> _confirmAndSetStatus(
@@ -114,71 +207,81 @@ class ClassRosterPage extends ConsumerWidget {
       text: DateTime.now().year.toString(),
     );
 
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(title),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(message),
-            if (reasonPrompt) ...[
-              const SizedBox(height: 12),
-              TextField(
-                controller: reasonController,
-                decoration: const InputDecoration(labelText: 'Reason'),
-              ),
-            ],
-            if (askGraduationYear) ...[
-              const SizedBox(height: 12),
-              TextField(
-                controller: yearController,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: 'Graduation Year'),
-              ),
-            ],
+    try {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(title),
+          content: SizedBox(
+            width: responsiveDialogWidth(ctx, 420),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(message),
+                if (reasonPrompt) ...[
+                  const SizedBox(height: 14),
+                  TextField(
+                    controller: reasonController,
+                    autofocus: true,
+                    decoration: const InputDecoration(labelText: 'Reason'),
+                  ),
+                ],
+                if (askGraduationYear) ...[
+                  const SizedBox(height: 14),
+                  TextField(
+                    controller: yearController,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                      labelText: 'Graduation Year',
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Confirm'),
+            ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Confirm'),
-          ),
-        ],
-      ),
-    );
-
-    if (confirmed != true) return;
-
-    final repo = ref.read(studentRepositoryProvider);
-    try {
-      await repo.setStatus(
-        id: student.id,
-        status: newStatus,
-        expulsionReason: newStatus == 'expelled' ? reasonController.text : null,
-        freezeReason: newStatus == 'frozen' ? reasonController.text : null,
-        graduationYear: newStatus == 'graduated'
-            ? int.tryParse(yearController.text)
-            : null,
       );
-      ref.invalidate(classRosterProvider(classId));
-      ref.invalidate(classesForSectionProvider);
-      if (context.mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('Status update ho gaya.')));
+
+      if (confirmed != true) return;
+
+      final repo = ref.read(studentRepositoryProvider);
+      try {
+        await repo.setStatus(
+          id: student.id,
+          status: newStatus,
+          expulsionReason: newStatus == StudentStatus.expelled
+              ? reasonController.text
+              : null,
+          freezeReason: newStatus == StudentStatus.frozen
+              ? reasonController.text
+              : null,
+          graduationYear: newStatus == StudentStatus.graduated
+              ? int.tryParse(yearController.text)
+              : null,
+        );
+        ref.invalidate(classRosterProvider(classId));
+        ref.invalidate(studentsProvider);
+        if (context.mounted) AppSnackbar.success(context, 'Status updated.');
+      } catch (e) {
+        if (context.mounted) {
+          AppSnackbar.error(context, 'Could not update status: $e');
+        }
       }
-    } catch (e) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Failed: $e')));
-      }
+    } finally {
+      // Owned here, so disposed here — whatever path the dialog exits by.
+      reasonController.dispose();
+      yearController.dispose();
     }
   }
 
@@ -228,19 +331,23 @@ class ClassRosterPage extends ConsumerWidget {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setState) => AlertDialog(
-          title: Text('${student.fullName} ko Transfer Karein'),
-          content: DropdownButtonFormField<String>(
-            decoration: const InputDecoration(labelText: 'Nayi Class Chunein'),
-            items: classes
-                .where((c) => c['id'] != classId)
-                .map(
-                  (c) => DropdownMenuItem<String>(
-                    value: c['id'] as String,
-                    child: Text(c['name'] as String),
-                  ),
-                )
-                .toList(),
-            onChanged: (val) => setState(() => targetClassId = val),
+          title: Text('Transfer ${student.fullName}'),
+          content: SizedBox(
+            width: responsiveDialogWidth(ctx, 420),
+            child: DropdownButtonFormField<String>(
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'New class'),
+              items: classes
+                  .where((c) => c['id'] != classId)
+                  .map(
+                    (c) => DropdownMenuItem<String>(
+                      value: c['id'] as String,
+                      child: Text(c['name'] as String),
+                    ),
+                  )
+                  .toList(),
+              onChanged: (val) => setState(() => targetClassId = val),
+            ),
           ),
           actions: [
             TextButton(
@@ -268,71 +375,12 @@ class ClassRosterPage extends ConsumerWidget {
         status: student.status,
       );
       ref.invalidate(classRosterProvider(classId));
-      ref.invalidate(classesForSectionProvider);
-      if (context.mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('Transfer ho gaya.')));
-      }
+      ref.invalidate(studentsProvider);
+      if (context.mounted) AppSnackbar.success(context, 'Student transferred.');
     } catch (e) {
       if (context.mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Failed: $e')));
+        AppSnackbar.error(context, 'Could not transfer student: $e');
       }
     }
-  }
-}
-
-enum _RosterAction { edit, expel, freeze, graduate, transfer }
-
-class _StudentTile extends StatelessWidget {
-  const _StudentTile({
-    required this.srNo,
-    required this.student,
-    required this.onAction,
-  });
-
-  final int srNo;
-  final Student student;
-  final void Function(_RosterAction) onAction;
-
-  @override
-  Widget build(BuildContext context) {
-    return ListTile(
-      leading: CircleAvatar(child: Text('$srNo')),
-      title: InkWell(
-        onTap: () => Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (_) => StudentDetailPage(student: student),
-          ),
-        ),
-        child: Text(
-          student.fullName,
-          style: const TextStyle(
-            color: Colors.blue,
-            fontWeight: FontWeight.w600,
-            decoration: TextDecoration.underline,
-          ),
-        ),
-      ),
-      subtitle: Text(
-        'Roll No: ${student.rollNumber ?? "-"}  •  Father: ${student.fatherName ?? "-"}',
-      ),
-      trailing: PopupMenuButton<_RosterAction>(
-        onSelected: onAction,
-        itemBuilder: (ctx) => const [
-          PopupMenuItem(value: _RosterAction.edit, child: Text('Edit')),
-          PopupMenuItem(
-            value: _RosterAction.expel,
-            child: Text('Expel / Left'),
-          ),
-          PopupMenuItem(value: _RosterAction.freeze, child: Text('Freeze')),
-          PopupMenuItem(value: _RosterAction.graduate, child: Text('Graduate')),
-          PopupMenuItem(value: _RosterAction.transfer, child: Text('Transfer')),
-        ],
-      ),
-    );
   }
 }

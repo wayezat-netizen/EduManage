@@ -58,3 +58,10 @@ android/key.properties
 
 # IDE local settings
 .vscode/
+# Local scratch / generated dumps — never useful in review, and stale on arrival.
+all_code.txt
+project_dump.txt
+project_structure.txt
+structure.txt
+flutter_0*.png
+flutter_0*.log

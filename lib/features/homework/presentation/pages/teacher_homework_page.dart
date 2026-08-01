@@ -184,6 +184,10 @@ class _TeacherHomeworkPageState extends ConsumerState<TeacherHomeworkPage> {
         ),
       ),
     );
+    // Dialog-scoped controllers: owned here, so disposed here once the route is
+    // gone. Without this every "Assign Homework" opened leaked two of them.
+    titleCtrl.dispose();
+    descCtrl.dispose();
   }
 }
 

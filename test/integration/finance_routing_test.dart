@@ -9,9 +9,11 @@
 // FeaturePlaceholder ("...scaffolded and ready to build").
 
 import 'package:edumanage/app/app.dart';
+import 'package:edumanage/app/router/app_sidebar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import '../support/hive_test_env.dart';
 
 void _drainOverflow(WidgetTester tester) {
   while (true) {
@@ -22,8 +24,17 @@ void _drainOverflow(WidgetTester tester) {
   }
 }
 
+/// Taps a sidebar entry by label.
+///
+/// Scoped to the sidebar on purpose: the shell header carries a "New Admission"
+/// quick-action (which opens Registration, stage 1 of an admission), so a bare
+/// `find.text` would tap that button instead of the nav item of the same name.
 Future<void> _tap(WidgetTester tester, String label) async {
-  final finder = find.text(label);
+  final inSidebar = find.descendant(
+    of: find.byType(AppSidebarNav),
+    matching: find.text(label),
+  );
+  final finder = inSidebar.evaluate().isNotEmpty ? inSidebar : find.text(label);
   await tester.ensureVisible(finder.first);
   await tester.pumpAndSettle();
   await tester.tap(finder.first);
@@ -33,7 +44,10 @@ Future<void> _tap(WidgetTester tester, String label) async {
 
 const _placeholder = 'This module is scaffolded and ready to build.';
 
+
 void main() {
+  // Repositories under these pages are Hive-backed; open the boxes.
+  useHiveTestBoxesOnce();
   testWidgets(
       'Admin dashboard: every Fees & Finance item opens its real page',
       (tester) async {
@@ -64,14 +78,14 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     await tester.pumpAndSettle();
     _drainOverflow(tester);
-    expect(find.text('School Portal'), findsOneWidget); // inside the admin shell
+    expect(find.text('Admin Portal'), findsOneWidget); // inside the admin shell
 
     // Expand the "Fees & Finance" accordion, then open each child in turn.
     // Each entry: (sidebar label, a line unique to that page).
     await _tap(tester, 'Fees & Finance');
 
     const financeItems = <(String, String)>[
-      ('New Admission', 'Newly admitted students that still need a fee plan.'),
+      ('New Admission', 'Create, review, and edit fee details for newly admitted students.'),
       ('List of New Classes', 'Classes that still need a fee plan.'),
       ('Class Fee Plan', 'Default fee schedules applied per class.'),
       (
@@ -79,11 +93,14 @@ void main() {
         'Per-student fee overrides and installment schedules.'
       ),
       ('Challan', 'Issue, track, and settle student fee challans.'),
-      ('Scholarship', 'Award and track student scholarships.'),
-      ('Scholarships Given', 'Review, approve, or reject awarded scholarships.'),
+      ('Student Scholarship Plan', 'Award and track student scholarships.'),
+      (
+        'Scholarship Awarded Students',
+        'Review, approve, or reject awarded scholarships.',
+      ),
       (
         'Complete Fee Reports',
-        'School-wide financial reporting.'
+        'Choose a report, then open it in a dedicated view.',
       ),
       ('Yearly Reports', 'Fee income summarised per academic year.'),
     ];

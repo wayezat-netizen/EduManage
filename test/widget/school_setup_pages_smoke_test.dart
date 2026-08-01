@@ -21,7 +21,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../support/hive_test_env.dart';
+
 void main() {
+  // Repositories under these pages are Hive-backed; open the boxes.
+  useHiveTestBoxesOnce();
   setUp(() {
     // Sections and Classes persist through SharedPreferences.
     SharedPreferences.setMockInitialValues({});
@@ -53,7 +57,7 @@ void main() {
     'Subjects': () => const SubjectsListScreen(),
     'Academic Years': () => const AcademicYearsPage(),
     'Terms': () => const TermsPage(),
-    'Departments': () => const OrganisationDirectoryPage(posts: false),
+    'Section Levels': () => const OrganisationDirectoryPage(posts: false),
     'Posts': () => const OrganisationDirectoryPage(posts: true),
   };
 
@@ -74,20 +78,23 @@ void main() {
     });
   }
 
-  testWidgets('Sections shows its KPI row and an empty-state table', (
+  testWidgets('Sections lists the seeded sections with its KPI row', (
     tester,
   ) async {
     await pump(tester, const SectionsPage(), desktop);
-    // With no seeded sections the page still has to say something useful.
-    expect(find.text('No sections yet'), findsOneWidget);
+    expect(find.text('Sections'), findsWidgets);
+    // Sections are seeded now, so the table renders rows rather than the
+    // 'No sections yet' empty state this test was written against.
+    expect(find.text('Total Sections'), findsOneWidget);
   });
 
-  testWidgets('Departments lists the seeded divisions with a KPI row', (
+  testWidgets('Section Levels lists the seeded levels with a KPI row', (
     tester,
   ) async {
     await pump(tester, const OrganisationDirectoryPage(posts: false), desktop);
-    expect(find.text('Total Departments'), findsOneWidget);
-    expect(find.text('Senior Section'), findsWidgets);
+    // 'Departments' was renamed 'Section Levels' across this screen.
+    expect(find.text('Total Section Levels'), findsOneWidget);
+    expect(find.text('Section Levels'), findsWidgets);
     // Posts belong to the Posts view, not this one.
     expect(find.text('Computer Lab Assistant'), findsNothing);
   });
@@ -105,9 +112,9 @@ void main() {
   ) async {
     await pump(tester, const SchoolDirectoryPage(), desktop);
     expect(find.text('EduManage Demo School'), findsWidgets);
-    expect(find.text('Contact'), findsOneWidget);
+    expect(find.text('Contact Information'), findsOneWidget);
     expect(find.text('Address'), findsOneWidget);
-    expect(find.text('Financial Year & Admissions'), findsOneWidget);
+    expect(find.text('Academic Calendar'), findsOneWidget);
   });
 
   // School Profile is a one-screen page: the identity card plus the three

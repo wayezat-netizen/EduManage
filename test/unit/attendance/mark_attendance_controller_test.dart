@@ -4,7 +4,12 @@ import 'package:edumanage/features/attendance/presentation/controllers/mark_atte
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../support/hive_test_env.dart';
+
 void main() {
+  // The attendance repository behind this controller is now Hive-backed.
+  useHiveTestBoxes();
+
   group('MarkAttendanceController', () {
     late ProviderContainer container;
 
@@ -20,7 +25,7 @@ void main() {
     });
 
     test('selecting a class loads its roster reactively', () async {
-      container.read(selectedClassProvider.notifier).state = 'cls-6a';
+      container.read(selectedClassProvider.notifier).state = 'g-class-6';
       final roster =
           await container.read(markAttendanceControllerProvider.future);
       expect(roster, isNotEmpty);
@@ -28,7 +33,7 @@ void main() {
     });
 
     test('markAll and setStatus mutate local state optimistically', () async {
-      container.read(selectedClassProvider.notifier).state = 'cls-6a';
+      container.read(selectedClassProvider.notifier).state = 'g-class-6';
       await container.read(markAttendanceControllerProvider.future);
       final notifier =
           container.read(markAttendanceControllerProvider.notifier);
@@ -44,7 +49,7 @@ void main() {
     });
 
     test('save persists the current roster', () async {
-      container.read(selectedClassProvider.notifier).state = 'cls-6a';
+      container.read(selectedClassProvider.notifier).state = 'g-class-6';
       await container.read(markAttendanceControllerProvider.future);
       final notifier =
           container.read(markAttendanceControllerProvider.notifier);

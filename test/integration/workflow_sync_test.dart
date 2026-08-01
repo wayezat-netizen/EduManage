@@ -15,7 +15,12 @@ import 'package:edumanage/features/students/presentation/controllers/student_pro
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/hive_test_env.dart';
+
 void main() {
+  // The repositories driven here are Hive-backed, so the boxes must be open.
+  useHiveTestBoxes();
+
   test('WORKFLOW 1 — approving an admission adds the student to the roster list',
       () async {
     final container = ProviderContainer();

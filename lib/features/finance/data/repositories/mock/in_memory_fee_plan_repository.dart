@@ -6,6 +6,7 @@ import 'package:fpdart/fpdart.dart';
 
 import '../../../../../core/error/failure.dart';
 import '../../../../../core/persistence/hive_boxes.dart';
+import '../../../../../core/persistence/id_sequence.dart';
 import '../../../../../core/persistence/json_box_store.dart';
 import '../../../domain/entities/fee_plan.dart';
 import '../../../domain/repositories/fee_plan_repository.dart';
@@ -33,12 +34,18 @@ class InMemoryFeePlanRepository implements FeePlanRepository {
           .where((p) => p.scope == PlanScope.studentPlan)
           .toList();
     }
+    // Resume past the ids already on disk — see [highestSequence].
+    _seq = highestSequence(
+      [..._classPlans, ..._studentPlans].map((p) => p.id),
+      'fp-',
+      floor: 100,
+    );
   }
 
   final JsonBoxStore<FeePlan> _store;
   late final List<FeePlan> _classPlans;
   late final List<FeePlan> _studentPlans;
-  var _seq = 100;
+  late int _seq;
 
   List<FeePlan> _listFor(PlanScope scope) =>
       scope == PlanScope.classPlan ? _classPlans : _studentPlans;

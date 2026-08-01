@@ -10,7 +10,12 @@ import 'package:edumanage/features/students/domain/entities/student_transfer.dar
 import 'package:edumanage/features/students/domain/repositories/registration_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../support/hive_test_env.dart';
+
 void main() {
+  // The repositories under test are Hive-backed, so the boxes must be open.
+  useHiveTestBoxes();
+
   group('admission pipeline', () {
     test('submitRegistration adds a pending row', () async {
       final repo = MockRegistrationRepository();
@@ -20,7 +25,7 @@ void main() {
           bFormCnic: '11111-2222222-3',
           firstName: 'Test',
           lastName: 'Applicant',
-          classId: 'cls-6a',
+          classId: 'g-class-6',
           sectionId: 'sec-junior',
         ),
       );

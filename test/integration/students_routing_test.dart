@@ -8,6 +8,7 @@ import 'package:edumanage/app/app.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import '../support/hive_test_env.dart';
 
 void _drain(WidgetTester tester) {
   while (true) {
@@ -27,7 +28,10 @@ Future<void> _tap(WidgetTester tester, String label, {int index = 0}) async {
   _drain(tester);
 }
 
+
 void main() {
+  // Repositories under these pages are Hive-backed; open the boxes.
+  useHiveTestBoxesOnce();
   testWidgets('Admin Students section renders roster data (no assertion errors)',
       (tester) async {
     tester.view.physicalSize = const Size(1400, 1900);
@@ -56,14 +60,17 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     await tester.pumpAndSettle();
     _drain(tester);
-    expect(find.text('School Portal'), findsOneWidget);
+    expect(find.text('Admin Portal'), findsOneWidget);
 
     // Expand the Students section (header is the first 'Students' match).
     await _tap(tester, 'Students');
 
-    // Open the main Students list (the child leaf — second 'Students' match).
-    await _tap(tester, 'Students', index: 1);
-    expect(find.text('Ayaan Khan'), findsOneWidget); // real roster student
+    // Open the main Students screen. Its nav leaf is 'Student By
+    // Sections/Classes' — the landing is a class picker, so the roster appears
+    // once a class is chosen rather than as one flat table.
+    await _tap(tester, 'Student By Sections/Classes');
+    expect(find.text('Student By Sections/Classes'), findsWidgets);
+    expect(find.textContaining('Girls Campus'), findsWidgets);
     expect(
       find.text('This module is scaffolded and ready to build.'),
       findsNothing,

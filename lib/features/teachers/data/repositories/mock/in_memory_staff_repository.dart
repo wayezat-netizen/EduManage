@@ -9,6 +9,7 @@ import 'package:fpdart/fpdart.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../../core/error/failure.dart';
+import '../../../../../core/persistence/id_sequence.dart';
 import '../../../domain/entities/staff.dart';
 import '../../../domain/entities/staff_details.dart';
 import '../../../domain/entities/teacher_assignment.dart';
@@ -46,6 +47,15 @@ class InMemoryStaffRepository implements StaffRepository {
           (item) => _assignmentFromJson(Map<String, dynamic>.from(item as Map)),
         ));
     }
+    // Resume the counter past the restored records. One `_seq` mints both
+    // `staff-…` and `asg-…`, and this list is persisted — starting from the
+    // constant would re-issue an id that already exists and, because the whole
+    // list is rewritten on every save, quietly duplicate or shadow a record.
+    _seq = highestSequenceAcross(
+      [..._staff.map((s) => s.id), ..._assignments.map((a) => a.id)],
+      const ['staff-', 'asg-'],
+      floor: 100,
+    );
     _loaded = true;
   }
 
@@ -174,6 +184,10 @@ class InMemoryStaffRepository implements StaffRepository {
 // they are pure domain records. Keep this mock-only persistence mapping here so
 // the repository can survive an app restart without introducing data concerns
 // into the domain layer.
+/// Written in place of a staff password so the stored record still says
+/// "a password has been set" without the secret itself ever reaching disk.
+const _passwordSetMarker = '__set__';
+
 Map<String, dynamic> _staffToJson(Staff staff) => {
   'id': staff.id,
   'schoolId': staff.schoolId,
@@ -201,9 +215,15 @@ Map<String, dynamic> _staffToJson(Staff staff) => {
   'schoolName': staff.schoolName,
   'classTeacherOf': staff.classTeacherOf,
   'username': staff.username,
-  // This is only the existing offline-demo credential field. Production
-  // password changes use Supabase Auth and never pass through this mapping.
-  'password': staff.password,
+  // NEVER write the plaintext password to disk.
+  //
+  // This field used to be serialised verbatim into SharedPreferences, leaving
+  // every staff member's password sitting in cleartext in an app-readable file.
+  // Nothing reads the value back — the detail screen only renders a fixed
+  // `••••••••` mask when it is non-null, and sign-in authenticates against the
+  // auth repository, not this field — so persisting a presence marker keeps
+  // every behaviour identical while putting nothing secret on disk.
+  'password': staff.password == null ? null : _passwordSetMarker,
   'previousPackage': staff.previousPackage,
   'basicSalary': staff.basicSalary,
   'remarks': staff.remarks,
@@ -241,6 +261,9 @@ Staff _staffFromJson(Map<String, dynamic> json) => Staff(
   schoolName: json['schoolName'] as String?,
   classTeacherOf: json['classTeacherOf'] as String?,
   username: json['username'] as String?,
+  // Reads back as the marker, not a credential — see [_staffToJson]. Callers
+  // only ever test it for null (Edit keeps it when the field is left blank,
+  // Detail masks it), so the restored value behaves exactly as before.
   password: json['password'] as String?,
   previousPackage: (json['previousPackage'] as num?)?.toDouble(),
   basicSalary: (json['basicSalary'] as num?)?.toDouble(),

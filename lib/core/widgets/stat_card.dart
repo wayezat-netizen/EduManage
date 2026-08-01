@@ -7,6 +7,63 @@ import 'app_card.dart';
 /// Height of the accent bar drawn across the top edge of a [StatCard].
 const double _kAccentBarHeight = 3.5;
 
+/// A KPI value that counts up to its number on first paint (and animates
+/// between values afterwards), so a screen full of stat cards arrives with the
+/// same life as the dashboard's charts instead of snapping into place.
+///
+/// Only the numeric run inside the string is animated — `PKR 1,240` keeps its
+/// prefix, `87%` keeps its suffix, and a non-numeric value ("—", "N/A") is
+/// rendered as plain text.
+class _CountUpValue extends StatelessWidget {
+  const _CountUpValue(this.value, {required this.style});
+
+  final String value;
+  final TextStyle style;
+
+  static final _number = RegExp(r'^(.*?)(\d[\d,]*(?:\.\d+)?)(.*)$');
+
+  @override
+  Widget build(BuildContext context) {
+    Widget text(String s) =>
+        Text(s, maxLines: 1, overflow: TextOverflow.ellipsis, style: style);
+
+    final match = _number.firstMatch(value);
+    final reduceMotion =
+        MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+    if (match == null || reduceMotion) return text(value);
+
+    final digits = match.group(2)!;
+    final target = double.tryParse(digits.replaceAll(',', ''));
+    if (target == null) return text(value);
+
+    final prefix = match.group(1)!;
+    final suffix = match.group(3)!;
+    final decimals = digits.contains('.') ? digits.split('.').last.length : 0;
+    final grouped = digits.contains(',');
+
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: target),
+      duration: const Duration(milliseconds: 850),
+      curve: Curves.easeOutCubic,
+      builder: (context, v, _) =>
+          text('$prefix${_format(v, decimals, grouped)}$suffix'),
+    );
+  }
+
+  static String _format(double v, int decimals, bool grouped) {
+    final fixed = v.toStringAsFixed(decimals);
+    if (!grouped) return fixed;
+    final parts = fixed.split('.');
+    final whole = parts.first;
+    final buf = StringBuffer();
+    for (var i = 0; i < whole.length; i++) {
+      if (i > 0 && (whole.length - i) % 3 == 0) buf.write(',');
+      buf.write(whole[i]);
+    }
+    return parts.length > 1 ? '$buf.${parts[1]}' : buf.toString();
+  }
+}
+
 /// Dashboard KPI tile — icon badge, label, large value, optional growth badge,
 /// caption and sparkline. Used across every role dashboard (attendance %,
 /// revenue, student count, …).
@@ -144,10 +201,8 @@ class StatCard extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
                         Flexible(
-                          child: Text(
+                          child: _CountUpValue(
                             value,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
                             style: AppFont.display(
                               TextStyle(
                                 color: t.text,
@@ -350,10 +405,8 @@ class _BoldStatCardState extends State<_BoldStatCard> {
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     Flexible(
-                      child: Text(
+                      child: _CountUpValue(
                         c.value,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
                         style: AppFont.display(
                           const TextStyle(
                             color: Colors.white,

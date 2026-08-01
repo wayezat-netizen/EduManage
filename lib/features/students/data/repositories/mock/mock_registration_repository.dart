@@ -6,6 +6,7 @@
 library;
 
 import '../../../../../core/persistence/hive_boxes.dart';
+import '../../../../../core/persistence/id_sequence.dart';
 import '../../../../../core/persistence/json_box_store.dart';
 import '../../../domain/entities/registration.dart';
 import '../../../domain/repositories/registration_repository.dart';
@@ -86,11 +87,17 @@ class MockRegistrationRepository implements RegistrationRepository {
     } else {
       _registrations = _store.readAll();
     }
+    // Resume past the ids already on disk — see [highestSequence].
+    _seq = highestSequence(
+      _registrations.map((r) => r.id),
+      'reg-',
+      floor: 100,
+    );
   }
 
   final JsonBoxStore<Registration> _store;
   late final List<Registration> _registrations;
-  var _seq = 100;
+  late int _seq;
 
   @override
   Future<List<Registration>> fetchRegistrations() async =>

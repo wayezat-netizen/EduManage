@@ -59,6 +59,28 @@ void main() {
       expect(created.every((c) => c.status == 'pending'), isTrue);
     });
 
+    test('due dates land in consecutive months, never skipping one', () async {
+      final repo = InMemoryChallanRepository();
+      final created = (await repo.generateInstallmentChallans(
+        _plan(installments: 6, tuition: 1200),
+      )).getOrElse((f) => throw f);
+
+      // Regression: `DateTime(y, m + n, day)` rolls overflow forward, so a plan
+      // created on the 31st produced Feb 31 → 3 March — instalments 1 and 2
+      // both landed in March and February was never billed.
+      final months = created
+          .map((c) => c.dueDate.year * 12 + c.dueDate.month)
+          .toList();
+      for (var i = 1; i < months.length; i++) {
+        expect(
+          months[i] - months[i - 1],
+          1,
+          reason: 'instalment ${i + 1} must be exactly one month after $i',
+        );
+      }
+      expect(months.toSet().length, months.length, reason: 'no shared months');
+    });
+
     test('defaults to a single challan when installments is null', () async {
       final repo = InMemoryChallanRepository();
       final created =

@@ -6,6 +6,7 @@ import '../error/failure.dart';
 import '../theme/app_tokens.dart';
 import '../theme/app_typography.dart';
 import 'empty_state.dart';
+import 'loading_shimmer.dart';
 
 /// A dialog content width that never overflows a phone: [max] on roomy screens,
 /// shrinking to fit (with a 48px gutter) on narrow ones. Use for the
@@ -274,13 +275,21 @@ class PageSection extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(width: 8),
-                      Text(
-                        title.toUpperCase(),
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0.7,
-                          color: t.gray,
+                      // Flexible + ellipsis: a section that also has a trailing
+                      // action gets a narrow slot on a phone, and an uppercased
+                      // title with letter-spacing overflowed it rather than
+                      // truncating.
+                      Flexible(
+                        child: Text(
+                          title.toUpperCase(),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.7,
+                            color: t.gray,
+                          ),
                         ),
                       ),
                     ],
@@ -321,6 +330,7 @@ class AsyncView<T> extends StatelessWidget {
     this.emptyTitle = 'Nothing here yet',
     this.emptyMessage,
     this.emptyIcon = Icons.inbox_outlined,
+    this.skeleton,
   });
 
   final AsyncValue<T> value;
@@ -332,33 +342,53 @@ class AsyncView<T> extends StatelessWidget {
   final String? emptyMessage;
   final IconData emptyIcon;
 
+  /// Placeholder shown while loading. Defaults to a [TableSkeleton], since
+  /// nearly every caller resolves to a table — a page-shaped placeholder keeps
+  /// the layout still, where the old centred spinner collapsed the page and
+  /// then snapped it back open when the data landed.
+  final Widget? skeleton;
+
   @override
   Widget build(BuildContext context) {
-    return value.when(
-      loading: () => const Padding(
-        padding: EdgeInsets.only(top: 64),
-        child: Center(child: CircularProgressIndicator()),
-      ),
-      error: (error, stack) => Consumer(
-        builder: (context, ref, _) => ErrorState(
-          title: 'Could not load',
-          message: error is Failure
-              ? error.message
-              : "We couldn't load this content. Please try again.",
-          details: '$error\n\n$stack',
-          onRetry: () => ref.invalidate(refresh),
+    // One cross-fade for the whole loading → content swap, so the skeleton
+    // dissolves into the real rows instead of being replaced in one frame.
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 240),
+      switchInCurve: Curves.easeOut,
+      child: value.when(
+        // Defaults left alone deliberately: `skipLoadingOnRefresh` stays true so
+        // a refresh keeps showing the current rows instead of flashing the
+        // skeleton over data the user is already reading.
+        loading: () => KeyedSubtree(
+          key: const ValueKey('async-loading'),
+          child: skeleton ?? const TableSkeleton(),
         ),
-      ),
-      data: (data) {
-        if (data is Iterable && data.isEmpty) {
-          return EmptyState(
-            icon: emptyIcon,
-            title: emptyTitle,
-            message: emptyMessage,
+        error: (error, stack) => Consumer(
+          key: const ValueKey('async-error'),
+          builder: (context, ref, _) => ErrorState(
+            title: 'Could not load',
+            message: error is Failure
+                ? error.message
+                : "We couldn't load this content. Please try again.",
+            details: '$error\n\n$stack',
+            onRetry: () => ref.invalidate(refresh),
+          ),
+        ),
+        data: (data) {
+          if (data is Iterable && data.isEmpty) {
+            return EmptyState(
+              key: const ValueKey('async-empty'),
+              icon: emptyIcon,
+              title: emptyTitle,
+              message: emptyMessage,
+            );
+          }
+          return KeyedSubtree(
+            key: const ValueKey('async-data'),
+            child: builder(data),
           );
-        }
-        return builder(data);
-      },
+        },
+      ),
     );
   }
 }

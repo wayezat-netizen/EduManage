@@ -8,18 +8,26 @@ import 'package:edumanage/app/router/app_sidebar.dart';
 import 'package:edumanage/core/constants/app_constants.dart';
 import 'package:edumanage/core/theme/app_themes.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/hive_test_env.dart';
+
 void main() {
-  Widget harness(String location) => MaterialApp(
-        theme: AppThemes.themeFor(AppThemeId.cleanBlue),
-        home: Scaffold(
-          body: SizedBox(
-            width: 260,
-            child: AppSidebarNav(
-              role: AppRole.admin,
-              base: '/admin',
-              location: location,
+  // Repositories under these pages are Hive-backed; open the boxes.
+  useHiveTestBoxesOnce();
+  // The sidebar reads providers (notice badges etc.), so it needs a scope.
+  Widget harness(String location) => ProviderScope(
+        child: MaterialApp(
+          theme: AppThemes.themeFor(AppThemeId.cleanBlue),
+          home: Scaffold(
+            body: SizedBox(
+              width: 260,
+              child: AppSidebarNav(
+                role: AppRole.admin,
+                base: '/admin',
+                location: location,
+              ),
             ),
           ),
         ),

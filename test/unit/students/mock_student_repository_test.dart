@@ -5,7 +5,12 @@ import 'package:edumanage/features/students/data/repositories/mock/mock_student_
 import 'package:edumanage/features/students/domain/repositories/student_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../support/hive_test_env.dart';
+
 void main() {
+  // The repositories under test are Hive-backed, so the boxes must be open.
+  useHiveTestBoxes();
+
   group('MockStudentRepository', () {
     test('lists enrolled roster students plus the exited ones', () async {
       final repo = MockStudentRepository();
@@ -29,15 +34,16 @@ void main() {
         const StudentInput(
           fullName: 'New Student',
           rollNumber: 'X-1',
-          classId: 'cls-6a',
-          sectionId: 'sec-junior',
+          classId: 'g-class-6',
+          sectionId: 'sec-girls-middle',
         ),
       );
       final all = await repo.getStudents();
       expect(all.length, before + 1);
       final added = all.firstWhere((s) => s.fullName == 'New Student');
-      expect(added.className, 'Grade 6 - A'); // derived
-      expect(added.sectionName, 'Junior'); // derived
+      // Names are derived from the shared roster / section seed, not stored.
+      expect(added.className, 'Class 6 (Girls)');
+      expect(added.sectionName, 'Girls Campus - Middle');
       expect(added.status, StudentStatus.active);
     });
 

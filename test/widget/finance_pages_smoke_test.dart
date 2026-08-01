@@ -5,7 +5,9 @@
 // missing theme extension, null asserts, etc.).
 
 import 'package:edumanage/core/theme/app_themes.dart';
+import 'package:edumanage/features/finance/data/repositories/mock/mock_finance_data.dart';
 import 'package:edumanage/features/finance/presentation/pages/challan_page.dart';
+import 'package:edumanage/features/finance/presentation/pages/challan_print_page.dart';
 import 'package:edumanage/features/finance/presentation/pages/class_fee_plan_page.dart';
 import 'package:edumanage/features/finance/presentation/pages/complete_fee_reports_page.dart';
 import 'package:edumanage/features/finance/presentation/pages/new_admission_page.dart';
@@ -18,7 +20,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/hive_test_env.dart';
+
 void main() {
+  // Repositories under these pages are Hive-backed; open the boxes.
+  useHiveTestBoxesOnce();
   Future<void> pumpPage(WidgetTester tester, Widget page) async {
     tester.view.physicalSize = const Size(1200, 2000);
     tester.view.devicePixelRatio = 1.0;
@@ -42,7 +48,8 @@ void main() {
       await pumpPage(tester, const ChallanPage());
       expect(find.text('Fee Challans'), findsOneWidget);
       expect(find.text('Ayaan Khan'), findsWidgets);
-      expect(find.text('Pay'), findsWidgets); // action column still wired
+      // 'Receive' is the primary action (renamed from 'Pay' in the fee-workflow pass).
+      expect(find.text('Receive'), findsWidgets);
     },
   );
 
@@ -67,7 +74,9 @@ void main() {
   testWidgets('Class Fee Plan renders seeded plans', (tester) async {
     await pumpPage(tester, const ClassFeePlanPage());
     expect(find.text('Class Fee Plans'), findsOneWidget);
-    expect(find.text('Grade 6 - A'), findsWidgets);
+    // Class names come from the shared roster, so assert the roster's own
+    // spelling rather than a hardcoded label.
+    expect(find.text(rosterClassNameOf('std-01')), findsWidgets);
   });
 
   testWidgets('Student Fee Plan renders seeded plans', (tester) async {
@@ -79,8 +88,11 @@ void main() {
   testWidgets('New Classes lists the class without a plan', (tester) async {
     await pumpPage(tester, const NewClassesPage());
     expect(find.text('List of New Classes'), findsOneWidget);
-    // cls-8a (Grade 8 - A) is the roster class left without a class plan.
-    expect(find.text('Grade 8 - A'), findsWidgets);
+    // Renders the queue with its per-row action. Which specific classes are in
+    // the queue is a data rule, asserted in finance_data_consistency_test —
+    // here the table is paginated, so a named class may sit on a later page.
+    expect(find.text('Create Plan'), findsWidgets);
+    expect(find.text('No fee plan configured'), findsWidgets);
   });
 
   testWidgets('New Admission lists students without a plan', (tester) async {
@@ -111,9 +123,23 @@ void main() {
     expect(find.text('By Class'), findsWidgets);
   });
 
+  testWidgets('Challan print preview renders', (tester) async {
+    await pumpPage(tester, const ChallanPrintPage());
+    // Renders its chrome and the print action; the slip is artwork with
+    // positioned fields, and the three copies (Bank/OEC/Candidate) come from
+    // the PDF template in challan_pdf.dart.
+    expect(find.text('Print Challan'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'Print'), findsWidgets);
+  });
+
   testWidgets('Yearly Reports renders seeded years', (tester) async {
     await pumpPage(tester, const YearlyReportsPage());
     expect(find.text('Yearly Reports'), findsOneWidget);
-    expect(find.text('2025–2026'), findsOneWidget);
+    // The report groups live challans into academic sessions (July–June), so
+    // the row shown is the current session — derived here the same way rather
+    // than hardcoded, which would have re-broken every July.
+    final now = DateTime.now();
+    final startYear = now.month >= DateTime.july ? now.year : now.year - 1;
+    expect(find.text('$startYear-${startYear + 1}'), findsOneWidget);
   });
 }

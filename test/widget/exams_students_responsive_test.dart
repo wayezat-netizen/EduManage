@@ -27,12 +27,16 @@ import 'package:edumanage/features/students/presentation/pages/add_fee_plan_page
 import 'package:edumanage/features/students/presentation/pages/admission_queue_page.dart';
 import 'package:edumanage/features/students/presentation/pages/graduated_students_page.dart';
 import 'package:edumanage/features/students/presentation/pages/old_student_registration_page.dart';
-import 'package:edumanage/features/students/presentation/pages/students_page.dart';
+import 'package:edumanage/features/students/presentation/pages/students_overview_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/hive_test_env.dart';
+
 void main() {
+  // Repositories under these pages are Hive-backed; open the boxes.
+  useHiveTestBoxesOnce();
   Future<void> pumpAt(WidgetTester tester, Widget page, Size size) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1.0;
@@ -82,7 +86,7 @@ void main() {
     'Terms': () => const TermsPage(),
     // Students — the four pages just moved onto the shared cells, plus the
     // module's reference list page.
-    'Students': () => const StudentsPage(),
+    'Students': () => const StudentsOverviewPage(),
     'Admission queue': () => const AdmissionQueuePage(),
     'Graduated students': () => const GraduatedStudentsPage(),
     'Old student registration': () => const OldStudentRegistrationPage(),

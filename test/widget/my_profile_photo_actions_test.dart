@@ -18,6 +18,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../support/hive_test_env.dart';
 
 /// The default banner is a `NetworkImage`, and widget tests have no network —
 /// the request fails and the image service reports it as a test exception.
@@ -82,7 +83,10 @@ class _StubHttpHeaders implements HttpHeaders {
   dynamic noSuchMethod(Invocation invocation) => null;
 }
 
+
 void main() {
+  // Repositories under these pages are Hive-backed; open the boxes.
+  useHiveTestBoxesOnce();
   setUpAll(() => HttpOverrides.global = _StubHttpOverrides());
   tearDownAll(() => HttpOverrides.global = null);
   setUp(() => SharedPreferences.setMockInitialValues({}));

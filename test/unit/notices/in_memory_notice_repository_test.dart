@@ -1,7 +1,13 @@
 import 'package:edumanage/features/notices/data/repositories/mock/in_memory_notice_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../support/hive_test_env.dart';
+
 void main() {
+  // Notices are now persisted to a Hive box; a clean set per case keeps
+  // added/saved/read state from leaking between them.
+  useHiveTestBoxes();
+
   group('InMemoryNoticeRepository', () {
     test('returns notices with pinned ones first, then newest', () async {
       final repo = InMemoryNoticeRepository();

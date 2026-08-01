@@ -49,10 +49,11 @@ class _TimetablePageState extends ConsumerState<TimetablePage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Column(
+          // Stacks on a phone — as a plain Row the title column plus the
+          // fixed-width toggle overflowed by 138px at 420px wide.
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final titleBlock = Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
@@ -69,9 +70,9 @@ class _TimetablePageState extends ConsumerState<TimetablePage> {
                     style: TextStyle(color: t.gray, fontSize: 13.5),
                   ),
                 ],
-              ),
+              );
               // View toggle buttons: Weekly Grid / Day View
-              Container(
+              final toggle = Container(
                 padding: const EdgeInsets.all(4),
                 decoration: BoxDecoration(
                   color: t.bg2,
@@ -94,8 +95,27 @@ class _TimetablePageState extends ConsumerState<TimetablePage> {
                     ),
                   ],
                 ),
-              ),
-            ],
+              );
+
+              if (constraints.maxWidth < 620) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    titleBlock,
+                    const SizedBox(height: 14),
+                    toggle,
+                  ],
+                );
+              }
+              return Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(child: titleBlock),
+                  const SizedBox(width: 16),
+                  toggle,
+                ],
+              );
+            },
           ),
           const SizedBox(height: 24),
           slotsAsync.when(

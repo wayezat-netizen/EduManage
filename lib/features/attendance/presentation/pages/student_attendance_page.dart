@@ -90,7 +90,16 @@ class _StudentAttendancePageState extends ConsumerState<StudentAttendancePage> {
               const SizedBox(height: 20),
               eligAsync.when(
                 loading: () => const SizedBox.shrink(),
-                error: (_, _) => const SizedBox.shrink(),
+                // Say that eligibility could not be worked out rather than
+                // rendering nothing — a silently absent banner is
+                // indistinguishable from "you are eligible".
+                error: (_, _) => AlertBanner(
+                  title: 'Eligibility unavailable',
+                  message:
+                      "We couldn't check your exam eligibility just now. "
+                      'Your attendance below is still accurate.',
+                  icon: Icons.info_outline_rounded,
+                ),
                 data: (e) => _EligibilityBanner(eligibility: e),
               ),
               const SizedBox(height: 20),

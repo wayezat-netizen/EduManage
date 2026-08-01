@@ -36,7 +36,12 @@ class AuthController extends AsyncNotifier<AppUser?> {
     // signIn() setting state itself — invalidating on every auth event
     // caused an infinite refetch loop.
     final sub = repo.authStateChanges().listen((isAuthenticated) {
-      if (!isAuthenticated) {
+      // Never overwrite a failure that signIn() has just published. Rejecting a
+      // wrong-portal login signs the session back out, and this listener —
+      // delivered a microtask later, so `await`ing the sign-out is not enough —
+      // used to replace that AsyncError with AsyncData(null). Both mean "not
+      // signed in" to the router, but only the error carries the reason.
+      if (!isAuthenticated && state is! AsyncError) {
         state = const AsyncData(null);
       }
     });
@@ -49,24 +54,31 @@ Future<Failure?> signIn(String email, String password, {AppRole? expectedRole}) 
     state = const AsyncLoading();
     final repo = ref.read(authRepositoryProvider);
     final result = await repo.signIn(email: email, password: password);
-    return result.match(
-      (failure) {
-        state = AsyncError(failure, StackTrace.current);
-        return failure;
-      },
-      (user) {
-        // Wrong portal (e.g. student credentials on the Teacher login) — reject
-        // even though the email/password themselves were valid.
-        if (expectedRole != null && user.role != expectedRole) {
-          repo.signOut();
-          const failure = AuthFailure('Invalid email or password for this portal.');
-          state = AsyncError(failure, StackTrace.current);
-          return failure;
-        }
-        state = AsyncData(user);
-        return null;
-      },
-    );
+
+    final failure = result.getLeft().toNullable();
+    if (failure != null) {
+      state = AsyncError(failure, StackTrace.current);
+      return failure;
+    }
+
+    final user = result.getOrElse((_) => throw StateError('unreachable'));
+    // Wrong portal (e.g. student credentials on the Teacher login) — reject
+    // even though the email/password themselves were valid.
+    if (expectedRole != null && user.role != expectedRole) {
+      // Awaited, and the error state is set AFTER it lands. Fire-and-forget
+      // let the `authStateChanges` listener in build() run late and overwrite
+      // the AsyncError with AsyncData(null), so the controller's own state no
+      // longer reflected the failure.
+      await repo.signOut();
+      const rejected = AuthFailure(
+        'Invalid email or password for this portal.',
+      );
+      state = AsyncError(rejected, StackTrace.current);
+      return rejected;
+    }
+
+    state = AsyncData(user);
+    return null;
   }
 
   Future<Failure?> signUp({

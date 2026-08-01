@@ -5,8 +5,10 @@
 /// *derived* from the shared attendance roster (`mock_attendance_data.dart`,
 /// the canonical Phase-1 student set that the admin dashboard also reads), so a
 /// student/class shown in Attendance, the Dashboard, and Finance is the SAME
-/// record (`cls-6a/7b/8a`, `std-01..10`). In Phase 2 all of these read the one
-/// `students` / `class_sections` table, so this mirrors that contract now.
+/// record (`std-01..10` in the roster's `g-class-6/7/8`). Class ids and names
+/// are looked up from the roster rather than repeated here — see the roster
+/// lookups below. In Phase 2 all of these read the one `students` /
+/// `class_sections` table, so this mirrors that contract now.
 ///
 /// The fee/challan/scholarship seeds below reference only ids that
 /// exist in that roster; the students/classes deliberately left WITHOUT a plan
@@ -29,6 +31,47 @@ import '../../../domain/entities/scholarship.dart';
 
 const _schoolId = 'demo-school';
 
+// ── Roster lookups ──────────────────────────────────────────────────────────
+// The class a student sits in is READ from the shared roster rather than
+// copied here. Hardcoded copies silently drifted when the classes were renamed
+// to the real client data: challans still said "Grade 6 - A" while the Students
+// module said "Class 6 (Girls)" for the same child, and the class fee plans
+// pointed at `cls-6a`/`cls-7b`, which no longer exist — so those plans applied
+// to nobody. Deriving keeps finance, attendance and students in agreement by
+// construction, which is the contract stated at the top of this file.
+
+/// The roster class id a student is enrolled in, or null if unknown.
+String? rosterClassIdOf(String studentId) {
+  for (final entry in roster.seedRosters().entries) {
+    if (entry.value.any((s) => s.studentId == studentId)) return entry.key;
+  }
+  return null;
+}
+
+/// The roster's display name for a class id (e.g. `Class 6 (Girls)`).
+String rosterClassName(String? classId) {
+  if (classId == null) return '';
+  for (final c in roster.seedClasses) {
+    if (c.id == classId) return c.name;
+  }
+  return classId;
+}
+
+/// The class name a student's records should show — straight from the roster.
+String rosterClassNameOf(String studentId) =>
+    rosterClassName(rosterClassIdOf(studentId));
+
+/// The roster's spelling of a student's name, falling back to [ifMissing] for
+/// ids that are not on the roster (e.g. a not-yet-enrolled applicant).
+String rosterStudentName(String studentId, String ifMissing) {
+  for (final list in roster.seedRosters().values) {
+    for (final s in list) {
+      if (s.studentId == studentId) return s.studentName;
+    }
+  }
+  return ifMissing;
+}
+
 /// A small, realistic set of challans across a few students/classes, mixing
 /// paid / pending / overdue so the dashboard KPIs and status badges are
 /// exercised.
@@ -41,7 +84,6 @@ List<FeeChallan> seedChallans() {
   FeeChallan make({
     required String studentId,
     required String studentName,
-    required String className,
     required String title,
     required double amount,
     required int issueOffset,
@@ -54,8 +96,10 @@ List<FeeChallan> seedChallans() {
       id: 'chal-${seq.toString().padLeft(3, '0')}',
       schoolId: schoolId,
       studentId: studentId,
-      studentName: studentName,
-      className: className,
+      // Name and class come from the roster, so a challan can never disagree
+      // with the Students module about who this is or which class they sit in.
+      studentName: rosterStudentName(studentId, studentName),
+      className: rosterClassNameOf(studentId),
       title: title,
       amount: amount,
       issueDate: daysFromNow(issueOffset),
@@ -71,7 +115,6 @@ List<FeeChallan> seedChallans() {
     make(
       studentId: 'std-01',
       studentName: 'Ayaan Khan',
-      className: 'Grade 6 - A',
       title: 'Tuition Fee — July',
       amount: 8500,
       issueOffset: -20,
@@ -82,7 +125,6 @@ List<FeeChallan> seedChallans() {
     make(
       studentId: 'std-02',
       studentName: 'Fatima Noor',
-      className: 'Grade 6 - A',
       title: 'Tuition Fee — July',
       amount: 8500,
       issueOffset: -20,
@@ -92,7 +134,6 @@ List<FeeChallan> seedChallans() {
     make(
       studentId: 'std-03',
       studentName: 'Hassan Raza',
-      className: 'Grade 7 - B',
       title: 'Tuition Fee — July',
       amount: 9200,
       issueOffset: -20,
@@ -102,7 +143,6 @@ List<FeeChallan> seedChallans() {
     make(
       studentId: 'std-04',
       studentName: 'Zainab Ali',
-      className: 'Grade 7 - B',
       title: 'Tuition Fee — July',
       amount: 9200,
       issueOffset: -20,
@@ -113,7 +153,6 @@ List<FeeChallan> seedChallans() {
     make(
       studentId: 'std-05',
       studentName: 'Bilal Ahmed',
-      className: 'Grade 8 - A',
       title: 'Tuition Fee — July',
       amount: 10500,
       issueOffset: -20,
@@ -123,7 +162,6 @@ List<FeeChallan> seedChallans() {
     make(
       studentId: 'std-02',
       studentName: 'Fatima Noor',
-      className: 'Grade 6 - A',
       title: 'Transport Fee — July',
       amount: 2500,
       issueOffset: -20,
@@ -133,7 +171,6 @@ List<FeeChallan> seedChallans() {
     make(
       studentId: 'std-06',
       studentName: 'Ibrahim Sheikh',
-      className: 'Grade 8 - A',
       title: 'Exam Fee — Mid Term',
       amount: 1500,
       issueOffset: -10,
@@ -143,7 +180,6 @@ List<FeeChallan> seedChallans() {
     make(
       studentId: 'std-01',
       studentName: 'Ayaan Khan',
-      className: 'Grade 6 - A',
       title: 'Transport Fee — July',
       amount: 2500,
       issueOffset: -20,
@@ -156,7 +192,6 @@ List<FeeChallan> seedChallans() {
     make(
       studentId: 'demo-student-ayeshanaeem',
       studentName: 'Ayesha Naeem',
-      className: 'Class 1 - A',
       title: 'Tuition Fee — July',
       amount: 6000,
       issueOffset: -20,
@@ -166,7 +201,6 @@ List<FeeChallan> seedChallans() {
     make(
       studentId: 'demo-student-wayezamir',
       studentName: 'Wayez Amir',
-      className: 'Class 1 - A',
       title: 'Tuition Fee — July',
       amount: 6000,
       issueOffset: -20,
@@ -176,7 +210,6 @@ List<FeeChallan> seedChallans() {
     make(
       studentId: 'demo-student-hafsaeman',
       studentName: 'Hafsa Eman',
-      className: 'Class 1 - A',
       title: 'Tuition Fee — July',
       amount: 6000,
       issueOffset: -20,
@@ -214,15 +247,18 @@ List<StudentRef> seedFinanceStudents() {
 
 // ── Fee plans ───────────────────────────────────────────────────────────────
 
-/// Class-level default plans. `cls-8a` (Grade 8 - A) is deliberately absent so
-/// it surfaces in the New Classes queue. Class ids match the shared roster.
-List<FeePlan> seedClassPlans() => const [
+/// Class-level default plans, keyed to the classes the seeded students are
+/// actually in. The class holding std-05/06 is deliberately left without a plan
+/// so it surfaces in the New Classes queue — that queue is defined as "roster
+/// classes with no plan", so the omission has to be expressed against the real
+/// roster ids, not against ids that no longer exist.
+List<FeePlan> seedClassPlans() => [
   FeePlan(
     id: 'cfp-01',
     schoolId: _schoolId,
     scope: PlanScope.classPlan,
-    classId: 'cls-6a',
-    className: 'Grade 6 - A',
+    classId: rosterClassIdOf('std-01'),
+    className: rosterClassNameOf('std-01'),
     admission: 15000,
     annual: 12000,
     security: 5000,
@@ -238,8 +274,8 @@ List<FeePlan> seedClassPlans() => const [
     id: 'cfp-02',
     schoolId: _schoolId,
     scope: PlanScope.classPlan,
-    classId: 'cls-7b',
-    className: 'Grade 7 - B',
+    classId: rosterClassIdOf('std-03'),
+    className: rosterClassNameOf('std-03'),
     admission: 15000,
     annual: 13000,
     security: 5000,
@@ -254,15 +290,15 @@ List<FeePlan> seedClassPlans() => const [
 ];
 
 /// Per-student override plans. std-04..10 are absent (New Admission queue).
-List<FeePlan> seedStudentPlans() => const [
+List<FeePlan> seedStudentPlans() => [
   FeePlan(
     id: 'sfp-01',
     schoolId: _schoolId,
     scope: PlanScope.studentPlan,
-    classId: 'cls-6a',
-    className: 'Grade 6 - A',
+    classId: rosterClassIdOf('std-01'),
+    className: rosterClassNameOf('std-01'),
     studentId: 'std-01',
-    studentName: 'Ayaan Khan',
+    studentName: rosterStudentName('std-01', 'Ayaan Khan'),
     admission: 15000,
     annual: 12000,
     security: 5000,
@@ -278,10 +314,10 @@ List<FeePlan> seedStudentPlans() => const [
     id: 'sfp-02',
     schoolId: _schoolId,
     scope: PlanScope.studentPlan,
-    classId: 'cls-6a',
-    className: 'Grade 6 - A',
+    classId: rosterClassIdOf('std-02'),
+    className: rosterClassNameOf('std-02'),
     studentId: 'std-02',
-    studentName: 'Fatima Noor',
+    studentName: rosterStudentName('std-02', 'Fatima Noor'),
     admission: 15000,
     annual: 12000,
     security: 5000,
@@ -297,10 +333,10 @@ List<FeePlan> seedStudentPlans() => const [
     id: 'sfp-03',
     schoolId: _schoolId,
     scope: PlanScope.studentPlan,
-    classId: 'cls-7b',
-    className: 'Grade 7 - B',
+    classId: rosterClassIdOf('std-03'),
+    className: rosterClassNameOf('std-03'),
     studentId: 'std-03',
-    studentName: 'Hassan Raza',
+    studentName: rosterStudentName('std-03', 'Hassan Raza'),
     admission: 15000,
     annual: 13000,
     security: 5000,
@@ -324,8 +360,8 @@ List<Scholarship> seedScholarships() {
       id: 'sch-01',
       schoolId: _schoolId,
       studentId: 'std-02',
-      studentName: 'Fatima Noor',
-      className: 'Grade 6 - A',
+      studentName: rosterStudentName('std-02', 'Fatima Noor'),
+      className: rosterClassNameOf('std-02'),
       type: ScholarshipType.needBased,
       scope: ScholarshipScope.tuitionOnly,
       percentage: 25,
@@ -336,8 +372,8 @@ List<Scholarship> seedScholarships() {
       id: 'sch-02',
       schoolId: _schoolId,
       studentId: 'std-04',
-      studentName: 'Zainab Ali',
-      className: 'Grade 7 - B',
+      studentName: rosterStudentName('std-04', 'Zainab Ali'),
+      className: rosterClassNameOf('std-04'),
       type: ScholarshipType.sibling,
       scope: ScholarshipScope.both,
       percentage: 15,
@@ -348,8 +384,8 @@ List<Scholarship> seedScholarships() {
       id: 'sch-03',
       schoolId: _schoolId,
       studentId: 'std-01',
-      studentName: 'Ayaan Khan',
-      className: 'Grade 6 - A',
+      studentName: rosterStudentName('std-01', 'Ayaan Khan'),
+      className: rosterClassNameOf('std-01'),
       type: ScholarshipType.meritBased,
       scope: ScholarshipScope.tuitionOnly,
       amount: 5000,
@@ -360,8 +396,8 @@ List<Scholarship> seedScholarships() {
       id: 'sch-04',
       schoolId: _schoolId,
       studentId: 'std-05',
-      studentName: 'Bilal Ahmed',
-      className: 'Grade 8 - A',
+      studentName: rosterStudentName('std-05', 'Bilal Ahmed'),
+      className: rosterClassNameOf('std-05'),
       type: ScholarshipType.sportBased,
       scope: ScholarshipScope.admissionOnly,
       percentage: 50,

@@ -37,7 +37,7 @@ class _TermsPageState extends ConsumerState<TermsPage> {
     return PageScaffold(
       title: 'Terms',
       subtitle: 'Divide each academic year into the periods you report on.',
-    
+
       icon: Icons.date_range_rounded,
       action: FilledButton.icon(
         onPressed: () => _openForm(),
@@ -81,99 +81,66 @@ class _TermsPageState extends ConsumerState<TermsPage> {
               _summary(terms),
               const SizedBox(height: 24),
               AppDataTable<Term>(
-                  rows: filtered,
-                  rowsPerPage: 12,
-                  initialSortColumn: 0,
-                  emptyIcon: Icons.filter_alt_off_rounded,
-                  emptyTitle: 'No matching terms',
-                  emptyMessage:
-                      'No term matches your search or filters. Try clearing '
-                      'them to see everything.',
-                  header: AppToolbar(
-                    // Everything lives in the left-aligned `search` slot so the
-                    // controls start from the left with no empty gap.
-                    search: LayoutBuilder(
-                      builder: (context, constraints) {
-                        const gap = 12.0;
-                        final isWide = constraints.maxWidth >= 640;
-
-                        if (isWide) {
-                          // Wide: search + year filter on one left-aligned line.
-                          return Wrap(
-                            spacing: gap,
-                            runSpacing: gap,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: [
-                              SizedBox(width: 320, child: searchField),
-                              if (yearDropdown != null)
-                                SizedBox(width: 200, child: yearDropdown),
-                            ],
-                          );
-                        }
-
-                        // Small: full-width search, filter full-width below.
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            searchField,
-                            if (yearDropdown != null) ...[
-                              const SizedBox(height: gap),
-                              yearDropdown,
-                            ],
-                          ],
-                        );
-                      },
-                    ),
-                  ),
-                  columns: [
-                    AppColumn(
-                      label: 'Term',
-                      sortBy: (term) => term.name.toLowerCase(),
-                      cell: (term) => NameCell(
-                        term.name,
-                        icon: Icons.date_range_rounded,
-                      ),
-                    ),
-                    AppColumn(
-                      label: 'Academic Year',
-                      sortBy: yearName,
-                      cell: (term) => ValueCell(yearName(term)),
-                    ),
-                    AppColumn(
-                      label: 'Starts',
-                      sortBy: (term) =>
-                          term.startDate ??
-                          DateTime.fromMillisecondsSinceEpoch(0),
-                      cell: (term) => DateCell(term.startDate),
-                    ),
-                    AppColumn(
-                      label: 'Ends',
-                      sortBy: (term) =>
-                          term.endDate ?? DateTime.fromMillisecondsSinceEpoch(0),
-                      cell: (term) => DateCell(term.endDate),
-                    ),
-                    AppColumn(
-                      label: 'Status',
-                      cell: (term) => _termStatus(term),
-                    ),
-                    AppColumn(
-                      label: 'Actions',
-                      cell: (term) => RowActions([
-                        RowAction(
-                          icon: Icons.edit_outlined,
-                          tooltip: 'Edit term',
-                          onPressed: () => _openForm(existing: term),
-                        ),
-                        RowAction(
-                          icon: Icons.delete_outline_rounded,
-                          tooltip: 'Delete term',
-                          danger: true,
-                          onPressed: () => _confirmDelete(term),
-                        ),
-                      ]),
-                    ),
-                  ],
+                rows: filtered,
+                rowsPerPage: 12,
+                initialSortColumn: 0,
+                emptyIcon: Icons.filter_alt_off_rounded,
+                emptyTitle: 'No matching terms',
+                emptyMessage:
+                    'No term matches your search or filters. Try clearing '
+                    'them to see everything.',
+                header: AppToolbar(
+                  // Left-aligned cluster: the controls start from the left
+                  // with no empty gap.
+                  compact: true,
+                  search: searchField,
+                  filterWidth: 200,
+                  filters: [?yearDropdown],
                 ),
+                columns: [
+                  AppColumn(
+                    label: 'Term',
+                    sortBy: (term) => term.name.toLowerCase(),
+                    cell: (term) =>
+                        NameCell(term.name, icon: Icons.date_range_rounded),
+                  ),
+                  AppColumn(
+                    label: 'Academic Year',
+                    sortBy: yearName,
+                    cell: (term) => ValueCell(yearName(term)),
+                  ),
+                  AppColumn(
+                    label: 'Starts',
+                    sortBy: (term) =>
+                        term.startDate ??
+                        DateTime.fromMillisecondsSinceEpoch(0),
+                    cell: (term) => DateCell(term.startDate),
+                  ),
+                  AppColumn(
+                    label: 'Ends',
+                    sortBy: (term) =>
+                        term.endDate ?? DateTime.fromMillisecondsSinceEpoch(0),
+                    cell: (term) => DateCell(term.endDate),
+                  ),
+                  AppColumn(label: 'Status', cell: (term) => _termStatus(term)),
+                  AppColumn(
+                    label: 'Actions',
+                    cell: (term) => RowActions([
+                      RowAction(
+                        icon: Icons.edit_outlined,
+                        tooltip: 'Edit term',
+                        onPressed: () => _openForm(existing: term),
+                      ),
+                      RowAction(
+                        icon: Icons.delete_outline_rounded,
+                        tooltip: 'Delete term',
+                        danger: true,
+                        onPressed: () => _confirmDelete(term),
+                      ),
+                    ]),
+                  ),
+                ],
+              ),
             ],
           );
         },
@@ -258,8 +225,7 @@ class _TermsPageState extends ConsumerState<TermsPage> {
           spacing: gap,
           runSpacing: gap,
           children: [
-            for (final card in cards)
-              SizedBox(width: itemWidth, child: card),
+            for (final card in cards) SizedBox(width: itemWidth, child: card),
           ],
         );
       },

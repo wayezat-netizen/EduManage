@@ -2,8 +2,15 @@ import 'package:edumanage/core/constants/app_constants.dart';
 import 'package:edumanage/features/teachers/data/repositories/mock/in_memory_staff_repository.dart';
 import 'package:edumanage/features/teachers/domain/entities/staff.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  // The staff repository persists through SharedPreferences, which needs the
+  // binding up and a backing store installed. Each test starts from an empty
+  // store so it sees the seed, not a previous test's writes.
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
   group('InMemoryStaffRepository', () {
     test('seeds staff with extensible posts and a separate admin privilege',
         () async {

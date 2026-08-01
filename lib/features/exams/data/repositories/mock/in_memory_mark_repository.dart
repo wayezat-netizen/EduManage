@@ -5,16 +5,47 @@ library;
 import 'package:fpdart/fpdart.dart';
 
 import '../../../../../core/error/failure.dart';
+import '../../../../../core/persistence/hive_boxes.dart';
+import '../../../../../core/persistence/json_box_store.dart';
 import '../../../../attendance/data/repositories/mock/mock_attendance_data.dart'
     as roster;
 import '../../../domain/entities/mark.dart';
 import '../../../domain/repositories/mark_repository.dart';
+import '../../persistence/exam_json.dart';
 import 'mock_exam_data.dart';
 
 class InMemoryMarkRepository implements MarkRepository {
-  InMemoryMarkRepository() : _marks = seedMarks().toList();
+  InMemoryMarkRepository() : _marks = seedMarks().toList() {
+    // Entered marks are now durable. A teacher who filled in a whole exam's
+    // grid, saw "Marks saved." and restarted the app previously came back to an
+    // empty grid — the single most damaging thing this module could do.
+    //
+    // Stored one list per exam: that is how the grid is read and written, so a
+    // save touches exactly the exams that changed.
+    for (final entry in _store.readAll().entries) {
+      _marks
+        ..removeWhere((m) => m.examId == entry.key)
+        ..addAll(entry.value);
+    }
+  }
+
+  final _store = JsonListStore<Mark>(
+    HiveBoxes.examResults,
+    encode: markToJson,
+    decode: markFromJson,
+  );
 
   final List<Mark> _marks;
+
+  /// Rewrite the stored list for each exam touched by a save.
+  void _persistExams(Set<String> examIds) {
+    for (final examId in examIds) {
+      persistInBackground(
+        _store.put(examId, _marks.where((m) => m.examId == examId).toList()),
+        'marks for $examId',
+      );
+    }
+  }
 
   @override
   Future<Either<Failure, List<Mark>>> fetchGrid({
@@ -84,6 +115,7 @@ class InMemoryMarkRepository implements MarkRepository {
       // Only persist entered marks (a blank clears any previous value).
       if (m.marksObtained != null) _marks.add(m);
     }
+    _persistExams({for (final m in marks) m.examId});
     return const Right(unit);
   }
 }

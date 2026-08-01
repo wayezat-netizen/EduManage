@@ -43,6 +43,12 @@ class ScheduleEntry {
 /// sizes change.
 const double _scheduleRowHeight = 58;
 
+/// Laid-out height of the "view all" footer link — measured (31px: 12.5px text
+/// with 6px padding either side, plus the InkWell's own rounding). Measured the
+/// same way as [_scheduleRowHeight]; re-check if the link's type or padding
+/// changes. Estimating it low silently costs a pixel of overflow.
+const double _footerHeight = 31;
+
 /// A titled agenda list: colored bar + gradient avatar + title + time per row,
 /// with an optional "view all" link in the footer.
 class ScheduleCard extends StatelessWidget {
@@ -116,26 +122,39 @@ class ScheduleCard extends StatelessWidget {
                 // already there to reach the rest.
                 //
                 // The measurement happens *inside* the Expanded rather than
-                // from the card's own height: that way the header and footer
-                // have already been subtracted by the layout itself, so there
-                // are no estimated chrome heights to drift out of date. Only
-                // the row height is a constant, and that one is exact.
+                // from the card's own height, so the header is subtracted by
+                // the layout itself rather than estimated. The footer is now
+                // measured within that same space (see below), which is what
+                // lets the card drop it instead of overflowing.
                 Expanded(
                   child: LayoutBuilder(
                     builder: (context, rc) {
+                      // The footer lives INSIDE the measured area, not after it.
+                      // Sitting outside, it was a fixed cost the Expanded could
+                      // not shrink below: on a short window (1280x620) the
+                      // header plus footer alone exceeded the card and it
+                      // overflowed by 8px. Now it is dropped exactly like the
+                      // rows it sits under, and the card can never overflow.
+                      final canFooter =
+                          footer != null &&
+                          rc.maxHeight >= _footerHeight + _scheduleRowHeight;
+                      final rowSpace =
+                          rc.maxHeight - (canFooter ? _footerHeight : 0);
                       // n rows occupy `58n - 1` (every row after the first adds
                       // a 1px divider), so n <= (H + 1) / 58.
-                      final fits = ((rc.maxHeight + 1) / _scheduleRowHeight)
+                      final fits = ((rowSpace + 1) / _scheduleRowHeight)
                           .floor()
                           .clamp(0, entries.length);
                       return Column(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: rowsFor(fits),
+                        children: [
+                          ...rowsFor(fits),
+                          if (canFooter) footer,
+                        ],
                       );
                     },
                   ),
                 ),
-                ?footer,
               ],
             );
           }

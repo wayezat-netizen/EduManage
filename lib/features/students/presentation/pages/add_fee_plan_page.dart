@@ -281,8 +281,12 @@ Future<void> _showFeeDetails(
   WidgetRef ref,
   Student s,
 ) async {
-  final plansRes = await ref.read(feePlanRepositoryProvider).fetchStudentPlans();
-  final schRes = await ref.read(scholarshipRepositoryProvider).fetchScholarships();
+  final plansRes = await ref
+      .read(feePlanRepositoryProvider)
+      .fetchStudentPlans();
+  final schRes = await ref
+      .read(scholarshipRepositoryProvider)
+      .fetchScholarships();
   final chalRes = await ref.read(challanRepositoryProvider).fetchChallans();
   if (!context.mounted) return;
 
@@ -327,36 +331,33 @@ Future<void> _showFeeDetails(
   // A page, not a modal — matching the Add Fee Plan action beside it and the
   // read-only detail views the Staff module already uses.
   await Navigator.of(context).push<void>(
-    MaterialPageRoute(
-      builder: (context) {
-        final t = Theme.of(context).extension<AppTokens>()!;
-        return Scaffold(
-          backgroundColor: t.bg,
-          body: SafeArea(
-            child: PageScaffold(
-              title: '${s.fullName} — Fee Details',
-              subtitle:
-                  '${s.className ?? "—"} · Roll ${s.rollNumber ?? "—"}',
-              breadcrumbs: const ['Students', 'Add Student Fee', 'Fee Details'],
-              icon: Icons.payments_rounded,
-              action: AppButton(
-                label: 'Close',
-                variant: AppButtonVariant.text,
-                onPressed: () => Navigator.of(context).pop(),
-              ),
-              child: AppCard(
-                child: _FeeDetailsBody(
-                  plan: plan,
-                  scholarship: scholarship,
-                  discount: discount,
-                  paymentStatus: paymentStatus,
-                ),
+    appPageRoute((context) {
+      final t = Theme.of(context).extension<AppTokens>()!;
+      return Scaffold(
+        backgroundColor: t.bg,
+        body: SafeArea(
+          child: PageScaffold(
+            title: '${s.fullName} — Fee Details',
+            subtitle: '${s.className ?? "—"} · Roll ${s.rollNumber ?? "—"}',
+            breadcrumbs: const ['Students', 'Add Student Fee', 'Fee Details'],
+            icon: Icons.payments_rounded,
+            action: AppButton(
+              label: 'Close',
+              variant: AppButtonVariant.text,
+              onPressed: () => Navigator.of(context).pop(),
+            ),
+            child: AppCard(
+              child: _FeeDetailsBody(
+                plan: plan,
+                scholarship: scholarship,
+                discount: discount,
+                paymentStatus: paymentStatus,
               ),
             ),
           ),
-        );
-      },
-    ),
+        ),
+      );
+    }),
   );
 }
 

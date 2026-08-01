@@ -7,6 +7,7 @@ import 'package:edumanage/app/app.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import '../support/hive_test_env.dart';
 
 /// Ayesha's login card is a fixed-width design tuned for the (unbundled)
 /// 'Outfit' font; under Flutter's test font a couple of inner rows overflow by
@@ -21,7 +22,10 @@ void _drainOverflow(WidgetTester tester) {
   }
 }
 
+
 void main() {
+  // Repositories under these pages are Hive-backed; open the boxes.
+  useHiveTestBoxesOnce();
   testWidgets('boots to welcome, role tile → login, valid creds → shell',
       (tester) async {
     tester.view.physicalSize = const Size(1400, 1000);
@@ -58,7 +62,7 @@ void main() {
     // Login screen is shown (its title is a RichText, so key off a plain-text
     // element unique to the login form instead).
     expect(find.text('Remember Me'), findsOneWidget);
-    expect(find.text('School Portal'), findsNothing); // shell not reached yet
+    expect(find.text('Student Portal'), findsNothing); // shell not reached yet
 
     // 3) Entering valid demo credentials and submitting enters the shell.
     final fields = find.byType(TextField);
@@ -71,7 +75,7 @@ void main() {
     _drainOverflow(tester);
 
     expect(find.text('Remember Me'), findsNothing); // login screen left
-    expect(find.text('School Portal'), findsOneWidget); // inside the app shell
+    expect(find.text('Student Portal'), findsWidgets); // inside the app shell
     // Student name shows in both the topbar and the dashboard greeting.
     expect(find.textContaining('Ali Hassan'), findsWidgets);
     expect(find.text('My Attendance'), findsWidgets); // student dashboard KPI

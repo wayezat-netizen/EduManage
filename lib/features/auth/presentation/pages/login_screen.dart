@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/gestures.dart';
 import 'dart:ui' as ui;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/constants/app_constants.dart';
+import '../../../../core/persistence/hive_boxes.dart';
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../controllers/auth_controller.dart';
@@ -24,6 +24,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
 
+  // Owned here so "Next" on the email field can hand focus to the password
+  // field instead of submitting the form.
+  final _emailFocus = FocusNode();
+  final _passwordFocus = FocusNode();
+
   bool rememberMe = false;
   bool obscurePassword = true;
   bool isLoading = false;
@@ -42,6 +47,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
   static const Color _surface = PortalPalette.surface;
   static const Color _fieldBorder = PortalPalette.fieldBorder;
 
+  /// Where "Remember Me" stores the email, per portal — a teacher and an admin
+  /// signing in on the same device keep their own.
+  String get _rememberKey => 'auth.rememberedEmail.${widget.role}';
+
   @override
   void initState() {
     super.initState();
@@ -49,12 +58,22 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
       vsync: this,
       duration: const Duration(milliseconds: 620),
     )..forward();
+
+    // Restore the remembered email. The checkbox used to be pure decoration —
+    // its value was written to a field nothing ever read.
+    final remembered = AppMetaStore.getString(_rememberKey);
+    if (remembered != null && remembered.isNotEmpty) {
+      _emailController.text = remembered;
+      rememberMe = true;
+    }
   }
 
   @override
   void dispose() {
     _emailController.dispose();
     _passwordController.dispose();
+    _emailFocus.dispose();
+    _passwordFocus.dispose();
     _entryController.dispose();
     super.dispose();
   }
@@ -93,6 +112,44 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
       });
       return;
     }
+
+    // Signed in: honour the checkbox. Only the email is kept — never the
+    // password, and never an auto-login token.
+    if (rememberMe) {
+      await AppMetaStore.setString(
+        _rememberKey,
+        _emailController.text.trim(),
+      );
+    } else {
+      await AppMetaStore.setString(_rememberKey, '');
+    }
+  }
+
+  /// There is no self-service reset in the offline build (and no mail gateway),
+  /// so the honest answer is to tell the user who can reset it — better than a
+  /// styled button that silently does nothing.
+  Future<void> _showForgotPassword() async {
+    final t = Theme.of(context).extension<AppTokens>()!;
+    await showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        icon: Icon(Icons.lock_reset_rounded, color: t.royal, size: 28),
+        title: const Text('Reset your password'),
+        content: const Text(
+          'Passwords are managed by your school office. Contact the school '
+          'administrator to have yours reset — they can issue a new one from '
+          'the admin portal straight away.',
+          style: TextStyle(height: 1.45),
+        ),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Got it'),
+          ),
+        ],
+      ),
+    );
   }
 
   void _submit() {
@@ -568,23 +625,32 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
         const SizedBox(height: 7),
         _HoverField(
           controller: _emailController,
+          focusNode: _emailFocus,
           hint: widget.role == 'teacher'
               ? 'teacher@edumanage.pk'
               : (widget.role == 'student'
                   ? 'student@edumanage.pk'
                   : 'admin@edumanage.pk'),
           icon: Icons.mail_outline_rounded,
+          keyboardType: TextInputType.emailAddress,
+          autofillHints: const [AutofillHints.username, AutofillHints.email],
           textInputAction: TextInputAction.next,
-          onSubmitted: _submit,
+          // "Next" must move to the password field. It used to run the whole
+          // login, so pressing Enter after typing an email submitted an empty
+          // password and answered with a validation error — on the app's very
+          // first interaction.
+          onSubmitted: () => _passwordFocus.requestFocus(),
         ),
         const SizedBox(height: 16),
         _label('Password', t),
         const SizedBox(height: 7),
         _HoverField(
           controller: _passwordController,
+          focusNode: _passwordFocus,
           hint: 'Enter your password',
           icon: Icons.lock_outline_rounded,
           obscureText: obscurePassword,
+          autofillHints: const [AutofillHints.password],
           textInputAction: TextInputAction.done,
           onSubmitted: _submit,
           suffix: IconButton(
@@ -607,7 +673,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
               height: 20,
               child: Checkbox(
                 value: rememberMe,
-                onChanged: (v) => setState(() => rememberMe = v ?? false),
+                onChanged: (v) {
+                  final on = v ?? false;
+                  setState(() => rememberMe = on);
+                  // Unticking clears the stored email immediately, rather than
+                  // waiting for a successful sign-in that may never come.
+                  if (!on) AppMetaStore.setString(_rememberKey, '');
+                },
                 activeColor: _ctaBlue,
                 checkColor: Colors.white,
                 side: const BorderSide(color: Color(0xFFC6D2E6), width: 1.5),
@@ -628,7 +700,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
             ),
             const Spacer(),
             TextButton(
-              onPressed: () {},
+              onPressed: _showForgotPassword,
               style: TextButton.styleFrom(
                 foregroundColor: _ctaBlue,
                 padding: EdgeInsets.zero,
@@ -1069,6 +1141,9 @@ class _HoverField extends StatefulWidget {
     required this.onSubmitted,
     this.obscureText = false,
     this.suffix,
+    this.focusNode,
+    this.keyboardType,
+    this.autofillHints,
   });
 
   final TextEditingController controller;
@@ -1079,12 +1154,22 @@ class _HoverField extends StatefulWidget {
   final bool obscureText;
   final Widget? suffix;
 
+  /// Supplied by the login form so it can move focus between the two fields.
+  /// When null the field owns a private node, as before.
+  final FocusNode? focusNode;
+
+  final TextInputType? keyboardType;
+  final Iterable<String>? autofillHints;
+
   @override
   State<_HoverField> createState() => _HoverFieldState();
 }
 
 class _HoverFieldState extends State<_HoverField> {
-  final FocusNode _focusNode = FocusNode();
+  /// Only created (and therefore only disposed) when the caller did not supply
+  /// one — disposing a node we do not own would break the owner.
+  FocusNode? _ownedNode;
+  FocusNode get _focusNode => widget.focusNode ?? (_ownedNode ??= FocusNode());
   bool _hovering = false;
 
   static const Color _ctaBlue = Color(0xFF2F6BFF);
@@ -1094,12 +1179,18 @@ class _HoverFieldState extends State<_HoverField> {
   @override
   void initState() {
     super.initState();
-    _focusNode.addListener(() => setState(() {}));
+    _focusNode.addListener(_onFocusChanged);
+  }
+
+  void _onFocusChanged() {
+    if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
-    _focusNode.dispose();
+    // Detach from a node we do not own before dropping our own.
+    widget.focusNode?.removeListener(_onFocusChanged);
+    _ownedNode?.dispose();
     super.dispose();
   }
 
@@ -1138,6 +1229,8 @@ class _HoverFieldState extends State<_HoverField> {
           controller: widget.controller,
           focusNode: _focusNode,
           obscureText: widget.obscureText,
+          keyboardType: widget.keyboardType,
+          autofillHints: widget.autofillHints,
           textInputAction: widget.textInputAction,
           onSubmitted: (_) => widget.onSubmitted(),
           decoration: InputDecoration(

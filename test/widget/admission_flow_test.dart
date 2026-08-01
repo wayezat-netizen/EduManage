@@ -10,6 +10,7 @@ import 'package:edumanage/features/finance/domain/repositories/fee_plan_reposito
 import 'package:edumanage/features/finance/presentation/controllers/finance_providers.dart';
 import 'package:edumanage/features/students/domain/entities/registration.dart';
 import 'package:edumanage/features/students/presentation/pages/admission_flow_page.dart';
+import '../support/hive_test_env.dart';
 
 class _StubFeePlanRepo implements FeePlanRepository {
   @override
@@ -39,7 +40,10 @@ class _StubFeePlanRepo implements FeePlanRepository {
   Future<Either<Failure, Unit>> deletePlan(String id) async => Right(unit);
 }
 
+
 void main() {
+  // Repositories under these pages are Hive-backed; open the boxes.
+  useHiveTestBoxesOnce();
   final reg = Registration(
     id: 'reg1',
     schoolId: 'demo-school',

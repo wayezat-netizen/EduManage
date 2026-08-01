@@ -4,6 +4,7 @@
 library;
 
 import '../../../../../core/persistence/hive_boxes.dart';
+import '../../../../../core/persistence/id_sequence.dart';
 import '../../../../../core/persistence/json_box_store.dart';
 import '../../../../attendance/data/repositories/mock/mock_attendance_data.dart'
     as roster;
@@ -21,23 +22,50 @@ class MockStudentRepository implements StudentRepository {
         idOf: (s) => s.id,
       ) {
     final loaded = _store.readAll();
-    // Re-seed when the store predates the demo-student logins or is not using client class data.
-    final hasDemoLogins =
-        loaded.any((s) => s.id == 'demo-student-ayeshanaeem') &&
-        loaded.any((s) => s.id == 'demo-student');
-    final isClientData = loaded.any((s) => s.classId != null && (s.classId!.startsWith('g-') || s.classId!.startsWith('b-')));
-    if (_store.isEmpty || !hasDemoLogins || !isClientData) {
-      _store.clear();
+    if (_store.isEmpty) {
       _students = seedStudents().toList();
       _store.putAll(_students);
+      AppMetaStore.setInt(_schemaKey, _schemaVersion);
+    } else if (AppMetaStore.getInt(_schemaKey) < _schemaVersion) {
+      // Migration: earlier builds wrote rows that predate the demo-student
+      // logins and the client class ids. This used to be inferred by sniffing
+      // the CONTENT of the box and answered with `_store.clear()` — so an admin
+      // deleting a seeded demo student, or the last `g-`/`b-` class student,
+      // silently wiped every real admission on the next launch.
+      //
+      // Now it is an explicit, once-only schema bump that REFRESHES the seed
+      // rows in place and keeps everything the user entered.
+      _students = _migrate(loaded);
+      _store.putAll(_students);
+      AppMetaStore.setInt(_schemaKey, _schemaVersion);
     } else {
       _students = loaded;
     }
+    // Resume the id counter past what is already stored; restarting used to
+    // re-mint `std-new-101` and overwrite the previous session's student.
+    _seq = highestSequence(_students.map((s) => s.id), 'std-new-', floor: 100);
+  }
+
+  /// Bump when [seedStudents] changes shape in a way existing boxes must pick
+  /// up. Seed rows are replaced; user-entered rows are always preserved.
+  static const _schemaVersion = 3;
+  static const _schemaKey = 'students.schemaVersion';
+
+  static List<Student> _migrate(List<Student> loaded) {
+    final seeds = seedStudents().toList();
+    final seedIds = {for (final s in seeds) s.id};
+    return [
+      ...seeds,
+      // Anything the admin created (or a seed row that has since been given a
+      // new id) survives the migration untouched.
+      for (final s in loaded)
+        if (!seedIds.contains(s.id)) s,
+    ];
   }
 
   final JsonBoxStore<Student> _store;
   late final List<Student> _students;
-  var _seq = 100;
+  late int _seq;
 
   String? _className(String? classId) {
     if (classId == null) return null;

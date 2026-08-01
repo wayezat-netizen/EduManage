@@ -1,11 +1,13 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:edumanage/core/persistence/hive_boxes.dart';
+import 'package:edumanage/core/persistence/json_box_store.dart';
 import 'package:edumanage/features/attendance/data/repositories/mock/mock_attendance_data.dart'
     as roster;
+import 'subject_json.dart';
 import 'subject_model.dart';
 
-/// Temporary offline mock — keeps subjects in memory instead of hitting Supabase.
-/// Data resets every time the app restarts.
+/// Offline subjects catalogue, durably persisted to a Hive box.
 ///
 /// Class/teacher data is no longer owned here — it comes from the real
 /// class/teacher providers (see [AddSubjectScreen]) so this repository and
@@ -13,7 +15,25 @@ import 'subject_model.dart';
 class SubjectsRepository {
   SubjectsRepository();
 
-  static final List<SubjectModel> _subjects = _seedSubjects();
+  static final _store = JsonBoxStore<SubjectModel>(
+    HiveBoxes.subjects,
+    encode: subjectToJson,
+    decode: subjectFromJson,
+    idOf: (s) => s.id,
+  );
+
+  /// Seeded on first launch, then read back from the box — adding or editing a
+  /// subject used to be undone by the next restart.
+  static final List<SubjectModel> _subjects = _load();
+
+  static List<SubjectModel> _load() {
+    if (_store.isEmpty) {
+      final seeded = _seedSubjects();
+      _store.putAll(seeded);
+      return seeded;
+    }
+    return _store.readAll();
+  }
 
   static List<SubjectModel> _seedSubjects() {
     final list = <SubjectModel>[];
@@ -135,6 +155,7 @@ class SubjectsRepository {
         teacherName: teacherName,
         createdAt: existing.createdAt,
       );
+      persistInBackground(_store.put(_subjects[index]), 'subject $id');
     }
   }
 
@@ -148,19 +169,22 @@ class SubjectsRepository {
     required String status,
   }) async {
 
-    _subjects.add(
-      SubjectModel(
-        id: DateTime.now().millisecondsSinceEpoch.toString(),
-        name: name,
-        status: status,
-        classId: classId,
-        className: className,
-        sectionName: sectionName,
-        teacherId: teacherId,
-        teacherName: teacherName,
-        createdAt: DateTime.now(),
-      ),
+    final subject = SubjectModel(
+      // Epoch-millis id: already collision-free across restarts (it is derived
+      // from the clock, not from a counter that resets), so it needs no
+      // sequence recovery.
+      id: DateTime.now().millisecondsSinceEpoch.toString(),
+      name: name,
+      status: status,
+      classId: classId,
+      className: className,
+      sectionName: sectionName,
+      teacherId: teacherId,
+      teacherName: teacherName,
+      createdAt: DateTime.now(),
     );
+    _subjects.add(subject);
+    persistInBackground(_store.put(subject), 'subject ${subject.id}');
   }
 }
 

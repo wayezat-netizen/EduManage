@@ -74,6 +74,13 @@ void main() {
       isTrue,
       reason: 'at least one class must lack a plan for the New Classes queue',
     );
+    // Specifically: the class holding std-05/06 is the one deliberately left
+    // unplanned, and the classes holding std-01 and std-03 are the planned
+    // ones. Asserted here rather than in the widget smoke test, where the
+    // table's pagination can push a named class onto a later page.
+    expect(plannedClassIds, contains(rosterClassIdOf('std-01')));
+    expect(plannedClassIds, contains(rosterClassIdOf('std-03')));
+    expect(plannedClassIds, isNot(contains(rosterClassIdOf('std-05'))));
     // At least one student has no student-level plan (New Admission queue).
     final plannedStudentIds = seedStudentPlans().map((p) => p.studentId).toSet();
     expect(

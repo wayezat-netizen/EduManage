@@ -15,7 +15,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/hive_test_env.dart';
+
 void main() {
+  // Repositories under these pages are Hive-backed; open the boxes.
+  useHiveTestBoxesOnce();
   Future<void> pump(WidgetTester tester, Widget page) async {
     tester.view.physicalSize = const Size(1300, 2200);
     tester.view.devicePixelRatio = 1.0;
@@ -40,7 +44,8 @@ void main() {
 
   testWidgets('Non-teaching staff view renders', (tester) async {
     await pump(tester, const StaffListPage(view: StaffView.nonTeaching));
-    expect(find.text('Staff (Non-Teaching)'), findsOneWidget);
+    // The heading and the breadcrumb both carry the view's name.
+    expect(find.text('Staff (Non-Teaching)'), findsWidgets);
   });
 
   testWidgets('Administrator page renders admins', (tester) async {
@@ -77,12 +82,12 @@ void main() {
       const SendSmsPage(recipientGroup: SmsRecipient.student),
     );
     expect(find.text('Send SMS to Student'), findsWidgets);
-    expect(find.text('Message Category (optional)'), findsOneWidget);
+    expect(find.text('Message Type (Category)'), findsWidgets);
   });
 
   testWidgets('View SMS shows the sent log', (tester) async {
     await pump(tester, const ViewSmsPage());
-    expect(find.text('View SMS'), findsWidgets);
+    expect(find.text('View SMS Log'), findsWidgets);
   });
 
   testWidgets('Settings shows theme choices', (tester) async {
@@ -99,6 +104,8 @@ void main() {
 
   testWidgets('Attendance Reports renders the filter bar', (tester) async {
     await pump(tester, const AttendanceReportsPage());
-    expect(find.text('Run Report'), findsOneWidget);
+    expect(find.text('Attendance Reports'), findsOneWidget);
+    // The action is disabled until a class/student is picked, but present.
+    expect(find.widgetWithText(FilledButton, 'Create Report'), findsOneWidget);
   });
 }

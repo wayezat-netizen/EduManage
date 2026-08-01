@@ -9,6 +9,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/hive_test_env.dart';
+
 void _drain(WidgetTester tester) {
   while (true) {
     final ex = tester.takeException();
@@ -30,6 +32,9 @@ Future<void> _tap(WidgetTester tester, String label) async {
 const _placeholder = 'This module is scaffolded and ready to build.';
 
 void main() {
+  // The app boots its Hive-backed repositories, so the boxes must be open.
+  useHiveTestBoxesOnce();
+
   testWidgets('Admin: the Junior exam section + Report Card/Promotion open real pages',
       (tester) async {
     tester.view.physicalSize = const Size(1400, 1900);
@@ -58,7 +63,7 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     await tester.pumpAndSettle();
     _drain(tester);
-    expect(find.text('School Portal'), findsOneWidget);
+    expect(find.text('Admin Portal'), findsOneWidget);
 
     // Expand the Junior curriculum section, then open each screen.
     await _tap(tester, 'Junior');

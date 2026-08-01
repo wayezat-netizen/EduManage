@@ -5,17 +5,42 @@ library;
 import 'package:fpdart/fpdart.dart';
 
 import '../../../../../core/error/failure.dart';
+import '../../../../../core/persistence/hive_boxes.dart';
+import '../../../../../core/persistence/id_sequence.dart';
+import '../../../../../core/persistence/json_box_store.dart';
 import '../../../../attendance/data/repositories/mock/mock_attendance_data.dart'
     as roster;
 import '../../../domain/entities/exam.dart';
 import '../../../domain/repositories/exam_repository.dart';
+import '../../persistence/exam_json.dart';
 import 'mock_exam_data.dart';
 
 class InMemoryExamRepository implements ExamRepository {
-  InMemoryExamRepository() : _exams = seedExams().toList();
+  InMemoryExamRepository() {
+    // Exams created by "Start Term" / "Add Board Exam" are now durable — they
+    // used to disappear on restart, taking every mark entered against them out
+    // of reach.
+    if (_store.isEmpty) {
+      _exams = seedExams().toList();
+      _store.putAll(_exams);
+    } else {
+      _exams = _store.readAll();
+    }
+    // Exam ids carry the counter in their LAST segment
+    // (`exam-<classId>-<n>` / `exam-<curriculum>-<n>`), so scan trailing
+    // numbers rather than a fixed prefix.
+    _seq = highestTrailingSequence(_exams.map((e) => e.id), floor: 100);
+  }
 
-  final List<Exam> _exams;
-  var _seq = 100;
+  final _store = JsonBoxStore<Exam>(
+    HiveBoxes.exams,
+    encode: examToJson,
+    decode: examFromJson,
+    idOf: (e) => e.id,
+  );
+
+  late final List<Exam> _exams;
+  late int _seq;
 
   @override
   Future<Either<Failure, List<Exam>>> fetchExams(String curriculumType) async =>
@@ -55,6 +80,7 @@ class InMemoryExamRepository implements ExamRepository {
       );
     }
     _exams.addAll(created);
+    persistInBackground(_store.putAll(created), '${created.length} exams');
     return Right(created);
   }
 
@@ -83,6 +109,7 @@ class InMemoryExamRepository implements ExamRepository {
       examType: examType,
     );
     _exams.add(exam);
+    persistInBackground(_store.put(exam), 'exam ${exam.id}');
     return Right(exam);
   }
 

@@ -31,8 +31,8 @@ Future<bool> showStaffForm(
   String? defaultPost,
 }) async {
   final saved = await Navigator.of(context).push<bool>(
-    MaterialPageRoute(
-      builder: (_) => Consumer(
+    appPageRoute(
+      (_) => Consumer(
         builder: (context, ref, _) => Scaffold(
           backgroundColor: Theme.of(context).extension<AppTokens>()!.bg,
           body: SafeArea(
@@ -78,7 +78,8 @@ class _StaffFormViewState extends ConsumerState<StaffFormView> {
     final e = widget.existing;
     // Post is an extensible string (plan §2), so a custom/legacy value must
     // stay selectable rather than silently resetting to the first option.
-    final post = e?.post ?? widget.defaultPost ?? TeacherPostOptions.values.first;
+    final post =
+        e?.post ?? widget.defaultPost ?? TeacherPostOptions.values.first;
     final postOptions = <String>{...StaffPostOptions.values, post}.toList();
 
     return AppFormView(
@@ -101,10 +102,7 @@ class _StaffFormViewState extends ConsumerState<StaffFormView> {
 
   List<AppFormFieldSpec> _fields(List<String> postOptions) => [
     // ---- Basic information --------------------------------------------
-    const SectionHeader(
-      'Basic information',
-      subtitle: 'Identity and posting.',
-    ),
+    const SectionHeader('Basic information', subtitle: 'Identity and posting.'),
     FieldRow([
       DropdownSpec(
         'post',
@@ -187,11 +185,7 @@ class _StaffFormViewState extends ConsumerState<StaffFormView> {
           : 'Optional — a login can be provisioned later.',
     ),
     FieldRow([
-      const TextSpec(
-        'username',
-        'User Name',
-        hintText: 'Min. 6 characters',
-      ),
+      const TextSpec('username', 'User Name', hintText: 'Min. 6 characters'),
       DropdownSpec(
         'privilege',
         'Privilege',

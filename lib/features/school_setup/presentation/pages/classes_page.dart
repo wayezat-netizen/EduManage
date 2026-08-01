@@ -81,7 +81,9 @@ class _ClassesPageState extends ConsumerState<ClassesPage> {
             ].join(' ').toLowerCase();
             if (!haystack.contains(_query)) return false;
             if (_sectionId != null && c.sectionId != _sectionId) return false;
-            if (_department != null && c.department != _department) return false;
+            if (_department != null && c.department != _department) {
+              return false;
+            }
             return true;
           }).toList();
 
@@ -122,49 +124,11 @@ class _ClassesPageState extends ConsumerState<ClassesPage> {
                     'No class matches your search or filters. Try clearing '
                     'them to see everything.',
                 header: AppToolbar(
-                  // Everything lives in the left-aligned `search` slot so the
-                  // controls start from the left with no empty gap.
-                  search: LayoutBuilder(
-                    builder: (context, constraints) {
-                      const gap = 12.0;
-                      // Wide enough to fit search + both dropdowns on one line.
-                      final isWide = constraints.maxWidth >= 640;
-
-                      if (isWide) {
-                        // Wide: single left-aligned row of fixed-width controls.
-                        return Wrap(
-                          spacing: gap,
-                          runSpacing: gap,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            SizedBox(width: 320, child: searchField),
-                            if (sectionDropdown != null)
-                              SizedBox(width: 170, child: sectionDropdown),
-                            SizedBox(width: 170, child: departmentDropdown),
-                          ],
-                        );
-                      }
-
-                      // Small: full-width search, then the two dropdowns share
-                      // a single line below via Expanded.
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          searchField,
-                          const SizedBox(height: gap),
-                          Row(
-                            children: [
-                              if (sectionDropdown != null) ...[
-                                Expanded(child: sectionDropdown),
-                                const SizedBox(width: gap),
-                              ],
-                              Expanded(child: departmentDropdown),
-                            ],
-                          ),
-                        ],
-                      );
-                    },
-                  ),
+                  // Left-aligned cluster: the controls start from the left with
+                  // no empty gap, and stack full-width on a phone.
+                  compact: true,
+                  search: searchField,
+                  filters: [?sectionDropdown, departmentDropdown],
                 ),
                 columns: [
                   AppColumn(
@@ -298,8 +262,7 @@ class _ClassesPageState extends ConsumerState<ClassesPage> {
           spacing: gap,
           runSpacing: gap,
           children: [
-            for (final card in cards)
-              SizedBox(width: itemWidth, child: card),
+            for (final card in cards) SizedBox(width: itemWidth, child: card),
           ],
         );
       },

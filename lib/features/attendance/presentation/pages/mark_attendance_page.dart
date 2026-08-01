@@ -84,10 +84,13 @@ class _MarkAttendancePageState extends ConsumerState<MarkAttendancePage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Column(
+          // Title beside the Daily/Weekly toggle on a wide screen, stacked on a
+          // phone. As a plain Row the unconstrained title column and the
+          // fixed-width toggle together needed ~610px, so this header
+          // overflowed by 238px at 420px wide — on the teacher's primary screen.
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final titleBlock = Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
@@ -104,9 +107,9 @@ class _MarkAttendancePageState extends ConsumerState<MarkAttendancePage> {
                     style: TextStyle(color: t.gray),
                   ),
                 ],
-              ),
+              );
               // View toggle buttons: Daily View / Weekly View
-              Container(
+              final toggle = Container(
                 padding: const EdgeInsets.all(4),
                 decoration: BoxDecoration(
                   color: t.bg2,
@@ -129,8 +132,29 @@ class _MarkAttendancePageState extends ConsumerState<MarkAttendancePage> {
                     ),
                   ],
                 ),
-              ),
-            ],
+              );
+
+              if (constraints.maxWidth < 620) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    titleBlock,
+                    const SizedBox(height: 14),
+                    toggle,
+                  ],
+                );
+              }
+              return Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  // Expanded so an unusually long subtitle yields to the
+                  // toggle instead of pushing it off-screen.
+                  Expanded(child: titleBlock),
+                  const SizedBox(width: 16),
+                  toggle,
+                ],
+              );
+            },
           ),
           if (selectedClass != null) ...[
             const SizedBox(height: 10),
@@ -138,14 +162,18 @@ class _MarkAttendancePageState extends ConsumerState<MarkAttendancePage> {
               children: [
                 Icon(Icons.history_toggle_off_rounded, size: 16, color: t.royal),
                 const SizedBox(width: 6),
-                Text(
-                  lastSaved != null
-                      ? 'Last saved on ${DateFormat('MMMM d, yyyy h:mm a').format(lastSaved)} (Realtime)'
-                      : 'Last saved: July 21, 2026 at 09:12 AM (Pre-recorded)',
-                  style: TextStyle(
-                    color: t.royal,
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
+                // Flexible: this line is long enough to overflow on a phone
+                // once a real timestamp is formatted into it.
+                Flexible(
+                  child: Text(
+                    lastSaved != null
+                        ? 'Last saved on ${DateFormat('MMMM d, yyyy h:mm a').format(lastSaved)} (Realtime)'
+                        : 'Last saved: July 21, 2026 at 09:12 AM (Pre-recorded)',
+                    style: TextStyle(
+                      color: t.royal,
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
               ],

@@ -7,15 +7,24 @@ import 'package:edumanage/features/exams/data/repositories/mock/mock_exam_data.d
 import 'package:edumanage/features/exams/domain/entities/exam_result.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../support/hive_test_env.dart';
+
 void main() {
+  // Exams and entered marks are now persisted to Hive boxes; a clean set per
+  // case keeps created exams and saved marks from leaking between them.
+  useHiveTestBoxes();
+
   group('gradeFor', () {
     test('maps percentages to the grade scale', () {
-      expect(gradeFor(85), 'A+');
-      expect(gradeFor(72), 'A');
+      // Scale per exam_result.dart: A+ ≥90, A ≥80, B+ ≥70, B ≥60, C ≥50,
+      // D ≥40, R (reappear) <40.
+      expect(gradeFor(95), 'A+');
+      expect(gradeFor(85), 'A');
+      expect(gradeFor(72), 'B+');
       expect(gradeFor(65), 'B');
       expect(gradeFor(55), 'C');
       expect(gradeFor(45), 'D');
-      expect(gradeFor(30), 'F');
+      expect(gradeFor(30), 'R');
     });
   });
 
@@ -32,7 +41,7 @@ void main() {
       expect(r.obtainedTotal, 140);
       expect(r.maxTotal, 200);
       expect(r.percentage, closeTo(70, 1e-6));
-      expect(r.grade, 'A');
+      expect(r.grade, 'B+'); // 70% sits at the B+ boundary
       expect(r.passed, isTrue);
     });
 
@@ -51,7 +60,8 @@ void main() {
   });
 
   group('InMemoryExamRepository', () {
-    test('fetchExams returns only that curriculum, one exam per class', () async {
+    test('fetchExams returns only that curriculum, Mid + Final per class',
+        () async {
       final repo = InMemoryExamRepository();
       final junior =
           (await repo.fetchExams(CurriculumType.junior)).getOrElse((_) => []);
@@ -59,7 +69,8 @@ void main() {
           .where((c) => c.curriculumType == CurriculumType.junior)
           .length;
       expect(junior, isNotEmpty);
-      expect(junior.length, juniorClasses);
+      // The seed creates one Mid Term and one Final Term exam per class.
+      expect(junior.length, juniorClasses * 2);
       expect(
         junior.every((e) => e.curriculumType == CurriculumType.junior),
         isTrue,
@@ -93,7 +104,7 @@ void main() {
       final exam =
           (await repo.examForStudent('std-02')).getOrElse((f) => throw f);
       expect(exam, isNotNull);
-      expect(exam!.classId, 'cls-6a'); // Fatima Noor is in Grade 6 - A
+      expect(exam!.classId, 'g-class-6'); // the seeded student's class
     });
   });
 
@@ -101,12 +112,12 @@ void main() {
     test('fetchGrid returns one row per student in the class', () async {
       final repo = InMemoryMarkRepository();
       final grid = (await repo.fetchGrid(
-        examId: 'exam-cls-6a-mid',
-        classId: 'cls-6a',
-        subjectId: 'eng',
+        examId: 'exam-g-class-6-mid',
+        classId: 'g-class-6',
+        subjectId: 'english',
       ))
           .getOrElse((_) => []);
-      final classSize = roster.seedRosters()['cls-6a']!.length;
+      final classSize = roster.seedRosters()['g-class-6']!.length;
       expect(grid.length, classSize);
       expect(grid.every((m) => m.marksObtained != null), isTrue); // seeded
     });
@@ -114,18 +125,18 @@ void main() {
     test('saveMarks persists an edited mark', () async {
       final repo = InMemoryMarkRepository();
       final grid = (await repo.fetchGrid(
-        examId: 'exam-cls-6a-mid',
-        classId: 'cls-6a',
-        subjectId: 'eng',
+        examId: 'exam-g-class-6-mid',
+        classId: 'g-class-6',
+        subjectId: 'english',
       ))
           .getOrElse((_) => []);
       final edited = grid.first.copyWith(marksObtained: 99);
       await repo.saveMarks([edited]);
 
-      final reloaded = (await repo.fetchExamMarks('exam-cls-6a-mid'))
+      final reloaded = (await repo.fetchExamMarks('exam-g-class-6-mid'))
           .getOrElse((_) => [])
           .firstWhere(
-            (m) => m.studentId == edited.studentId && m.subjectId == 'eng',
+            (m) => m.studentId == edited.studentId && m.subjectId == 'english',
           );
       expect(reloaded.marksObtained, 99);
     });

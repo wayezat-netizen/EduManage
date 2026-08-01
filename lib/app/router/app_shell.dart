@@ -12,6 +12,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/constants/app_constants.dart';
+import '../../core/persistence/hive_boxes.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/theme/theme_controller.dart';
 import '../../features/auth/domain/entities/app_user.dart';
@@ -50,6 +51,11 @@ class AppShell extends ConsumerWidget {
       base: base,
       location: location,
       onSignOut: () => ref.read(authControllerProvider.notifier).signOut(),
+      // The collapse-to-rail control only makes sense next to a permanent
+      // sidebar. Inside the drawer it toggled a scoped provider, shrinking the
+      // nav to an 84px icon rail inside a 260px drawer and leaving a dead
+      // column of empty space.
+      canCollapse: isWide,
     );
 
     // NOTE: the old always-visible topbar (bell + name/role chip) was removed
@@ -61,6 +67,10 @@ class AppShell extends ConsumerWidget {
     final content = Column(
       children: [
         if (!isWide) _MenuBarOnly(),
+        // Only ever shown when bootstrap could not open the local database, so
+        // in normal operation this costs nothing. Without it the app looks
+        // completely healthy while silently discarding everything on exit.
+        if (!storageAvailable) const _StorageUnavailableBar(),
         Expanded(
           child: _AnimatedContent(location: location, child: child),
         ),
@@ -158,6 +168,41 @@ class AppShell extends ConsumerWidget {
         ),
       ),
       body: content,
+    );
+  }
+}
+
+/// Shown only when [initHive] could not bring local storage up. The app is
+/// fully usable in that state, but nothing entered will survive a restart —
+/// which the user must be told before they spend an afternoon on data that is
+/// about to evaporate, not after.
+class _StorageUnavailableBar extends StatelessWidget {
+  const _StorageUnavailableBar();
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).extension<AppTokens>()!;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+      color: t.redLt,
+      child: Row(
+        children: [
+          Icon(Icons.warning_amber_rounded, size: 17, color: t.red),
+          const SizedBox(width: 9),
+          Expanded(
+            child: Text(
+              'Local storage is unavailable — changes made now will be lost '
+              'when the app closes.',
+              style: TextStyle(
+                color: t.red,
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -269,12 +314,16 @@ class _SidebarContent extends ConsumerWidget {
     required this.base,
     required this.location,
     required this.onSignOut,
+    required this.canCollapse,
   });
 
   final AppUser user;
   final String base;
   final String location;
   final VoidCallback onSignOut;
+
+  /// Whether to offer the collapse-to-icon-rail toggle. False in the drawer.
+  final bool canCollapse;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -301,43 +350,51 @@ class _SidebarContent extends ConsumerWidget {
           children: [
             // Hamburger — collapses the sidebar to the icon rail and back.
             // Sits above the identity so it holds the same spot in both states.
-            Padding(
-              padding: EdgeInsets.fromLTRB(
-                collapsed ? 0 : 12,
-                14,
-                collapsed ? 0 : 12,
-                0,
-              ),
-              child: Row(
-                mainAxisAlignment: collapsed
-                    ? MainAxisAlignment.center
-                    : MainAxisAlignment.start,
-                children: [
-                  Tooltip(
-                    message: collapsed ? 'Expand menu' : 'Collapse menu',
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(12),
-                      onTap: () => ref
-                          .read(sidebarCollapsedProvider.notifier)
-                          .update((state) => !state),
-                      child: Container(
-                        width: 42,
-                        height: 42,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.06),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.10),
+            // Hidden in the drawer, where there is no rail to collapse to.
+            if (canCollapse)
+              Padding(
+                padding: EdgeInsets.fromLTRB(
+                  collapsed ? 0 : 12,
+                  14,
+                  collapsed ? 0 : 12,
+                  0,
+                ),
+                child: Row(
+                  mainAxisAlignment: collapsed
+                      ? MainAxisAlignment.center
+                      : MainAxisAlignment.start,
+                  children: [
+                    Tooltip(
+                      message: collapsed ? 'Expand menu' : 'Collapse menu',
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(12),
+                        onTap: () {
+                          final next = !ref.read(sidebarCollapsedProvider);
+                          ref.read(sidebarCollapsedProvider.notifier).state =
+                              next;
+                          AppMetaStore.setBool(
+                            sidebarCollapsedKey,
+                            value: next,
+                          );
+                        },
+                        child: Container(
+                          width: 42,
+                          height: 42,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.06),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: Colors.white.withValues(alpha: 0.10),
+                            ),
                           ),
+                          child: _MenuBars(collapsed: collapsed),
                         ),
-                        child: _MenuBars(collapsed: collapsed),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
             Padding(
               padding: EdgeInsets.fromLTRB(16, 18, 16, collapsed ? 12 : 20),
               child: Column(
@@ -452,6 +509,23 @@ class _SidebarProfileCard extends ConsumerWidget {
   final VoidCallback onSignOut;
   final bool collapsed;
 
+  /// Navigate, then close the drawer if we are inside one.
+  ///
+  /// The nav tiles already did this; the profile card did not, so on a phone
+  /// the page changed behind a drawer that stayed open over it.
+  static void _openProfile(BuildContext context, String base) {
+    context.go('$base/my-profile');
+    final scaffold = Scaffold.maybeOf(context);
+    if (scaffold != null && scaffold.isDrawerOpen) scaffold.closeDrawer();
+  }
+
+  /// Sign out, closing the drawer first for the same reason.
+  void _signOut(BuildContext context) {
+    final scaffold = Scaffold.maybeOf(context);
+    if (scaffold != null && scaffold.isDrawerOpen) scaffold.closeDrawer();
+    onSignOut();
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final base = AppNav.shellBase(user.role);
@@ -478,7 +552,7 @@ class _SidebarProfileCard extends ConsumerWidget {
                 border: Border.all(color: NavBarStyles.profileBorder, width: 1.2),
               ),
               child: InkWell(
-                onTap: () => context.go('$base/my-profile'),
+                onTap: () => _openProfile(context, base),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 12),
                   child: Center(
@@ -498,7 +572,7 @@ class _SidebarProfileCard extends ConsumerWidget {
           const SizedBox(height: 8),
           IconButton(
             icon: const Icon(Icons.logout_rounded, color: Colors.white60, size: 20),
-            onPressed: onSignOut,
+            onPressed: () => _signOut(context),
             tooltip: 'Sign out',
           ),
         ],
@@ -515,7 +589,7 @@ class _SidebarProfileCard extends ConsumerWidget {
           border: Border.all(color: NavBarStyles.profileBorder, width: 1.2),
         ),
         child: InkWell(
-          onTap: () => context.go('$base/my-profile'),
+          onTap: () => _openProfile(context, base),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
             child: Row(
@@ -588,7 +662,7 @@ class _SidebarProfileCard extends ConsumerWidget {
                     color: NavBarStyles.sidebarTextMutedColor,
                   ),
                   tooltip: 'Sign out',
-                  onPressed: onSignOut,
+                  onPressed: () => _signOut(context),
                 ),
               ],
             ),

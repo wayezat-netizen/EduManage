@@ -14,7 +14,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/hive_test_env.dart';
+
 void main() {
+  // Repositories under these pages are Hive-backed; open the boxes.
+  useHiveTestBoxesOnce();
   Future<void> pump(WidgetTester tester, Widget page) async {
     tester.view.physicalSize = const Size(1300, 2200);
     tester.view.devicePixelRatio = 1.0;
@@ -39,7 +43,8 @@ void main() {
 
   testWidgets('Terms page renders seeded terms', (tester) async {
     await pump(tester, const TermsPage());
-    expect(find.text('Term 1'), findsWidgets);
+    // Seeded term names are 'First Term (Mid Term 2026-27)' etc.
+    expect(find.textContaining('Term'), findsWidgets);
   });
 
   testWidgets('Board Groups page renders seeded groups', (tester) async {

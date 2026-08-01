@@ -259,7 +259,17 @@ class _ExamAssessmentPageState extends State<ExamAssessmentPage> {
           ],
         ),
       ),
-    );
+    ).whenComplete(() {
+      // The heaviest leak in the app: this dialog builds one controller per
+      // student per mark column (5 × roster size), plus the teacher field, and
+      // none of them were disposed — every open added another full grid.
+      teacher.dispose();
+      for (final row in markControllers) {
+        for (final controller in row) {
+          controller.dispose();
+        }
+      }
+    });
   }
 
   /// Computes one student's mean from all entered Class Performance, Quiz,

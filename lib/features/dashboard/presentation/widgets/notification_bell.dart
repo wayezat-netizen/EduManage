@@ -122,25 +122,39 @@ class NotificationBell extends ConsumerWidget {
   void _openAddNotification(BuildContext context, WidgetRef ref) {
     final titleCtrl = TextEditingController();
     final messageCtrl = TextEditingController();
-    showDialog(
+    // Both controllers are dialog-scoped; without this they leaked on every
+    // open. `showDialog`'s future completes once the route is fully gone, so
+    // disposing there is safe.
+    final formKey = GlobalKey<FormState>();
+    showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: const Text('New notification'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: titleCtrl,
-              decoration: const InputDecoration(labelText: 'Title'),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: messageCtrl,
-              decoration: const InputDecoration(labelText: 'Message'),
-              maxLines: 2,
-            ),
-          ],
+        content: Form(
+          key: formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Validated rather than silently ignored: tapping Add with an
+              // empty title used to do nothing at all — no error, no close —
+              // leaving the user with a dialog that looked broken.
+              TextFormField(
+                controller: titleCtrl,
+                autofocus: true,
+                decoration: const InputDecoration(labelText: 'Title'),
+                validator: (v) => (v ?? '').trim().isEmpty
+                    ? 'Enter a title for this notification.'
+                    : null,
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: messageCtrl,
+                decoration: const InputDecoration(labelText: 'Message'),
+                maxLines: 2,
+              ),
+            ],
+          ),
         ),
         actions: [
           TextButton(
@@ -149,7 +163,7 @@ class NotificationBell extends ConsumerWidget {
           ),
           FilledButton(
             onPressed: () {
-              if (titleCtrl.text.trim().isEmpty) return;
+              if (!(formKey.currentState?.validate() ?? false)) return;
               ref
                   .read(notificationsProvider.notifier)
                   .add(
@@ -162,6 +176,9 @@ class NotificationBell extends ConsumerWidget {
           ),
         ],
       ),
-    );
+    ).whenComplete(() {
+      titleCtrl.dispose();
+      messageCtrl.dispose();
+    });
   }
 }

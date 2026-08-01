@@ -404,26 +404,53 @@ class _AdministratorGroup extends StatelessWidget {
             for (final s in staff)
               Padding(
                 padding: const EdgeInsets.only(top: 12),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: NameCell(
-                        s.fullName,
-                        subtitle: s.post,
-                        icon: Icons.shield_rounded,
-                      ),
-                    ),
-                    Expanded(child: ValueCell(s.username, muted: true)),
-                    SizedBox(width: 120, child: DateCell(s.joiningDate)),
-                    RowActions([
+                child: LayoutBuilder(
+                  builder: (context, c) {
+                    final name = NameCell(
+                      s.fullName,
+                      subtitle: s.post,
+                      icon: Icons.shield_rounded,
+                    );
+                    final revoke = RowActions([
                       RowAction(
                         icon: Icons.remove_moderator_outlined,
                         tooltip: 'Revoke privilege',
                         danger: true,
                         onPressed: () => onRevoke(s),
                       ),
-                    ]),
-                  ],
+                    ]);
+
+                    // Name + username + joined date + action need real room.
+                    // Below this the date is dropped and the username moves
+                    // under the name rather than all four crushing together.
+                    if (c.maxWidth < 560) {
+                      return Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                name,
+                                const SizedBox(height: 4),
+                                ValueCell(s.username, muted: true),
+                              ],
+                            ),
+                          ),
+                          revoke,
+                        ],
+                      );
+                    }
+                    return Row(
+                      children: [
+                        Expanded(child: name),
+                        Expanded(child: ValueCell(s.username, muted: true)),
+                        SizedBox(width: 120, child: DateCell(s.joiningDate)),
+                        revoke,
+                      ],
+                    );
+                  },
                 ),
               ),
         ],
@@ -496,7 +523,12 @@ class _SignedInCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [identity, const SizedBox(height: 14), action],
             )
-          : Row(children: [Expanded(child: identity), action]),
+          : Row(
+              children: [
+                Expanded(child: identity),
+                action,
+              ],
+            ),
     );
   }
 }
@@ -684,8 +716,7 @@ class _StaffTransfersPageState extends ConsumerState<StaffTransfersPage> {
     final scoped = all.where((x) => x.inbound == _inbound).toList();
     final filtered = scoped
         .where(
-          (x) =>
-              '${x.staffName} ${x.branch}'.toLowerCase().contains(_query),
+          (x) => '${x.staffName} ${x.branch}'.toLowerCase().contains(_query),
         )
         .toList();
 
@@ -772,7 +803,8 @@ class _StaffTransfersPageState extends ConsumerState<StaffTransfersPage> {
                 AppColumn(
                   label: 'Staff',
                   sortBy: (x) => x.staffName.toLowerCase(),
-                  cell: (x) => NameCell(x.staffName, icon: Icons.person_rounded),
+                  cell: (x) =>
+                      NameCell(x.staffName, icon: Icons.person_rounded),
                 ),
                 AppColumn(
                   label: _inbound ? 'From Branch' : 'To Branch',
@@ -858,7 +890,9 @@ class _StaffTransfersPageState extends ConsumerState<StaffTransfersPage> {
       },
       onSubmit: (values) async {
         final transfer = StaffTransfer(
-          id: existing?.id ?? 'transfer-${DateTime.now().microsecondsSinceEpoch}',
+          id:
+              existing?.id ??
+              'transfer-${DateTime.now().microsecondsSinceEpoch}',
           staffName: (values['staffName'] as String).trim(),
           branch: (values['branch'] as String).trim(),
           date: values['date'] as DateTime? ?? existing?.date ?? DateTime.now(),

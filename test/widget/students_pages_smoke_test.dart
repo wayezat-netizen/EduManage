@@ -10,7 +10,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/hive_test_env.dart';
+
 void main() {
+  // Repositories under these pages are Hive-backed; open the boxes.
+  useHiveTestBoxesOnce();
   Future<void> pumpPage(WidgetTester tester, Widget page) async {
     tester.view.physicalSize = const Size(1300, 2000);
     tester.view.devicePixelRatio = 1.0;
@@ -27,11 +31,22 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('Students table renders roster students', (tester) async {
+  testWidgets('Students landing lists the campus class groups', (tester) async {
     await pumpPage(tester, const StudentsOverviewPage());
-    expect(find.text('Students'), findsWidgets);
-    expect(find.text('Ayaan Khan'), findsOneWidget); // shared roster student
+    // The landing is a class picker, not a flat table: pick a class (or search)
+    // to see students. Drilling in is covered by the next test.
+    expect(find.text('Student By Sections/Classes'), findsOneWidget);
+    expect(find.textContaining('Girls Campus'), findsWidgets);
     expect(find.text('Add Student'), findsOneWidget);
+  });
+
+  testWidgets('Students: global search finds a roster student', (tester) async {
+    await pumpPage(tester, const StudentsOverviewPage());
+    await tester.enterText(find.byType(TextField).first, 'Ayaan');
+    await tester.pump(const Duration(milliseconds: 400)); // debounce
+    await tester.pumpAndSettle();
+    expect(find.text('Search Results'), findsOneWidget);
+    expect(find.text('Ayaan Khan'), findsWidgets);
   });
 
   testWidgets('Graduated status view shows only exited graduates',
@@ -51,7 +66,11 @@ void main() {
   testWidgets('Student Detail view shows fields + admission slip',
       (tester) async {
     await pumpPage(tester, const StudentsOverviewPage());
-    // Open the first row's View (eye) action.
+    // The landing is a class picker, so search first to get a student row, then
+    // open its View (eye) action — the journey a user actually takes.
+    await tester.enterText(find.byType(TextField).first, 'Ayaan');
+    await tester.pump(const Duration(milliseconds: 400)); // search debounce
+    await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.visibility_outlined).first);
     await tester.pumpAndSettle();
     expect(find.text('Identity'), findsOneWidget);

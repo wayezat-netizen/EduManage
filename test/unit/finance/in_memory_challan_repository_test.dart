@@ -1,4 +1,6 @@
 import 'package:edumanage/core/constants/app_constants.dart';
+import 'package:edumanage/features/attendance/data/repositories/mock/mock_attendance_data.dart'
+    as roster;
 import 'package:edumanage/features/finance/data/repositories/mock/in_memory_challan_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -44,11 +46,20 @@ void main() {
     test('generateForClass issues one pending challan per distinct student', () async {
       final repo = InMemoryChallanRepository();
       final before = (await repo.fetchChallans()).getOrElse((_) => []);
-      const targetClass = 'Grade 6 - A';
-      final expectedStudents = before
+      // Taken from the seed rather than hardcoded: class names come from the
+      // shared roster now, so a literal here breaks whenever a class is renamed.
+      final targetClass = before.first.className;
+      final alreadyBilled = before
           .where((c) => c.className == targetClass)
           .map((c) => c.studentId)
           .toSet();
+      // The recipients are every student the shared roster puts in this class.
+      final enrolled = <String>{
+        for (final cls in roster.seedClasses)
+          if (cls.name == targetClass)
+            for (final s in roster.seedRosters()[cls.id] ?? const [])
+              s.studentId,
+      };
 
       final created = (await repo.generateForClass(
         className: targetClass,
@@ -57,7 +68,16 @@ void main() {
         dueDate: DateTime.now().add(const Duration(days: 20)),
       )).getOrElse((f) => throw StateError(f.message));
 
-      expect(created.length, expectedStudents.length);
+      final billed = created.map((c) => c.studentId).toSet();
+      expect(billed, equals(enrolled));
+      // Regression: recipients used to be derived from the EXISTING challans,
+      // so a student in the class who had never been billed was skipped.
+      expect(
+        billed.containsAll(alreadyBilled),
+        isTrue,
+        reason: 'previously-billed students must still be included',
+      );
+      expect(created.length, billed.length, reason: 'one challan per student');
       expect(created.every((c) => c.status == FeeStatus.pending), isTrue);
       expect(created.every((c) => c.amount == 9000), isTrue);
     });

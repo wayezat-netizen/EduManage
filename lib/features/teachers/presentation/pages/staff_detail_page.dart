@@ -29,8 +29,8 @@ import 'staff_subject_assignment_page.dart';
 /// changes reflect live).
 void openStaffDetail(BuildContext context, Staff staff) {
   Navigator.of(context).push(
-    MaterialPageRoute<void>(
-      builder: (_) => StaffDetailScreen(staffId: staff.id, initial: staff),
+    appPageRoute<void>(
+      (_) => StaffDetailScreen(staffId: staff.id, initial: staff),
     ),
   );
 }
@@ -136,7 +136,8 @@ class _Detail extends ConsumerWidget {
 
     return PageScaffold(
       title: s.fullName,
-      subtitle: '${s.post}${s.teacherSubject != null ? ' · ${s.teacherSubject}' : ''}',
+      subtitle:
+          '${s.post}${s.teacherSubject != null ? ' · ${s.teacherSubject}' : ''}',
       breadcrumbs: const ['Staff', 'Staff Detail'],
       icon: Icons.badge_rounded,
       actions: [
@@ -164,48 +165,58 @@ class _Detail extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _Section('Personal Information', Icons.person_outline_rounded, [
-                  _KV('ID Card Number', s.idCardNumber),
-                  _KV('First Name', s.firstName),
-                  _KV('Last Name', s.lastName),
-                  _KV('Nationality', s.nationality),
-                  _KV('Gender', s.gender),
-                  _KV('Marital Status', s.maritalStatus),
-                  _KV('Date of Birth', _fmtDate(s.dateOfBirth)),
-                  _KV('Email', s.email),
-                  _KV('Phone', s.phone),
-                  _KV(
-                    'NOC Availability',
-                    s.nocConfirmed ? 'Available' : 'Not available',
+                DetailSection(
+                  'Personal Information',
+                  Icons.person_outline_rounded,
+                  [
+                    DetailField('ID Card Number', s.idCardNumber),
+                    DetailField('First Name', s.firstName),
+                    DetailField('Last Name', s.lastName),
+                    DetailField('Nationality', s.nationality),
+                    DetailField('Gender', s.gender),
+                    DetailField('Marital Status', s.maritalStatus),
+                    DetailField('Date of Birth', _fmtDate(s.dateOfBirth)),
+                    DetailField('Email', s.email),
+                    DetailField('Phone', s.phone),
+                    DetailField(
+                      'NOC Availability',
+                      s.nocConfirmed ? 'Available' : 'Not available',
+                    ),
+                    DetailField('Teacher Subject', s.teacherSubject),
+                    DetailField('School', s.schoolName),
+                    DetailField('Class Teacher Of', s.classTeacherOf),
+                    DetailField('Comments', s.comments),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                DetailSection('Posting', Icons.work_outline_rounded, [
+                  DetailField('Post', s.post),
+                  DetailField('Status', s.isActive ? 'Active' : 'Left'),
+                  DetailField('Privilege', StaffPrivilege.labelOf(s.privilege)),
+                  DetailField('Date of Joining', _fmtDate(s.joiningDate)),
+                  DetailField(
+                    'Previous Package',
+                    s.previousPackage?.toString(),
                   ),
-                  _KV('Teacher Subject', s.teacherSubject),
-                  _KV('School', s.schoolName),
-                  _KV('Class Teacher Of', s.classTeacherOf),
-                  _KV('Comments', s.comments),
+                  DetailField('Basic Salary', s.basicSalary?.toString()),
+                  DetailField('Qualification', s.qualification),
+                  DetailField('Remarks', s.remarks),
                 ]),
                 const SizedBox(height: 16),
-                _Section('Posting', Icons.work_outline_rounded, [
-                  _KV('Post', s.post),
-                  _KV('Status', s.isActive ? 'Active' : 'Left'),
-                  _KV('Privilege', StaffPrivilege.labelOf(s.privilege)),
-                  _KV('Date of Joining', _fmtDate(s.joiningDate)),
-                  _KV('Previous Package', s.previousPackage?.toString()),
-                  _KV('Basic Salary', s.basicSalary?.toString()),
-                  _KV('Qualification', s.qualification),
-                  _KV('Remarks', s.remarks),
-                ]),
-                const SizedBox(height: 16),
-                _Section('Site Authentication', Icons.key_outlined, [
-                  _KV('Username', s.username),
-                  _KV('Password', s.password == null ? null : '••••••••'),
-                  _KV(
+                DetailSection('Site Authentication', Icons.key_outlined, [
+                  DetailField('Username', s.username),
+                  DetailField(
+                    'Password',
+                    s.password == null ? null : '••••••••',
+                  ),
+                  DetailField(
                     'Login account',
                     s.hasLoginAccount ? 'Provisioned' : 'Not provisioned',
                   ),
                 ]),
                 if (s.presentAddress != null) ...[
                   const SizedBox(height: 16),
-                  _Section(
+                  DetailSection(
                     'Present Address',
                     Icons.home_outlined,
                     _addressPairs(s.presentAddress!),
@@ -213,7 +224,7 @@ class _Detail extends ConsumerWidget {
                 ],
                 if (s.permanentAddress != null) ...[
                   const SizedBox(height: 16),
-                  _Section(
+                  DetailSection(
                     'Permanent Address',
                     Icons.location_city_outlined,
                     _addressPairs(s.permanentAddress!),
@@ -284,15 +295,15 @@ class _Detail extends ConsumerWidget {
     );
   }
 
-  List<_KV> _addressPairs(StaffAddress a) => [
-    _KV('Address', a.address),
-    _KV('Town', a.town),
-    _KV('City', a.city),
-    _KV('State', a.state),
-    _KV('Postal Code', a.postalCode),
-    _KV('Phone', a.phone),
-    _KV('Mobile', a.mobile),
-    _KV('Country', a.country),
+  List<DetailField> _addressPairs(StaffAddress a) => [
+    DetailField('Address', a.address),
+    DetailField('Town', a.town),
+    DetailField('City', a.city),
+    DetailField('State', a.state),
+    DetailField('Postal Code', a.postalCode),
+    DetailField('Phone', a.phone),
+    DetailField('Mobile', a.mobile),
+    DetailField('Country', a.country),
   ];
 }
 
@@ -340,8 +351,7 @@ class _AssignmentsSection extends ConsumerWidget {
               child: EmptyState(
                 icon: Icons.menu_book_outlined,
                 title: 'No subjects assigned',
-                message:
-                    '${staff.fullName} has no subject assignments yet.',
+                message: '${staff.fullName} has no subject assignments yet.',
                 action: FilledButton.icon(
                   onPressed: () => _assign(context),
                   icon: const Icon(Icons.add_rounded, size: 18),
@@ -375,9 +385,8 @@ class _AssignmentsSection extends ConsumerWidget {
 
   void _assign(BuildContext context, {TeacherAssignment? editing}) {
     Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) =>
-            StaffSubjectAssignmentPage(staff: staff, editing: editing),
+      appPageRoute<void>(
+        (_) => StaffSubjectAssignmentPage(staff: staff, editing: editing),
       ),
     );
   }
@@ -433,11 +442,9 @@ class _AssignmentTable extends ConsumerWidget {
                   icon: Icons.edit_outlined,
                   tooltip: 'Edit assignment',
                   onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => StaffSubjectAssignmentPage(
-                        staff: staff,
-                        editing: a,
-                      ),
+                    appPageRoute<void>(
+                      (_) =>
+                          StaffSubjectAssignmentPage(staff: staff, editing: a),
                     ),
                   ),
                 ),
@@ -616,96 +623,6 @@ class _Chip extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-/// A titled card holding a responsive grid of label/value pairs.
-class _Section extends StatelessWidget {
-  const _Section(this.title, this.icon, this.pairs);
-
-  final String title;
-  final IconData icon;
-  final List<_KV> pairs;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = Theme.of(context).extension<AppTokens>()!;
-    return AppCard(
-      padding: const EdgeInsets.fromLTRB(22, 20, 22, 20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(icon, size: 18, color: t.royal),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  title,
-                  style: TextStyle(
-                    fontSize: 14.5,
-                    fontWeight: FontWeight.w700,
-                    color: t.text,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              // Up to three columns on a wide desktop, two on a tablet, one on
-              // a phone — a 14-row block reads badly as a single tall column.
-              final columns = constraints.maxWidth >= 900
-                  ? 3
-                  : constraints.maxWidth >= 560
-                  ? 2
-                  : 1;
-              const gap = 24.0;
-              final width =
-                  (constraints.maxWidth - gap * (columns - 1)) / columns;
-              return Wrap(
-                spacing: gap,
-                runSpacing: 14,
-                children: [
-                  for (final p in pairs) SizedBox(width: width, child: p),
-                ],
-              );
-            },
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// One "Label / value" pair. Renders an em dash for empty values.
-class _KV extends StatelessWidget {
-  const _KV(this.label, this.value);
-
-  final String label;
-  final String? value;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = Theme.of(context).extension<AppTokens>()!;
-    final empty = value == null || value!.trim().isEmpty;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(label, style: TextStyle(fontSize: 12, color: t.gray)),
-        const SizedBox(height: 3),
-        Text(
-          empty ? '—' : value!.trim(),
-          style: TextStyle(
-            fontSize: 13.5,
-            fontWeight: FontWeight.w500,
-            color: empty ? t.grayLt : t.text,
-          ),
-        ),
-      ],
     );
   }
 }

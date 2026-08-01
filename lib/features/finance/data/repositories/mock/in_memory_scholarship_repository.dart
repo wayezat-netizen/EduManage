@@ -5,6 +5,7 @@ import 'package:fpdart/fpdart.dart';
 
 import '../../../../../core/error/failure.dart';
 import '../../../../../core/persistence/hive_boxes.dart';
+import '../../../../../core/persistence/id_sequence.dart';
 import '../../../../../core/persistence/json_box_store.dart';
 import '../../../domain/entities/scholarship.dart';
 import '../../../domain/repositories/scholarship_repository.dart';
@@ -25,11 +26,13 @@ class InMemoryScholarshipRepository implements ScholarshipRepository {
     } else {
       _items = _store.readAll();
     }
+    // Resume past the ids already on disk — see [highestSequence].
+    _seq = highestSequence(_items.map((s) => s.id), 'sch-', floor: 100);
   }
 
   final JsonBoxStore<Scholarship> _store;
   late final List<Scholarship> _items;
-  var _seq = 100;
+  late int _seq;
 
   @override
   Future<Either<Failure, List<Scholarship>>> fetchScholarships() async =>

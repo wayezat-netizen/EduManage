@@ -7,14 +7,35 @@ library;
 import 'package:fpdart/fpdart.dart';
 
 import '../../../../../core/error/failure.dart';
+import '../../../../../core/persistence/hive_boxes.dart';
+import '../../../../../core/persistence/id_sequence.dart';
+import '../../../../../core/persistence/json_box_store.dart';
 import '../../../domain/entities/notice.dart';
 import '../../../domain/repositories/notice_repository.dart';
+import '../../persistence/notice_json.dart';
 
 class InMemoryNoticeRepository implements NoticeRepository {
-  InMemoryNoticeRepository() : _notices = _seed();
+  InMemoryNoticeRepository() {
+    // Notices, and the saved/read flags on them, are now durable — posting a
+    // notice or bookmarking one used to survive only until the next launch.
+    if (_store.isEmpty) {
+      _notices = _seed();
+      _store.putAll(_notices);
+    } else {
+      _notices = _store.readAll();
+    }
+    _seq = highestSequence(_notices.map((n) => n.id), 'ntc-', floor: 100);
+  }
 
-  final List<Notice> _notices;
-  var _seq = 100;
+  final _store = JsonBoxStore<Notice>(
+    HiveBoxes.notices,
+    encode: noticeToJson,
+    decode: noticeFromJson,
+    idOf: (n) => n.id,
+  );
+
+  late final List<Notice> _notices;
+  late int _seq;
 
   static List<Notice> _seed() {
     final now = DateTime.now();
@@ -211,6 +232,7 @@ class InMemoryNoticeRepository implements NoticeRepository {
       dueDate: dueDate,
     );
     _notices.add(notice);
+    persistInBackground(_store.put(notice), 'notice ${notice.id}');
     return Right(notice);
   }
 
@@ -219,6 +241,7 @@ class InMemoryNoticeRepository implements NoticeRepository {
     final i = _notices.indexWhere((n) => n.id == noticeId);
     if (i == -1) return const Left(ServerFailure('Notice not found.'));
     _notices[i] = _notices[i].copyWith(saved: !_notices[i].saved);
+    persistInBackground(_store.put(_notices[i]), 'notice $noticeId');
     return const Right(unit);
   }
 
@@ -232,6 +255,7 @@ class InMemoryNoticeRepository implements NoticeRepository {
     final current = _notices[i];
     if (!current.readBy.contains(userId)) {
       _notices[i] = current.copyWith(readBy: [...current.readBy, userId]);
+      persistInBackground(_store.put(_notices[i]), 'notice $noticeId');
     }
     return const Right(unit);
   }

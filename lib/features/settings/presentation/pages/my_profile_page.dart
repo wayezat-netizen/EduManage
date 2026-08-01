@@ -7,6 +7,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../core/theme/app_tokens.dart';
+import '../../../../core/utils/image_downscale.dart';
 import '../../../../core/widgets/widgets.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 
@@ -89,11 +90,24 @@ class MyProfileNotifier extends StateNotifier<MyProfileData> {
   Future<void> _loadFromPrefs() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final name = prefs.getString(_nameKey) ?? state.fullName;
-      final phone = prefs.getString(_phoneKey) ?? state.phoneNumber;
-      final addr = prefs.getString(_addressKey) ?? state.address;
-      final lat = prefs.getDouble(_latKey) ?? state.latitude;
-      final lng = prefs.getDouble(_lngKey) ?? state.longitude;
+
+      // This load starts in the constructor, so the notifier can already be
+      // disposed by the time prefs come back (open Profile, navigate away
+      // before it resolves).
+      //
+      // The guard has to sit HERE, before the first `state` access: reading
+      // `state` on a disposed StateNotifier throws just as writing it does, and
+      // the guard used to sit below the five `state.` reads that follow — so it
+      // was never reached, and the catch swallowed the throw as "Error loading
+      // profile", leaving the page on its placeholder values.
+      if (!mounted) return;
+
+      final current = state;
+      final name = prefs.getString(_nameKey) ?? current.fullName;
+      final phone = prefs.getString(_phoneKey) ?? current.phoneNumber;
+      final addr = prefs.getString(_addressKey) ?? current.address;
+      final lat = prefs.getDouble(_latKey) ?? current.latitude;
+      final lng = prefs.getDouble(_lngKey) ?? current.longitude;
 
       final avatarBase64 = prefs.getString(_avatarKey);
       final bannerBase64 = prefs.getString(_bannerKey);
@@ -101,9 +115,10 @@ class MyProfileNotifier extends StateNotifier<MyProfileData> {
       final avatarB = avatarBase64 != null ? base64Decode(avatarBase64) : null;
       final bannerB = bannerBase64 != null ? base64Decode(bannerBase64) : null;
 
+      if (!mounted) return;
       state = MyProfileData(
         fullName: name,
-        email: state.email,
+        email: current.email,
         phoneNumber: phone,
         address: addr,
         latitude: lat,
@@ -112,7 +127,7 @@ class MyProfileNotifier extends StateNotifier<MyProfileData> {
         bannerBytes: bannerB,
       );
     } catch (e) {
-      if (kDebugMode) print('Error loading profile for $userId: $e');
+      if (kDebugMode) debugPrint('Error loading profile for $userId: $e');
     }
   }
 
@@ -401,8 +416,16 @@ class _MyProfilePageState extends ConsumerState<MyProfilePage> {
         type: FileType.image,
         withData: true,
       );
-      final bytes = result?.files.singleOrNull?.bytes;
-      if (bytes != null) {
+      final picked = result?.files.singleOrNull?.bytes;
+      if (picked != null) {
+        // Cap the longest edge before storing. These bytes get base64-encoded
+        // into SharedPreferences, which Android loads whole at startup — a raw
+        // multi-megabyte camera photo there is a launch-time cost paid on every
+        // run. An avatar drawn at 96 px gains nothing from a 4000 px original.
+        final bytes = await downscaleImage(
+          picked,
+          maxEdge: isAvatar ? kAvatarMaxEdge : kBannerMaxEdge,
+        );
         final userId =
             ref.read(authControllerProvider).valueOrNull?.id ?? _userId;
         if (isAvatar) {
@@ -1009,7 +1032,7 @@ class _KarachiMapState extends State<KarachiMap> {
                       'https://tile.openstreetmap.org/$z/$wrappedX/$ty.png',
                       fit: BoxFit.cover,
                       gaplessPlayback: true,
-                      errorBuilder: (_, __, ___) =>
+                      errorBuilder: (_, _, _) =>
                           Container(color: const Color(0xFFE8EEF3)),
                     ),
                   ),

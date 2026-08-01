@@ -2,9 +2,12 @@
 // KPIs from the shared module seeds (attendance classes, staff, challans)
 // rather than inventing numbers.
 
+import 'package:edumanage/core/constants/app_constants.dart';
 import 'package:edumanage/features/attendance/data/repositories/mock/mock_attendance_data.dart'
     as roster;
 import 'package:edumanage/features/dashboard/data/repositories/mock/in_memory_dashboard_repository.dart';
+import 'package:edumanage/features/finance/data/repositories/mock/mock_finance_data.dart';
+import 'package:edumanage/features/teachers/data/repositories/mock/mock_staff_data.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -20,22 +23,32 @@ void main() {
       final expectedStudents =
           roster.seedClasses.fold<int>(0, (sum, c) => sum + c.studentCount);
       expect(s.totalStudents, expectedStudents);
-      // Four seeded staff.
-      expect(s.totalStaff, 4);
+      // Derived from the staff seed, so adding a staff member does not break
+      // this the way the old hardcoded "4" did.
+      expect(s.totalStaff, seedStaff().length);
     });
 
     test('splits fees into collected vs billed with a status breakdown',
         () async {
       final s = (await repo.adminDashboard()).getOrElse((f) => throw f);
 
-      // Paid challans: 8500 + 9200 + 2500.
-      expect(s.feesCollected, 20200);
-      // 3 paid, 3 pending (none past due), 2 explicitly overdue — 8 total.
-      expect(s.feeStatusBreakdown.paidCount, 3);
-      expect(s.feeStatusBreakdown.pendingCount, 3);
-      expect(s.feeStatusBreakdown.overdueCount, 2);
-      expect(s.feeStatusBreakdown.totalCount, 8);
-      expect(s.feeStatusBreakdown.paidPct, closeTo(3 / 8, 0.0001));
+      // Every expectation is derived from the challan seed: the dashboard's job
+      // is to aggregate that seed faithfully, and hardcoded totals here went
+      // stale the moment the demo-login challans were added.
+      final challans = seedChallans();
+      final paid = challans.where((c) => c.status == FeeStatus.paid);
+      final pending = challans.where((c) => c.status == FeeStatus.pending);
+      final overdue = challans.where((c) => c.status == FeeStatus.overdue);
+
+      expect(s.feesCollected, paid.fold<double>(0, (sum, c) => sum + c.amount));
+      expect(s.feeStatusBreakdown.paidCount, paid.length);
+      expect(s.feeStatusBreakdown.pendingCount, pending.length);
+      expect(s.feeStatusBreakdown.overdueCount, overdue.length);
+      expect(s.feeStatusBreakdown.totalCount, challans.length);
+      expect(
+        s.feeStatusBreakdown.paidPct,
+        closeTo(paid.length / challans.length, 0.0001),
+      );
     });
 
     test('produces a 6-point fee collection series ending at the actual totals',
