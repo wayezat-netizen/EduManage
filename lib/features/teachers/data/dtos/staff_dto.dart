@@ -27,6 +27,7 @@ class StaffDto with _$StaffDto {
     String? qualification,
     @JsonKey(name: 'experience_years') int? experienceYears,
     @JsonKey(name: 'joining_date') String? joiningDate,
+    @JsonKey(name: 'avatar_url') String? avatarUrl,
   }) = _StaffDto;
 
   factory StaffDto.fromJson(Map<String, dynamic> json) =>
@@ -46,5 +47,6 @@ class StaffDto with _$StaffDto {
     qualification: qualification,
     experienceYears: experienceYears,
     joiningDate: joiningDate == null ? null : DateTime.tryParse(joiningDate!),
+    pictureUrl: avatarUrl,
   );
 }

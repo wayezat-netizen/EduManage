@@ -20,6 +20,10 @@ class Qualification with _$Qualification {
     String? institute,
     String? examPassed,
     String? yearSession,
+
+    /// Public URL of the uploaded degree/certificate scan (PDF or image),
+    /// stored in the `documents` Supabase Storage bucket.
+    String? documentUrl,
   }) = _Qualification;
 }
 

@@ -1,21 +1,16 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-/// Reads Supabase credentials from --dart-define-from-file=env.json
-/// (passed at `flutter run` time), and boots the Supabase client.
+import 'app_config.dart';
+
+/// Boots the Supabase client using the credentials in [AppConfig].
 /// Call `await SupabaseConfig.initialize()` once, before runApp().
 class SupabaseConfig {
-  static const String supabaseUrl = String.fromEnvironment('SUPABASE_URL');
-  static const String supabaseAnonKey = String.fromEnvironment(
-    'SUPABASE_ANON_KEY',
-  );
-
-  static bool get isConfigured =>
-      supabaseUrl.isNotEmpty && supabaseAnonKey.isNotEmpty;
+  static bool get isConfigured => AppConfig.isConfigured;
 
   static Future<void> initialize() async {
     await Supabase.initialize(
-      url: supabaseUrl,
-      publishableKey: supabaseAnonKey,
+      url: AppConfig.supabaseUrl,
+      publishableKey: AppConfig.supabaseAnonKey,
     );
   }
 }

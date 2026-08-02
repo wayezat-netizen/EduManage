@@ -64,6 +64,7 @@ class _AcademicYearsPageState extends ConsumerState<AcademicYearsPage> {
                   emptyTitle: 'No matching years',
                   emptyMessage: 'No academic year matches your search.',
                   header: AppToolbar(
+                    compact: true,
                     // Left-aligned search in a Wrap so it starts from the left
                     // and stays consistent with the other setup pages.
                     search: Wrap(
@@ -160,7 +161,8 @@ class _AcademicYearsPageState extends ConsumerState<AcademicYearsPage> {
         .where((y) => y.startDate != null && y.startDate!.isAfter(now))
         .length;
 
-    final cards = <Widget>[
+    return StatCardGrid(
+      children: [
       StatCard(
         label: 'Current Session',
         value: current.isEmpty ? '—' : current.first.name,
@@ -188,29 +190,7 @@ class _AcademicYearsPageState extends ConsumerState<AcademicYearsPage> {
         tint: t.amber,
         caption: 'Yet to start',
       ),
-    ];
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        const gap = 12.0;
-        final width = constraints.maxWidth;
-
-        // 4 across on wide screens, otherwise 2 per row.
-        final columns = width >= 900 ? 4 : 2;
-
-        // Subtract the gaps between columns, then divide.
-        // Small epsilon avoids rounding overflow that can push a card down a row.
-        final itemWidth = ((width - gap * (columns - 1)) / columns) - 0.01;
-
-        return Wrap(
-          spacing: gap,
-          runSpacing: gap,
-          children: [
-            for (final card in cards)
-              SizedBox(width: itemWidth, child: card),
-          ],
-        );
-      },
+      ],
     );
   }
 

@@ -68,51 +68,56 @@ Map<String, List<StudentAttendance>> seedRosters() {
   // Existing static mappings to preserve compatibility with other modules:
   map['g-class-1'] = [
     _row('demo-student-ayeshanaeem', 'Ayesha Naeem', 'G1-01'),
-    _row('std-class-1a-1', 'Ayaan Khan', 'G1-02'),
+    _row('std-class-1a-1', 'Anaya Khan', 'G1-02'),
     _row('std-class-1a-2', 'Fatima Noor', 'G1-03'),
     _row('std-class-1a-3', 'Hania Malik', 'G1-04'),
     // Demo student logins are seeded here so each account resolves to its OWN
     // roster identity (single source of truth). Without a row, an account would
     // resolve to no student — or to the wrong one via a fallback — leaking
     // another student's data (see student_providers.currentStudentIdProvider).
-    _row('demo-student', 'Ali Hassan', 'G1-05'),
-    _row('demo-student-wayezamir', 'Wayez Amir', 'G1-06'),
+    _row('demo-student', 'Aiman Hassan', 'G1-05'),
+    _row('demo-student-wayezamir', 'Areeba Amir', 'G1-06'),
     _row('demo-student-hafsaeman', 'Hafsa Eman', 'G1-07'),
   ];
   map['g-class-6'] = [
-    _row('std-01', 'Ayaan Khan', 'G6-01'),
+    _row('std-01', 'Areeba Khan', 'G6-01'),
     _row('std-02', 'Fatima Noor', 'G6-02'),
     _row('std-07', 'Hania Malik', 'G6-03'),
-    _row('std-08', 'Usman Tariq', 'G6-04'),
+    _row('std-08', 'Alina Tariq', 'G6-04'),
   ];
   map['g-class-7'] = [
-    _row('std-03', 'Hassan Raza', 'G7-01'),
+    _row('std-03', 'Hafsa Raza', 'G7-01'),
     _row('std-04', 'Zainab Ali', 'G7-02'),
     _row('std-09', 'Areeba Javed', 'G7-03'),
   ];
   map['g-class-8'] = [
-    _row('std-05', 'Bilal Ahmed', 'G8-01'),
-    _row('std-06', 'Ibrahim Sheikh', 'G8-02'),
+    _row('std-05', 'Bushra Ahmed', 'G8-01'),
+    _row('std-06', 'Iqra Sheikh', 'G8-02'),
     _row('std-10', 'Maryam Iqbal', 'G8-03'),
   ];
   map['g-class-9a'] = [
     _row('std-19', 'Ayesha Siddiqua', 'G9A-01'),
-    _row('std-20', 'Muhammad Ali', 'G9A-02'),
+    _row('std-20', 'Mahnoor Ali', 'G9A-02'),
     _row('std-21', 'Zainab Fatima', 'G9A-03'),
-    _row('std-22', 'Omar Farooq', 'G9A-04'),
+    _row('std-22', 'Aiman Farooq', 'G9A-04'),
     _row('std-23', 'Fatima Zahra', 'G9A-05'),
-    _row('std-24', 'Hamza Ali', 'G9A-06'),
+    _row('std-24', 'Hania Ali', 'G9A-06'),
   ];
   map['g-class-10a'] = [
-    _row('std-25', 'Mustafa Kamal', 'G10A-01'),
+    _row('std-25', 'Mariam Kamal', 'G10A-01'),
     _row('std-26', 'Aisha Bibi', 'G10A-02'),
   ];
 
   // For all other classes, generate dynamically:
-  final studentsList = [
-    'Ahmad Khan', 'Sana Malik', 'Usman Ali', 'Zara Yousuf',
-    'Hamza Mahmood', 'Mariam Tariq', 'Ali Raza', 'Fatima Javed',
-    'Bilal Sheikh', 'Hassan Bashir', 'Zainab Shah', 'Omer Farooq',
+  const girlsNames = [
+    'Areeba Khan', 'Sana Malik', 'Zara Yousuf', 'Mariam Tariq',
+    'Fatima Javed', 'Zainab Shah', 'Hafsa Ahmed', 'Iqra Sheikh',
+    'Anaya Raza', 'Mahnoor Bashir', 'Hania Ali', 'Laiba Farooq',
+  ];
+  const boysNames = [
+    'Ahmad Khan', 'Usman Ali', 'Hamza Mahmood', 'Ali Raza',
+    'Bilal Sheikh', 'Hassan Bashir', 'Omer Farooq', 'Ibrahim Tariq',
+    'Ayaan Javed', 'Saad Ahmed', 'Zain Malik', 'Musa Yousuf',
   ];
 
   for (final c in seedClasses) {
@@ -121,7 +126,8 @@ Map<String, List<StudentAttendance>> seedRosters() {
       for (int i = 0; i < c.studentCount; i++)
         _row(
           'std-${c.id}-$i',
-          studentsList[(c.id.hashCode + i) % studentsList.length],
+          (c.id.startsWith('g-') ? girlsNames : boysNames)[
+              (c.id.hashCode + i) % girlsNames.length],
           '${c.name.replaceAll("Class ", "").split(" ").first}-${i + 1}',
         )
     ];

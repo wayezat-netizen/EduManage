@@ -1,9 +1,7 @@
 /// Teacher's own Classes page — lists every class the logged-in teacher is
-/// assigned to, derived live from seedAssignments()/seedClasses() via
-/// currentStaffIdProvider (same source-of-truth pattern as My Timetable and
-/// the Dashboard's My Classes card). Also serves the "My Students" nav entry,
-/// since a teacher's students are just their classes' rosters grouped by
-/// class -- one page, two nav paths.
+/// assigned to, read live from Supabase via [teacherAssignmentsProvider].
+/// Also serves the "My Students" nav entry, since a teacher's students are
+/// just their classes' rosters grouped by class — one page, two nav paths.
 library;
 
 import 'package:flutter/material.dart';
@@ -11,15 +9,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/widgets.dart';
-import '../../../attendance/data/repositories/mock/mock_attendance_data.dart';
-import '../../../attendance/presentation/controllers/attendance_providers.dart';
-import '../../../teachers/data/repositories/mock/mock_staff_data.dart';
-import '../../../teachers/domain/entities/teacher_assignment.dart';
-import '../../../teachers/presentation/controllers/current_staff_provider.dart';
-import '../../../students/presentation/pages/class_roster_page.dart';
+import '../../../school_setup/domain/entities/school_class.dart';
 import '../../../school_setup/presentation/controllers/class_providers.dart';
 import '../../../school_setup/presentation/controllers/section_providers.dart';
-import '../../../school_setup/domain/entities/school_class.dart';
+import '../../../students/presentation/pages/class_roster_page.dart';
+import '../../../teachers/domain/entities/teacher_assignment.dart';
+import '../../../teachers/presentation/controllers/current_staff_provider.dart';
+import '../../../teachers/presentation/controllers/staff_providers.dart';
 
 class TeacherClassesPage extends ConsumerWidget {
   const TeacherClassesPage({super.key});
@@ -29,11 +25,9 @@ class TeacherClassesPage extends ConsumerWidget {
     final t = Theme.of(context).extension<AppTokens>()!;
     final staffId = ref.watch(currentStaffIdProvider);
 
-    final List<TeacherAssignment> myAssignments = staffId == null
-        ? const []
-        : seedAssignments().where((a) => a.staffId == staffId).toList();
-
-    return Padding(
+    // Heading + subtitle stay identical across loading / error / data states,
+    // so every branch renders through this one shell.
+    Widget shell(Widget body) => Padding(
       padding: const EdgeInsets.all(24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -52,20 +46,44 @@ class TeacherClassesPage extends ConsumerWidget {
             style: TextStyle(color: t.gray, fontSize: 13),
           ),
           const SizedBox(height: 20),
-          if (myAssignments.isEmpty)
-            const EmptyState(
-              icon: Icons.class_outlined,
-              title: 'No classes assigned',
-            )
-          else
-            Expanded(
-              child: ListView(
+          Expanded(child: body),
+        ],
+      ),
+    );
+
+    if (staffId == null) {
+      return shell(
+        const EmptyState(
+          icon: Icons.class_outlined,
+          title: 'No classes assigned',
+        ),
+      );
+    }
+
+    final assignmentsAsync = ref.watch(teacherAssignmentsProvider(staffId));
+
+    return assignmentsAsync.when(
+      loading: () => shell(const Center(child: CircularProgressIndicator())),
+      error: (e, _) => shell(
+        Center(
+          child: Text(
+            'Could not load your classes\n$e',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: t.gray, fontSize: 13),
+          ),
+        ),
+      ),
+      data: (myAssignments) => shell(
+        myAssignments.isEmpty
+            ? const EmptyState(
+                icon: Icons.class_outlined,
+                title: 'No classes assigned',
+              )
+            : ListView(
                 children: [
                   for (final a in myAssignments) _AssignmentRow(assignment: a),
                 ],
               ),
-            ),
-        ],
       ),
     );
   }
@@ -85,7 +103,11 @@ class _AssignmentRow extends ConsumerWidget {
     );
   }
 
-  Future<void> _editClass(BuildContext context, WidgetRef ref, String classId) async {
+  Future<void> _editClass(
+    BuildContext context,
+    WidgetRef ref,
+    String classId,
+  ) async {
     final repo = ref.read(classRepositoryProvider);
     final classes = await repo.getClasses();
     final existing = classes.firstWhere(
@@ -102,12 +124,27 @@ class _AssignmentRow extends ConsumerWidget {
 
     final sections = ref.read(sectionsProvider).valueOrNull ?? const [];
     final teachers = ref.read(classTeachersProvider).valueOrNull ?? const [];
-    
+
     const classTypeOptions = <String>[
-      'Nursery', 'Prep', 'Class 1', 'Class 2', 'Class 3', 'Class 4',
-      'Class 5', 'Class 6', 'Class 7', 'Class 8', 'Class 9', 'Class 10',
+      'Nursery',
+      'Prep',
+      'Class 1',
+      'Class 2',
+      'Class 3',
+      'Class 4',
+      'Class 5',
+      'Class 6',
+      'Class 7',
+      'Class 8',
+      'Class 9',
+      'Class 10',
     ];
-    const departmentOptions = <String>['Junior', 'Middle', 'Board', 'Cambridge'];
+    const departmentOptions = <String>[
+      'Junior',
+      'Middle',
+      'Board',
+      'Cambridge',
+    ];
 
     if (!context.mounted) return;
 
@@ -222,9 +259,9 @@ class _AssignmentRow extends ConsumerWidget {
           description: description.isEmpty ? null : description,
           department: department,
         );
-        
+
         ref.invalidate(classesProvider);
-        ref.invalidate(teacherClassesProvider);
+        ref.invalidate(teacherAssignmentsProvider);
       },
     );
   }
@@ -233,8 +270,6 @@ class _AssignmentRow extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = Theme.of(context).extension<AppTokens>()!;
     final baseClassId = assignment.classId.split('|').first;
-    final match = seedClasses.where((c) => c.id == baseClassId);
-    final studentCount = match.isEmpty ? 0 : match.first.studentCount;
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
@@ -270,38 +305,35 @@ class _AssignmentRow extends ConsumerWidget {
               ),
             ),
             const SizedBox(width: 12),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
+            Row(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
-                  '$studentCount students',
-                  style: TextStyle(color: t.gray, fontSize: 13, fontWeight: FontWeight.w600),
+                TextButton.icon(
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                  ),
+                  onPressed: () =>
+                      _viewRoster(context, baseClassId, assignment.className),
+                  icon: const Icon(Icons.visibility_outlined, size: 14),
+                  label: const Text(
+                    'View Class',
+                    style: TextStyle(fontSize: 12),
+                  ),
                 ),
-                const SizedBox(height: 6),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    TextButton.icon(
-                      style: TextButton.styleFrom(
-                        visualDensity: VisualDensity.compact,
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                      ),
-                      onPressed: () => _viewRoster(context, baseClassId, assignment.className),
-                      icon: const Icon(Icons.visibility_outlined, size: 14),
-                      label: const Text('View Class', style: TextStyle(fontSize: 12)),
-                    ),
-                    const SizedBox(width: 4),
-                    TextButton.icon(
-                      style: TextButton.styleFrom(
-                        visualDensity: VisualDensity.compact,
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                        foregroundColor: t.amber,
-                      ),
-                      onPressed: () => _editClass(context, ref, baseClassId),
-                      icon: const Icon(Icons.edit_outlined, size: 14),
-                      label: const Text('Edit Class', style: TextStyle(fontSize: 12)),
-                    ),
-                  ],
+                const SizedBox(width: 4),
+                TextButton.icon(
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    foregroundColor: t.amber,
+                  ),
+                  onPressed: () => _editClass(context, ref, baseClassId),
+                  icon: const Icon(Icons.edit_outlined, size: 14),
+                  label: const Text(
+                    'Edit Class',
+                    style: TextStyle(fontSize: 12),
+                  ),
                 ),
               ],
             ),

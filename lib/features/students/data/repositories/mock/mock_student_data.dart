@@ -148,9 +148,9 @@ List<Student> seedStudents() {
           className: classNames[classId],
           sectionId: sectionId,
           sectionName: sectionName,
-          gender: classId.startsWith('b-')
-              ? 'Male'
-              : (i.isEven ? 'Male' : 'Female'),
+          // Campus is the source of truth for the seeded demo roster too.
+          // It must agree with the gender-appropriate names in attendance.
+          gender: classId.startsWith('b-') ? 'Male' : 'Female',
           nationality: 'Pakistani',
           dateOfBirth: DateTime(2012 - (i % 6), (i % 12) + 1, (i % 27) + 1),
           admissionDate: DateTime(2023, (i % 12) + 1, (i % 27) + 1),

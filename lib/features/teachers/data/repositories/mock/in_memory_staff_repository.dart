@@ -26,6 +26,8 @@ class InMemoryStaffRepository implements StaffRepository {
   var _seq = 100;
   static const _staffKey = 'edumanage.staff.v2';
   static const _assignmentKey = 'edumanage.staff_assignments.v2';
+  static const _seedVersionKey = 'edumanage.staff.seed_version';
+  static const _seedVersion = 2;
   var _loaded = false;
 
   Future<void> _ensureLoaded() async {
@@ -46,6 +48,25 @@ class InMemoryStaffRepository implements StaffRepository {
         ..addAll((jsonDecode(assignmentsRaw) as List).map(
           (item) => _assignmentFromJson(Map<String, dynamic>.from(item as Map)),
         ));
+    }
+    // Replace the old canned roster once, but retain any staff and assignments
+    // a school user created locally. This changes mock data only; it does not
+    // touch students, client records, or user-entered staff.
+    if ((prefs.getInt(_seedVersionKey) ?? 0) < _seedVersion) {
+      final userStaff = _staff
+          .where((staff) => !legacySeedStaffIds.contains(staff.id))
+          .toList();
+      final userAssignments = _assignments
+          .where((assignment) => !legacySeedStaffIds.contains(assignment.staffId))
+          .toList();
+      _staff
+        ..clear()
+        ..addAll([...seedStaff(), ...userStaff]);
+      _assignments
+        ..clear()
+        ..addAll([...seedAssignments(), ...userAssignments]);
+      await _persist();
+      await prefs.setInt(_seedVersionKey, _seedVersion);
     }
     // Resume the counter past the restored records. One `_seq` mints both
     // `staff-…` and `asg-…`, and this list is persisted — starting from the

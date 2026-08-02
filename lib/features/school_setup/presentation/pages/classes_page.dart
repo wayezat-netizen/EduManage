@@ -216,7 +216,8 @@ class _ClassesPageState extends ConsumerState<ClassesPage> {
     final seats = rows.fold<int>(0, (sum, c) => sum + (c.capacity ?? 0));
     final withTeacher = rows.where((c) => c.teacherId != null).length;
 
-    final cards = <Widget>[
+    return StatCardGrid(
+      children: [
       StatCard(
         label: 'Total Classes',
         value: '${rows.length}',
@@ -244,28 +245,7 @@ class _ClassesPageState extends ConsumerState<ClassesPage> {
         tint: t.amber,
         caption: 'Combined class capacity',
       ),
-    ];
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        const gap = 12.0;
-        final width = constraints.maxWidth;
-
-        // 4 across on wide screens, otherwise 2 per row.
-        final columns = width >= 900 ? 4 : 2;
-
-        // Subtract the gaps between columns, then divide.
-        // Small epsilon avoids rounding overflow that can push a card down a row.
-        final itemWidth = ((width - gap * (columns - 1)) / columns) - 0.01;
-
-        return Wrap(
-          spacing: gap,
-          runSpacing: gap,
-          children: [
-            for (final card in cards) SizedBox(width: itemWidth, child: card),
-          ],
-        );
-      },
+      ],
     );
   }
 

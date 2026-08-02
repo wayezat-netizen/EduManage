@@ -1,33 +1,30 @@
 /// Teachers/Staff module dependency wiring.
 ///
-/// ── PHASE 1 (current): [staffRepositoryProvider] returns the in-memory mock.
-/// ── PHASE 2: swap to [StaffRepositoryImpl] (Supabase). The presentation layer
-/// depends only on the domain interface, so nothing else changes.
+/// ── PHASE 1: in-memory mock (used when Supabase isn't configured).
+/// ── PHASE 2 (now): Supabase-backed, switched automatically via AppConfig.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../app/di/providers.dart';
+import '../../../../core/config/app_config.dart';
+import '../../data/datasources/staff_remote_data_source.dart';
 import '../../data/repositories/mock/in_memory_staff_repository.dart';
+import '../../data/repositories/staff_repository_impl.dart';
 import '../../domain/entities/teacher_assignment.dart';
 import '../../domain/repositories/staff_repository.dart';
 
-/// ⟵ PHASE-2 SWAP POINT (see library doc above).
-///
-/// ```dart
-/// // Phase 2:
-/// final ds = StaffRemoteDataSource(ref.watch(supabaseClientProvider));
-/// final asg = TeacherAssignmentRemoteDataSource(ref.watch(supabaseClientProvider));
-/// return StaffRepositoryImpl(ds, asg);
-/// ```
-final staffRepositoryProvider = Provider<StaffRepository>(
-  (ref) => InMemoryStaffRepository(),
-);
+final staffRepositoryProvider = Provider<StaffRepository>((ref) {
+  if (!AppConfig.isConfigured) {
+    return InMemoryStaffRepository();
+  }
+  final client = ref.watch(supabaseClientProvider);
+  final staffDs = StaffRemoteDataSource(client);
+  final assignmentDs = TeacherAssignmentRemoteDataSource(client);
+  return StaffRepositoryImpl(staffDs, assignmentDs);
+});
 
 /// Subject/class assignments for a single staff member (keyed by staffId).
-///
-/// Used to determine which teachers are "Normal Teachers" of a given class
-/// (i.e. have at least one subject assignment to that class) — see
-/// `_normalTeachersForClassProvider` in sms_pages.dart.
 final teacherAssignmentsProvider = FutureProvider.autoDispose
     .family<List<TeacherAssignment>, String>((ref, staffId) async {
   final repo = ref.watch(staffRepositoryProvider);

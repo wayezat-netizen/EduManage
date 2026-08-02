@@ -72,5 +72,6 @@ class AuthRemoteDataSource {
         .eq('id', id)
         .single();
     return AppUserDto.fromJson(row);
+    
   }
 }

@@ -16,7 +16,11 @@ library;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fpdart/fpdart.dart' as fpdart;
 
+import '../../../../app/di/providers.dart';
+import '../../../../core/config/app_config.dart';
 import '../../../../core/error/failure.dart';
+import '../../data/datasources/attendance_remote_data_source.dart';
+import '../../data/repositories/attendance_repository_impl.dart';
 import '../../data/repositories/mock/in_memory_attendance_repository.dart';
 import '../../domain/entities/class_info.dart';
 import '../../domain/entities/student_attendance.dart';
@@ -28,7 +32,11 @@ DateTime dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
 
 /// ⟵ PHASE-2 SWAP POINT (see library doc above).
 final attendanceRepositoryProvider = Provider<AttendanceRepository>(
-  (ref) => InMemoryAttendanceRepository(),
+  (ref) => AppConfig.isConfigured
+      ? AttendanceRepositoryImpl(
+          AttendanceRemoteDataSource(ref.watch(supabaseClientProvider)),
+        )
+      : InMemoryAttendanceRepository(),
 );
 
 /// The class currently selected on the Mark Attendance screen (null = none).

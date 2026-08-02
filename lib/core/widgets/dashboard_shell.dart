@@ -105,97 +105,102 @@ class DashboardShell extends StatelessWidget {
     final t = Theme.of(context).extension<AppTokens>()!;
     return LayoutBuilder(
       builder: (context, c) {
+        final narrow = c.maxWidth < 720;
         // The search field only earns its place once the header is wide enough
         // for the greeting + actions to keep breathing room around it.
         final showSearch = search != null && c.maxWidth >= 1100;
-        return Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
+        final heading = Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // The greeting is the page's headline, not a chip. A small
-                  // "live" dot beside it carries the signal the old pill did.
-                  Row(
-                    children: [
-                      Flexible(
-                        child: Text(
-                          greeting,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppFont.display(
-                            TextStyle(
-                              color: t.text,
-                              fontSize: 27,
-                              height: 1.1,
-                              letterSpacing: -0.8,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 5,
-                        ),
-                        decoration: BoxDecoration(
-                          color: t.green.withValues(alpha: 0.10),
-                          borderRadius: BorderRadius.circular(999),
-                          border: Border.all(
-                            color: t.green.withValues(alpha: 0.22),
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Container(
-                              width: 6,
-                              height: 6,
-                              decoration: BoxDecoration(
-                                color: t.green,
-                                shape: BoxShape.circle,
-                              ),
-                            ),
-                            const SizedBox(width: 7),
-                            Text(
-                              'Live',
-                              style: TextStyle(
-                                color: t.green,
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: 0.2,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 5),
-                  Text(
-                    subtitle,
+            // The greeting is the page's headline, not a chip. A small
+            // "live" dot beside it carries the signal the old pill did.
+            Row(
+              children: [
+                Flexible(
+                  child: Text(
+                    greeting,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: t.gray, fontSize: 13.5),
+                    style: AppFont.display(
+                      TextStyle(
+                        color: t.text,
+                        fontSize: narrow ? 23 : 27,
+                        height: 1.1,
+                        letterSpacing: -0.8,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
                   ),
-                ],
-              ),
+                ),
+                const SizedBox(width: 12),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: t.green.withValues(alpha: 0.10),
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: t.green.withValues(alpha: 0.22)),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 6,
+                        height: 6,
+                        decoration: BoxDecoration(color: t.green, shape: BoxShape.circle),
+                      ),
+                      const SizedBox(width: 7),
+                      Text('Live', style: TextStyle(color: t.green, fontSize: 11.5, fontWeight: FontWeight.w700, letterSpacing: 0.2)),
+                    ],
+                  ),
+                ),
+              ],
             ),
-            if (showSearch) ...[
-              const SizedBox(width: 24),
-              SizedBox(width: 320, child: search!),
-            ],
-            if (actions != null) ...[
-              const SizedBox(width: 16),
-              Wrap(
+            const SizedBox(height: 5),
+            Text(
+              subtitle,
+              maxLines: narrow ? 2 : 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: t.gray, fontSize: 13.5),
+            ),
+          ],
+        );
+
+        final actionWidgets = actions == null
+            ? null
+            : Wrap(
                 spacing: 10,
                 runSpacing: 10,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: actions!,
-              ),
+              );
+
+        if (narrow) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              heading,
+              if (actionWidgets != null) ...[
+                const SizedBox(height: 14),
+                actionWidgets,
+              ],
+            ],
+          );
+        }
+
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Expanded(child: heading),
+            if (showSearch) ...[
+              const SizedBox(width: 24),
+              SizedBox(width: 320, child: search!),
+            ],
+            if (actionWidgets != null) ...[
+              const SizedBox(width: 16),
+              actionWidgets,
             ],
           ],
         );
@@ -240,7 +245,9 @@ class DashboardShell extends StatelessWidget {
   Widget _boldBodyFixed(BuildContext context) {
     return LayoutBuilder(
       builder: (context, c) {
-        final twoCol = c.maxWidth >= 100;
+        // A 320px rail plus a usable main column does not fit on a phone.
+        // Stack the dashboard until there is genuinely room for both columns.
+        final twoCol = c.maxWidth >= 1050;
 
         // Fixed, non-scrolling one-screen layout. This used to be gated on the
         // viewport also being at least `_boldFixedMinHeight` tall, which meant a

@@ -17,6 +17,13 @@ class MockMessageRepository implements MessageRepository {
     // losing the conversation rather than as a missing feature.
     final storedThreads = _threadStore.readAll();
     if (storedThreads.isEmpty) {
+      // Nothing on disk yet, so there's nothing to scan for the highest
+      // existing sequence number — start from the floor directly. This must
+      // happen BEFORE _seed(), since _seed() calls _nextId(), which reads
+      // _idSeq. Assigning it after _seed() (as before) left _idSeq
+      // unread/uninitialized during seeding, throwing a
+      // LateInitializationError on first launch.
+      _idSeq = 1000;
       _seed();
       _persistThreads();
       for (final entry in _messagesByThread.entries) {
@@ -30,15 +37,15 @@ class MockMessageRepository implements MessageRepository {
         _threads[t.id] = t;
         _messagesByThread[t.id] = _messageStore.read(_messagesKey(t.id));
       }
+      _idSeq = highestSequenceAcross(
+        [
+          ..._threads.keys,
+          for (final list in _messagesByThread.values) ...list.map((m) => m.id),
+        ],
+        const ['msg-', 'thread-'],
+        floor: 1000,
+      );
     }
-    _idSeq = highestSequenceAcross(
-      [
-        ..._threads.keys,
-        for (final list in _messagesByThread.values) ...list.map((m) => m.id),
-      ],
-      const ['msg-', 'thread-'],
-      floor: 1000,
-    );
   }
 
   // Separate boxes: thread headers are one row each, while a thread's messages

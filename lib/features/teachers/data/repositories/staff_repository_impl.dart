@@ -15,13 +15,20 @@ import '../../domain/entities/staff.dart';
 import '../../domain/entities/teacher_assignment.dart';
 import '../../domain/repositories/staff_repository.dart';
 import '../datasources/staff_remote_data_source.dart';
-import '../dtos/teacher_assignment_dto.dart';
 
 class StaffRepositoryImpl implements StaffRepository {
   StaffRepositoryImpl(this._staff, this._assignments);
 
   final StaffRemoteDataSource _staff;
   final TeacherAssignmentRemoteDataSource _assignments;
+
+  /// Columns selected from `teacher_subject_assignments`.
+  ///
+  /// `subject_name` / `class_name` are denormalized text columns on the row
+  /// itself — there is no `subjects` / `class_sections` join to embed.
+  static const _assignmentColumns =
+      'id, staff_id, subject_id, class_id, curriculum_type, '
+      'subjects(name), class_sections(name)';
 
   String _dateOnly(DateTime d) =>
       DateTime(d.year, d.month, d.day).toIso8601String().split('T').first;
@@ -38,6 +45,7 @@ class StaffRepositoryImpl implements StaffRepository {
     if (s.qualification != null) 'qualification': s.qualification,
     if (s.experienceYears != null) 'experience_years': s.experienceYears,
     if (s.joiningDate != null) 'joining_date': _dateOnly(s.joiningDate!),
+    if (s.pictureUrl != null) 'avatar_url': s.pictureUrl,
   };
 
   @override
@@ -77,18 +85,25 @@ class StaffRepositoryImpl implements StaffRepository {
   Future<Either<Failure, List<TeacherAssignment>>> fetchAssignments(
     String staffId,
   ) => guard(() async {
-    // Embed the joined labels the DTO expects.
     final rows = await _assignments.client
         .from(Tables.teacherAssignments)
-        .select(
-          'id, staff_id, subject_id, class_id, curriculum_type, '
-          'subject_name:subjects(name), class_name:class_sections(name)',
-        )
+        .select(_assignmentColumns)
         .eq('staff_id', staffId)
-        .isFilter('deleted_at', null);
-    return rows
-        .map((r) => TeacherAssignmentDto.fromJson(_flattenJoin(r)).toEntity())
-        .toList();
+        .isFilter('deleted_at', null)
+        .order('created_at', ascending: false);
+    return rows.map((r) {
+      final subject = r['subjects'] as Map<String, dynamic>?;
+      final schoolClass = r['class_sections'] as Map<String, dynamic>?;
+      return TeacherAssignment(
+        id: r['id'] as String,
+        staffId: r['staff_id'] as String,
+        subjectId: r['subject_id'] as String,
+        subjectName: subject?['name'] as String? ?? '—',
+        classId: r['class_id'] as String,
+        className: schoolClass?['name'] as String? ?? '—',
+        curriculumType: r['curriculum_type'] as String?,
+      );
+    }).toList();
   });
 
   @override
@@ -110,7 +125,7 @@ class StaffRepositoryImpl implements StaffRepository {
       'staff_id': staffId,
       'subject_id': subjectId,
       'class_id': classId,
-      'curriculum_type': ?curriculumType,
+      if (curriculumType != null) 'curriculum_type': curriculumType,
     });
     return dto.toEntity();
   });
@@ -121,16 +136,4 @@ class StaffRepositoryImpl implements StaffRepository {
         await _assignments.softDelete(assignmentId);
         return unit;
       });
-
-  /// Supabase embedded selects nest joined tables (`{'name': ...}`); flatten
-  /// them to the flat `subject_name` / `class_name` keys the DTO reads.
-  Map<String, dynamic> _flattenJoin(Map<String, dynamic> row) {
-    final subject = row['subject_name'];
-    final klass = row['class_name'];
-    return {
-      ...row,
-      'subject_name': subject is Map ? subject['name'] : subject,
-      'class_name': klass is Map ? klass['name'] : klass,
-    };
-  }
 }

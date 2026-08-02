@@ -21,6 +21,10 @@ mixin _$Qualification {
   String? get examPassed => throw _privateConstructorUsedError;
   String? get yearSession => throw _privateConstructorUsedError;
 
+  /// Public URL of the uploaded degree/certificate scan (PDF or image),
+  /// stored in the `documents` Supabase Storage bucket.
+  String? get documentUrl => throw _privateConstructorUsedError;
+
   /// Create a copy of Qualification
   /// with the given fields replaced by the non-null parameter values.
   @JsonKey(includeFromJson: false, includeToJson: false)
@@ -35,7 +39,12 @@ abstract class $QualificationCopyWith<$Res> {
     $Res Function(Qualification) then,
   ) = _$QualificationCopyWithImpl<$Res, Qualification>;
   @useResult
-  $Res call({String? institute, String? examPassed, String? yearSession});
+  $Res call({
+    String? institute,
+    String? examPassed,
+    String? yearSession,
+    String? documentUrl,
+  });
 }
 
 /// @nodoc
@@ -56,6 +65,7 @@ class _$QualificationCopyWithImpl<$Res, $Val extends Qualification>
     Object? institute = freezed,
     Object? examPassed = freezed,
     Object? yearSession = freezed,
+    Object? documentUrl = freezed,
   }) {
     return _then(
       _value.copyWith(
@@ -70,6 +80,10 @@ class _$QualificationCopyWithImpl<$Res, $Val extends Qualification>
             yearSession: freezed == yearSession
                 ? _value.yearSession
                 : yearSession // ignore: cast_nullable_to_non_nullable
+                      as String?,
+            documentUrl: freezed == documentUrl
+                ? _value.documentUrl
+                : documentUrl // ignore: cast_nullable_to_non_nullable
                       as String?,
           )
           as $Val,
@@ -86,7 +100,12 @@ abstract class _$$QualificationImplCopyWith<$Res>
   ) = __$$QualificationImplCopyWithImpl<$Res>;
   @override
   @useResult
-  $Res call({String? institute, String? examPassed, String? yearSession});
+  $Res call({
+    String? institute,
+    String? examPassed,
+    String? yearSession,
+    String? documentUrl,
+  });
 }
 
 /// @nodoc
@@ -106,6 +125,7 @@ class __$$QualificationImplCopyWithImpl<$Res>
     Object? institute = freezed,
     Object? examPassed = freezed,
     Object? yearSession = freezed,
+    Object? documentUrl = freezed,
   }) {
     return _then(
       _$QualificationImpl(
@@ -121,6 +141,10 @@ class __$$QualificationImplCopyWithImpl<$Res>
             ? _value.yearSession
             : yearSession // ignore: cast_nullable_to_non_nullable
                   as String?,
+        documentUrl: freezed == documentUrl
+            ? _value.documentUrl
+            : documentUrl // ignore: cast_nullable_to_non_nullable
+                  as String?,
       ),
     );
   }
@@ -133,6 +157,7 @@ class _$QualificationImpl implements _Qualification {
     this.institute,
     this.examPassed,
     this.yearSession,
+    this.documentUrl,
   });
 
   @override
@@ -142,9 +167,14 @@ class _$QualificationImpl implements _Qualification {
   @override
   final String? yearSession;
 
+  /// Public URL of the uploaded degree/certificate scan (PDF or image),
+  /// stored in the `documents` Supabase Storage bucket.
+  @override
+  final String? documentUrl;
+
   @override
   String toString() {
-    return 'Qualification(institute: $institute, examPassed: $examPassed, yearSession: $yearSession)';
+    return 'Qualification(institute: $institute, examPassed: $examPassed, yearSession: $yearSession, documentUrl: $documentUrl)';
   }
 
   @override
@@ -157,12 +187,14 @@ class _$QualificationImpl implements _Qualification {
             (identical(other.examPassed, examPassed) ||
                 other.examPassed == examPassed) &&
             (identical(other.yearSession, yearSession) ||
-                other.yearSession == yearSession));
+                other.yearSession == yearSession) &&
+            (identical(other.documentUrl, documentUrl) ||
+                other.documentUrl == documentUrl));
   }
 
   @override
   int get hashCode =>
-      Object.hash(runtimeType, institute, examPassed, yearSession);
+      Object.hash(runtimeType, institute, examPassed, yearSession, documentUrl);
 
   /// Create a copy of Qualification
   /// with the given fields replaced by the non-null parameter values.
@@ -178,6 +210,7 @@ abstract class _Qualification implements Qualification {
     final String? institute,
     final String? examPassed,
     final String? yearSession,
+    final String? documentUrl,
   }) = _$QualificationImpl;
 
   @override
@@ -186,6 +219,11 @@ abstract class _Qualification implements Qualification {
   String? get examPassed;
   @override
   String? get yearSession;
+
+  /// Public URL of the uploaded degree/certificate scan (PDF or image),
+  /// stored in the `documents` Supabase Storage bucket.
+  @override
+  String? get documentUrl;
 
   /// Create a copy of Qualification
   /// with the given fields replaced by the non-null parameter values.

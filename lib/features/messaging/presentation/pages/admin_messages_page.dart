@@ -28,7 +28,7 @@ class _AdminMessagesPageState extends ConsumerState<AdminMessagesPage> {
     if (_openThread != null) {
       return PageScaffold(
         title: 'Messages',
-        subtitle: 'Conversation with \${_openThread!.otherNameFor(admin.id)}',
+        subtitle: 'Conversation with ${_openThread!.otherNameFor(admin.id)}',
         child: SizedBox(
           height: 560,
           child: ThreadChatView(
@@ -48,7 +48,7 @@ class _AdminMessagesPageState extends ConsumerState<AdminMessagesPage> {
       subtitle: 'Conversations with teachers.',
       child: threadsAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('\$e')),
+        error: (e, _) => Center(child: Text('$e')),
         data: (threads) {
           if (threads.isEmpty) {
             return const EmptyState(
@@ -85,7 +85,7 @@ class _AdminMessagesPageState extends ConsumerState<AdminMessagesPage> {
                       ),
                       if (thread.unreadFor(admin.id) > 0)
                         StatusBadge(
-                          '\${thread.unreadFor(admin.id)}',
+                          '${thread.unreadFor(admin.id)}',
                           tone: BadgeTone.info,
                         ),
                     ],

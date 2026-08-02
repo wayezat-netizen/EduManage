@@ -1,14 +1,8 @@
 /// Environment + flavor configuration.
 ///
-/// Secrets are injected at build time via `--dart-define` and never committed:
-///
-/// ```
-/// flutter run --dart-define=SUPABASE_URL=https://xyz.supabase.co \
-///             --dart-define=SUPABASE_ANON_KEY=... \
-///             --dart-define=APP_FLAVOR=dev
-/// ```
-///
-/// The service-role key is NEVER present here — it lives only in Edge Functions.
+/// Supabase credentials are hardcoded here directly (no --dart-define).
+/// Fine for a school/internship project; for a public repo you'd want to
+/// keep this file out of git via .gitignore instead.
 library;
 
 enum AppFlavor { dev, staging, prod }
@@ -16,33 +10,16 @@ enum AppFlavor { dev, staging, prod }
 class AppConfig {
   const AppConfig._();
 
-  static const String supabaseUrl = String.fromEnvironment(
-    'SUPABASE_URL',
-    defaultValue: '',
-  );
+  // ── Supabase credentials ──
+  static const String supabaseUrl = 'https://zxjyjnucjkemyxrwhwgb.supabase.co';
+  static const String supabaseAnonKey = 'sb_publishable_8sWEBn2bUDjHw09IfP3jTw_HLhQEgBC';
 
-  static const String supabaseAnonKey = String.fromEnvironment(
-    'SUPABASE_ANON_KEY',
-    defaultValue: '',
-  );
-
-  static const String _flavorRaw = String.fromEnvironment(
-    'APP_FLAVOR',
-    defaultValue: 'dev',
-  );
-
-  static AppFlavor get flavor => switch (_flavorRaw) {
-    'prod' => AppFlavor.prod,
-    'staging' => AppFlavor.staging,
-    _ => AppFlavor.dev,
-  };
+  static const AppFlavor flavor = AppFlavor.dev;
 
   static bool get isProd => flavor == AppFlavor.prod;
 
-  /// True only when Supabase credentials were supplied via `--dart-define`.
-  /// When false the app boots in offline/mock mode (mock auth + mock repos) so
-  /// it always runs for local dev and demos instead of crashing to a blank
-  /// screen. Real Supabase is used the moment both values are provided.
+  /// True once both values above are filled in. Controls whether the app
+  /// uses real Supabase repos or falls back to offline/mock mode.
   static bool get isConfigured =>
       supabaseUrl.isNotEmpty && supabaseAnonKey.isNotEmpty;
 }

@@ -230,6 +230,28 @@ class _MenuBarOnly extends StatelessWidget {
                   onPressed: () => Scaffold.of(context).openDrawer(),
                 ),
               ),
+              const SizedBox(width: 4),
+              Image.asset(
+                'assets/images/school_logo.png',
+                width: 34,
+                height: 34,
+                fit: BoxFit.contain,
+                semanticLabel: 'School logo',
+              ),
+              const SizedBox(width: 9),
+              Expanded(
+                child: Text(
+                  'EduManage',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: t.text,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 16),
             ],
           ),
         ),

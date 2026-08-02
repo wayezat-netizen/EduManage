@@ -39,10 +39,21 @@ const double kBpLg = 1200;
 /// (regular phones) the hero/feature/stats content is dropped entirely —
 /// there's no room for it — and the screen shows only the role-selection
 /// card, centered over the background photo.
-class WelcomeScreen extends StatelessWidget {
+class WelcomeScreen extends StatefulWidget {
   const WelcomeScreen({super.key});
 
+  @override
+  State<WelcomeScreen> createState() => _WelcomeScreenState();
+}
+
+class _WelcomeScreenState extends State<WelcomeScreen> {
+  bool _navigating = false;
+
   void _goToLogin(BuildContext context, String role) {
+    if (_navigating) return;
+    setState(() {
+      _navigating = true;
+    });
     context.go('/login?role=$role');
   }
 
@@ -51,7 +62,7 @@ class WelcomeScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: _panelMid,
       body: LayoutBuilder(
-        builder: (context, constraints) {
+        builder: (_, constraints) {
           final width = constraints.maxWidth;
           final isWide = width >= kBpMd;
           void onSelect(String r) => _goToLogin(context, r);

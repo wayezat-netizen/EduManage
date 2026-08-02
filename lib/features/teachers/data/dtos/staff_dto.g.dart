@@ -21,6 +21,7 @@ _$StaffDtoImpl _$$StaffDtoImplFromJson(Map<String, dynamic> json) =>
       qualification: json['qualification'] as String?,
       experienceYears: (json['experience_years'] as num?)?.toInt(),
       joiningDate: json['joining_date'] as String?,
+      avatarUrl: json['avatar_url'] as String?,
     );
 
 Map<String, dynamic> _$$StaffDtoImplToJson(_$StaffDtoImpl instance) =>
@@ -38,4 +39,5 @@ Map<String, dynamic> _$$StaffDtoImplToJson(_$StaffDtoImpl instance) =>
       'qualification': instance.qualification,
       'experience_years': instance.experienceYears,
       'joining_date': instance.joiningDate,
+      'avatar_url': instance.avatarUrl,
     };

@@ -39,6 +39,8 @@ mixin _$StaffDto {
   int? get experienceYears => throw _privateConstructorUsedError;
   @JsonKey(name: 'joining_date')
   String? get joiningDate => throw _privateConstructorUsedError;
+  @JsonKey(name: 'avatar_url')
+  String? get avatarUrl => throw _privateConstructorUsedError;
 
   /// Serializes this StaffDto to a JSON map.
   Map<String, dynamic> toJson() => throw _privateConstructorUsedError;
@@ -69,6 +71,7 @@ abstract class $StaffDtoCopyWith<$Res> {
     String? qualification,
     @JsonKey(name: 'experience_years') int? experienceYears,
     @JsonKey(name: 'joining_date') String? joiningDate,
+    @JsonKey(name: 'avatar_url') String? avatarUrl,
   });
 }
 
@@ -100,6 +103,7 @@ class _$StaffDtoCopyWithImpl<$Res, $Val extends StaffDto>
     Object? qualification = freezed,
     Object? experienceYears = freezed,
     Object? joiningDate = freezed,
+    Object? avatarUrl = freezed,
   }) {
     return _then(
       _value.copyWith(
@@ -155,6 +159,10 @@ class _$StaffDtoCopyWithImpl<$Res, $Val extends StaffDto>
                 ? _value.joiningDate
                 : joiningDate // ignore: cast_nullable_to_non_nullable
                       as String?,
+            avatarUrl: freezed == avatarUrl
+                ? _value.avatarUrl
+                : avatarUrl // ignore: cast_nullable_to_non_nullable
+                      as String?,
           )
           as $Val,
     );
@@ -184,6 +192,7 @@ abstract class _$$StaffDtoImplCopyWith<$Res>
     String? qualification,
     @JsonKey(name: 'experience_years') int? experienceYears,
     @JsonKey(name: 'joining_date') String? joiningDate,
+    @JsonKey(name: 'avatar_url') String? avatarUrl,
   });
 }
 
@@ -214,6 +223,7 @@ class __$$StaffDtoImplCopyWithImpl<$Res>
     Object? qualification = freezed,
     Object? experienceYears = freezed,
     Object? joiningDate = freezed,
+    Object? avatarUrl = freezed,
   }) {
     return _then(
       _$StaffDtoImpl(
@@ -269,6 +279,10 @@ class __$$StaffDtoImplCopyWithImpl<$Res>
             ? _value.joiningDate
             : joiningDate // ignore: cast_nullable_to_non_nullable
                   as String?,
+        avatarUrl: freezed == avatarUrl
+            ? _value.avatarUrl
+            : avatarUrl // ignore: cast_nullable_to_non_nullable
+                  as String?,
       ),
     );
   }
@@ -291,6 +305,7 @@ class _$StaffDtoImpl extends _StaffDto {
     this.qualification,
     @JsonKey(name: 'experience_years') this.experienceYears,
     @JsonKey(name: 'joining_date') this.joiningDate,
+    @JsonKey(name: 'avatar_url') this.avatarUrl,
   }) : super._();
 
   factory _$StaffDtoImpl.fromJson(Map<String, dynamic> json) =>
@@ -327,10 +342,13 @@ class _$StaffDtoImpl extends _StaffDto {
   @override
   @JsonKey(name: 'joining_date')
   final String? joiningDate;
+  @override
+  @JsonKey(name: 'avatar_url')
+  final String? avatarUrl;
 
   @override
   String toString() {
-    return 'StaffDto(id: $id, schoolId: $schoolId, fullName: $fullName, post: $post, privilege: $privilege, status: $status, profileId: $profileId, email: $email, phone: $phone, gender: $gender, qualification: $qualification, experienceYears: $experienceYears, joiningDate: $joiningDate)';
+    return 'StaffDto(id: $id, schoolId: $schoolId, fullName: $fullName, post: $post, privilege: $privilege, status: $status, profileId: $profileId, email: $email, phone: $phone, gender: $gender, qualification: $qualification, experienceYears: $experienceYears, joiningDate: $joiningDate, avatarUrl: $avatarUrl)';
   }
 
   @override
@@ -357,7 +375,9 @@ class _$StaffDtoImpl extends _StaffDto {
             (identical(other.experienceYears, experienceYears) ||
                 other.experienceYears == experienceYears) &&
             (identical(other.joiningDate, joiningDate) ||
-                other.joiningDate == joiningDate));
+                other.joiningDate == joiningDate) &&
+            (identical(other.avatarUrl, avatarUrl) ||
+                other.avatarUrl == avatarUrl));
   }
 
   @JsonKey(includeFromJson: false, includeToJson: false)
@@ -377,6 +397,7 @@ class _$StaffDtoImpl extends _StaffDto {
     qualification,
     experienceYears,
     joiningDate,
+    avatarUrl,
   );
 
   /// Create a copy of StaffDto
@@ -408,6 +429,7 @@ abstract class _StaffDto extends StaffDto {
     final String? qualification,
     @JsonKey(name: 'experience_years') final int? experienceYears,
     @JsonKey(name: 'joining_date') final String? joiningDate,
+    @JsonKey(name: 'avatar_url') final String? avatarUrl,
   }) = _$StaffDtoImpl;
   const _StaffDto._() : super._();
 
@@ -445,6 +467,9 @@ abstract class _StaffDto extends StaffDto {
   @override
   @JsonKey(name: 'joining_date')
   String? get joiningDate;
+  @override
+  @JsonKey(name: 'avatar_url')
+  String? get avatarUrl;
 
   /// Create a copy of StaffDto
   /// with the given fields replaced by the non-null parameter values.

@@ -1,30 +1,36 @@
-/// The one Add/Edit Staff form, for teachers and non-teaching staff alike.
-///
-/// Every field the audit (§2) requires is here — basic info, site login,
-/// compensation, both address blocks and the repeatable Qualification /
-/// Experience / Reference 1–3 blocks — but expressed as an [AppFormFieldSpec]
-/// schema rather than ~650 lines of hand-wired controllers. It used to be a
-/// 560px-wide modal, which is the wrong container for a 50-field record: the
-/// form is now a full page, matching the "forms as pages" convention.
-///
-/// Add and Edit deliberately expose the SAME fields (the reference site's
-/// Edit-omits-Qualification asymmetry was not copied — plan §Phase 1).
-library;
-
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../../core/config/supabase_config.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/widgets.dart';
+import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../domain/entities/staff.dart';
 import '../../domain/entities/staff_details.dart';
 import '../../domain/staff_options.dart';
 import '../controllers/staff_list_controller.dart';
 
-/// Opens the Add/Edit staff form as a full page pushed over the shell. Public
-/// so every entry point (Teachers list, Staff Dashboard, detail view, the
-/// Transferred-In "Add to Staff" action) reuses the exact same form.
+/// ---------------------------------------------------------------------------
+/// Palette — 1 primary + 2 accents + neutrals. Section headers are colour
+/// coded so the long form reads as separate, scannable blocks.
+/// ---------------------------------------------------------------------------
+class _P {
+  static const primary = Color(0xFF2F6BFF); // Profile
+  static const teal = Color(0xFF0E9384); // Qualifications
+  static const amber = Color(0xFFB25E09); // Experience
+  static const slate = Color(0xFF5A6B8C); // Address
+
+  static const bg = Color(0xFFF4F7FC);
+  static const card = Colors.white;
+  static const border = Color(0xFFE2E8F3);
+  static const ink = Color(0xFF10203C);
+  static const muted = Color(0xFF6B7A99);
+}
+
+/// Opens the Add/Edit staff form as a full page pushed over the shell.
 Future<bool> showStaffForm(
   BuildContext context, {
   Staff? existing,
@@ -34,7 +40,8 @@ Future<bool> showStaffForm(
     appPageRoute(
       (_) => Consumer(
         builder: (context, ref, _) => Scaffold(
-          backgroundColor: Theme.of(context).extension<AppTokens>()!.bg,
+          backgroundColor:
+              Theme.of(context).extension<AppTokens>()?.bg ?? _P.bg,
           body: SafeArea(
             child: StaffFormView(
               existing: existing,
@@ -50,8 +57,6 @@ Future<bool> showStaffForm(
   return saved ?? false;
 }
 
-/// The form body. Rendered directly by the "Add New Teacher / Staff" routes
-/// (so the sidebar stays visible) and wrapped by [showStaffForm] elsewhere.
 class StaffFormView extends ConsumerStatefulWidget {
   const StaffFormView({
     super.key,
@@ -73,408 +78,1496 @@ class StaffFormView extends ConsumerStatefulWidget {
 class _StaffFormViewState extends ConsumerState<StaffFormView> {
   bool get _isEdit => widget.existing != null;
 
+  final _formKey = GlobalKey<FormState>();
+  final _scrollCtrl = ScrollController();
+  bool _saving = false;
+
+  // ── Profile ───────────────────────────────────────────────────────────────
+  // NOTE: not `late` on purpose — a `late` field survives a hot reload
+  // uninitialized (initState does not re-run), which throws
+  // LateInitializationError inside build. An empty default is always safe.
+  String _post = '';
+  String? _teacherSubject;
+  String? _gender;
+  String _privilege = StaffPrivilege.none;
+  DateTime? _dateOfBirth;
+  DateTime _joiningDate = DateTime.now();
+
+  final _firstName = TextEditingController();
+  final _lastName = TextEditingController();
+  final _fullName = TextEditingController();
+  final _idCard = TextEditingController();
+  final _email = TextEditingController();
+  final _phone = TextEditingController();
+  final _classTeacherOf = TextEditingController();
+  final _qualificationSummary = TextEditingController();
+  final _comments = TextEditingController();
+
+  // ── Qualifications (2 slots) ──────────────────────────────────────────────
+  final _qualInstitute = [TextEditingController(), TextEditingController()];
+  final _qualExam = [TextEditingController(), TextEditingController()];
+  final _qualYear = [TextEditingController(), TextEditingController()];
+
+  // ── Experience (2 slots) ──────────────────────────────────────────────────
+  final _expOrg = [TextEditingController(), TextEditingController()];
+  final _expPosition = [TextEditingController(), TextEditingController()];
+  final _expPeriod = [TextEditingController(), TextEditingController()];
+
+  // ── Address ───────────────────────────────────────────────────────────────
+  final _address = TextEditingController();
+  final _city = TextEditingController();
+  final _country = TextEditingController();
+
+  /// Photo — picked from the device, uploaded to Supabase Storage immediately,
+  /// the public URL is what gets saved with the staff record.
+  String? _avatarUrl;
+  bool _uploadingPhoto = false;
+
+  /// One certificate/degree document per qualification slot.
+  final List<String?> _qualDocUrls = [null, null];
+  final List<bool> _qualDocUploading = [false, false];
+
+  bool _fullNameTouchedByUser = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final e = widget.existing;
+
+    _post = _resolveInitialPost(e?.post ?? widget.defaultPost);
+    _teacherSubject = e?.teacherSubject;
+    _gender = e?.gender;
+    _privilege = e?.privilege ?? StaffPrivilege.none;
+    _dateOfBirth = e?.dateOfBirth;
+    _joiningDate = e?.joiningDate ?? DateTime.now();
+
+    _firstName.text = e?.firstName ?? '';
+    _lastName.text = e?.lastName ?? '';
+    _fullName.text = e?.fullName ?? '';
+    _idCard.text = e?.idCardNumber ?? '';
+    _email.text = e?.email ?? '';
+    _phone.text = e?.phone ?? '';
+    _classTeacherOf.text = e?.classTeacherOf ?? '';
+    _qualificationSummary.text = e?.qualification ?? '';
+    _comments.text = e?.comments ?? '';
+
+    final a = e?.presentAddress;
+    _address.text = a?.address ?? '';
+    _city.text = a?.city ?? '';
+    _country.text = a?.country ?? '';
+
+    final quals = e?.qualifications ?? const [];
+    for (var i = 0; i < 2 && i < quals.length; i++) {
+      _qualInstitute[i].text = quals[i].institute ?? '';
+      _qualExam[i].text = quals[i].examPassed ?? '';
+      _qualYear[i].text = quals[i].yearSession ?? '';
+      _qualDocUrls[i] = quals[i].documentUrl;
+    }
+
+    final exps = e?.experiences ?? const [];
+    for (var i = 0; i < 2 && i < exps.length; i++) {
+      _expOrg[i].text = exps[i].organization ?? '';
+      _expPosition[i].text = exps[i].position ?? '';
+      _expPeriod[i].text = exps[i].period ?? '';
+    }
+
+    _avatarUrl = e?.pictureUrl;
+
+    // Keep the display name in sync while it hasn't been edited by hand.
+    _firstName.addListener(_syncFullName);
+    _lastName.addListener(_syncFullName);
+  }
+
+  /// Picks a valid starting value for the Post dropdown. Never throws, even if
+  /// [StaffPostOptions.values] happens to be empty.
+  String _resolveInitialPost(String? preferred) {
+    if (preferred != null && preferred.trim().isNotEmpty) return preferred;
+    final options = StaffPostOptions.values;
+    return options.isNotEmpty ? options.first : 'Teacher';
+  }
+
+  void _syncFullName() {
+    if (_isEdit || _fullNameTouchedByUser) return;
+    final joined = [_firstName.text.trim(), _lastName.text.trim()]
+        .where((p) => p.isNotEmpty)
+        .join(' ');
+    if (_fullName.text != joined) _fullName.text = joined;
+  }
+
+  @override
+  void dispose() {
+    _scrollCtrl.dispose();
+    for (final c in [
+      _firstName,
+      _lastName,
+      _fullName,
+      _idCard,
+      _email,
+      _phone,
+      _classTeacherOf,
+      _qualificationSummary,
+      _comments,
+      _address,
+      _city,
+      _country,
+      ..._qualInstitute,
+      ..._qualExam,
+      ..._qualYear,
+      ..._expOrg,
+      ..._expPosition,
+      ..._expPeriod,
+    ]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  // ───────────────────────────── uploads ──────────────────────────────────
+
+  Future<void> _pickAndUploadPhoto() async {
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.image,
+      withData: true, // required for web; harmless elsewhere
+    );
+    final file = result?.files.single;
+    final bytes = file?.bytes;
+    if (file == null || bytes == null) return;
+
+    setState(() => _uploadingPhoto = true);
+    try {
+      final path =
+          'staff/${DateTime.now().millisecondsSinceEpoch}_${file.name}';
+      await supabase.storage.from(StorageBuckets.avatars).uploadBinary(
+            path,
+            bytes,
+            fileOptions: const FileOptions(upsert: true),
+          );
+      final url =
+          supabase.storage.from(StorageBuckets.avatars).getPublicUrl(path);
+      setState(() => _avatarUrl = url);
+    } catch (e) {
+      _toast('Photo upload failed: $e', error: true);
+    } finally {
+      if (mounted) setState(() => _uploadingPhoto = false);
+    }
+  }
+
+  /// Picks and uploads a certificate/degree document for qualification [i]
+  /// (0 or 1). Accepts any file type — degree scans are often PDFs.
+  Future<void> _pickAndUploadQualDoc(int i) async {
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.any,
+      withData: true,
+    );
+    final file = result?.files.single;
+    final bytes = file?.bytes;
+    if (file == null || bytes == null) return;
+
+    setState(() => _qualDocUploading[i] = true);
+    try {
+      final path =
+          'staff/qualifications/${DateTime.now().millisecondsSinceEpoch}_${file.name}';
+      await supabase.storage.from(StorageBuckets.documents).uploadBinary(
+            path,
+            bytes,
+            fileOptions: const FileOptions(upsert: true),
+          );
+      final url =
+          supabase.storage.from(StorageBuckets.documents).getPublicUrl(path);
+      setState(() => _qualDocUrls[i] = url);
+    } catch (e) {
+      _toast('Document upload failed: $e', error: true);
+    } finally {
+      if (mounted) setState(() => _qualDocUploading[i] = false);
+    }
+  }
+
+  void _toast(String message, {bool error = false}) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: error ? const Color(0xFFB42318) : _P.ink,
+      ),
+    );
+  }
+
+  // ───────────────────────────── build ────────────────────────────────────
+
   @override
   Widget build(BuildContext context) {
-    final e = widget.existing;
-    // Post is an extensible string (plan §2), so a custom/legacy value must
-    // stay selectable rather than silently resetting to the first option.
-    final post =
-        e?.post ?? widget.defaultPost ?? TeacherPostOptions.values.first;
-    final postOptions = <String>{...StaffPostOptions.values, post}.toList();
+    // Self-heals after a hot reload where initState did not re-run.
+    if (_post.isEmpty) _post = _resolveInitialPost(widget.defaultPost);
 
-    return AppFormView(
-      title: _isEdit ? 'Edit Staff' : 'Add Staff',
-      subtitle: _isEdit
-          ? 'Update ${e!.fullName}’s record.'
-          : 'Create a staff record — teaching or non-teaching.',
-      icon: Icons.badge_rounded,
-      breadcrumbs: ['Staff', _isEdit ? 'Edit Staff' : 'Add Staff'],
-      sectionLabel: 'Staff record',
-      submitLabel: _isEdit ? 'Save Changes' : 'Add Staff',
-      successMessage: _isEdit ? 'Staff record updated.' : 'Staff member added.',
-      onCancel: widget.onCancel,
-      onSaved: widget.onSaved,
-      fields: _fields(postOptions),
-      initialValues: _initialValues(),
-      onSubmit: _submit,
+    final postOptions = <String>{...StaffPostOptions.values, _post}.toList();
+    final subjectOptions = <String>{
+      ...TeacherSubjectOptions.values,
+      if (_teacherSubject != null && _teacherSubject!.isNotEmpty)
+        _teacherSubject!,
+    }.toList();
+
+    return Column(
+      children: [
+        _TopBar(
+          title: _isEdit ? 'Edit Staff' : 'Add Staff',
+          crumbs: ['Staff', _isEdit ? 'Edit Staff' : 'Add Staff'],
+          onClose: _saving ? null : widget.onCancel,
+        ),
+        Expanded(
+          child: Form(
+            key: _formKey,
+            child: LayoutBuilder(
+              builder: (context, c) {
+                final wide = c.maxWidth >= 760;
+                return ListView(
+                  controller: _scrollCtrl,
+                  padding: EdgeInsets.fromLTRB(
+                    wide ? 28 : 16,
+                    20,
+                    wide ? 28 : 16,
+                    28,
+                  ),
+                  children: [
+                    Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 980),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            // 1 ── PROFILE
+                            _SectionCard(
+                              accent: _P.primary,
+                              icon: Icons.badge_rounded,
+                              title: 'Profile Information',
+                              subtitle: _isEdit
+                                  ? 'Update ${widget.existing!.fullName}\u2019s personal details and role.'
+                                  : 'Start with who this staff member is and their role at the school.',
+                              children: [
+                                _PhotoPicker(
+                                  url: _avatarUrl,
+                                  uploading: _uploadingPhoto,
+                                  onTap: _pickAndUploadPhoto,
+                                ),
+                                const _Gap(),
+                                const _Divider(),
+                                const _Gap(),
+                                _pair(
+                                  wide,
+                                  _text(
+                                    _firstName,
+                                    'First Name',
+                                    required: true,
+                                    icon: Icons.person_outline_rounded,
+                                  ),
+                                  _text(
+                                    _lastName,
+                                    'Last Name',
+                                    required: true,
+                                    icon: Icons.person_outline_rounded,
+                                  ),
+                                ),
+                                const _Gap(),
+                                _text(
+                                  _fullName,
+                                  'Full Name (as shown on rosters & reports)',
+                                  required: true,
+                                  icon: Icons.drive_file_rename_outline_rounded,
+                                  onChanged: (_) =>
+                                      _fullNameTouchedByUser = true,
+                                ),
+                                const _Gap(),
+                                _pair(
+                                  wide,
+                                  _dropdown<String>(
+                                    label: 'Post (job title)',
+                                    value: _post,
+                                    required: true,
+                                    icon: Icons.work_outline_rounded,
+                                    items: [for (final p in postOptions) (p, p)],
+                                    onChanged: (v) =>
+                                        setState(() => _post = v ?? _post),
+                                  ),
+                                  _dropdown<String?>(
+                                    label: 'Subject Taught (teaching staff)',
+                                    value: _teacherSubject,
+                                    icon: Icons.menu_book_rounded,
+                                    hint: 'Not applicable',
+                                    items: [
+                                      for (final s in subjectOptions) (s, s),
+                                    ],
+                                    onChanged: (v) =>
+                                        setState(() => _teacherSubject = v),
+                                  ),
+                                ),
+                                const _Gap(),
+                                _GenderPicker(
+                                  value: _gender,
+                                  onChanged: (v) => setState(() => _gender = v),
+                                ),
+                                const _Gap(),
+                                _pair(
+                                  wide,
+                                  _dateField(
+                                    label: 'Date of Birth',
+                                    value: _dateOfBirth,
+                                    onPick: (d) =>
+                                        setState(() => _dateOfBirth = d),
+                                  ),
+                                  _dateField(
+                                    label: 'Date of Joining',
+                                    value: _joiningDate,
+                                    required: true,
+                                    onPick: (d) => setState(
+                                      () => _joiningDate = d ?? _joiningDate,
+                                    ),
+                                  ),
+                                ),
+                                const _Gap(),
+                                _pair(
+                                  wide,
+                                  _text(
+                                    _phone,
+                                    'Phone',
+                                    required: true,
+                                    icon: Icons.call_outlined,
+                                    hint: 'A number they can be reached on',
+                                    keyboardType: TextInputType.phone,
+                                  ),
+                                  _text(
+                                    _email,
+                                    'Email',
+                                    icon: Icons.mail_outline_rounded,
+                                    keyboardType: TextInputType.emailAddress,
+                                    validator: (v) {
+                                      final t = (v ?? '').trim();
+                                      if (t.isEmpty) return null;
+                                      return t.contains('@')
+                                          ? null
+                                          : 'Enter a valid email address';
+                                    },
+                                  ),
+                                ),
+                                const _Gap(),
+                                _pair(
+                                  wide,
+                                  _text(
+                                    _idCard,
+                                    'ID Card Number',
+                                    icon: Icons.credit_card_rounded,
+                                    hint: 'CNIC or staff ID, if they have one',
+                                    keyboardType: TextInputType.number,
+                                  ),
+                                  _text(
+                                    _classTeacherOf,
+                                    'Class Teacher Of',
+                                    icon: Icons.groups_2_outlined,
+                                    hint: 'e.g. Grade 5 - A (optional)',
+                                  ),
+                                ),
+                                const _Gap(),
+                                _dropdown<String>(
+                                  label: 'Admin Access',
+                                  value: _privilege,
+                                  icon: Icons.admin_panel_settings_outlined,
+                                  items: [
+                                    (
+                                      StaffPrivilege.none,
+                                      'No administrator access'
+                                    ),
+                                    for (final p
+                                        in StaffPrivilege.administratorValues)
+                                      (p, StaffPrivilege.labelOf(p)),
+                                  ],
+                                  onChanged: (v) => setState(
+                                    () => _privilege = v ?? StaffPrivilege.none,
+                                  ),
+                                ),
+                                const _Gap(),
+                                _text(
+                                  _comments,
+                                  'Comments',
+                                  icon: Icons.sticky_note_2_outlined,
+                                  maxLines: 3,
+                                  hint:
+                                      'Any other notes about this staff member',
+                                ),
+                              ],
+                            ),
+
+                            const SizedBox(height: 18),
+
+                            // 2 ── QUALIFICATIONS + certificate uploads
+                            _SectionCard(
+                              accent: _P.teal,
+                              icon: Icons.school_rounded,
+                              title: 'Educational Qualifications',
+                              subtitle:
+                                  'Most recent first. Attach the degree or certificate with each entry. Up to two.',
+                              children: [
+                                _text(
+                                  _qualificationSummary,
+                                  'Highest Qualification (short summary)',
+                                  icon: Icons.workspace_premium_outlined,
+                                  hint: 'e.g. MSc Computer Science',
+                                ),
+                                const SizedBox(height: 18),
+                                for (var i = 0; i < 2; i++) ...[
+                                  _SlotBlock(
+                                    accent: _P.teal,
+                                    index: i + 1,
+                                    label: i == 0
+                                        ? 'Qualification 1'
+                                        : 'Qualification 2 (optional)',
+                                    children: [
+                                      _text(
+                                        _qualInstitute[i],
+                                        'School / College / University',
+                                        icon: Icons.account_balance_outlined,
+                                        hint: 'Where they studied',
+                                      ),
+                                      const _Gap(),
+                                      _pair(
+                                        wide,
+                                        _text(
+                                          _qualExam[i],
+                                          'Degree or Exam Name',
+                                          icon: Icons.description_outlined,
+                                          hint: 'e.g. BSc Computer Science',
+                                        ),
+                                        _text(
+                                          _qualYear[i],
+                                          'Year Passed',
+                                          icon: Icons.event_outlined,
+                                          hint: 'e.g. 2019',
+                                          keyboardType: TextInputType.number,
+                                        ),
+                                      ),
+                                      const _Gap(),
+                                      _DocumentPicker(
+                                        label: 'Degree / Certificate file',
+                                        url: _qualDocUrls[i],
+                                        uploading: _qualDocUploading[i],
+                                        accent: _P.teal,
+                                        onTap: () => _pickAndUploadQualDoc(i),
+                                        onClear: _qualDocUrls[i] == null
+                                            ? null
+                                            : () => setState(
+                                                () => _qualDocUrls[i] = null),
+                                      ),
+                                    ],
+                                  ),
+                                  if (i == 0) const SizedBox(height: 14),
+                                ],
+                              ],
+                            ),
+
+                            const SizedBox(height: 18),
+
+                            // 3 ── EXPERIENCE
+                            _SectionCard(
+                              accent: _P.amber,
+                              icon: Icons.timeline_rounded,
+                              title: 'Work Experience',
+                              subtitle:
+                                  'Prior schools or workplaces. Optional — up to two.',
+                              children: [
+                                for (var i = 0; i < 2; i++) ...[
+                                  _SlotBlock(
+                                    accent: _P.amber,
+                                    index: i + 1,
+                                    label: 'Experience ${i + 1} (optional)',
+                                    children: [
+                                      _text(
+                                        _expOrg[i],
+                                        'Organization',
+                                        icon: Icons.business_outlined,
+                                        hint: 'Previous school or workplace',
+                                      ),
+                                      const _Gap(),
+                                      _pair(
+                                        wide,
+                                        _text(
+                                          _expPosition[i],
+                                          'Position Held',
+                                          icon: Icons.badge_outlined,
+                                        ),
+                                        _text(
+                                          _expPeriod[i],
+                                          'Period',
+                                          icon: Icons.date_range_outlined,
+                                          hint: 'e.g. 2018 - 2021',
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  if (i == 0) const SizedBox(height: 14),
+                                ],
+                              ],
+                            ),
+
+                            const SizedBox(height: 18),
+
+                            // 4 ── ADDRESS
+                            _SectionCard(
+                              accent: _P.slate,
+                              icon: Icons.location_on_outlined,
+                              title: 'Address',
+                              subtitle:
+                                  'Where this staff member currently lives. Optional.',
+                              children: [
+                                _text(
+                                  _address,
+                                  'Street Address',
+                                  icon: Icons.home_outlined,
+                                  hint: 'House number, street, area',
+                                ),
+                                const _Gap(),
+                                _pair(
+                                  wide,
+                                  _text(_city, 'City',
+                                      icon: Icons.location_city_outlined),
+                                  _text(_country, 'Country',
+                                      icon: Icons.public_outlined),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
+        ),
+        _ActionBar(
+          saving: _saving,
+          submitLabel: _isEdit ? 'Save Changes' : 'Add Staff',
+          onCancel: _saving ? null : widget.onCancel,
+          onSubmit: _saving ? null : _submit,
+        ),
+      ],
     );
   }
 
-  List<AppFormFieldSpec> _fields(List<String> postOptions) => [
-    // ---- Basic information --------------------------------------------
-    const SectionHeader('Basic information', subtitle: 'Identity and posting.'),
-    FieldRow([
-      DropdownSpec(
-        'post',
-        'Post',
-        required: true,
-        items: [for (final p in postOptions) (p, p)],
-      ),
-      const TextSpec(
-        'idCardNumber',
-        'ID Card Number',
-        required: true,
-        keyboardType: TextInputType.number,
-      ),
-    ]),
-    const FieldRow([
-      TextSpec('firstName', 'First Name', required: true),
-      TextSpec('lastName', 'Last Name', required: true),
-    ]),
-    const TextSpec(
-      'fullName',
-      'Full Name (display)',
-      required: true,
-      hintText: 'Shown across rosters, timetables and reports',
-    ),
-    FieldRow([
-      DropdownSpec(
-        'teacherSubject',
-        'Teacher Subject',
-        items: [for (final s in TeacherSubjectOptions.values) (s, s)],
-      ),
-      const TextSpec('nationality', 'Nationality'),
-    ]),
-    const FieldRow([
-      RadioSpec(
-        'gender',
-        'Gender',
-        required: true,
-        options: GenderOptions.values,
-      ),
-      RadioSpec(
-        'maritalStatus',
-        'Marital Status',
-        options: MaritalStatusOptions.values,
-      ),
-    ]),
-    const FieldRow([
-      DateSpec('dateOfBirth', 'Date of Birth', required: true),
-      DateSpec('joiningDate', 'Date of Joining', required: true),
-    ]),
-    const FieldRow([
-      TextSpec(
-        'email',
-        'Email',
-        required: true,
-        keyboardType: TextInputType.emailAddress,
-      ),
-      TextSpec('phone', 'Phone', required: true),
-    ]),
-    const FieldRow([
-      TextSpec('schoolName', 'School'),
-      TextSpec('classTeacherOf', 'Class Teacher Of'),
-    ]),
-    const TextSpec(
-      'pictureUrl',
-      'Picture (URL / path)',
-      hintText: 'Upload wired later — path placeholder for now',
-    ),
-    const TextSpec('comments', 'Comments', maxLines: 2),
-    const CheckboxSpec(
-      'nocConfirmed',
-      'NOC provided',
-      subtitle: 'Check if a No Objection Certificate is on file.',
-    ),
+  // ─────────────────────────── field builders ─────────────────────────────
 
-    // ---- Site login ----------------------------------------------------
-    SectionHeader(
-      'Site login',
-      subtitle: _isEdit
-          ? 'Leave the password blank to keep the current one.'
-          : 'Optional — a login can be provisioned later.',
-    ),
-    FieldRow([
-      const TextSpec('username', 'User Name', hintText: 'Min. 6 characters'),
-      DropdownSpec(
-        'privilege',
-        'Privilege',
-        required: true,
+  Widget _pair(bool wide, Widget a, Widget b) {
+    if (!wide) {
+      return Column(children: [a, const _Gap(), b]);
+    }
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(child: a),
+        const SizedBox(width: 18),
+        Expanded(child: b),
+      ],
+    );
+  }
+
+  Widget _text(
+    TextEditingController controller,
+    String label, {
+    bool required = false,
+    String? hint,
+    IconData? icon,
+    int maxLines = 1,
+    TextInputType? keyboardType,
+    String? Function(String?)? validator,
+    ValueChanged<String>? onChanged,
+  }) {
+    return _Labeled(
+      label: label,
+      required: required,
+      child: TextFormField(
+        controller: controller,
+        maxLines: maxLines,
+        keyboardType: keyboardType,
+        onChanged: onChanged,
+        style: const TextStyle(
+            fontSize: 14.5, color: _P.ink, fontWeight: FontWeight.w500),
+        decoration: _inputDecoration(hint: hint, icon: icon),
+        validator: validator ??
+            (required
+                ? (v) => (v == null || v.trim().isEmpty)
+                    ? 'This field is required'
+                    : null
+                : null),
+      ),
+    );
+  }
+
+  Widget _dropdown<T>({
+    required String label,
+    required T value,
+    required List<(T, String)> items,
+    required ValueChanged<T?> onChanged,
+    bool required = false,
+    String? hint,
+    IconData? icon,
+  }) {
+    return _Labeled(
+      label: label,
+      required: required,
+      child: DropdownButtonFormField<T>(
+        // On Flutter 3.35+ you may prefer `initialValue:` here; `value:` still works.
+        value: value,
+        isExpanded: true,
+        icon: const Icon(Icons.expand_more_rounded, color: _P.muted),
+        style: const TextStyle(
+            fontSize: 14.5, color: _P.ink, fontWeight: FontWeight.w500),
+        decoration: _inputDecoration(hint: hint, icon: icon),
+        hint: hint == null ? null : Text(hint),
         items: [
-          (StaffPrivilege.none, 'No administrator access'),
-          for (final p in StaffPrivilege.administratorValues)
-            (p, StaffPrivilege.labelOf(p)),
+          if (!required && null is T)
+            DropdownMenuItem<T>(
+              value: null as T,
+              child: Text(hint ?? 'Not selected',
+                  style: const TextStyle(color: _P.muted)),
+            ),
+          for (final it in items)
+            DropdownMenuItem<T>(value: it.$1, child: Text(it.$2)),
+        ],
+        onChanged: onChanged,
+      ),
+    );
+  }
+
+  Widget _dateField({
+    required String label,
+    required DateTime? value,
+    required ValueChanged<DateTime?> onPick,
+    bool required = false,
+  }) {
+    final text = value == null
+        ? 'Select a date'
+        : '${value.day.toString().padLeft(2, '0')}/${value.month.toString().padLeft(2, '0')}/${value.year}';
+    return _Labeled(
+      label: label,
+      required: required,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: () async {
+          final now = DateTime.now();
+          final picked = await showDatePicker(
+            context: context,
+            initialDate: value ?? DateTime(now.year - 25, now.month, now.day),
+            firstDate: DateTime(1940),
+            lastDate: DateTime(now.year + 5),
+          );
+          if (picked != null) onPick(picked);
+        },
+        child: Container(
+          height: 48,
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          decoration: BoxDecoration(
+            color: const Color(0xFFF8FAFD),
+            border: Border.all(color: _P.border),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Row(
+            children: [
+              const Icon(Icons.calendar_today_rounded,
+                  size: 18, color: _P.muted),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  text,
+                  style: TextStyle(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w500,
+                    color: value == null ? _P.muted : _P.ink,
+                  ),
+                ),
+              ),
+              const Icon(Icons.expand_more_rounded, color: _P.muted),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  InputDecoration _inputDecoration({String? hint, IconData? icon}) {
+    OutlineInputBorder border(Color c, [double w = 1]) => OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: c, width: w),
+        );
+    return InputDecoration(
+      isDense: true,
+      filled: true,
+      fillColor: const Color(0xFFF8FAFD),
+      hintText: hint,
+      hintStyle: const TextStyle(color: Color(0xFF9AA7C7), fontSize: 13.5),
+      prefixIcon: icon == null
+          ? null
+          : Padding(
+              padding: const EdgeInsets.only(left: 12, right: 8),
+              child: Icon(icon, size: 18, color: _P.muted),
+            ),
+      prefixIconConstraints: const BoxConstraints(minWidth: 0, minHeight: 0),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+      enabledBorder: border(_P.border),
+      border: border(_P.border),
+      focusedBorder: border(_P.primary, 1.6),
+      errorBorder: border(const Color(0xFFD92D20)),
+      focusedErrorBorder: border(const Color(0xFFD92D20), 1.6),
+    );
+  }
+
+  // ───────────────────────────── submit ───────────────────────────────────
+
+  Future<void> _submit() async {
+    if (!(_formKey.currentState?.validate() ?? false)) {
+      _toast('Please fix the highlighted fields.', error: true);
+      return;
+    }
+    if (_gender == null || _gender!.isEmpty) {
+      _toast('Please select a gender.', error: true);
+      return;
+    }
+
+    String? s(TextEditingController c) {
+      final t = c.text.trim();
+      return t.isEmpty ? null : t;
+    }
+
+    // Real school_id comes from the signed-in admin's own profile — never a
+    // hardcoded placeholder.
+    final schoolId = widget.existing?.schoolId ??
+        ref.read(authControllerProvider).valueOrNull?.schoolId;
+    if (schoolId == null) {
+      _toast('Not signed in — cannot determine school.', error: true);
+      return;
+    }
+
+    setState(() => _saving = true);
+    try {
+      StaffAddress? presentAddress() {
+        final addr = StaffAddress(
+          address: s(_address),
+          city: s(_city),
+          country: s(_country),
+        );
+        final empty =
+            [addr.address, addr.city, addr.country].every((f) => f == null);
+        return empty ? null : addr;
+      }
+
+      final qualifications = [
+        for (var i = 0; i < 2; i++)
+          if (s(_qualInstitute[i]) != null ||
+              s(_qualExam[i]) != null ||
+              s(_qualYear[i]) != null ||
+              _qualDocUrls[i] != null)
+            Qualification(
+              institute: s(_qualInstitute[i]),
+              examPassed: s(_qualExam[i]),
+              yearSession: s(_qualYear[i]),
+              documentUrl: _qualDocUrls[i],
+            ),
+      ];
+
+      final experiences = [
+        for (var i = 0; i < 2; i++)
+          if (s(_expOrg[i]) != null ||
+              s(_expPosition[i]) != null ||
+              s(_expPeriod[i]) != null)
+            Experience(
+              organization: s(_expOrg[i]),
+              position: s(_expPosition[i]),
+              period: s(_expPeriod[i]),
+            ),
+      ];
+
+      final base = widget.existing;
+      final staff = Staff(
+        id: base?.id ?? 'new',
+        schoolId: schoolId,
+        fullName: _fullName.text.trim(),
+        post: _post,
+        privilege: _privilege,
+        status: base?.status ?? StaffStatus.active,
+        profileId: base?.profileId,
+        firstName: s(_firstName),
+        lastName: s(_lastName),
+        idCardNumber: s(_idCard),
+        teacherSubject: _teacherSubject,
+        gender: _gender,
+        dateOfBirth: _dateOfBirth,
+        email: s(_email),
+        phone: s(_phone),
+        comments: s(_comments),
+        pictureUrl: _avatarUrl,
+        classTeacherOf: s(_classTeacherOf),
+        qualification: s(_qualificationSummary),
+        qualifications: qualifications,
+        experiences: experiences,
+        joiningDate: _joiningDate,
+        presentAddress: presentAddress(),
+      );
+
+      final notifier = ref.read(staffListControllerProvider.notifier);
+      if (_isEdit) {
+        await notifier.updateStaff(staff);
+      } else {
+        await notifier.addStaff(staff);
+      }
+
+      _toast(_isEdit ? 'Staff record updated.' : 'Staff member added.');
+      widget.onSaved?.call();
+    } catch (e) {
+      _toast('Could not save: $e', error: true);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+}
+
+/// ---------------------------------------------------------------------------
+/// Small layout helpers
+/// ---------------------------------------------------------------------------
+
+class _Gap extends StatelessWidget {
+  const _Gap();
+  @override
+  Widget build(BuildContext context) => const SizedBox(height: 18);
+}
+
+class _Divider extends StatelessWidget {
+  const _Divider();
+  @override
+  Widget build(BuildContext context) =>
+      const Divider(height: 1, thickness: 1, color: _P.border);
+}
+
+class _Labeled extends StatelessWidget {
+  const _Labeled({
+    required this.label,
+    required this.child,
+    this.required = false,
+  });
+
+  final String label;
+  final Widget child;
+  final bool required;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(bottom: 7, left: 2),
+          child: Row(
+            children: [
+              Text(
+                label,
+                style: const TextStyle(
+                  fontSize: 12.8,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: 0.1,
+                  color: Color(0xFF3B4A66),
+                ),
+              ),
+              if (required)
+                const Text(' *',
+                    style: TextStyle(
+                        color: Color(0xFFD92D20), fontWeight: FontWeight.w700)),
+            ],
+          ),
+        ),
+        child,
+      ],
+    );
+  }
+}
+
+/// Page header with breadcrumbs and a close button.
+class _TopBar extends StatelessWidget {
+  const _TopBar({
+    required this.title,
+    required this.crumbs,
+    required this.onClose,
+  });
+
+  final String title;
+  final List<String> crumbs;
+  final VoidCallback? onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
+      decoration: const BoxDecoration(
+        color: _P.card,
+        border: Border(bottom: BorderSide(color: _P.border)),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: _P.primary.withValues(alpha: 0.10),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: const Icon(Icons.badge_rounded, color: _P.primary, size: 21),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                    color: _P.ink,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  crumbs.join('  ›  '),
+                  style: const TextStyle(fontSize: 12, color: _P.muted),
+                ),
+              ],
+            ),
+          ),
+          IconButton(
+            onPressed: onClose,
+            icon: const Icon(Icons.close_rounded, color: _P.muted),
+            tooltip: 'Close',
+          ),
         ],
       ),
-    ]),
-    const FieldRow([
-      TextSpec(
-        'newPassword',
-        'New Password',
-        obscureText: true,
-        hintText: 'Min. 6 characters',
-      ),
-      TextSpec('retypePassword', 'Re-type Password', obscureText: true),
-    ]),
-
-    // ---- Qualification / Experience / Reference 1–3 --------------------
-    const SectionHeader(
-      'Qualification',
-      subtitle: 'Up to three entries — leave a row blank to skip it.',
-    ),
-    for (var i = 0; i < 3; i++)
-      FieldRow([
-        TextSpec('qual${i}Institute', 'Institute ${i + 1}'),
-        TextSpec('qual${i}Exam', 'Exam Passed ${i + 1}'),
-        TextSpec('qual${i}Year', 'Year / Session ${i + 1}'),
-      ]),
-
-    const SectionHeader(
-      'Experience',
-      subtitle: 'Up to three entries — leave a row blank to skip it.',
-    ),
-    for (var i = 0; i < 3; i++)
-      FieldRow([
-        TextSpec('exp${i}Org', 'Organization ${i + 1}'),
-        TextSpec('exp${i}Position', 'Position ${i + 1}'),
-        TextSpec('exp${i}Period', 'Period ${i + 1}'),
-      ]),
-
-    const SectionHeader(
-      'References',
-      subtitle: 'Up to three entries — leave a row blank to skip it.',
-    ),
-    for (var i = 0; i < 3; i++) ...[
-      FieldRow([
-        TextSpec('ref${i}Name', 'Name ${i + 1}'),
-        TextSpec('ref${i}Designation', 'Designation ${i + 1}'),
-      ]),
-      FieldRow([
-        TextSpec('ref${i}Institute', 'Institute ${i + 1}'),
-        TextSpec('ref${i}Email', 'Email ${i + 1}'),
-      ]),
-    ],
-
-    // ---- Addresses ------------------------------------------------------
-    const SectionHeader('Present address'),
-    ..._addressFields('present'),
-    const SectionHeader('Permanent address'),
-    ..._addressFields('permanent'),
-
-    // ---- Compensation ---------------------------------------------------
-    const SectionHeader(
-      'Compensation',
-      subtitle: 'Package details and any joining remarks.',
-    ),
-    const FieldRow([
-      MoneySpec('previousPackage', 'Previous Package'),
-      MoneySpec('basicSalary', 'Basic Salary'),
-    ]),
-    const TextSpec('qualification', 'Qualification (summary)'),
-    const TextSpec('remarks', 'Remarks', maxLines: 2),
-  ];
-
-  static List<AppFormFieldSpec> _addressFields(String prefix) => [
-    TextSpec('${prefix}Address', 'Address'),
-    FieldRow([
-      TextSpec('${prefix}Town', 'Town'),
-      TextSpec('${prefix}City', 'City'),
-    ]),
-    FieldRow([
-      TextSpec('${prefix}State', 'State'),
-      TextSpec('${prefix}PostalCode', 'Postal Code'),
-    ]),
-    FieldRow([
-      TextSpec('${prefix}Phone', 'Phone'),
-      TextSpec('${prefix}Mobile', 'Mobile'),
-    ]),
-    TextSpec('${prefix}Country', 'Country'),
-  ];
-
-  Map<String, dynamic> _initialValues() {
-    final e = widget.existing;
-    final quals = e?.qualifications ?? const <Qualification>[];
-    final exps = e?.experiences ?? const <Experience>[];
-    final refs = e?.references ?? const <StaffReference>[];
-
-    return {
-      'post': e?.post ?? widget.defaultPost ?? TeacherPostOptions.values.first,
-      'idCardNumber': e?.idCardNumber ?? '',
-      'firstName': e?.firstName ?? '',
-      'lastName': e?.lastName ?? '',
-      'fullName': e?.fullName ?? '',
-      'teacherSubject': e?.teacherSubject,
-      'nationality': e?.nationality ?? '',
-      'gender': e?.gender,
-      'maritalStatus': e?.maritalStatus,
-      'dateOfBirth': e?.dateOfBirth,
-      'joiningDate': e?.joiningDate ?? DateTime.now(),
-      'email': e?.email ?? '',
-      'phone': e?.phone ?? '',
-      'schoolName': e?.schoolName ?? '',
-      'classTeacherOf': e?.classTeacherOf ?? '',
-      'pictureUrl': e?.pictureUrl ?? '',
-      'comments': e?.comments ?? '',
-      'nocConfirmed': e?.nocConfirmed ?? false,
-      'username': e?.username ?? '',
-      'privilege': e?.privilege ?? StaffPrivilege.none,
-      'newPassword': '',
-      'retypePassword': '',
-      for (var i = 0; i < 3; i++) ...{
-        'qual${i}Institute': i < quals.length ? quals[i].institute ?? '' : '',
-        'qual${i}Exam': i < quals.length ? quals[i].examPassed ?? '' : '',
-        'qual${i}Year': i < quals.length ? quals[i].yearSession ?? '' : '',
-        'exp${i}Org': i < exps.length ? exps[i].organization ?? '' : '',
-        'exp${i}Position': i < exps.length ? exps[i].position ?? '' : '',
-        'exp${i}Period': i < exps.length ? exps[i].period ?? '' : '',
-        'ref${i}Name': i < refs.length ? refs[i].name ?? '' : '',
-        'ref${i}Designation': i < refs.length ? refs[i].designation ?? '' : '',
-        'ref${i}Institute': i < refs.length ? refs[i].institute ?? '' : '',
-        'ref${i}Email': i < refs.length ? refs[i].email ?? '' : '',
-      },
-      ..._addressValues('present', e?.presentAddress),
-      ..._addressValues('permanent', e?.permanentAddress),
-      'previousPackage': e?.previousPackage ?? 0.0,
-      'basicSalary': e?.basicSalary ?? 0.0,
-      'qualification': e?.qualification ?? '',
-      'remarks': e?.remarks ?? '',
-    };
+    );
   }
+}
 
-  static Map<String, dynamic> _addressValues(String p, StaffAddress? a) => {
-    '${p}Address': a?.address ?? '',
-    '${p}Town': a?.town ?? '',
-    '${p}City': a?.city ?? '',
-    '${p}State': a?.state ?? '',
-    '${p}PostalCode': a?.postalCode ?? '',
-    '${p}Phone': a?.phone ?? '',
-    '${p}Mobile': a?.mobile ?? '',
-    '${p}Country': a?.country ?? '',
-  };
+/// A colour-coded card with a tinted header strip — the main visual unit.
+class _SectionCard extends StatelessWidget {
+  const _SectionCard({
+    required this.accent,
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.children,
+  });
 
-  Future<void> _submit(Map<String, dynamic> v) async {
-    String? s(String key) {
-      final raw = v[key];
-      final text = raw is String ? raw.trim() : '';
-      return text.isEmpty ? null : text;
-    }
+  final Color accent;
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final List<Widget> children;
 
-    // Credential rules preserved from the original form; thrown so
-    // AppFormView surfaces them through its own error path.
-    final username = s('username');
-    if (username != null && username.length < 6) {
-      throw Exception('Username must be at least 6 characters.');
-    }
-    final newPassword = v['newPassword'] as String? ?? '';
-    if (newPassword.isNotEmpty) {
-      if (newPassword.length < 6) {
-        throw Exception('Password must be at least 6 characters.');
-      }
-      if (newPassword != (v['retypePassword'] as String? ?? '')) {
-        throw Exception('Passwords do not match.');
-      }
-    }
-    final email = s('email');
-    if (email != null && !email.contains('@')) {
-      throw Exception('Enter a valid email address.');
-    }
-
-    StaffAddress? address(String p) {
-      final a = StaffAddress(
-        address: s('${p}Address'),
-        town: s('${p}Town'),
-        city: s('${p}City'),
-        state: s('${p}State'),
-        postalCode: s('${p}PostalCode'),
-        phone: s('${p}Phone'),
-        mobile: s('${p}Mobile'),
-        country: s('${p}Country'),
-      );
-      final empty = [
-        a.address,
-        a.town,
-        a.city,
-        a.state,
-        a.postalCode,
-        a.phone,
-        a.mobile,
-        a.country,
-      ].every((f) => f == null);
-      return empty ? null : a;
-    }
-
-    final base = widget.existing;
-    double? money(String key) {
-      final raw = v[key];
-      final value = raw is num ? raw.toDouble() : null;
-      return (value == null || value == 0) ? null : value;
-    }
-
-    final staff = Staff(
-      id: base?.id ?? 'new',
-      schoolId: base?.schoolId ?? 'demo-school',
-      fullName: (v['fullName'] as String).trim(),
-      post: v['post'] as String,
-      privilege: v['privilege'] as String? ?? StaffPrivilege.none,
-      status: base?.status ?? StaffStatus.active,
-      profileId: base?.profileId,
-      firstName: s('firstName'),
-      lastName: s('lastName'),
-      idCardNumber: s('idCardNumber'),
-      nocConfirmed: v['nocConfirmed'] as bool? ?? false,
-      teacherSubject: v['teacherSubject'] as String?,
-      nationality: s('nationality'),
-      gender: v['gender'] as String?,
-      maritalStatus: v['maritalStatus'] as String?,
-      dateOfBirth: v['dateOfBirth'] as DateTime?,
-      email: email,
-      phone: s('phone'),
-      comments: s('comments'),
-      pictureUrl: s('pictureUrl'),
-      schoolName: s('schoolName'),
-      classTeacherOf: s('classTeacherOf'),
-      username: username,
-      // A blank new password keeps the existing one on edit.
-      password: newPassword.isEmpty ? base?.password : newPassword,
-      qualification: s('qualification'),
-      previousPackage: money('previousPackage'),
-      basicSalary: money('basicSalary'),
-      remarks: s('remarks'),
-      joiningDate: v['joiningDate'] as DateTime? ?? DateTime.now(),
-      presentAddress: address('present'),
-      permanentAddress: address('permanent'),
-      qualifications: [
-        for (var i = 0; i < 3; i++)
-          if (s('qual${i}Institute') != null ||
-              s('qual${i}Exam') != null ||
-              s('qual${i}Year') != null)
-            Qualification(
-              institute: s('qual${i}Institute'),
-              examPassed: s('qual${i}Exam'),
-              yearSession: s('qual${i}Year'),
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: _P.card,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: _P.border),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF10203C).withValues(alpha: 0.04),
+            blurRadius: 18,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Header
+          Container(
+            padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+            decoration: BoxDecoration(
+              color: accent.withValues(alpha: 0.07),
+              borderRadius:
+                  const BorderRadius.vertical(top: Radius.circular(18)),
+              border: Border(bottom: BorderSide(color: _P.border)),
             ),
-      ],
-      experiences: [
-        for (var i = 0; i < 3; i++)
-          if (s('exp${i}Org') != null ||
-              s('exp${i}Position') != null ||
-              s('exp${i}Period') != null)
-            Experience(
-              organization: s('exp${i}Org'),
-              position: s('exp${i}Position'),
-              period: s('exp${i}Period'),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: accent,
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                  child: Icon(icon, color: Colors.white, size: 20),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: TextStyle(
+                          fontSize: 15.5,
+                          fontWeight: FontWeight.w700,
+                          color: accent,
+                          letterSpacing: 0.1,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        subtitle,
+                        style: const TextStyle(
+                          fontSize: 12.6,
+                          height: 1.45,
+                          color: _P.muted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
-      ],
-      references: [
-        for (var i = 0; i < 3; i++)
-          if (s('ref${i}Name') != null ||
-              s('ref${i}Designation') != null ||
-              s('ref${i}Institute') != null ||
-              s('ref${i}Email') != null)
-            StaffReference(
-              name: s('ref${i}Name'),
-              designation: s('ref${i}Designation'),
-              institute: s('ref${i}Institute'),
-              email: s('ref${i}Email'),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 20, 18, 22),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: children,
             ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A numbered sub-block used for the repeated qualification / experience slots.
+class _SlotBlock extends StatelessWidget {
+  const _SlotBlock({
+    required this.accent,
+    required this.index,
+    required this.label,
+    required this.children,
+  });
+
+  final Color accent;
+  final int index;
+  final String label;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 18),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFBFCFE),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: _P.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 22,
+                height: 22,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: accent.withValues(alpha: 0.12),
+                  shape: BoxShape.circle,
+                ),
+                child: Text(
+                  '$index',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    color: accent,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 9),
+              Text(
+                label,
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: _P.ink,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          ...children,
+        ],
+      ),
+    );
+  }
+}
+
+/// Gender as selectable pills instead of cramped radio rows.
+class _GenderPicker extends StatelessWidget {
+  const _GenderPicker({required this.value, required this.onChanged});
+
+  final String? value;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return _Labeled(
+      label: 'Gender',
+      required: true,
+      child: Wrap(
+        spacing: 10,
+        runSpacing: 10,
+        children: [
+          for (final g in GenderOptions.values)
+            _Pill(
+              label: g,
+              selected: value == g,
+              onTap: () => onChanged(g),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Pill extends StatelessWidget {
+  const _Pill({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(999),
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 140),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        decoration: BoxDecoration(
+          color: selected ? _P.primary : const Color(0xFFF8FAFD),
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: selected ? _P.primary : _P.border),
+        ),
+        child: Row(
+          children: [
+            Icon(
+              selected
+                  ? Icons.radio_button_checked_rounded
+                  : Icons.radio_button_off_rounded,
+              size: 16,
+              color: selected ? Colors.white : _P.muted,
+            ),
+            const SizedBox(width: 7),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w600,
+                color: selected ? Colors.white : _P.ink,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Tap-to-pick document tile — sits with the qualification it belongs to.
+class _DocumentPicker extends StatelessWidget {
+  const _DocumentPicker({
+    required this.label,
+    required this.url,
+    required this.uploading,
+    required this.accent,
+    required this.onTap,
+    this.onClear,
+  });
+
+  final String label;
+  final String? url;
+  final bool uploading;
+  final Color accent;
+  final VoidCallback onTap;
+  final VoidCallback? onClear;
+
+  @override
+  Widget build(BuildContext context) {
+    final hasFile = url != null && url!.isNotEmpty;
+    return _Labeled(
+      label: label,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: uploading ? null : onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: BoxDecoration(
+            color:
+                hasFile ? accent.withValues(alpha: 0.06) : const Color(0xFFF8FAFD),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: hasFile ? accent.withValues(alpha: 0.45) : _P.border,
+            ),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: hasFile ? accent.withValues(alpha: 0.14) : _P.border,
+                  borderRadius: BorderRadius.circular(9),
+                ),
+                child: uploading
+                    ? const Padding(
+                        padding: EdgeInsets.all(9),
+                        child: CircularProgressIndicator(strokeWidth: 2.2),
+                      )
+                    : Icon(
+                        hasFile
+                            ? Icons.description_rounded
+                            : Icons.cloud_upload_outlined,
+                        size: 18,
+                        color: hasFile ? accent : _P.muted,
+                      ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      uploading
+                          ? 'Uploading…'
+                          : (hasFile ? 'File attached' : 'Attach from device'),
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
+                        color: hasFile ? accent : _P.ink,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      hasFile
+                          ? 'Tap to replace · PDF or image'
+                          : 'PDF or image scan of the certificate',
+                      style: const TextStyle(fontSize: 11.8, color: _P.muted),
+                    ),
+                  ],
+                ),
+              ),
+              if (hasFile && !uploading && onClear != null)
+                IconButton(
+                  onPressed: onClear,
+                  visualDensity: VisualDensity.compact,
+                  icon: const Icon(Icons.close_rounded,
+                      size: 18, color: _P.muted),
+                  tooltip: 'Remove file',
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Tap-to-pick circular photo — first thing in the Profile card.
+class _PhotoPicker extends StatelessWidget {
+  const _PhotoPicker({
+    required this.url,
+    required this.uploading,
+    required this.onTap,
+  });
+
+  final String? url;
+  final bool uploading;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final hasPhoto = url != null && url!.isNotEmpty;
+    return Row(
+      children: [
+        GestureDetector(
+          onTap: uploading ? null : onTap,
+          child: Stack(
+            clipBehavior: Clip.none,
+            alignment: Alignment.center,
+            children: [
+              Container(
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                      color: _P.primary.withValues(alpha: 0.25), width: 2),
+                ),
+                padding: const EdgeInsets.all(3),
+                child: CircleAvatar(
+                  radius: 34,
+                  backgroundColor: const Color(0xFFE9EEF9),
+                  backgroundImage: hasPhoto ? NetworkImage(url!) : null,
+                  child: hasPhoto
+                      ? null
+                      : const Icon(Icons.person_rounded,
+                          size: 32, color: Color(0xFF9AA7C7)),
+                ),
+              ),
+              if (uploading) const CircularProgressIndicator(strokeWidth: 2.4),
+              if (!uploading)
+                Positioned(
+                  bottom: 0,
+                  right: 0,
+                  child: Container(
+                    padding: const EdgeInsets.all(5),
+                    decoration: BoxDecoration(
+                      color: _P.primary,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Colors.white, width: 2),
+                    ),
+                    child: const Icon(Icons.edit_rounded,
+                        size: 12, color: Colors.white),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 16),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Profile photo',
+                style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w700,
+                  color: _P.ink,
+                ),
+              ),
+              const SizedBox(height: 3),
+              const Text(
+                'Square image works best. Optional.',
+                style: TextStyle(fontSize: 12.2, color: _P.muted),
+              ),
+              const SizedBox(height: 9),
+              OutlinedButton.icon(
+                onPressed: uploading ? null : onTap,
+                icon: Icon(
+                  uploading
+                      ? Icons.hourglass_top_rounded
+                      : (hasPhoto
+                          ? Icons.swap_horiz_rounded
+                          : Icons.photo_camera_outlined),
+                  size: 17,
+                ),
+                label: Text(
+                  uploading
+                      ? 'Uploading…'
+                      : (hasPhoto ? 'Change photo' : 'Choose photo'),
+                ),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: _P.primary,
+                  side: const BorderSide(color: _P.border),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
       ],
     );
+  }
+}
 
-    final notifier = ref.read(staffListControllerProvider.notifier);
-    if (_isEdit) {
-      await notifier.updateStaff(staff);
-    } else {
-      await notifier.addStaff(staff);
-    }
+/// Sticky footer with Cancel / Save.
+class _ActionBar extends StatelessWidget {
+  const _ActionBar({
+    required this.saving,
+    required this.submitLabel,
+    required this.onCancel,
+    required this.onSubmit,
+  });
+
+  final bool saving;
+  final String submitLabel;
+  final VoidCallback? onCancel;
+  final VoidCallback? onSubmit;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+      decoration: BoxDecoration(
+        color: _P.card,
+        border: const Border(top: BorderSide(color: _P.border)),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF10203C).withValues(alpha: 0.06),
+            blurRadius: 16,
+            offset: const Offset(0, -4),
+          ),
+        ],
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.end,
+        children: [
+          const Expanded(
+            child: Text(
+              'Fields marked * are required.',
+              style: TextStyle(fontSize: 12.3, color: _P.muted),
+            ),
+          ),
+          TextButton(
+            onPressed: onCancel,
+            style: TextButton.styleFrom(
+              foregroundColor: _P.muted,
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+            ),
+            child: const Text('Cancel'),
+          ),
+          const SizedBox(width: 8),
+          FilledButton.icon(
+            onPressed: onSubmit,
+            icon: saving
+                ? const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  )
+                : const Icon(Icons.check_rounded, size: 18),
+            label: Text(saving ? 'Saving…' : submitLabel),
+            style: FilledButton.styleFrom(
+              backgroundColor: _P.primary,
+              foregroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 16),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }

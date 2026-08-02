@@ -185,7 +185,8 @@ class _SectionsPageState extends ConsumerState<SectionsPage> {
     final locked = sections.length - active;
     final students = sections.fold<int>(0, (sum, s) => sum + s.students);
 
-    final cards = <Widget>[
+    return StatCardGrid(
+      children: [
       StatCard(
         label: 'Total Sections',
         value: '${sections.length}',
@@ -213,28 +214,7 @@ class _SectionsPageState extends ConsumerState<SectionsPage> {
         tint: t.amber,
         caption: 'Enrolled across sections',
       ),
-    ];
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        const gap = 12.0;
-        final width = constraints.maxWidth;
-
-        // 4 across on wide screens, otherwise 2 per row.
-        final columns = width >= 900 ? 4 : 2;
-
-        // Subtract the gaps between columns, then divide.
-        // Small epsilon avoids rounding overflow that can push a card down a row.
-        final itemWidth = ((width - gap * (columns - 1)) / columns) - 0.01;
-
-        return Wrap(
-          spacing: gap,
-          runSpacing: gap,
-          children: [
-            for (final card in cards) SizedBox(width: itemWidth, child: card),
-          ],
-        );
-      },
+      ],
     );
   }
 
