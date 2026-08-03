@@ -1,16 +1,9 @@
 /// Attendance dependency wiring + selection state.
 ///
-/// ── PHASE 1 (current): [attendanceRepositoryProvider] returns the in-memory
-/// mock so the Mark Attendance flow works without a backend.
-/// ── PHASE 2: swap that one provider to the Supabase-backed impl:
-///
-/// ```dart
-/// final attendanceRepositoryProvider = Provider<AttendanceRepository>(
-///   (ref) => AttendanceRepositoryImpl(
-///     AttendanceRemoteDataSource(ref.watch(supabaseClientProvider)),
-///   ),
-/// );
-/// ```
+/// [attendanceRepositoryProvider] reads and writes the real `attendance` table
+/// for a teacher whose Supabase session resolves to assigned classes, and falls
+/// back to the in-memory roster otherwise so the flow still works offline —
+/// see [RemoteFirstAttendanceRepository].
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -22,6 +15,7 @@ import '../../../../core/error/failure.dart';
 import '../../data/datasources/attendance_remote_data_source.dart';
 import '../../data/repositories/attendance_repository_impl.dart';
 import '../../data/repositories/mock/in_memory_attendance_repository.dart';
+import '../../data/repositories/remote_first_attendance_repository.dart';
 import '../../domain/entities/class_info.dart';
 import '../../domain/entities/student_attendance.dart';
 import '../../domain/repositories/attendance_repository.dart';
@@ -30,14 +24,16 @@ import 'mark_attendance_controller.dart';
 /// Today, normalized to a date (no time component).
 DateTime dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
 
-/// ⟵ PHASE-2 SWAP POINT (see library doc above).
-final attendanceRepositoryProvider = Provider<AttendanceRepository>(
-  (ref) => AppConfig.isConfigured
-      ? AttendanceRepositoryImpl(
-          AttendanceRemoteDataSource(ref.watch(supabaseClientProvider)),
-        )
-      : InMemoryAttendanceRepository(),
-);
+final attendanceRepositoryProvider = Provider<AttendanceRepository>((ref) {
+  final offline = InMemoryAttendanceRepository();
+  if (!AppConfig.isConfigured || !supabaseIsReady) return offline;
+  return RemoteFirstAttendanceRepository(
+    AttendanceRepositoryImpl(
+      AttendanceRemoteDataSource(ref.watch(supabaseClientProvider)),
+    ),
+    offline,
+  );
+});
 
 /// The class currently selected on the Mark Attendance screen (null = none).
 final selectedClassProvider = StateProvider<String?>((ref) => null);

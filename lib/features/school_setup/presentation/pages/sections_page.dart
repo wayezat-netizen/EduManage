@@ -5,6 +5,7 @@ import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/widgets.dart';
 import '../../domain/entities/section.dart';
 import '../controllers/class_providers.dart';
+import '../controllers/school_counts_providers.dart';
 import '../controllers/section_providers.dart';
 
 /// Sections — the top level of the school's academic structure. Classes hang
@@ -183,13 +184,20 @@ class _SectionsPageState extends ConsumerState<SectionsPage> {
     final t = Theme.of(context).extension<AppTokens>()!;
     final active = sections.where((s) => !s.isLocked).length;
     final locked = sections.length - active;
-    final students = sections.fold<int>(0, (sum, s) => sum + s.students);
+    // Real counts when the school database is live; otherwise the local
+    // section/class records, exactly as before.
+    final counts = ref.watch(schoolCountsProvider).valueOrNull;
+    final sectionCount = counts?.sections ?? sections.length;
+    final classCount = counts?.classes ?? totalClasses;
+    final students =
+        counts?.students ??
+        sections.fold<int>(0, (sum, s) => sum + s.students);
 
     return StatCardGrid(
       children: [
       StatCard(
         label: 'Total Sections',
-        value: '${sections.length}',
+        value: '$sectionCount',
         icon: Icons.category_rounded,
         caption: 'Across the school',
       ),
@@ -202,7 +210,7 @@ class _SectionsPageState extends ConsumerState<SectionsPage> {
       ),
       StatCard(
         label: 'Classes',
-        value: '$totalClasses',
+        value: '$classCount',
         icon: Icons.class_rounded,
         tint: t.violet,
         caption: 'Assigned to sections',

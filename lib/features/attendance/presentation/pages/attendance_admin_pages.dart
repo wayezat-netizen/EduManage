@@ -58,7 +58,12 @@ class AttendanceReportsPage extends ConsumerStatefulWidget {
 
 class _AttendanceReportsPageState extends ConsumerState<AttendanceReportsPage>
     with SingleTickerProviderStateMixin {
-  late final TabController _tabController = TabController(length: 3, vsync: this);
+  // Built in initState, NOT as a lazy `late final` initializer. When the page
+  // was disposed without the controller ever having been read, `dispose()`
+  // itself ran the initializer — and creating a Ticker needs an ancestor
+  // lookup, which is illegal on a deactivated element ("Looking up a
+  // deactivated widget's ancestor is unsafe").
+  late final TabController _tabController;
 
   String? _section;
   String? _classType;
@@ -69,6 +74,12 @@ class _AttendanceReportsPageState extends ConsumerState<AttendanceReportsPage>
   List<StudentAttendance>? _rows;
   var _loading = false;
   var _hasRun = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _tabController = TabController(length: 3, vsync: this);
+  }
 
   @override
   void dispose() {

@@ -124,14 +124,10 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(find.text('Add Staff'), findsWidgets);
       for (final section in [
-        'Basic information',
-        'Site login',
-        'Qualification',
-        'Experience',
-        'References',
-        'Present address',
-        'Permanent address',
-        'Compensation',
+        'Profile Information',
+        'Educational Qualifications',
+        'Work Experience',
+        'Address',
       ]) {
         expect(find.text(section), findsWidgets, reason: 'missing $section');
       }
@@ -148,26 +144,24 @@ void main() {
       tester,
     ) async {
       await pump(tester, const StaffFormView(), desktop);
-      // The form is taller than any viewport, so the submit button has to be
-      // scrolled into view before it can be tapped.
-      final submit = find.widgetWithText(ElevatedButton, 'Add Staff').last;
-      await tester.ensureVisible(submit);
-      await tester.pumpAndSettle();
+      // Submit lives in the action bar pinned below the scrolling field list,
+      // so it is always on screen.
+      final submit = find.widgetWithText(FilledButton, 'Add Staff').last;
       await tester.tap(submit);
       await tester.pumpAndSettle();
-      expect(find.text('Required'), findsWidgets);
+      expect(find.text('This field is required'), findsWidgets);
     });
 
-    testWidgets('renders radio and checkbox fields from the schema', (
-      tester,
-    ) async {
+    testWidgets('renders the choice fields from the schema', (tester) async {
       await pump(tester, const StaffFormView(), desktop);
-      // Gender is required, so its label carries the asterisk.
-      expect(find.text('Gender *'), findsOneWidget);
-      expect(find.text('Marital Status'), findsOneWidget);
-      expect(find.text('NOC provided'), findsOneWidget);
-      expect(find.byType(Radio<String>), findsWidgets);
-      expect(find.byType(Checkbox), findsWidgets);
+      // Gender is a required pill picker (it replaced a cramped radio row).
+      expect(find.text('Gender'), findsOneWidget);
+      for (final option in ['Male', 'Female']) {
+        expect(find.text(option), findsWidgets, reason: 'missing $option');
+      }
+      // Privilege is a separate axis from the job title, and is a dropdown.
+      expect(find.text('Admin Access'), findsOneWidget);
+      expect(find.text('Post (job title)'), findsOneWidget);
     });
   });
 

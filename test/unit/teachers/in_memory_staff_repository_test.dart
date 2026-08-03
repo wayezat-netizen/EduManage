@@ -12,19 +12,49 @@ void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   group('InMemoryStaffRepository', () {
-    test('seeds staff with extensible posts and a separate admin privilege',
-        () async {
+    test('seeds a roster of teachers, none holding admin access', () async {
       final repo = InMemoryStaffRepository();
       final staff = (await repo.fetchStaff()).getOrElse(
         (f) => throw StateError(f.message),
       );
 
       expect(staff, isNotEmpty);
-      // `post` is not limited to a fixed set of role types (plan §2).
-      expect(staff.map((s) => s.post).toSet().length, greaterThan(1));
-      // Privilege is an axis separate from post.
-      expect(staff.any((s) => s.hasAdminPrivilege), isTrue);
-      expect(staff.any((s) => !s.hasAdminPrivilege), isTrue);
+      expect(staff.map((s) => s.post).toSet(), equals({'TEACHER'}));
+      // Administrator access is granted explicitly, never seeded — the
+      // Administrator page starts from an empty "by privilege" list.
+      expect(staff.any((s) => s.hasAdminPrivilege), isFalse);
+    });
+
+    // `post` is an open text field and `privilege` is a separate axis from it
+    // (plan §2) — proven by round-tripping a job title the app never offers in
+    // a picker, alongside an admin grant on an ordinary teacher.
+    test('post is open text and privilege is an independent axis', () async {
+      final repo = InMemoryStaffRepository();
+      await repo.addStaff(
+        const Staff(
+          id: 'new-1',
+          schoolId: 'demo-school',
+          fullName: 'Rukhsana Bibi',
+          post: 'Lab Attendant',
+        ),
+      );
+      await repo.addStaff(
+        const Staff(
+          id: 'new-2',
+          schoolId: 'demo-school',
+          fullName: 'Nadia Aslam',
+          post: 'TEACHER',
+          privilege: StaffPrivilege.vicePrincipal,
+        ),
+      );
+
+      final staff = (await repo.fetchStaff()).getOrElse((f) => throw f);
+      final attendant = staff.firstWhere((s) => s.post == 'Lab Attendant');
+      expect(attendant.hasAdminPrivilege, isFalse);
+
+      final vp = staff.firstWhere((s) => s.fullName == 'Nadia Aslam');
+      expect(vp.post, 'TEACHER'); // same job title as everyone else…
+      expect(vp.hasAdminPrivilege, isTrue); // …but portal access differs.
     });
 
     test('addStaff assigns an id and prepends the record', () async {

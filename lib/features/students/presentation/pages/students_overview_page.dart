@@ -94,9 +94,13 @@ class _StudentsOverviewPageState extends ConsumerState<StudentsOverviewPage> {
     String? currentClassName;
     if (_classId != null) {
       final match = roster.seedClasses.where((c) => c.id == _classId);
-      if (match.isNotEmpty) {
-        currentClassName = match.first.name;
-      }
+      currentClassName = match.isNotEmpty
+          ? match.first.name
+          // Database-backed rosters carry the name on the student row.
+          : students.valueOrNull
+                ?.where((s) => s.classId == _classId)
+                .firstOrNull
+                ?.className;
     }
 
     final (title, subtitle) = filter == null
@@ -116,10 +120,15 @@ class _StudentsOverviewPageState extends ConsumerState<StudentsOverviewPage> {
                       )))
         : _titles[filter] ?? ('Students', '');
 
+    // Tasks.md §4: while the roster is read from the school database, no new
+    // admissions are taken here — the client supplies the real student data.
+    final readOnlyRoster =
+        ref.watch(studentsAreRemoteProvider).valueOrNull ?? false;
+
     return PageScaffold(
       title: title,
       subtitle: subtitle,
-      action: filter == null
+      action: (filter == null && !readOnlyRoster)
           ? FilledButton.icon(
               onPressed: () => Navigator.of(
                 context,
@@ -250,6 +259,34 @@ class _StudentsOverviewPageState extends ConsumerState<StudentsOverviewPage> {
     );
   }
 
+  /// The campus/stage groupings shown as cards.
+  ///
+  /// Offline these are the fixed [_classGroups] over the seeded class ids.
+  /// Against the school database the class ids are real `sections` uuids, so
+  /// the groups are derived from the roster itself: one card per parent class
+  /// grouping, listing the sections under it.
+  List<_ClassGroup> _groupsFor(List<Student> students) {
+    final knownIds = {for (final g in _classGroups) ...g.classIds};
+    final hasSeedIds = students.any(
+      (s) => s.classId != null && knownIds.contains(s.classId),
+    );
+    if (hasSeedIds) return _classGroups;
+
+    final byGroup = <String, List<String>>{};
+    final seen = <String>{};
+    for (final s in students) {
+      if (s.status != StudentStatus.active || s.classId == null) continue;
+      if (!seen.add(s.classId!)) continue;
+      byGroup
+          .putIfAbsent(s.sectionName ?? 'Classes', () => <String>[])
+          .add(s.classId!);
+    }
+    final titles = byGroup.keys.toList()..sort();
+    return [
+      for (final title in titles) _ClassGroup(title, byGroup[title]!..sort()),
+    ];
+  }
+
   Widget _buildSectionsGrid(List<Student> allStudents, AppTokens t) {
     final studentCounts = <String, int>{};
     for (final s in allStudents) {
@@ -257,7 +294,13 @@ class _StudentsOverviewPageState extends ConsumerState<StudentsOverviewPage> {
         studentCounts[s.classId!] = (studentCounts[s.classId!] ?? 0) + 1;
       }
     }
-    final classNames = {for (final c in roster.seedClasses) c.id: c.name};
+    final classNames = {
+      for (final c in roster.seedClasses) c.id: c.name,
+      // Real class names win — the roster may be coming from the database.
+      for (final s in allStudents)
+        if (s.classId != null && s.className != null) s.classId!: s.className!,
+    };
+    final groups = _groupsFor(allStudents);
 
     // A Wrap rather than a fixed-extent GridView: each card sizes to the number
     // of classes it holds, so no group is clipped and — crucially — no card
@@ -272,7 +315,7 @@ class _StudentsOverviewPageState extends ConsumerState<StudentsOverviewPage> {
           spacing: gap,
           runSpacing: gap,
           children: [
-            for (final group in _classGroups)
+            for (final group in groups)
               SizedBox(
                 width: width,
                 child: _classGroupCard(group, studentCounts, classNames, t),

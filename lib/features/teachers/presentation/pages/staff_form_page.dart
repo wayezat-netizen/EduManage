@@ -713,8 +713,7 @@ class _StaffFormViewState extends ConsumerState<StaffFormView> {
       label: label,
       required: required,
       child: DropdownButtonFormField<T>(
-        // On Flutter 3.35+ you may prefer `initialValue:` here; `value:` still works.
-        value: value,
+        initialValue: value,
         isExpanded: true,
         icon: const Icon(Icons.expand_more_rounded, color: _P.muted),
         style: const TextStyle(

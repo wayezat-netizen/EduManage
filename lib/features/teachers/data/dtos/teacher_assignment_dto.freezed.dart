@@ -34,6 +34,9 @@ mixin _$TeacherAssignmentDto {
   String? get className => throw _privateConstructorUsedError;
   @JsonKey(name: 'curriculum_type')
   String? get curriculumType => throw _privateConstructorUsedError;
+  int? get weekday => throw _privateConstructorUsedError;
+  String? get period => throw _privateConstructorUsedError;
+  String? get room => throw _privateConstructorUsedError;
 
   /// Serializes this TeacherAssignmentDto to a JSON map.
   Map<String, dynamic> toJson() => throw _privateConstructorUsedError;
@@ -60,6 +63,9 @@ abstract class $TeacherAssignmentDtoCopyWith<$Res> {
     @JsonKey(name: 'subject_name') String? subjectName,
     @JsonKey(name: 'class_name') String? className,
     @JsonKey(name: 'curriculum_type') String? curriculumType,
+    int? weekday,
+    String? period,
+    String? room,
   });
 }
 
@@ -88,6 +94,9 @@ class _$TeacherAssignmentDtoCopyWithImpl<
     Object? subjectName = freezed,
     Object? className = freezed,
     Object? curriculumType = freezed,
+    Object? weekday = freezed,
+    Object? period = freezed,
+    Object? room = freezed,
   }) {
     return _then(
       _value.copyWith(
@@ -119,6 +128,18 @@ class _$TeacherAssignmentDtoCopyWithImpl<
                 ? _value.curriculumType
                 : curriculumType // ignore: cast_nullable_to_non_nullable
                       as String?,
+            weekday: freezed == weekday
+                ? _value.weekday
+                : weekday // ignore: cast_nullable_to_non_nullable
+                      as int?,
+            period: freezed == period
+                ? _value.period
+                : period // ignore: cast_nullable_to_non_nullable
+                      as String?,
+            room: freezed == room
+                ? _value.room
+                : room // ignore: cast_nullable_to_non_nullable
+                      as String?,
           )
           as $Val,
     );
@@ -142,6 +163,9 @@ abstract class _$$TeacherAssignmentDtoImplCopyWith<$Res>
     @JsonKey(name: 'subject_name') String? subjectName,
     @JsonKey(name: 'class_name') String? className,
     @JsonKey(name: 'curriculum_type') String? curriculumType,
+    int? weekday,
+    String? period,
+    String? room,
   });
 }
 
@@ -166,6 +190,9 @@ class __$$TeacherAssignmentDtoImplCopyWithImpl<$Res>
     Object? subjectName = freezed,
     Object? className = freezed,
     Object? curriculumType = freezed,
+    Object? weekday = freezed,
+    Object? period = freezed,
+    Object? room = freezed,
   }) {
     return _then(
       _$TeacherAssignmentDtoImpl(
@@ -197,6 +224,18 @@ class __$$TeacherAssignmentDtoImplCopyWithImpl<$Res>
             ? _value.curriculumType
             : curriculumType // ignore: cast_nullable_to_non_nullable
                   as String?,
+        weekday: freezed == weekday
+            ? _value.weekday
+            : weekday // ignore: cast_nullable_to_non_nullable
+                  as int?,
+        period: freezed == period
+            ? _value.period
+            : period // ignore: cast_nullable_to_non_nullable
+                  as String?,
+        room: freezed == room
+            ? _value.room
+            : room // ignore: cast_nullable_to_non_nullable
+                  as String?,
       ),
     );
   }
@@ -213,6 +252,9 @@ class _$TeacherAssignmentDtoImpl extends _TeacherAssignmentDto {
     @JsonKey(name: 'subject_name') this.subjectName,
     @JsonKey(name: 'class_name') this.className,
     @JsonKey(name: 'curriculum_type') this.curriculumType,
+    this.weekday,
+    this.period,
+    this.room,
   }) : super._();
 
   factory _$TeacherAssignmentDtoImpl.fromJson(Map<String, dynamic> json) =>
@@ -238,10 +280,16 @@ class _$TeacherAssignmentDtoImpl extends _TeacherAssignmentDto {
   @override
   @JsonKey(name: 'curriculum_type')
   final String? curriculumType;
+  @override
+  final int? weekday;
+  @override
+  final String? period;
+  @override
+  final String? room;
 
   @override
   String toString() {
-    return 'TeacherAssignmentDto(id: $id, staffId: $staffId, subjectId: $subjectId, classId: $classId, subjectName: $subjectName, className: $className, curriculumType: $curriculumType)';
+    return 'TeacherAssignmentDto(id: $id, staffId: $staffId, subjectId: $subjectId, classId: $classId, subjectName: $subjectName, className: $className, curriculumType: $curriculumType, weekday: $weekday, period: $period, room: $room)';
   }
 
   @override
@@ -259,7 +307,10 @@ class _$TeacherAssignmentDtoImpl extends _TeacherAssignmentDto {
             (identical(other.className, className) ||
                 other.className == className) &&
             (identical(other.curriculumType, curriculumType) ||
-                other.curriculumType == curriculumType));
+                other.curriculumType == curriculumType) &&
+            (identical(other.weekday, weekday) || other.weekday == weekday) &&
+            (identical(other.period, period) || other.period == period) &&
+            (identical(other.room, room) || other.room == room));
   }
 
   @JsonKey(includeFromJson: false, includeToJson: false)
@@ -273,6 +324,9 @@ class _$TeacherAssignmentDtoImpl extends _TeacherAssignmentDto {
     subjectName,
     className,
     curriculumType,
+    weekday,
+    period,
+    room,
   );
 
   /// Create a copy of TeacherAssignmentDto
@@ -302,6 +356,9 @@ abstract class _TeacherAssignmentDto extends TeacherAssignmentDto {
     @JsonKey(name: 'subject_name') final String? subjectName,
     @JsonKey(name: 'class_name') final String? className,
     @JsonKey(name: 'curriculum_type') final String? curriculumType,
+    final int? weekday,
+    final String? period,
+    final String? room,
   }) = _$TeacherAssignmentDtoImpl;
   const _TeacherAssignmentDto._() : super._();
 
@@ -328,6 +385,12 @@ abstract class _TeacherAssignmentDto extends TeacherAssignmentDto {
   @override
   @JsonKey(name: 'curriculum_type')
   String? get curriculumType;
+  @override
+  int? get weekday;
+  @override
+  String? get period;
+  @override
+  String? get room;
 
   /// Create a copy of TeacherAssignmentDto
   /// with the given fields replaced by the non-null parameter values.

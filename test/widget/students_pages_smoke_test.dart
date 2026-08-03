@@ -3,6 +3,8 @@
 // views filter correctly.
 
 import 'package:edumanage/core/theme/app_themes.dart';
+import 'package:edumanage/features/finance/data/repositories/mock/mock_finance_data.dart'
+    show rosterStudentName;
 import 'package:edumanage/features/students/data/repositories/mock/mock_student_data.dart';
 import 'package:edumanage/features/students/presentation/pages/students_overview_page.dart';
 import 'package:edumanage/features/students/presentation/widgets/student_form_dialog.dart';
@@ -40,13 +42,20 @@ void main() {
     expect(find.text('Add Student'), findsOneWidget);
   });
 
+  // Asserting the roster's own spelling rather than a hardcoded name — the
+  // seed names have been re-generated before, which silently broke this test.
+  final rosterStudent = rosterStudentName('std-01', '');
+
   testWidgets('Students: global search finds a roster student', (tester) async {
     await pumpPage(tester, const StudentsOverviewPage());
-    await tester.enterText(find.byType(TextField).first, 'Ayaan');
+    await tester.enterText(
+      find.byType(TextField).first,
+      rosterStudent.split(' ').first,
+    );
     await tester.pump(const Duration(milliseconds: 400)); // debounce
     await tester.pumpAndSettle();
     expect(find.text('Search Results'), findsOneWidget);
-    expect(find.text('Ayaan Khan'), findsWidgets);
+    expect(find.text(rosterStudent), findsWidgets);
   });
 
   testWidgets('Graduated status view shows only exited graduates',
@@ -58,7 +67,7 @@ void main() {
     expect(find.text('Graduated'), findsWidgets);
     expect(find.text('Kamran Javed'), findsOneWidget); // the graduated student
     // An enrolled (active) student must NOT appear in the graduated view.
-    expect(find.text('Ayaan Khan'), findsNothing);
+    expect(find.text(rosterStudent), findsNothing);
     // Status views have no Add action.
     expect(find.text('Add Student'), findsNothing);
   });

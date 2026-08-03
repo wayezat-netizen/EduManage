@@ -5,6 +5,7 @@ import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/widgets.dart';
 import '../../domain/entities/school_class.dart';
 import '../controllers/class_providers.dart';
+import '../controllers/school_counts_providers.dart';
 import '../controllers/section_providers.dart';
 
 const _classTypeOptions = <String>[
@@ -215,12 +216,15 @@ class _ClassesPageState extends ConsumerState<ClassesPage> {
     final active = rows.where((c) => !c.isLocked).length;
     final seats = rows.fold<int>(0, (sum, c) => sum + (c.capacity ?? 0));
     final withTeacher = rows.where((c) => c.teacherId != null).length;
+    // Real count when the school database is live; the loaded rows otherwise.
+    final classCount =
+        ref.watch(schoolCountsProvider).valueOrNull?.classes ?? rows.length;
 
     return StatCardGrid(
       children: [
       StatCard(
         label: 'Total Classes',
-        value: '${rows.length}',
+        value: '$classCount',
         icon: Icons.class_rounded,
         caption: 'Across all sections',
       ),

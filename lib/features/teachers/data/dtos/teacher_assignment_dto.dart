@@ -1,8 +1,8 @@
 /// DTO for a `teacher_subject_assignments` row + its mapper.
 ///
-/// `subject_name` / `class_name` are read-only denormalized labels the query
-/// selects via embedded joins on `subjects` / `class_sections`; they are never
-/// written back.
+/// `subject_name` / `class_name` are denormalized label COLUMNS on the row
+/// itself — the live table has no FK to `subjects` / `sections`, so there is
+/// nothing to embed-join and the labels are written alongside the ids.
 library;
 
 import 'package:freezed_annotation/freezed_annotation.dart';
@@ -24,6 +24,9 @@ class TeacherAssignmentDto with _$TeacherAssignmentDto {
     @JsonKey(name: 'subject_name') String? subjectName,
     @JsonKey(name: 'class_name') String? className,
     @JsonKey(name: 'curriculum_type') String? curriculumType,
+    int? weekday,
+    String? period,
+    String? room,
   }) = _TeacherAssignmentDto;
 
   factory TeacherAssignmentDto.fromJson(Map<String, dynamic> json) =>
@@ -37,5 +40,8 @@ class TeacherAssignmentDto with _$TeacherAssignmentDto {
     classId: classId,
     className: className ?? '—',
     curriculumType: curriculumType,
+    weekday: weekday,
+    period: period,
+    room: room,
   );
 }

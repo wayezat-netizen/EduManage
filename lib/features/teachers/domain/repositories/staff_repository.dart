@@ -36,11 +36,22 @@ abstract class StaffRepository {
   );
 
   /// Assign a subject + class (+ optional curriculum track) to a teacher.
+  ///
+  /// [subjectName] / [className] are the denormalized display labels stored
+  /// alongside the ids — `teacher_subject_assignments` carries them as real
+  /// columns because it has no FK to `subjects` / `sections` to join through.
+  /// [weekday] (1 = Monday), [period] and [room] are the optional timetable
+  /// slot for the assignment.
   Future<Either<Failure, TeacherAssignment>> addAssignment({
     required String staffId,
     required String subjectId,
     required String classId,
     String? curriculumType,
+    String? subjectName,
+    String? className,
+    int? weekday,
+    String? period,
+    String? room,
   });
 
   /// Remove an assignment.

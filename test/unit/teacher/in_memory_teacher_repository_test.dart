@@ -5,7 +5,10 @@ void main() {
   group('InMemoryTeacherRepository', () {
     test('dashboard summary derives students count from its classes', () async {
       final repo = InMemoryTeacherRepository();
-      final s = (await repo.dashboard(staffId: 'staff-1')).getOrElse(
+      // staff-4 is the seeded teacher assigned to a real roster class
+      // (`g-ece-1`). staff-1..3 carry the 'class-teacher' placeholder
+      // assignment, which by design resolves to no class.
+      final s = (await repo.dashboard(staffId: 'staff-4')).getOrElse(
         (f) => throw StateError(f.message),
       );
 

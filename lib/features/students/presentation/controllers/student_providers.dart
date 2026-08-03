@@ -1,16 +1,24 @@
-/// Students module (admin) wiring — Phase 1 in-memory, derived from the shared
-/// roster so the Students section is consistent with Attendance / Finance /
-/// Examination.
+/// Students module (admin) wiring.
+///
+/// The roster is read from the school database (`students` + `sections` +
+/// `classes`) when Supabase is configured AND actually returns rows; otherwise
+/// the offline seed is used, so every roster-driven module (Attendance,
+/// Finance, Examination, Dashboard) keeps working. See
+/// [RemoteFirstStudentRepository].
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../app/di/providers.dart';
+import '../../../../core/config/app_config.dart';
 import '../../../attendance/data/repositories/mock/mock_attendance_data.dart'
     as roster;
 import '../../data/repositories/mock/mock_registration_repository.dart';
 import '../../data/repositories/mock/mock_student_data.dart';
 import '../../data/repositories/mock/mock_student_repository.dart';
 import '../../data/repositories/mock/mock_transfer_repository.dart';
+import '../../data/repositories/remote_first_student_repository.dart';
+import '../../data/repositories/supabase/supabase_student_repository.dart';
 import '../../domain/entities/registration.dart';
 import '../../domain/entities/student.dart';
 import '../../domain/entities/student_transfer.dart';
@@ -18,9 +26,23 @@ import '../../domain/repositories/registration_repository.dart';
 import '../../domain/repositories/student_repository.dart';
 import '../../domain/repositories/transfer_repository.dart';
 
-final studentRepositoryProvider = Provider<StudentRepository>(
-  (ref) => MockStudentRepository(),
-);
+final studentRepositoryProvider = Provider<StudentRepository>((ref) {
+  final offline = MockStudentRepository();
+  if (!AppConfig.isConfigured || !supabaseIsReady) return offline;
+  return RemoteFirstStudentRepository(
+    SupabaseStudentRepository(ref.watch(supabaseClientProvider)),
+    offline,
+  );
+});
+
+/// Whether the roster currently comes from the school database. Drives the
+/// read-only Students behaviour required by Tasks.md §4 (no new admissions
+/// against the seeded server roster).
+final studentsAreRemoteProvider = FutureProvider<bool>((ref) async {
+  final repo = ref.watch(studentRepositoryProvider);
+  if (repo is! RemoteFirstStudentRepository) return false;
+  return repo.isRemote;
+});
 
 /// Admission-pipeline repository (Stage-1 registrations + queue actions).
 final registrationRepositoryProvider = Provider<RegistrationRepository>(
@@ -48,16 +70,45 @@ final transfersProvider = FutureProvider<List<StudentTransfer>>((ref) async {
   return ref.watch(transferRepositoryProvider).fetchTransfers();
 });
 
-/// Class options `{id, name}` for the form + filters (from the shared roster).
+/// Class options `{id, name}` for the form + filters.
+///
+/// When the roster comes from the school database these must be `sections`
+/// rows — that is what [Student.classId] holds — otherwise every class picker
+/// would offer ids that match no student.
 final classesListProvider =
     FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {
+      if (await ref.watch(studentsAreRemoteProvider.future)) {
+        final rows = await ref
+            .watch(supabaseClientProvider)
+            .from('sections')
+            .select('id, name')
+            .isFilter('deleted_at', null)
+            .order('name');
+        return [
+          for (final r in rows) {'id': r['id'], 'name': r['name']},
+        ];
+      }
       return [
         for (final c in roster.seedClasses) {'id': c.id, 'name': c.name},
       ];
     });
 
+/// Section options — the coarser `classes` grouping when remote (see the
+/// mapping note on [SupabaseStudentRepository]), the curriculum groupings
+/// offline.
 final sectionsListProvider =
     FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {
+      if (await ref.watch(studentsAreRemoteProvider.future)) {
+        final rows = await ref
+            .watch(supabaseClientProvider)
+            .from('classes')
+            .select('id, name')
+            .isFilter('deleted_at', null)
+            .order('name');
+        return [
+          for (final r in rows) {'id': r['id'], 'name': r['name']},
+        ];
+      }
       return [
         for (final s in seedSections) {'id': s.id, 'name': s.name},
       ];
@@ -73,13 +124,25 @@ final classRosterProvider = FutureProvider.autoDispose
       return students.where((s) => s.classId == classId).toList();
     });
 
-/// Classes for a given section. NOTE: [roster.ClassInfo] doesn't currently
-/// carry a sectionId field (only id, name, studentCount, curriculumType), so
-/// this returns the full class list regardless of [sectionId] for now. Swap
-/// in real filtering once ClassInfo exposes a section reference (or once
-/// classes come from Supabase with a proper FK).
+/// Classes for a given section.
+///
+/// Against the school database this is a real filter (`sections.class_id`).
+/// Offline, [roster.ClassInfo] carries no section reference (only id, name,
+/// studentCount, curriculumType), so the full class list is returned as before.
 final classesForSectionProvider = FutureProvider.autoDispose
     .family<List<Map<String, dynamic>>, String>((ref, sectionId) async {
+      if (await ref.watch(studentsAreRemoteProvider.future)) {
+        final rows = await ref
+            .watch(supabaseClientProvider)
+            .from('sections')
+            .select('id, name')
+            .eq('class_id', sectionId)
+            .isFilter('deleted_at', null)
+            .order('name');
+        return [
+          for (final r in rows) {'id': r['id'], 'name': r['name']},
+        ];
+      }
       return [
         for (final c in roster.seedClasses) {'id': c.id, 'name': c.name},
       ];

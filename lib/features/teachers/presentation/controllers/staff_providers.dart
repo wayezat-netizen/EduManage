@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../app/di/providers.dart';
 import '../../../../core/config/app_config.dart';
+import '../../../students/presentation/controllers/student_providers.dart';
 import '../../data/datasources/staff_remote_data_source.dart';
 import '../../data/repositories/mock/in_memory_staff_repository.dart';
 import '../../data/repositories/staff_repository_impl.dart';
@@ -15,7 +16,7 @@ import '../../domain/entities/teacher_assignment.dart';
 import '../../domain/repositories/staff_repository.dart';
 
 final staffRepositoryProvider = Provider<StaffRepository>((ref) {
-  if (!AppConfig.isConfigured) {
+  if (!AppConfig.isConfigured || !supabaseIsReady) {
     return InMemoryStaffRepository();
   }
   final client = ref.watch(supabaseClientProvider);
@@ -23,6 +24,41 @@ final staffRepositoryProvider = Provider<StaffRepository>((ref) {
   final assignmentDs = TeacherAssignmentRemoteDataSource(client);
   return StaffRepositoryImpl(staffDs, assignmentDs);
 });
+
+/// Subject options `{id, name}` for the assignment form.
+///
+/// When the school database is live these must be real `subjects` rows — the
+/// assignment table stores `subject_id` as a uuid, so the offline placeholder
+/// ids (`subj-eng`…) would be rejected. Gated on the same probe the roster uses
+/// (see [studentsAreRemoteProvider]): both tables sit behind the same RLS.
+final subjectOptionsProvider =
+    FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {
+      if (await ref.watch(studentsAreRemoteProvider.future)) {
+        final rows = await ref
+            .watch(supabaseClientProvider)
+            .from('subjects')
+            .select('id, name')
+            .isFilter('deleted_at', null)
+            .order('name');
+        return [
+          for (final r in rows) {'id': r['id'], 'name': r['name']},
+        ];
+      }
+      return [
+        for (final name in offlineSubjectNames) {'id': name, 'name': name},
+      ];
+    });
+
+/// The offline subject catalogue the assignment form falls back to.
+const offlineSubjectNames = <String>[
+  'English',
+  'Mathematics',
+  'Physics',
+  'Chemistry',
+  'Biology',
+  'Computer Science',
+  'Urdu',
+];
 
 /// Subject/class assignments for a single staff member (keyed by staffId).
 final teacherAssignmentsProvider = FutureProvider.autoDispose

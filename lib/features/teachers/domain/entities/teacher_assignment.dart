@@ -1,7 +1,8 @@
 /// Domain entity — a teacher's assignment to teach one subject to one class,
-/// optionally scoped to a curriculum track. Pure Dart. Corresponds to a row in
-/// `teacher_subject_assignments`; `subjectName`/`className` are denormalized
-/// read-only labels the query joins in.
+/// optionally scoped to a curriculum track and to a timetable slot. Pure Dart.
+/// Corresponds to a row in `teacher_subject_assignments`; `subjectName` /
+/// `className` are denormalized labels stored on the row itself (the table has
+/// no FK to `subjects` / `sections` to join through).
 library;
 
 import 'package:freezed_annotation/freezed_annotation.dart';
@@ -10,6 +11,8 @@ part 'teacher_assignment.freezed.dart';
 
 @freezed
 class TeacherAssignment with _$TeacherAssignment {
+  const TeacherAssignment._();
+
   const factory TeacherAssignment({
     required String id,
     required String staffId,
@@ -18,5 +21,37 @@ class TeacherAssignment with _$TeacherAssignment {
     required String classId,
     required String className,
     String? curriculumType,
+
+    /// Timetable slot: ISO weekday (1 = Monday), period label, room.
+    int? weekday,
+    String? period,
+    String? room,
   }) = _TeacherAssignment;
+
+  static const _weekdayNames = [
+    'Mon',
+    'Tue',
+    'Wed',
+    'Thu',
+    'Fri',
+    'Sat',
+    'Sun',
+  ];
+
+  /// "Mon P1 · Room 101" — the parts that are recorded, or empty.
+  String get slotLabel {
+    final day = (weekday != null && weekday! >= 1 && weekday! <= 7)
+        ? _weekdayNames[weekday! - 1]
+        : null;
+    final head = [day, period].whereType<String>().join(' ');
+    final tail = (room ?? '').trim();
+    return [
+      if (head.isNotEmpty) head,
+      if (tail.isNotEmpty) tail,
+    ].join(' · ');
+  }
+
+  /// The class plus its timetable slot, e.g. "9-A (Mon P1 · Room 101)".
+  String get classWithSlot =>
+      slotLabel.isEmpty ? className : '$className ($slotLabel)';
 }

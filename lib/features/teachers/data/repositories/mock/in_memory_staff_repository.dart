@@ -169,6 +169,11 @@ class InMemoryStaffRepository implements StaffRepository {
     required String subjectId,
     required String classId,
     String? curriculumType,
+    String? subjectName,
+    String? className,
+    int? weekday,
+    String? period,
+    String? room,
   }) async {
     if (_assignments.any(
       (a) =>
@@ -185,12 +190,17 @@ class InMemoryStaffRepository implements StaffRepository {
       id: 'asg-$_seq',
       staffId: staffId,
       subjectId: subjectId,
-      subjectName: subjectId, // no subject catalog in mock — echo the id
+      // Fall back to echoing the id only when the caller supplied no label.
+      subjectName: subjectName ?? subjectId,
       classId: classId,
-      className: classId,
+      className: className ?? classId,
       curriculumType: curriculumType,
+      weekday: weekday,
+      period: period,
+      room: room,
     );
     _assignments.add(created);
+    await _persist();
     return Right(created);
   }
 
@@ -307,6 +317,9 @@ Map<String, dynamic> _assignmentToJson(TeacherAssignment assignment) => {
   'classId': assignment.classId,
   'className': assignment.className,
   'curriculumType': assignment.curriculumType,
+  'weekday': assignment.weekday,
+  'period': assignment.period,
+  'room': assignment.room,
 };
 
 TeacherAssignment _assignmentFromJson(Map<String, dynamic> json) =>
@@ -318,6 +331,9 @@ TeacherAssignment _assignmentFromJson(Map<String, dynamic> json) =>
       classId: json['classId'] as String,
       className: json['className'] as String,
       curriculumType: json['curriculumType'] as String?,
+      weekday: (json['weekday'] as num?)?.toInt(),
+      period: json['period'] as String?,
+      room: json['room'] as String?,
     );
 
 DateTime? _dateFromJson(Object? value) => value is String

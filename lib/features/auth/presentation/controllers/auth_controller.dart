@@ -22,7 +22,7 @@ final authRemoteDataSourceProvider = Provider<AuthRemoteDataSource>(
 );
 
 final authRepositoryProvider = Provider<AuthRepository>(
-  (ref) => AppConfig.isConfigured
+  (ref) => (AppConfig.isConfigured && supabaseIsReady)
       ? AuthRepositoryImpl(ref.watch(authRemoteDataSourceProvider))
       : MockAuthRepository(),
 );

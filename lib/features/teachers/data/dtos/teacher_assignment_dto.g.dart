@@ -16,6 +16,9 @@ _$TeacherAssignmentDtoImpl _$$TeacherAssignmentDtoImplFromJson(
   subjectName: json['subject_name'] as String?,
   className: json['class_name'] as String?,
   curriculumType: json['curriculum_type'] as String?,
+  weekday: (json['weekday'] as num?)?.toInt(),
+  period: json['period'] as String?,
+  room: json['room'] as String?,
 );
 
 Map<String, dynamic> _$$TeacherAssignmentDtoImplToJson(
@@ -28,4 +31,7 @@ Map<String, dynamic> _$$TeacherAssignmentDtoImplToJson(
   'subject_name': instance.subjectName,
   'class_name': instance.className,
   'curriculum_type': instance.curriculumType,
+  'weekday': instance.weekday,
+  'period': instance.period,
+  'room': instance.room,
 };

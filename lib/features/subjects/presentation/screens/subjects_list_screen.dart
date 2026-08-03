@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/widgets.dart';
+import '../../../school_setup/presentation/controllers/school_counts_providers.dart';
 
 import '../../data/subject_model.dart';
 import '../../data/subjects_repository.dart';
@@ -11,14 +13,15 @@ import '../../data/subjects_repository.dart';
 /// Subjects — the catalogue of what is taught, per class. Search runs against
 /// the loaded list rather than re-querying, so filtering is instant and the
 /// table never flashes a spinner while you type.
-class SubjectsListScreen extends StatefulWidget {
+class SubjectsListScreen extends ConsumerStatefulWidget {
   const SubjectsListScreen({super.key});
 
   @override
-  State<SubjectsListScreen> createState() => _SubjectsListScreenState();
+  ConsumerState<SubjectsListScreen> createState() =>
+      _SubjectsListScreenState();
 }
 
-class _SubjectsListScreenState extends State<SubjectsListScreen> {
+class _SubjectsListScreenState extends ConsumerState<SubjectsListScreen> {
   final SubjectsRepository _repo = SubjectsRepository();
 
   late Future<List<SubjectModel>> _future = _repo.fetchSubjects();
@@ -248,11 +251,15 @@ class _SubjectsListScreenState extends State<SubjectsListScreen> {
         .where((s) => s.status.toLowerCase() == 'active')
         .length;
     final unassigned = subjects.where((s) => s.teacherId == null).length;
+    // Real count when the school database is live; the catalogue otherwise.
+    final subjectCount =
+        ref.watch(schoolCountsProvider).valueOrNull?.subjects ??
+        subjects.length;
 
     final cards = <Widget>[
       StatCard(
         label: 'Total Subjects',
-        value: '${subjects.length}',
+        value: '$subjectCount',
         icon: Icons.menu_book_rounded,
         caption: 'In the catalogue',
       ),

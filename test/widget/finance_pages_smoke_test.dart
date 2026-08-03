@@ -47,7 +47,7 @@ void main() {
     (tester) async {
       await pumpPage(tester, const ChallanPage());
       expect(find.text('Fee Challans'), findsOneWidget);
-      expect(find.text('Ayaan Khan'), findsWidgets);
+      expect(find.text(rosterStudentName('std-01', '')), findsWidgets);
       // 'Receive' is the primary action (renamed from 'Pay' in the fee-workflow pass).
       expect(find.text('Receive'), findsWidgets);
     },
@@ -68,7 +68,7 @@ void main() {
     // Switch to the Student Fee Plan variant → seeded student rows appear.
     await tester.tap(find.text('Student Fee Plan').last);
     await tester.pumpAndSettle();
-    expect(find.text('Ayaan Khan'), findsWidgets);
+    expect(find.text(rosterStudentName('std-01', '')), findsWidgets);
   });
 
   testWidgets('Class Fee Plan renders seeded plans', (tester) async {
@@ -82,7 +82,7 @@ void main() {
   testWidgets('Student Fee Plan renders seeded plans', (tester) async {
     await pumpPage(tester, const StudentFeePlanPage());
     expect(find.text('Student Fee Plans'), findsOneWidget);
-    expect(find.text('Ayaan Khan'), findsWidgets);
+    expect(find.text(rosterStudentName('std-01', '')), findsWidgets);
   });
 
   testWidgets('New Classes lists the class without a plan', (tester) async {

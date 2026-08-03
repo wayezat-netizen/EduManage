@@ -25,6 +25,11 @@ mixin _$TeacherAssignment {
   String get className => throw _privateConstructorUsedError;
   String? get curriculumType => throw _privateConstructorUsedError;
 
+  /// Timetable slot: ISO weekday (1 = Monday), period label, room.
+  int? get weekday => throw _privateConstructorUsedError;
+  String? get period => throw _privateConstructorUsedError;
+  String? get room => throw _privateConstructorUsedError;
+
   /// Create a copy of TeacherAssignment
   /// with the given fields replaced by the non-null parameter values.
   @JsonKey(includeFromJson: false, includeToJson: false)
@@ -47,6 +52,9 @@ abstract class $TeacherAssignmentCopyWith<$Res> {
     String classId,
     String className,
     String? curriculumType,
+    int? weekday,
+    String? period,
+    String? room,
   });
 }
 
@@ -72,6 +80,9 @@ class _$TeacherAssignmentCopyWithImpl<$Res, $Val extends TeacherAssignment>
     Object? classId = null,
     Object? className = null,
     Object? curriculumType = freezed,
+    Object? weekday = freezed,
+    Object? period = freezed,
+    Object? room = freezed,
   }) {
     return _then(
       _value.copyWith(
@@ -103,6 +114,18 @@ class _$TeacherAssignmentCopyWithImpl<$Res, $Val extends TeacherAssignment>
                 ? _value.curriculumType
                 : curriculumType // ignore: cast_nullable_to_non_nullable
                       as String?,
+            weekday: freezed == weekday
+                ? _value.weekday
+                : weekday // ignore: cast_nullable_to_non_nullable
+                      as int?,
+            period: freezed == period
+                ? _value.period
+                : period // ignore: cast_nullable_to_non_nullable
+                      as String?,
+            room: freezed == room
+                ? _value.room
+                : room // ignore: cast_nullable_to_non_nullable
+                      as String?,
           )
           as $Val,
     );
@@ -126,6 +149,9 @@ abstract class _$$TeacherAssignmentImplCopyWith<$Res>
     String classId,
     String className,
     String? curriculumType,
+    int? weekday,
+    String? period,
+    String? room,
   });
 }
 
@@ -150,6 +176,9 @@ class __$$TeacherAssignmentImplCopyWithImpl<$Res>
     Object? classId = null,
     Object? className = null,
     Object? curriculumType = freezed,
+    Object? weekday = freezed,
+    Object? period = freezed,
+    Object? room = freezed,
   }) {
     return _then(
       _$TeacherAssignmentImpl(
@@ -181,6 +210,18 @@ class __$$TeacherAssignmentImplCopyWithImpl<$Res>
             ? _value.curriculumType
             : curriculumType // ignore: cast_nullable_to_non_nullable
                   as String?,
+        weekday: freezed == weekday
+            ? _value.weekday
+            : weekday // ignore: cast_nullable_to_non_nullable
+                  as int?,
+        period: freezed == period
+            ? _value.period
+            : period // ignore: cast_nullable_to_non_nullable
+                  as String?,
+        room: freezed == room
+            ? _value.room
+            : room // ignore: cast_nullable_to_non_nullable
+                  as String?,
       ),
     );
   }
@@ -188,7 +229,7 @@ class __$$TeacherAssignmentImplCopyWithImpl<$Res>
 
 /// @nodoc
 
-class _$TeacherAssignmentImpl implements _TeacherAssignment {
+class _$TeacherAssignmentImpl extends _TeacherAssignment {
   const _$TeacherAssignmentImpl({
     required this.id,
     required this.staffId,
@@ -197,7 +238,10 @@ class _$TeacherAssignmentImpl implements _TeacherAssignment {
     required this.classId,
     required this.className,
     this.curriculumType,
-  });
+    this.weekday,
+    this.period,
+    this.room,
+  }) : super._();
 
   @override
   final String id;
@@ -214,9 +258,17 @@ class _$TeacherAssignmentImpl implements _TeacherAssignment {
   @override
   final String? curriculumType;
 
+  /// Timetable slot: ISO weekday (1 = Monday), period label, room.
+  @override
+  final int? weekday;
+  @override
+  final String? period;
+  @override
+  final String? room;
+
   @override
   String toString() {
-    return 'TeacherAssignment(id: $id, staffId: $staffId, subjectId: $subjectId, subjectName: $subjectName, classId: $classId, className: $className, curriculumType: $curriculumType)';
+    return 'TeacherAssignment(id: $id, staffId: $staffId, subjectId: $subjectId, subjectName: $subjectName, classId: $classId, className: $className, curriculumType: $curriculumType, weekday: $weekday, period: $period, room: $room)';
   }
 
   @override
@@ -234,7 +286,10 @@ class _$TeacherAssignmentImpl implements _TeacherAssignment {
             (identical(other.className, className) ||
                 other.className == className) &&
             (identical(other.curriculumType, curriculumType) ||
-                other.curriculumType == curriculumType));
+                other.curriculumType == curriculumType) &&
+            (identical(other.weekday, weekday) || other.weekday == weekday) &&
+            (identical(other.period, period) || other.period == period) &&
+            (identical(other.room, room) || other.room == room));
   }
 
   @override
@@ -247,6 +302,9 @@ class _$TeacherAssignmentImpl implements _TeacherAssignment {
     classId,
     className,
     curriculumType,
+    weekday,
+    period,
+    room,
   );
 
   /// Create a copy of TeacherAssignment
@@ -261,7 +319,7 @@ class _$TeacherAssignmentImpl implements _TeacherAssignment {
       );
 }
 
-abstract class _TeacherAssignment implements TeacherAssignment {
+abstract class _TeacherAssignment extends TeacherAssignment {
   const factory _TeacherAssignment({
     required final String id,
     required final String staffId,
@@ -270,7 +328,11 @@ abstract class _TeacherAssignment implements TeacherAssignment {
     required final String classId,
     required final String className,
     final String? curriculumType,
+    final int? weekday,
+    final String? period,
+    final String? room,
   }) = _$TeacherAssignmentImpl;
+  const _TeacherAssignment._() : super._();
 
   @override
   String get id;
@@ -286,6 +348,14 @@ abstract class _TeacherAssignment implements TeacherAssignment {
   String get className;
   @override
   String? get curriculumType;
+
+  /// Timetable slot: ISO weekday (1 = Monday), period label, room.
+  @override
+  int? get weekday;
+  @override
+  String? get period;
+  @override
+  String? get room;
 
   /// Create a copy of TeacherAssignment
   /// with the given fields replaced by the non-null parameter values.

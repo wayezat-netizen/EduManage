@@ -433,7 +433,7 @@ class _AssignmentTable extends ConsumerWidget {
             AppColumn(
               label: 'Class / Section / Period',
               sortBy: (a) => a.className.toLowerCase(),
-              cell: (a) => ValueCell(a.className, maxWidth: 340),
+              cell: (a) => ValueCell(a.classWithSlot, maxWidth: 340),
             ),
             AppColumn(
               label: 'Actions',

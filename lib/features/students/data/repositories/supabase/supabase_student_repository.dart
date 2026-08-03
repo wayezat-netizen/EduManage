@@ -1,83 +1,120 @@
-/// Phase-2 (real backend) [StudentRepository] — dormant until Supabase Auth +
-/// the students table/RLS are wired. The Phase-1 app uses
-/// [MockStudentRepository] instead (see `student_providers.dart`). Kept behind
-/// the same interface so the swap is a one-line provider change.
+/// Supabase-backed [StudentRepository] — reads the real `students` table.
+///
+/// ── Schema note (important) ────────────────────────────────────────────────
+/// The live database does NOT have the `class_sections` table the 0002
+/// migration describes. The deployed shape (see `0008_live_schema_reconcile
+/// .sql`) is:
+///
+///   classes  (id, school_id, name, curriculum_type)         ← "Class 9"
+///   sections (id, school_id, name, class_name, class_id,    ← "9-A"
+///             curriculum_type, class_teacher_id, capacity)
+///   students (id, school_id, section_id, class_id, roll_no, full_name,
+///             guardian_name, guardian_phone, gender, status, admission_date,
+///             date_of_birth, address, entry_test_result, curriculum_type)
+///
+/// `sections` is the roster unit — the thing a student sits in, attendance is
+/// recorded against, and a teacher is assigned to. So it maps onto the app's
+/// [Student.classId] / [Student.className] (which every roster, filter and
+/// class picker in the app keys on), while the coarser `classes` grouping maps
+/// onto [Student.sectionId] / [Student.sectionName].
+///
+/// Writes are deliberately narrow: per Tasks.md §4 the client supplies the real
+/// student data later, so **creating** a student through this repository is
+/// refused. Lifecycle/placement updates that map onto real columns are allowed.
 library;
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../domain/entities/student.dart';
 import '../../../domain/repositories/student_repository.dart';
+import '../mock/mock_student_data.dart' show StudentStatus;
 
 class SupabaseStudentRepository implements StudentRepository {
   SupabaseStudentRepository(this._client);
   final SupabaseClient _client;
 
+  /// Every column the entity can actually be populated from, plus the two
+  /// embedded labels. Columns absent from the live table (b-form, parent CNIC,
+  /// scholarship flags, credentials…) simply stay null on the entity.
+  static const _columns =
+      'id, section_id, class_id, roll_no, full_name, gender, status, '
+      'guardian_name, guardian_phone, date_of_birth, admission_date, address, '
+      'sections(id, name, class_name), classes(id, name)';
+
+  static DateTime? _date(dynamic value) =>
+      value == null ? null : DateTime.tryParse(value as String);
+
+  static String _dateOnly(DateTime d) =>
+      DateTime(d.year, d.month, d.day).toIso8601String().split('T').first;
+
+  Student _toEntity(Map<String, dynamic> row) {
+    final section = row['sections'] as Map<String, dynamic>?;
+    final schoolClass = row['classes'] as Map<String, dynamic>?;
+    return Student(
+      id: row['id'] as String,
+      fullName: row['full_name'] as String? ?? '',
+      gender: row['gender'] as String?,
+      dateOfBirth: _date(row['date_of_birth']),
+      rollNumber: row['roll_no']?.toString(),
+      // The roster unit (a `sections` row) is the app's "class".
+      classId: row['section_id'] as String?,
+      className: section?['name'] as String?,
+      // The coarser `classes` grouping is the app's "section".
+      sectionId: row['class_id'] as String?,
+      sectionName:
+          schoolClass?['name'] as String? ?? section?['class_name'] as String?,
+      admissionDate: _date(row['admission_date']),
+      // The live table has no separate father/mother columns — a single
+      // `guardian_name` stands in for the parent shown on the roster.
+      fatherName: row['guardian_name'] as String?,
+      guardianPhone: row['guardian_phone'] as String?,
+      address: row['address'] == null
+          ? null
+          : StudentAddress(line: row['address'] as String),
+      status: row['status'] as String? ?? StudentStatus.active,
+    );
+  }
+
   @override
   Future<List<Student>> getStudents() async {
     final rows = await _client
         .from('students')
-        .select('*, classes(name), sections(name)')
+        .select(_columns)
+        .isFilter('deleted_at', null)
         .order('full_name');
-
-    return (rows as List<dynamic>).map((row) {
-      final map = row as Map<String, dynamic>;
-      return Student(
-        id: map['id'] as String,
-        fullName: map['full_name'] as String,
-        rollNumber: map['roll_number'] as String?,
-        classId: map['class_id'] as String?,
-        className:
-            (map['classes'] as Map<String, dynamic>?)?['name'] as String?,
-        sectionId: map['class_section_id'] as String?,
-        sectionName:
-            (map['sections'] as Map<String, dynamic>?)?['name'] as String?,
-        gender: map['gender'] as String?,
-        dateOfBirth: map['date_of_birth'] != null
-            ? DateTime.parse(map['date_of_birth'] as String)
-            : null,
-        status: map['status'] as String,
-        fatherName: map['father_name'] as String?,
-        guardianPhone: map['guardian_phone'] as String?,
-      );
-    }).toList();
+    return rows.map(_toEntity).toList();
   }
 
+  /// The subset of [StudentInput] that exists as real columns.
+  ///
+  /// `roll_no` is an INTEGER column on the live table (the entity carries it as
+  /// a string), so a non-numeric roll number is left untouched rather than
+  /// failing the whole write.
   Map<String, dynamic> _payload(StudentInput input) => {
     'full_name': input.fullName,
-    'first_name': input.firstName,
-    'last_name': input.lastName,
-    'b_form_cnic': input.bFormCnic,
-    'nationality': input.nationality,
-    'email': input.email,
-    'roll_number': input.rollNumber,
-    'registration_number': input.registrationNumber,
-    'class_id': input.classId,
-    'class_section_id': input.sectionId,
+    'roll_no': ?int.tryParse(input.rollNumber ?? ''),
+    // See the class/section mapping note in the library doc.
+    'section_id': input.classId,
+    'class_id': input.sectionId,
     'gender': input.gender,
-    'date_of_birth': input.dateOfBirth?.toIso8601String().split('T').first,
-    'admission_date': input.admissionDate?.toIso8601String().split('T').first,
-    'entry_test_date': input.entryTestDate?.toIso8601String().split('T').first,
-    'entry_test_result': input.entryTestResult,
-    'marks_percent': input.marksPercent,
-    'has_scholarship': input.hasScholarship,
-    'is_hostel_student': input.isHostelStudent,
-    'father_name': input.fatherName,
-    'father_cnic': input.fatherCnic,
-    'father_job': input.fatherJob,
-    'mother_name': input.motherName,
-    'mother_job': input.motherJob,
+    'guardian_name': input.fatherName,
     'guardian_phone': input.guardianPhone,
+    'address': ?input.address?.line,
+    if (input.dateOfBirth != null)
+      'date_of_birth': _dateOnly(input.dateOfBirth!),
+    if (input.admissionDate != null)
+      'admission_date': _dateOnly(input.admissionDate!),
   };
 
+  /// Refused on purpose (Tasks.md §4): the roster is seeded server-side and the
+  /// client's real student data arrives later. Admissions stay offline-only.
   @override
   Future<void> addStudent(StudentInput input) async {
-    final school = await _client.from('schools').select('id').limit(1).single();
-    await _client.from('students').insert({
-      'school_id': school['id'],
-      ..._payload(input),
-      'status': 'active',
-    });
+    throw UnsupportedError(
+      'Student registration is disabled while the roster is read from the '
+      'school database. New admissions will be enabled once the client '
+      'supplies the real student data.',
+    );
   }
 
   @override
@@ -92,6 +129,8 @@ class SupabaseStudentRepository implements StudentRepository {
         .eq('id', id);
   }
 
+  /// Only `status` exists on the live table — the reason/graduation-year
+  /// metadata has no column, so it is not silently dropped into nowhere.
   @override
   Future<void> setStatus({
     required String id,
@@ -100,23 +139,14 @@ class SupabaseStudentRepository implements StudentRepository {
     String? freezeReason,
     int? graduationYear,
   }) async {
-    await _client
-        .from('students')
-        .update({
-          'status': status,
-          'expulsion_reason': expulsionReason,
-          'freeze_reason': freezeReason,
-          'graduation_year': graduationYear,
-        })
-        .eq('id', id);
+    await _client.from('students').update({'status': status}).eq('id', id);
   }
 
   @override
   Future<void> setCredentials({required String id, String? username}) async {
-    await _client
-        .from('students')
-        .update({'username': username, 'credential_set': true})
-        .eq('id', id);
+    throw UnsupportedError(
+      'Student login credentials are not stored on the school database.',
+    );
   }
 
   @override
@@ -124,14 +154,17 @@ class SupabaseStudentRepository implements StudentRepository {
     required String id,
     required String note,
   }) async {
-    await _client
-        .from('students')
-        .update({'legacy_history_note': note})
-        .eq('id', id);
+    throw UnsupportedError(
+      'Legacy exam history is not stored on the school database.',
+    );
   }
 
+  /// Soft delete — the table carries `deleted_at` and every read filters on it.
   @override
   Future<void> deleteStudent(String id) async {
-    await _client.from('students').delete().eq('id', id);
+    await _client
+        .from('students')
+        .update({'deleted_at': DateTime.now().toIso8601String()})
+        .eq('id', id);
   }
 }
