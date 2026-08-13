@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/widgets/widgets.dart';
 import '../../domain/entities/fee_plan.dart';
 import '../controllers/fee_plan_controllers.dart';
+import '../controllers/finance_providers.dart';
 import '../widgets/fee_plan_forms.dart';
 
 class StudentFeePlanPage extends ConsumerWidget {
@@ -16,7 +17,7 @@ class StudentFeePlanPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final plans = ref.watch(studentFeePlanControllerProvider);
+    final plans = ref.watch(studentFeePlansStreamProvider);
     return PageScaffold(
       title: 'Student Fee Plans',
       subtitle: 'Per-student fee overrides and installment schedules.',
@@ -28,7 +29,7 @@ class StudentFeePlanPage extends ConsumerWidget {
       ),
       child: AsyncView<List<FeePlan>>(
         value: plans,
-        refresh: studentFeePlanControllerProvider,
+        refresh: studentFeePlansStreamProvider,
         emptyIcon: Icons.person_rounded,
         emptyTitle: 'No student plans yet',
         emptyMessage: 'Create a per-student fee plan to get started.',

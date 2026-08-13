@@ -19,5 +19,6 @@ class AppUser with _$AppUser {
     required String email,
     required AppRole role,
     String? avatarUrl,
+    String? studentId,
   }) = _AppUser;
 }

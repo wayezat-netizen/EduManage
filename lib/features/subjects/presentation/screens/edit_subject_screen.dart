@@ -31,7 +31,13 @@ class _EditSubjectScreenState extends ConsumerState<EditSubjectScreen> {
       ? Future.value(widget.initial)
       : _repo.fetchSubjectById(widget.subjectId);
 
-  void _close() => context.go('/admin/subjects');
+  void _close() {
+  if (context.canPop()) {
+    context.pop();
+  } else {
+    context.go('/admin/subjects');
+  }
+}
 
   @override
   Widget build(BuildContext context) {

@@ -1,15 +1,11 @@
-/// Concrete [ChallanRepository] backed by Supabase — wraps the data source in
-/// [guard] and maps DTOs to domain entities.
-///
-/// NOTE: this is the Phase-2 (real backend) implementation. Phase 1 wires the
-/// in-memory [InMemoryChallanRepository] instead (see `finance_providers.dart`).
+﻿/// Supabase-backed [ChallanRepository]. Presentation layer is untouched —
+/// it only ever depended on the domain interface.
 library;
 
 import 'package:fpdart/fpdart.dart';
 
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/error/failure.dart';
-import '../../../../core/network/guard.dart';
 import '../../domain/entities/fee_challan.dart';
 import '../../domain/entities/fee_payment.dart';
 import '../../domain/entities/fee_plan.dart';
@@ -17,79 +13,50 @@ import '../../domain/repositories/challan_repository.dart';
 import '../datasources/fee_challan_remote_data_source.dart';
 
 class ChallanRepositoryImpl implements ChallanRepository {
-  ChallanRepositoryImpl(this._remote);
+  ChallanRepositoryImpl(this._ds);
+  final FeeChallanRemoteDataSource _ds;
 
-  final FeeChallanRemoteDataSource _remote;
-
-  @override
-  Future<Either<Failure, List<FeeChallan>>> fetchChallans() => guard(() async {
-    final rows = await _remote.fetchAll(size: 200);
-    return rows.map((dto) => dto.toEntity()).toList();
-  });
-
-  @override
-  Future<Either<Failure, FeeChallan>> markPaid(String challanId) =>
-      guard(() async {
-        final dto = await _remote.update(challanId, {
-          'status': FeeStatus.paid,
-          'paid_date': DateTime.now().toIso8601String(),
-        });
-        return dto.toEntity();
-      });
+  Future<Either<Failure, T>> _guard<T>(Future<T> Function() run) async {
+    try {
+      return Right(await run());
+    } catch (e) {
+      return Left(ServerFailure(e.toString()));
+    }
+  }
 
   @override
-  Future<Either<Failure, List<FeeChallan>>> generateForClass({
-    required String className,
-    required String title,
-    required double amount,
-    required DateTime dueDate,
-  }) =>
-      // Bulk challan generation is inherently multi-row + idempotent, so it
-      // belongs in the `generate-challans` Edge Function (build_plan §4C),
-      // not a client-side loop. Wired in Phase 4.
-      Future.value(
-        const Left(
-          UnknownFailure(
-            'Challan generation runs server-side (generate-challans Edge '
-            'Function) — not available from the client build.',
-          ),
-        ),
-      );
-
-  @override
-  Future<Either<Failure, List<FeeChallan>>> generateInstallmentChallans(
-    FeePlan plan, {
-    double tuitionDiscountPercent = 0,
-  }) =>
-      // Same rationale as [generateForClass] — multi-row, idempotent, and
-      // triggered by a fee-plan save. Runs in the `generate-challans` Edge
-      // Function (build_plan §4C), not a client-side loop.
-      Future.value(
-        const Left(
-          UnknownFailure(
-            'Installment challan generation runs server-side '
-            '(generate-challans Edge Function) — not available from the '
-            'client build.',
-          ),
-        ),
-      );
-
-  // ── Settlement (Phase 2 lands these server-side) ───────────────────────────
-  //
-  // Recording money and rolling debt forward are ledger writes: they must be
-  // transactional and auditable, so they belong in Postgres (a
-  // `record-payment` RPC and a month-end job), not in a client that can be
-  // closed mid-write.
-
-  static Left<Failure, T> _serverSide<T>(String what) => Left(
-    UnknownFailure(
-      '$what runs server-side — not available from the client build.',
-    ),
-  );
+  Future<Either<Failure, List<FeeChallan>>> fetchChallans() =>
+      _guard(() => _ds.fetchChallans());
 
   @override
   Future<Either<Failure, List<FeePayment>>> fetchPayments() =>
-      Future.value(_serverSide('Payment history'));
+      _guard(() => _ds.fetchPayments());
+
+  @override
+  Future<Either<Failure, FeeChallan>> editChallan(FeeChallan challan) =>
+      _guard(
+        () => _ds.updateChallan(challan.id, {
+          'title': challan.title,
+          'amount': challan.amount,
+          'due_date': challan.dueDate.toIso8601String().substring(0, 10),
+        }),
+      );
+
+  @override
+  Future<Either<Failure, FeeChallan>> markPaid(String challanId) =>
+      _guard(() async {
+        final challans = await _ds.fetchChallans();
+        final c = challans.firstWhere((x) => x.id == challanId);
+        await _ds.recordPayment(
+          challanId: challanId,
+          studentId: c.studentId,
+          schoolId: c.schoolId,
+          amount: c.balance,
+          method: 'cash',
+        );
+        final updated = await _ds.fetchChallans();
+        return updated.firstWhere((x) => x.id == challanId);
+      });
 
   @override
   Future<Either<Failure, FeePayment>> recordPayment({
@@ -98,27 +65,167 @@ class ChallanRepositoryImpl implements ChallanRepository {
     required String method,
     String? note,
     DateTime? paidDate,
-  }) => Future.value(_serverSide('Recording a payment'));
+  }) => _guard(() async {
+    final challans = await _ds.fetchChallans();
+    final c = challans.firstWhere((x) => x.id == challanId);
+    if (amount > c.balance) {
+      throw Exception('Payment exceeds outstanding balance');
+    }
+    return _ds.recordPayment(
+      challanId: challanId,
+      studentId: c.studentId,
+      schoolId: c.schoolId,
+      amount: amount,
+      method: method,
+      note: note,
+      paidDate: paidDate,
+    );
+  });
+
+  @override
+  Future<Either<Failure, List<FeeChallan>>> generateForClass({
+    required String className,
+    required String title,
+    required double amount,
+    required DateTime dueDate,
+  }) => _guard(() async {
+    final students = await _ds.fetchStudentsInClass(className);
+    if (students.isEmpty) {
+      throw Exception(
+        'Class "$className" exists but has no students assigned to it — '
+        'check the class roster before generating challans.',
+      );
+    }
+    final created = <FeeChallan>[];
+    for (final s in students) {
+      final row = await _ds.insertChallan({
+        'school_id': s['school_id'], // falls back to trigger/default if absent
+        'student_id': s['id'],
+        'title': title,
+        'amount': amount,
+        'issue_date': DateTime.now().toIso8601String().substring(0, 10),
+        'due_date': dueDate.toIso8601String().substring(0, 10),
+        'status': FeeStatus.pending,
+        'challan_no': 'CH-${DateTime.now().millisecondsSinceEpoch}-${s['id'].toString().substring(0, 4)}',
+      });
+      created.add(row);
+    }
+    return created;
+  });
+
+  @override
+  Future<Either<Failure, List<FeeChallan>>> generateInstallmentChallans(
+    FeePlan plan, {
+    double tuitionDiscountPercent = 0,
+  }) => _guard(() async {
+    if (plan.studentId == null) {
+      throw Exception('Plan has no student — only student plans bill.');
+    }
+    // Idempotent: wipe this plan's previous installment challans first.
+    await _ds.deleteChallansForPlan(plan.id);
+
+    final schedule = plan.schedule(tuitionDiscountPercent: tuitionDiscountPercent);
+    final created = <FeeChallan>[];
+    var due = DateTime.now();
+    for (var i = 0; i < schedule.count; i++) {
+      final row = await _ds.insertChallan({
+        'school_id': plan.schoolId,
+        'student_id': plan.studentId,
+        'fee_plan_id': plan.id,
+        'title': i == 0 ? 'Admission + Tuition — Installment 1' : 'Tuition — Installment ${i + 1}',
+        'amount': schedule.amounts[i],
+        'issue_date': DateTime.now().toIso8601String().substring(0, 10),
+        'due_date': due.toIso8601String().substring(0, 10),
+        'status': FeeStatus.pending,
+        'installment_number': i + 1,
+        'billing_period':
+            '${due.year}-${due.month.toString().padLeft(2, '0')}',
+      });
+      created.add(row);
+      due = DateTime(due.year, due.month + 1, due.day);
+    }
+    return created;
+  });
 
   @override
   Future<Either<Failure, List<FeeChallan>>> carryForwardOverdue({
     DateTime? asOf,
-  }) => Future.value(_serverSide('Carrying arrears forward'));
+  }) => _guard(() async {
+    final now = asOf ?? DateTime.now();
+    final all = await _ds.fetchChallans();
+
+    final overdue = all.where(
+      (c) =>
+          c.status != FeeStatus.paid &&
+          c.status != FeeStatus.carriedOver &&
+          !c.isSettled &&
+          c.dueDate.isBefore(now),
+    );
+
+    final touched = <FeeChallan>[];
+    for (final source in overdue) {
+      // Next unpaid challan for the same student, due after `now`.
+      final candidates =
+          all
+              .where(
+                (c) =>
+                    c.studentId == source.studentId &&
+                    c.id != source.id &&
+                    c.status == FeeStatus.pending &&
+                    c.dueDate.isAfter(now),
+              )
+              .toList()
+            ..sort((a, b) => a.dueDate.compareTo(b.dueDate));
+
+      if (candidates.isEmpty) continue; // nothing to roll into — leave as is
+
+      final target = candidates.first;
+      final updatedTarget = await _ds.updateChallan(target.id, {
+        'arrears': target.arrears + source.balance,
+      });
+      await _ds.updateChallan(source.id, {
+        'status': FeeStatus.carriedOver,
+        'carried_to_challan_id': target.id,
+      });
+      touched.add(updatedTarget);
+    }
+    return touched;
+  });
 
   @override
   Future<Either<Failure, List<FeeChallan>>> issueMonthlyChallans({
     required List<FeePlan> studentPlans,
     DateTime? asOf,
-  }) => Future.value(_serverSide('Issuing the monthly challan run'));
+  }) => _guard(() async {
+    final now = asOf ?? DateTime.now();
+    final period = '${now.year}-${now.month.toString().padLeft(2, '0')}';
+    final existing = await _ds.fetchChallans();
+    final alreadyIssued = existing
+        .where((c) => c.billingPeriod == period)
+        .map((c) => c.studentId)
+        .toSet();
 
-  @override
-  Future<Either<Failure, FeeChallan>> editChallan(FeeChallan challan) =>
-      guard(() async {
-        final dto = await _remote.update(challan.id, {
-          'title': challan.title,
-          'amount': challan.amount,
-          'due_date': challan.dueDate.toIso8601String(),
-        });
-        return dto.toEntity();
+    final created = <FeeChallan>[];
+    for (final plan in studentPlans) {
+      if (plan.studentId == null || plan.tuition <= 0) continue;
+      if (alreadyIssued.contains(plan.studentId)) continue;
+
+      final schedule = plan.schedule();
+      final row = await _ds.insertChallan({
+        'school_id': plan.schoolId,
+        'student_id': plan.studentId,
+        'fee_plan_id': plan.id,
+        'title': 'Tuition Fee — $period',
+        'amount': schedule.perMonthTuition,
+        'issue_date': now.toIso8601String().substring(0, 10),
+        'due_date': DateTime(now.year, now.month, now.day + 14)
+            .toIso8601String()
+            .substring(0, 10),
+        'status': FeeStatus.pending,
+        'billing_period': period,
       });
+      created.add(row);
+    }
+    return created;
+  });
 }

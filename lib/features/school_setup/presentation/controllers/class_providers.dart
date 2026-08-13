@@ -3,14 +3,17 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../../app/di/providers.dart';
+import '../../../../core/config/app_config.dart';
 import '../../../teachers/presentation/controllers/staff_providers.dart';
 import '../../../attendance/data/repositories/mock/mock_attendance_data.dart';
 import '../../domain/entities/school_class.dart';
 import '../../domain/repositories/class_repository.dart';
+import '../../domain/repositories/supabase/supabase_class_repository.dart';
 
 class LocalClassRepository implements ClassRepository {
   static const _key = 'school_setup.classes.v5_real_client_data_final';
-  
+
   Map<String, String>? _getTeacherForClass(String name) {
     final match = RegExp(r'Class (\d+)').firstMatch(name);
     if (match == null) return null;
@@ -119,7 +122,18 @@ class LocalClassRepository implements ClassRepository {
   @override Future<void> deleteClass(String id) async { final rows = await _read(); rows.removeWhere((c) => c.id == id); await _write(rows); }
 }
 
-final classRepositoryProvider = Provider<ClassRepository>((ref) => LocalClassRepository());
+/// Picks the live Supabase-backed repository whenever a real client is
+/// reachable, and falls back to the offline SharedPreferences store
+/// otherwise (dev without credentials, tests, or a dropped connection) —
+/// same gate the finance module uses, so Classes and Fee Challans always
+/// agree on where their data comes from.
+final classRepositoryProvider = Provider<ClassRepository>((ref) {
+  if (AppConfig.isConfigured && supabaseIsReady) {
+    return SupabaseClassRepository(ref.watch(supabaseClientProvider));
+  }
+  return LocalClassRepository();
+});
+
 final classesProvider = FutureProvider<List<SchoolClass>>((ref) => ref.watch(classRepositoryProvider).getClasses());
 
 /// The same staff source that powers the Teachers page; new teachers therefore

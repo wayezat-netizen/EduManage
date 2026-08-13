@@ -6,14 +6,20 @@ library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../app/di/providers.dart';
+import '../../../../core/config/app_config.dart';
 import '../../data/repositories/mock/in_memory_notice_repository.dart';
+import '../../data/repositories/supabase_notice_repository.dart';
 import '../../domain/entities/notice.dart';
 import '../../domain/repositories/notice_repository.dart';
 
 /// ⟵ PHASE-2 SWAP POINT.
-final noticeRepositoryProvider = Provider<NoticeRepository>(
-  (ref) => InMemoryNoticeRepository(),
-);
+final noticeRepositoryProvider = Provider<NoticeRepository>((ref) {
+  if (!AppConfig.isConfigured || !supabaseIsReady) {
+    return InMemoryNoticeRepository();
+  }
+  return SupabaseNoticeRepository(ref.watch(supabaseClientProvider));
+});
 
 /// Notices for the current user — one controller shared by every role's screen.
 class NoticesController extends AsyncNotifier<List<Notice>> {

@@ -103,7 +103,7 @@ void main() {
   });
 
   test('assigned homework survives a restart', () async {
-    InMemoryHomeworkRepository().assign(
+    await InMemoryHomeworkRepository().assign(
       teacherId: 'demo-teacher',
       classId: 'class-3a',
       className: 'Grade 3 - A',
@@ -114,7 +114,8 @@ void main() {
     );
     await _settle();
 
-    final after = InMemoryHomeworkRepository().fetchForClass('class-3a');
+    final after = (await InMemoryHomeworkRepository().fetchForClass('class-3a'))
+        .getOrElse((_) => []);
     expect(after.where((h) => h.title == 'Persisted Homework'), hasLength(1));
   });
 

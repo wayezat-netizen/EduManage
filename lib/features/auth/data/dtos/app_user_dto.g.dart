@@ -14,6 +14,7 @@ _$AppUserDtoImpl _$$AppUserDtoImplFromJson(Map<String, dynamic> json) =>
       email: json['email'] as String,
       role: json['role'] as String,
       avatarUrl: json['avatar_url'] as String?,
+      studentId: json['student_id'] as String?,
     );
 
 Map<String, dynamic> _$$AppUserDtoImplToJson(_$AppUserDtoImpl instance) =>
@@ -24,4 +25,5 @@ Map<String, dynamic> _$$AppUserDtoImplToJson(_$AppUserDtoImpl instance) =>
       'email': instance.email,
       'role': instance.role,
       'avatar_url': instance.avatarUrl,
+      'student_id': instance.studentId,
     };

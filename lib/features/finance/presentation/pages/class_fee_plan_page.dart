@@ -10,6 +10,7 @@ import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/widgets.dart';
 import '../../domain/entities/fee_plan.dart';
 import '../controllers/fee_plan_controllers.dart';
+import '../controllers/finance_providers.dart';
 import '../widgets/fee_plan_forms.dart';
 
 class ClassFeePlanPage extends ConsumerWidget {
@@ -17,7 +18,7 @@ class ClassFeePlanPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final plans = ref.watch(classFeePlanControllerProvider);
+    final plans = ref.watch(classFeePlansStreamProvider);
     return PageScaffold(
       title: 'Class Fee Plans',
       subtitle: 'Default fee schedules applied per class.',
@@ -29,7 +30,7 @@ class ClassFeePlanPage extends ConsumerWidget {
       ),
       child: AsyncView<List<FeePlan>>(
         value: plans,
-        refresh: classFeePlanControllerProvider,
+        refresh: classFeePlansStreamProvider,
         emptyIcon: Icons.request_quote_rounded,
         emptyTitle: 'No class plans yet',
         emptyMessage: 'Create a class fee plan to get started.',

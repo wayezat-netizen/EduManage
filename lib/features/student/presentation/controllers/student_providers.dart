@@ -21,19 +21,22 @@ final studentRepositoryProvider = Provider<StudentRepository>(
 
 /// The roster id of the currently authenticated student.
 ///
-/// This MUST be the logged-in user's own id — never a hardcoded fallback that
-/// would surface another student's data. Every demo student login has a
-/// matching roster row (see mock_attendance_data.seedRosters), so `user.id`
-/// always resolves to that student's own record. When no student is signed in
-/// we return an empty id, which matches no roster row (empty views), rather
-/// than leaking a real student.
+/// Real Supabase DB: the signed-in student's `profiles.student_id` points to
+/// their `students.id`. That value is carried on [AppUser.studentId] and is the
+/// primary source of truth. Falls back to the old demo id, then to `user.id`
+/// for offline/mock logins. When no student is signed in we return an empty id,
+/// which matches no roster row (empty views) rather than leaking a real student.
 final currentStudentIdProvider = Provider<String>((ref) {
   final user = ref.watch(authControllerProvider).valueOrNull;
   if (user != null && user.role == AppRole.student) {
+    // Real Supabase DB link: profiles.student_id => students.id
+    if (user.studentId != null && user.studentId!.isNotEmpty) {
+      return user.studentId!;
+    }
     if (user.id == 'demo-student') {
       return 'std-02'; // fallback for the old demo student
     }
-    return user.id; // e.g. 'demo-student-ayeshanaeem' — matches the roster row
+    return user.id; // offline/mock fallback
   }
   return '';
 });

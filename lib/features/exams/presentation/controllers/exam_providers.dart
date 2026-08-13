@@ -7,9 +7,13 @@ library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../app/di/providers.dart';
+import '../../../../core/config/app_config.dart';
 import '../../data/repositories/mock/in_memory_exam_extras.dart';
 import '../../data/repositories/mock/in_memory_exam_repository.dart';
 import '../../data/repositories/mock/in_memory_mark_repository.dart';
+import '../../data/repositories/supabase_exam_repository.dart';
+import '../../data/repositories/supabase_mark_repository.dart';
 import '../../domain/entities/academic_calendar.dart';
 import '../../domain/entities/board.dart';
 import '../../domain/entities/enrichment.dart';
@@ -21,14 +25,20 @@ import '../../domain/repositories/exam_repository.dart';
 import '../../domain/repositories/mark_repository.dart';
 
 /// ⟵ PHASE-2 SWAP POINT.
-final examRepositoryProvider = Provider<ExamRepository>(
-  (ref) => InMemoryExamRepository(),
-);
+final examRepositoryProvider = Provider<ExamRepository>((ref) {
+  if (!AppConfig.isConfigured || !supabaseIsReady) {
+    return InMemoryExamRepository();
+  }
+  return SupabaseExamRepository(ref.watch(supabaseClientProvider));
+});
 
 /// ⟵ PHASE-2 SWAP POINT.
-final markRepositoryProvider = Provider<MarkRepository>(
-  (ref) => InMemoryMarkRepository(),
-);
+final markRepositoryProvider = Provider<MarkRepository>((ref) {
+  if (!AppConfig.isConfigured || !supabaseIsReady) {
+    return InMemoryMarkRepository();
+  }
+  return SupabaseMarkRepository(ref.watch(supabaseClientProvider));
+});
 
 // ── Curriculum-specific extras (audit §B.3/§B.8) ─────────────────────────────
 

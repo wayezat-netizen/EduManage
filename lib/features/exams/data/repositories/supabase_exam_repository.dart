@@ -1,0 +1,183 @@
+import 'package:fpdart/fpdart.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../../../core/error/failure.dart';
+import '../../../../core/network/guard.dart';
+import '../../domain/entities/exam.dart';
+import '../../domain/repositories/exam_repository.dart';
+import 'mock/mock_exam_data.dart' show seedSubjectsForClass;
+
+class SupabaseExamRepository implements ExamRepository {
+  SupabaseExamRepository(this._client);
+  final SupabaseClient _client;
+
+  Future<String> _getSchoolId() async {
+    final userId = _client.auth.currentUser?.id;
+    if (userId == null) throw StateError('No authenticated user found.');
+    final rows = await _client
+        .from('profiles')
+        .select('school_id')
+        .eq('id', userId)
+        .limit(1);
+    if (rows.isEmpty) throw StateError('User profile not found.');
+    return rows.first['school_id'] as String;
+  }
+
+  Exam _mapExam(Map<String, dynamic> r) {
+    final subjectsList = r['subjects'] as List? ?? const [];
+    return Exam(
+      id: r['id'] as String,
+      schoolId: r['school_id'] as String,
+      curriculumType: r['curriculum_type'] as String,
+      classId: r['class_id'] as String,
+      className: r['class_name'] as String,
+      termName: r['term_name'] as String,
+      name: r['name'] as String,
+      subjects: [
+        for (final s in subjectsList)
+          ExamSubject(
+            subjectId: s['subjectId'] as String,
+            subjectName: s['subjectName'] as String,
+            maxMarks: (s['maxMarks'] as num).toDouble(),
+          )
+      ],
+      locked: r['locked'] as bool? ?? false,
+      boardGroupId: r['board_group_id'] as String?,
+      examType: r['exam_type'] as String?,
+    );
+  }
+
+  @override
+  Future<Either<Failure, List<Exam>>> fetchExams(String curriculumType) => guard(() async {
+    final rows = await _client
+        .from('exams')
+        .select()
+        .eq('curriculum_type', curriculumType)
+        .isFilter('deleted_at', null)
+        .order('created_at', ascending: false);
+    return rows.map(_mapExam).toList();
+  });
+
+  @override
+  Future<Either<Failure, List<Exam>>> startTerm({
+    required String curriculumType,
+    required String termName,
+  }) async {
+    final result = await guard(() async {
+      final schoolId = await _getSchoolId();
+
+      // In live schema, sections is the unit unit. Find sections for curriculumType.
+      final sections = await _client
+          .from('sections')
+          .select('id, name')
+          .eq('curriculum_type', curriculumType)
+          .isFilter('deleted_at', null);
+
+      final created = <Exam>[];
+      for (final sec in sections) {
+        final classId = sec['id'] as String;
+        final className = sec['name'] as String? ?? '—';
+
+        final existing = await _client
+            .from('exams')
+            .select('id')
+            .eq('class_id', classId)
+            .eq('term_name', termName)
+            .isFilter('deleted_at', null)
+            .limit(1);
+
+        if (existing.isNotEmpty) continue;
+
+        final subjectsJson = seedSubjectsForClass(classId).map((s) => {
+          'subjectId': s.subjectId,
+          'subjectName': s.subjectName,
+          'maxMarks': s.maxMarks,
+        }).toList();
+
+        final row = await _client.from('exams').insert({
+          'school_id': schoolId,
+          'curriculum_type': curriculumType,
+          'class_id': classId,
+          'class_name': className,
+          'term_name': termName,
+          'name': '$termName Examination',
+          'subjects': subjectsJson,
+          'locked': false,
+        }).select().single();
+
+        created.add(_mapExam(row));
+      }
+      return created;
+    });
+
+    return result.fold(
+      (failure) => Left(failure),
+      (created) {
+        if (created.isEmpty) {
+          return Left(
+            ValidationFailure('Every class already has a $termName exam.'),
+          );
+        }
+        return Right(created);
+      },
+    );
+  }
+
+  @override
+  Future<Either<Failure, Exam>> createExam({
+    required String curriculumType,
+    required String classId,
+    required String className,
+    required String termName,
+    required String name,
+    required List<ExamSubject> subjects,
+    String? boardGroupId,
+    String? examType,
+  }) => guard(() async {
+    final schoolId = await _getSchoolId();
+    final row = await _client.from('exams').insert({
+      'school_id': schoolId,
+      'curriculum_type': curriculumType,
+      'class_id': classId,
+      'class_name': className,
+      'term_name': termName,
+      'name': name,
+      'subjects': subjects.map((s) => {
+        'subjectId': s.subjectId,
+        'subjectName': s.subjectName,
+        'maxMarks': s.maxMarks,
+      }).toList(),
+      'locked': false,
+      'board_group_id': boardGroupId,
+      'exam_type': examType,
+    }).select().single();
+
+    return _mapExam(row);
+  });
+
+  @override
+  Future<Either<Failure, Exam?>> examForStudent(String studentId) => guard(() async {
+    final studentRow = await _client
+        .from('students')
+        .select('section_id')
+        .eq('id', studentId)
+        .isFilter('deleted_at', null)
+        .maybeSingle();
+
+    if (studentRow == null || studentRow['section_id'] == null) {
+      return null;
+    }
+    final classId = studentRow['section_id'] as String;
+
+    final examRows = await _client
+        .from('exams')
+        .select()
+        .eq('class_id', classId)
+        .isFilter('deleted_at', null)
+        .order('created_at', ascending: false)
+        .limit(1);
+
+    if (examRows.isEmpty) return null;
+    return _mapExam(examRows.first);
+  });
+}

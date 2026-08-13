@@ -45,10 +45,15 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
 
   /// The sections the signed-in teacher may mark.
   ///
-  /// `teacher_subject_assignments.class_id` is a plain uuid with no FK, so it
-  /// is resolved permissively: first as a section id directly, and any id that
-  /// matches no section is treated as a `classes.id` and expanded to every
-  /// section under it.
+  /// `teacher_subject_assignments.class_id` is a plain uuid with no FK. In the
+  /// live data it is usually a `classes.id` **group** id (e.g. "Class 8"),
+  /// which can contain multiple sections ("8-A", "8-B", ...). The group id
+  /// alone is NOT enough to know which section the teacher was assigned —
+  /// `class_name` on the assignment row carries the actual section name
+  /// ("8-A"). Both must be matched together, otherwise a teacher assigned to
+  /// one section (e.g. "9-A") would also gain access to every sibling section
+  /// under the same group ("9-B", "9-C", ...), merging rosters and attendance
+  /// across teachers who should be fully isolated.
   @override
   Future<Either<Failure, List<ClassInfo>>> teacherClasses() => guard(() async {
     final staffId = await _currentStaffId();
@@ -61,32 +66,49 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
         .isFilter('deleted_at', null);
     if (assignments.isEmpty) return const <ClassInfo>[];
 
-    final assignedIds = {
-      for (final a in assignments)
-        if (a['class_id'] != null) a['class_id'] as String,
-    };
-    if (assignedIds.isEmpty) return const <ClassInfo>[];
+    final classIds = <String>{};
+    final wantedNamesByClassId = <String, Set<String>>{};
+    for (final a in assignments) {
+      final classId = a['class_id'] as String?;
+      final className = a['class_name'] as String?;
+      if (classId == null) continue;
+      classIds.add(classId);
+      if (className != null) {
+        wantedNamesByClassId.putIfAbsent(classId, () => {}).add(className);
+      }
+    }
+    if (classIds.isEmpty) return const <ClassInfo>[];
 
-    // Sections named directly by an assignment.
+    // Case A: class_id is directly a section id.
     final direct = await _remote.client
         .from(Tables.sections)
-        .select('id, name, curriculum_type')
-        .inFilter('id', assignedIds.toList())
+        .select('id, name, class_id, curriculum_type')
+        .inFilter('id', classIds.toList())
         .isFilter('deleted_at', null);
     final resolved = <String, Map<String, dynamic>>{
       for (final row in direct) row['id'] as String: row,
     };
 
-    // Anything left over is a `classes.id` — expand it to its sections.
-    final unresolved = assignedIds.difference(resolved.keys.toSet());
-    if (unresolved.isNotEmpty) {
+    // Case B: class_id is a classes-group id — expand to sections, but keep
+    // ONLY the section whose name matches what was actually assigned. This is
+    // the access-control fix: without the name filter, a teacher assigned to
+    // "9-A" would also see "9-B".
+    final unresolvedGroupIds = classIds.difference(resolved.keys.toSet());
+    if (unresolvedGroupIds.isNotEmpty) {
       final viaClass = await _remote.client
           .from(Tables.sections)
-          .select('id, name, curriculum_type')
-          .inFilter('class_id', unresolved.toList())
+          .select('id, name, class_id, curriculum_type')
+          .inFilter('class_id', unresolvedGroupIds.toList())
           .isFilter('deleted_at', null);
       for (final row in viaClass) {
-        resolved[row['id'] as String] = row;
+        final groupId = row['class_id'] as String?;
+        final sectionName = row['name'] as String?;
+        final allowedNames = wantedNamesByClassId[groupId];
+        // No recorded class_name for this assignment → fail safe by
+        // excluding it, rather than granting access to every section.
+        if (allowedNames != null && allowedNames.contains(sectionName)) {
+          resolved[row['id'] as String] = row;
+        }
       }
     }
     if (resolved.isEmpty) return const <ClassInfo>[];
@@ -104,12 +126,14 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
       if (sectionId != null) counts[sectionId] = (counts[sectionId] ?? 0) + 1;
     }
 
-    // An assignment's own curriculum_type wins over the section's, since it is
-    // what the admin picked when assigning the teacher.
-    final curriculumByClassId = <String, String>{
+    // Match curriculum_type by (class_id group, class_name) pair, since the
+    // same class_id group can carry different curricula per section.
+    final curriculumByKey = <String, String>{
       for (final a in assignments)
-        if (a['class_id'] != null && a['curriculum_type'] != null)
-          a['class_id'] as String: a['curriculum_type'] as String,
+        if (a['class_id'] != null &&
+            a['class_name'] != null &&
+            a['curriculum_type'] != null)
+          '${a['class_id']}|${a['class_name']}': a['curriculum_type'] as String,
     };
 
     return [
@@ -119,7 +143,7 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
           name: entry.value['name'] as String? ?? '—',
           studentCount: counts[entry.key] ?? 0,
           curriculumType:
-              curriculumByClassId[entry.key] ??
+              curriculumByKey['${entry.value['class_id']}|${entry.value['name']}'] ??
               entry.value['curriculum_type'] as String? ??
               CurriculumType.junior,
         ),
@@ -164,6 +188,11 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
   /// Idempotent per (student, section, date): an existing row for the day is
   /// updated in place rather than duplicated. Matching is done on the primary
   /// key so this does not depend on a unique index existing on the table.
+  ///
+  /// NOTE: this method trusts `classId` as given by the caller. The real
+  /// access-control boundary is `teacherClasses()` — the dropdown must only
+  /// ever offer sections the teacher is actually assigned to, since this
+  /// method itself does not re-check that here.
   @override
   Future<Either<Failure, Unit>> saveAttendance({
     required String classId,
@@ -192,7 +221,8 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
       for (final row in existing) row['student_id'] as String: row['id'] as String,
     };
 
-    final markedBy = _remote.client.auth.currentUser?.id;
+    final markedBy = await _currentStaffId();
+
     final rows = [
       for (final e in entries)
         {

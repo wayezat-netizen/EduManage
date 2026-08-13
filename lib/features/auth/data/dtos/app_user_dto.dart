@@ -1,5 +1,4 @@
 /// Data Transfer Object for a `profiles` row + its mapper to the domain entity.
-/// The DTO knows JSON; the domain [AppUser] does not.
 library;
 
 import 'package:freezed_annotation/freezed_annotation.dart';
@@ -21,6 +20,7 @@ class AppUserDto with _$AppUserDto {
     required String email,
     required String role,
     @JsonKey(name: 'avatar_url') String? avatarUrl,
+    @JsonKey(name: 'student_id') String? studentId,   // <-- naya
   }) = _AppUserDto;
 
   factory AppUserDto.fromJson(Map<String, dynamic> json) =>
@@ -33,5 +33,6 @@ class AppUserDto with _$AppUserDto {
     email: email,
     role: AppRole.fromValue(role),
     avatarUrl: avatarUrl,
+    studentId: studentId,   // <-- naya
   );
 }

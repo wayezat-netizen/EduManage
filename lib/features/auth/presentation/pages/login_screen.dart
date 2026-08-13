@@ -176,39 +176,71 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                 ),
                 Expanded(
                   flex: 5,
-                  child: ColoredBox(
-                    color: _surface,
-                    child: SafeArea(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          RepaintBoundary(
-                            child:
-                                _buildTopBar(context, t, isDarkText: true),
-                          ),
-                          Expanded(
-                            child: Center(
-                              child: SingleChildScrollView(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 40,
-                                  vertical: 20,
-                                ),
-                                child: ConstrainedBox(
-                                  constraints:
-                                      const BoxConstraints(maxWidth: 440),
-                                  child: RepaintBoundary(
-                                    child: _Reveal(
-                                      animation: _entryController,
-                                      start: 0.30,
-                                      child: _buildLoginForm(t),
-                                    ),
-                                  ),
+                  child: DecoratedBox(
+                    // Was a flat _surface fill — a faint gradient plus an
+                    // echo of the left panel's soft blob gives the pane a
+                    // little depth instead of a bare white slab.
+                    decoration: const BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topRight,
+                        end: Alignment.bottomLeft,
+                        colors: [Color(0xFFF4F7FF), _surface],
+                      ),
+                    ),
+                    child: Stack(
+                      children: [
+                        Positioned(
+                          top: -60,
+                          right: -60,
+                          child: IgnorePointer(
+                            child: Container(
+                              width: 260,
+                              height: 260,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                gradient: RadialGradient(
+                                  colors: [
+                                    _ctaBlue.withValues(alpha: 0.08),
+                                    _ctaBlue.withValues(alpha: 0.0),
+                                  ],
                                 ),
                               ),
                             ),
                           ),
-                        ],
-                      ),
+                        ),
+                        SafeArea(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              RepaintBoundary(
+                                child: _buildTopBar(context, t,
+                                    isDarkText: true),
+                              ),
+                              Expanded(
+                                child: Center(
+                                  child: SingleChildScrollView(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 40,
+                                      vertical: 20,
+                                    ),
+                                    child: ConstrainedBox(
+                                      constraints: const BoxConstraints(
+                                          maxWidth: 440),
+                                      child: RepaintBoundary(
+                                        child: _Reveal(
+                                          animation: _entryController,
+                                          start: 0.30,
+                                          child: _buildLoginForm(t),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
@@ -355,156 +387,181 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
               ),
             ),
 
-            // Main Panel Content
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 48, vertical: 28),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Logo
-                  _Reveal(
-                    animation: _entryController,
-                    start: 0.0,
-                    child: Container(
-                      width: 46,
-                      height: 46,
-                      padding: const EdgeInsets.all(3),
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: Colors.white,
-                        boxShadow: [
-                          BoxShadow(
-                            color: _ctaBlue.withValues(alpha: 0.35),
-                            blurRadius: 20,
-                            spreadRadius: -4,
-                          ),
-                        ],
-                      ),
-                      child: ClipOval(
-                        child: Image.asset(
-                          'assets/images/school_logo.png',
-                          fit: BoxFit.cover,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 18),
+            // Main Panel Content — laid out with a LayoutBuilder so it can
+            // never overflow: on shorter windows it scrolls instead of
+            // clipping the stats card off the bottom of the screen.
+            LayoutBuilder(
+              builder: (context, constraints) {
+                // Below this height the layout compresses its gaps instead
+                // of only relying on scrolling, so it still looks intentional
+                // on common laptop/tablet heights rather than merely "fitting".
+                final bool compact = constraints.maxHeight < 760;
+                final double gapXL = compact ? 14 : 18;
+                final double gapFeature = compact ? 16 : 22;
+                final double vPad = compact ? 20 : 28;
 
-                  // Two-tone Title
-                  _Reveal(
-                    animation: _entryController,
-                    start: 0.08,
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: RichText(
-                        text: TextSpan(
-                          style: AppFont.display(
-                            const TextStyle(
-                              fontWeight: FontWeight.w800,
-                              fontSize: 38,
-                              height: 1.0,
-                              letterSpacing: -1.2,
-                            ),
-                          ),
-                          children: [
-                            TextSpan(
-                              text: '$roleWord ',
-                              style: const TextStyle(color: Color(0xFFF8FAFF)),
-                            ),
-                            const TextSpan(
-                              text: 'Portal',
-                              style: TextStyle(
-                                color: _accentBlue,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
+                return SingleChildScrollView(
+                  physics: const ClampingScrollPhysics(),
+                  padding: EdgeInsets.symmetric(
+                    horizontal: 48,
+                    vertical: vPad,
                   ),
-                  const SizedBox(height: 10),
-                  _Reveal(
-                    animation: _entryController,
-                    start: 0.16,
-                    child: Text(
-                      'The all-in-one platform for students, teachers, and administrators.',
-                      style: TextStyle(
-                        color: const Color(0xFFF8FAFF).withValues(alpha: 0.75),
-                        fontSize: 14,
-                        height: 1.45,
-                      ),
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      minHeight: constraints.maxHeight - vPad * 2,
                     ),
-                  ),
-
-                  // Feature list (bold text rows with accent icon tiles)
-                  Flexible(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 28),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          ...features.indexed.map(
-                            (e) => _Reveal(
-                              animation: _entryController,
-                              start: 0.24 + e.$1 * 0.07,
-                              child: Padding(
-                                padding: const EdgeInsets.only(bottom: 22.0),
-                                child: _FeatureLine(
-                                    icon: e.$2.icon, text: e.$2.text),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      // Centering the whole block (instead of top-packing it)
+                      // spreads the leftover height evenly above the logo and
+                      // below the stats card, instead of dumping it all as
+                      // one big empty strip under the card.
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        // Logo
+                        _Reveal(
+                          animation: _entryController,
+                          start: 0.0,
+                          child: Container(
+                            width: 46,
+                            height: 46,
+                            padding: const EdgeInsets.all(3),
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: Colors.white,
+                              boxShadow: [
+                                BoxShadow(
+                                  color: _ctaBlue.withValues(alpha: 0.35),
+                                  blurRadius: 20,
+                                  spreadRadius: -4,
+                                ),
+                              ],
+                            ),
+                            child: ClipOval(
+                              child: Image.asset(
+                                'assets/images/school_logo.png',
+                                fit: BoxFit.cover,
                               ),
                             ),
                           ),
-                        ],
-                      ),
-                    ),
-                  ),
+                        ),
+                        SizedBox(height: gapXL),
 
-                  // Stats card with electric blue two-corner glow
-                  _Reveal(
-                    animation: _entryController,
-                    start: 0.24 + features.length * 0.07,
-                    child: _MacOSEdgeGlowCard(
-                      child: const Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                            child: _AnimatedStat(
-                              icon: Icons.account_balance_rounded,
-                              tint: Color(0xFF5B9CFF),
-                              end: 500,
-                              suffix: '+',
-                              label: 'Schools',
+                        // Two-tone Title
+                        _Reveal(
+                          animation: _entryController,
+                          start: 0.08,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: RichText(
+                              text: TextSpan(
+                                style: AppFont.display(
+                                  const TextStyle(
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 38,
+                                    height: 1.0,
+                                    letterSpacing: -1.2,
+                                  ),
+                                ),
+                                children: [
+                                  TextSpan(
+                                    text: '$roleWord ',
+                                    style:
+                                        const TextStyle(color: Color(0xFFF8FAFF)),
+                                  ),
+                                  const TextSpan(
+                                    text: 'Portal',
+                                    style: TextStyle(
+                                      color: _accentBlue,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
-                          _StatDivider(),
-                          Expanded(
-                            child: _AnimatedStat(
-                              icon: Icons.groups_rounded,
-                              tint: Color(0xFF3DD68C),
-                              end: 10,
-                              suffix: 'K+',
-                              label: 'Students',
+                        ),
+                        const SizedBox(height: 10),
+                        _Reveal(
+                          animation: _entryController,
+                          start: 0.16,
+                          child: Text(
+                            'The all-in-one platform for students, teachers, and administrators.',
+                            style: TextStyle(
+                              color:
+                                  const Color(0xFFF8FAFF).withValues(alpha: 0.75),
+                              fontSize: 14,
+                              height: 1.45,
                             ),
                           ),
-                          _StatDivider(),
-                          Expanded(
-                            child: _AnimatedStat(
-                              icon: Icons.trending_up_rounded,
-                              tint: Color(0xFFF5A64B),
-                              end: 99.9,
-                              suffix: '%',
-                              label: 'Uptime',
-                              decimals: 1,
+                        ),
+                        SizedBox(height: gapXL + 6),
+
+                        // Feature list (bold text rows with accent icon tiles)
+                        ...features.indexed.map(
+                          (e) => _Reveal(
+                            animation: _entryController,
+                            start: 0.24 + e.$1 * 0.07,
+                            child: Padding(
+                              padding: EdgeInsets.only(bottom: gapFeature),
+                              child:
+                                  _FeatureLine(icon: e.$2.icon, text: e.$2.text),
                             ),
                           ),
-                        ],
-                      ),
+                        ),
+                        // Deliberate breathing room between the feature list
+                        // and the stats strip — previously these sat almost
+                        // flush against each other.
+                        SizedBox(height: compact ? 22 : 34),
+
+                        // Stats card
+                        _Reveal(
+                          animation: _entryController,
+                          start: 0.24 + features.length * 0.07,
+                          child: _StatsCard(
+                            child: const Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(
+                                  child: _AnimatedStat(
+                                    icon: Icons.account_balance_rounded,
+                                    tint: Color(0xFF5B9CFF),
+                                    end: 500,
+                                    suffix: '+',
+                                    label: 'Schools',
+                                  ),
+                                ),
+                                _StatDivider(),
+                                Expanded(
+                                  child: _AnimatedStat(
+                                    icon: Icons.groups_rounded,
+                                    tint: Color(0xFF3DD68C),
+                                    end: 10,
+                                    suffix: 'K+',
+                                    label: 'Students',
+                                  ),
+                                ),
+                                _StatDivider(),
+                                Expanded(
+                                  child: _AnimatedStat(
+                                    icon: Icons.trending_up_rounded,
+                                    tint: Color(0xFFF5A64B),
+                                    end: 99.9,
+                                    suffix: '%',
+                                    label: 'Uptime',
+                                    decimals: 1,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                ],
-              ),
+                );
+              },
             ),
           ],
         ),
@@ -519,35 +576,52 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        Row(
-          children: [
-            Container(
-              width: 44,
-              height: 44,
-              padding: const EdgeInsets.all(4),
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: Colors.white,
-                border: Border.all(color: _fieldBorder),
+        // Wrapped in a soft chip so it reads as a distinct "school badge"
+        // instead of floating loosely above the heading.
+        Container(
+          padding: const EdgeInsets.fromLTRB(8, 8, 16, 8),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: _fieldBorder),
+            boxShadow: [
+              BoxShadow(
+                color: _panelBottom.withValues(alpha: 0.06),
+                blurRadius: 16,
+                offset: const Offset(0, 6),
               ),
-              child: ClipOval(
-                child: Image.asset(
-                  'assets/images/school_logo.png',
-                  fit: BoxFit.cover,
+            ],
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                padding: const EdgeInsets.all(3),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Colors.white,
+                  border: Border.all(color: _fieldBorder),
+                ),
+                child: ClipOval(
+                  child: Image.asset(
+                    'assets/images/school_logo.png',
+                    fit: BoxFit.cover,
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
+              const SizedBox(width: 10),
+              Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
                     'Future Foundation',
                     style: AppFont.display(
                       const TextStyle(
                         fontWeight: FontWeight.w700,
-                        fontSize: 15,
+                        fontSize: 14.5,
                         height: 1.2,
                         letterSpacing: -0.2,
                         color: _ink,
@@ -558,17 +632,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                     'Higher Secondary School',
                     style: TextStyle(
                       fontWeight: FontWeight.w600,
-                      fontSize: 11.5,
+                      fontSize: 11,
                       height: 1.3,
                       color: _muted,
                     ),
                   ),
                 ],
               ),
-            ),
-          ],
+            ],
+          ),
         ),
-        const SizedBox(height: 28),
+        const SizedBox(height: 30),
         RichText(
           text: TextSpan(
             style: AppFont.display(
@@ -715,14 +789,21 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
           ],
         ),
         const SizedBox(height: 24),
+        // CTA button — now a subtle gradient fill instead of a flat colour,
+        // which reads noticeably more "designed" against the flat form above.
         DecoratedBox(
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(30),
+            gradient: const LinearGradient(
+              begin: Alignment.centerLeft,
+              end: Alignment.centerRight,
+              colors: [_ctaBlue, _accentBlue],
+            ),
             boxShadow: [
               BoxShadow(
-                color: _ctaBlue.withValues(alpha: 0.35),
-                blurRadius: 22,
-                offset: const Offset(0, 10),
+                color: _ctaBlue.withValues(alpha: 0.38),
+                blurRadius: 24,
+                offset: const Offset(0, 12),
                 spreadRadius: -6,
               ),
             ],
@@ -732,8 +813,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
             width: double.infinity,
             child: ElevatedButton(
               style: ElevatedButton.styleFrom(
-                backgroundColor: _ctaBlue,
-                disabledBackgroundColor: _ctaBlue.withValues(alpha: 0.55),
+                backgroundColor: Colors.transparent,
+                disabledBackgroundColor: Colors.transparent,
+                shadowColor: Colors.transparent,
                 foregroundColor: Colors.white,
                 elevation: 0,
                 shape: const StadiumBorder(),
@@ -981,154 +1063,58 @@ class _WavePainter extends CustomPainter {
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
-/// macOS-style stats card with a two-corner (top-left + bottom-right) edge glow
-class _MacOSEdgeGlowCard extends StatelessWidget {
-  const _MacOSEdgeGlowCard({required this.child});
+/// Clean glass stats strip. Replaces the previous two-corner glow card,
+/// whose stroke painter drew a stray curved line reaching well above the
+/// card — it read as a rendering glitch rather than a design flourish.
+class _StatsCard extends StatelessWidget {
+  const _StatsCard({required this.child});
 
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
-    final cardRadius = BorderRadius.circular(18);
+    final cardRadius = BorderRadius.circular(20);
 
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        // Outer glow behind the top-left corner
-        Positioned(
-          top: -10,
-          left: -10,
-          child: Container(
-            width: 90,
-            height: 50,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(20),
-              boxShadow: [
-                BoxShadow(
-                  color: const Color(0xFF2F80FF).withValues(alpha: 0.18),
-                  blurRadius: 80,
-                  spreadRadius: 12,
-                ),
-              ],
-            ),
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: cardRadius,
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF071B4A).withValues(alpha: 0.35),
+            blurRadius: 30,
+            offset: const Offset(0, 14),
+            spreadRadius: -8,
           ),
-        ),
-
-        // Outer glow behind the bottom-right corner
-        Positioned(
-          bottom: -10,
-          right: -10,
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: cardRadius,
+        child: BackdropFilter(
+          filter: ui.ImageFilter.blur(sigmaX: 14, sigmaY: 14),
           child: Container(
-            width: 90,
-            height: 50,
+            padding:
+                const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(20),
-              boxShadow: [
-                BoxShadow(
-                  color: const Color(0xFF2F80FF).withValues(alpha: 0.18),
-                  blurRadius: 80,
-                  spreadRadius: 12,
-                ),
-              ],
-            ),
-          ),
-        ),
-
-        // Translucent card surface (#162E63) — full 4-side border removed
-        ClipRRect(
-          borderRadius: cardRadius,
-          child: BackdropFilter(
-            filter: ui.ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-            child: Container(
-              padding:
-                  const EdgeInsets.symmetric(vertical: 12, horizontal: 10),
-              decoration: BoxDecoration(
-                color: const Color(0xFF162E63).withValues(alpha: 0.85),
-                borderRadius: cardRadius,
+              borderRadius: cardRadius,
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  Colors.white.withValues(alpha: 0.10),
+                  const Color(0xFF162E63).withValues(alpha: 0.88),
+                ],
               ),
-              child: child,
-            ),
-          ),
-        ),
-
-        // Two-corner glow outline (top-left + bottom-right only)
-        Positioned.fill(
-          child: IgnorePointer(
-            child: CustomPaint(
-              painter: _TwoCornerGlowPainter(
-                radius: 18,
-                color: const Color(0xFF67C6FF),
+              border: Border.all(
+                color: Colors.white.withValues(alpha: 0.14),
+                width: 1,
               ),
             ),
+            child: child,
           ),
         ),
-      ],
+      ),
     );
   }
-}
-
-/// Draws a glowing stroke ONLY around the top-left and bottom-right corners,
-/// stopping partway along each edge so it never outlines the whole card.
-class _TwoCornerGlowPainter extends CustomPainter {
-  const _TwoCornerGlowPainter({
-    required this.radius,
-    required this.color,
-  });
-
-  final double radius;
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final r = radius;
-
-    final hLen = size.width * 0.10; // horizontal run
-    final vLen = size.height * 0.50; // vertical run
-
-    // ---- Top-left corner ----
-    final topLeft = Path()
-      ..moveTo(hLen, 0)
-      ..lineTo(r, 0)
-      ..arcToPoint(
-        Offset(0, r),
-        radius: Radius.circular(r),
-        clockwise: false,
-      )
-      ..lineTo(0, vLen);
-
-    // ---- Bottom-right corner ----
-    final bottomRight = Path()
-      ..moveTo(size.width - hLen, size.height)
-      ..lineTo(size.width - r, size.height)
-      ..arcToPoint(
-        Offset(size.width, size.height - r),
-        radius: Radius.circular(r),
-        clockwise: false,
-      )
-      ..lineTo(size.width, size.height - vLen);
-
-    final glowPaint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.5
-      ..strokeCap = StrokeCap.round
-      ..color = color.withValues(alpha: 0.80)
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6);
-
-    final linePaint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.2
-      ..strokeCap = StrokeCap.round
-      ..color = color.withValues(alpha: 0.7);
-
-    for (final p in [topLeft, bottomRight]) {
-      canvas.drawPath(p, glowPaint);
-      canvas.drawPath(p, linePaint);
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _TwoCornerGlowPainter oldDelegate) =>
-      oldDelegate.radius != radius || oldDelegate.color != color;
 }
 
 /// Hoverable input text field
@@ -1339,14 +1325,22 @@ class _FeatureLine extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        // Accent icon tile — renders the passed-in icon (this was the bug).
+        // Accent icon tile — soft gradient fill instead of a flat tint, so
+        // each row reads as a small crafted "chip" rather than a plain icon.
         Container(
           width: 44,
           height: 44,
           alignment: Alignment.center,
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(12),
-            color: const Color(0xFF4D8DFF).withValues(alpha: 0.16),
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                const Color(0xFF4D8DFF).withValues(alpha: 0.22),
+                const Color(0xFF4D8DFF).withValues(alpha: 0.08),
+              ],
+            ),
             border: Border.all(
               color: const Color(0xFF4D8DFF).withValues(alpha: 0.35),
             ),
@@ -1363,7 +1357,7 @@ class _FeatureLine extends StatelessWidget {
             text,
             style: const TextStyle(
               color: Color(0xFFF8FAFF),
-              fontSize: 17,
+              fontSize: 15.5,
               fontWeight: FontWeight.w600,
               height: 1.35,
               letterSpacing: -0.2,

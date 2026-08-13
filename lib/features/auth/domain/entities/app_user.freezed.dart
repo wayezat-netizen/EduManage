@@ -23,6 +23,7 @@ mixin _$AppUser {
   String get email => throw _privateConstructorUsedError;
   AppRole get role => throw _privateConstructorUsedError;
   String? get avatarUrl => throw _privateConstructorUsedError;
+  String? get studentId => throw _privateConstructorUsedError;
 
   /// Create a copy of AppUser
   /// with the given fields replaced by the non-null parameter values.
@@ -42,6 +43,7 @@ abstract class $AppUserCopyWith<$Res> {
     String email,
     AppRole role,
     String? avatarUrl,
+    String? studentId,
   });
 }
 
@@ -66,6 +68,7 @@ class _$AppUserCopyWithImpl<$Res, $Val extends AppUser>
     Object? email = null,
     Object? role = null,
     Object? avatarUrl = freezed,
+    Object? studentId = freezed,
   }) {
     return _then(
       _value.copyWith(
@@ -93,6 +96,10 @@ class _$AppUserCopyWithImpl<$Res, $Val extends AppUser>
                 ? _value.avatarUrl
                 : avatarUrl // ignore: cast_nullable_to_non_nullable
                       as String?,
+            studentId: freezed == studentId
+                ? _value.studentId
+                : studentId // ignore: cast_nullable_to_non_nullable
+                      as String?,
           )
           as $Val,
     );
@@ -114,6 +121,7 @@ abstract class _$$AppUserImplCopyWith<$Res> implements $AppUserCopyWith<$Res> {
     String email,
     AppRole role,
     String? avatarUrl,
+    String? studentId,
   });
 }
 
@@ -137,6 +145,7 @@ class __$$AppUserImplCopyWithImpl<$Res>
     Object? email = null,
     Object? role = null,
     Object? avatarUrl = freezed,
+    Object? studentId = freezed,
   }) {
     return _then(
       _$AppUserImpl(
@@ -164,6 +173,10 @@ class __$$AppUserImplCopyWithImpl<$Res>
             ? _value.avatarUrl
             : avatarUrl // ignore: cast_nullable_to_non_nullable
                   as String?,
+        studentId: freezed == studentId
+            ? _value.studentId
+            : studentId // ignore: cast_nullable_to_non_nullable
+                  as String?,
       ),
     );
   }
@@ -179,6 +192,7 @@ class _$AppUserImpl implements _AppUser {
     required this.email,
     required this.role,
     this.avatarUrl,
+    this.studentId,
   });
 
   @override
@@ -193,10 +207,12 @@ class _$AppUserImpl implements _AppUser {
   final AppRole role;
   @override
   final String? avatarUrl;
+  @override
+  final String? studentId;
 
   @override
   String toString() {
-    return 'AppUser(id: $id, schoolId: $schoolId, fullName: $fullName, email: $email, role: $role, avatarUrl: $avatarUrl)';
+    return 'AppUser(id: $id, schoolId: $schoolId, fullName: $fullName, email: $email, role: $role, avatarUrl: $avatarUrl, studentId: $studentId)';
   }
 
   @override
@@ -212,12 +228,22 @@ class _$AppUserImpl implements _AppUser {
             (identical(other.email, email) || other.email == email) &&
             (identical(other.role, role) || other.role == role) &&
             (identical(other.avatarUrl, avatarUrl) ||
-                other.avatarUrl == avatarUrl));
+                other.avatarUrl == avatarUrl) &&
+            (identical(other.studentId, studentId) ||
+                other.studentId == studentId));
   }
 
   @override
-  int get hashCode =>
-      Object.hash(runtimeType, id, schoolId, fullName, email, role, avatarUrl);
+  int get hashCode => Object.hash(
+    runtimeType,
+    id,
+    schoolId,
+    fullName,
+    email,
+    role,
+    avatarUrl,
+    studentId,
+  );
 
   /// Create a copy of AppUser
   /// with the given fields replaced by the non-null parameter values.
@@ -236,6 +262,7 @@ abstract class _AppUser implements AppUser {
     required final String email,
     required final AppRole role,
     final String? avatarUrl,
+    final String? studentId,
   }) = _$AppUserImpl;
 
   @override
@@ -250,6 +277,8 @@ abstract class _AppUser implements AppUser {
   AppRole get role;
   @override
   String? get avatarUrl;
+  @override
+  String? get studentId;
 
   /// Create a copy of AppUser
   /// with the given fields replaced by the non-null parameter values.

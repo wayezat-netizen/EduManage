@@ -922,7 +922,7 @@ class _ViewSmsPageState extends ConsumerState<ViewSmsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final sentAsync = ref.watch(smsControllerProvider);
+    final sentAsync = ref.watch(smsMessagesStreamProvider);
     final t = Theme.of(context).extension<AppTokens>()!;
 
     return PageScaffold(
@@ -930,7 +930,7 @@ class _ViewSmsPageState extends ConsumerState<ViewSmsPage> {
       subtitle: 'Sent-message history log and broadcast analytics.',
       child: AsyncView<List<SmsMessage>>(
         value: sentAsync,
-        refresh: smsControllerProvider,
+        refresh: smsMessagesStreamProvider,
         emptyIcon: Icons.sms_rounded,
         emptyTitle: 'No SMS sent yet',
         builder: (list) {

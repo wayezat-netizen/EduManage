@@ -1,28 +1,25 @@
 import 'dart:typed_data';
+import 'package:fpdart/fpdart.dart';
 
+import '../../../../../core/error/failure.dart';
 import '../../../../../core/persistence/hive_boxes.dart';
 import '../../../../../core/persistence/id_sequence.dart';
 import '../../../../../core/persistence/json_box_store.dart';
 import '../../../domain/entities/homework_item.dart';
 import '../../../domain/entities/homework_submission.dart';
+import '../../../domain/repositories/homework_repository.dart';
 import '../../persistence/homework_json.dart';
 
-class InMemoryHomeworkRepository {
+class InMemoryHomeworkRepository implements HomeworkRepository {
   InMemoryHomeworkRepository() {
-    // Assigned homework and student submissions are now durable — a teacher's
-    // whole assignment list used to reset to empty on every launch.
     _items.addAll(_itemStore.read(_itemsKey));
     _submissions.addAll(_submissionStore.read(_submissionsKey));
-    // One counter mints both `hw-…` and `hwsub-…`; resume past whichever is
-    // higher so a restart can never re-issue a live id.
     _seq = highestSequenceAcross(
       [..._items.map((i) => i.id), ..._submissions.map((s) => s.id)],
       const ['hw-', 'hwsub-'],
     );
   }
 
-  // Two lists, two keys, one box — the keys never collide, so this stays a
-  // single Hive box while each list keeps its own decoder.
   static const _itemsKey = 'items';
   static const _submissionsKey = 'submissions';
 
@@ -41,15 +38,22 @@ class InMemoryHomeworkRepository {
   final List<HomeworkSubmission> _submissions = [];
   late int _seq;
 
-  List<HomeworkItem> fetchForClass(String classId) =>
-      _items.where((h) => h.classId == classId).toList()..sort((a, b) => b.assignedAt.compareTo(a.assignedAt));
+  @override
+  Future<Either<Failure, List<HomeworkItem>>> fetchForClass(String classId) async {
+    final list = _items.where((h) => h.classId == classId).toList()
+      ..sort((a, b) => b.assignedAt.compareTo(a.assignedAt));
+    return Right(list);
+  }
 
-  /// Only this teacher's own assigned homework — fixes cross-teacher visibility bug.
-  List<HomeworkItem> fetchAllAssignedByTeacher(String teacherId) =>
-      _items.where((h) => h.teacherId == teacherId).toList()
-        ..sort((a, b) => b.assignedAt.compareTo(a.assignedAt));
+  @override
+  Future<Either<Failure, List<HomeworkItem>>> fetchAllAssignedByTeacher(String teacherId) async {
+    final list = _items.where((h) => h.teacherId == teacherId).toList()
+      ..sort((a, b) => b.assignedAt.compareTo(a.assignedAt));
+    return Right(list);
+  }
 
-  HomeworkItem assign({
+  @override
+  Future<Either<Failure, HomeworkItem>> assign({
     required String teacherId,
     required String classId,
     required String className,
@@ -59,7 +63,7 @@ class InMemoryHomeworkRepository {
     required DateTime dueDate,
     String? attachmentName,
     Uint8List? attachmentBytes,
-  }) {
+  }) async {
     final item = HomeworkItem(
       id: 'hw-${++_seq}',
       teacherId: teacherId,
@@ -75,18 +79,23 @@ class InMemoryHomeworkRepository {
     );
     _items.add(item);
     persistInBackground(_itemStore.put(_itemsKey, _items), 'homework list');
-    return item;
+    return Right(item);
   }
 
-  List<HomeworkSubmission> submissionsFor(String homeworkId) => _submissions.where((s) => s.homeworkId == homeworkId).toList();
+  @override
+  Future<Either<Failure, List<HomeworkSubmission>>> submissionsFor(String homeworkId) async {
+    final list = _submissions.where((s) => s.homeworkId == homeworkId).toList();
+    return Right(list);
+  }
 
-  HomeworkSubmission submit({
+  @override
+  Future<Either<Failure, HomeworkSubmission>> submit({
     required String homeworkId,
     required String studentId,
     required String studentName,
     required String fileName,
     required DateTime dueDate,
-  }) {
+  }) async {
     _submissions.removeWhere((s) => s.homeworkId == homeworkId && s.studentId == studentId);
     final submission = HomeworkSubmission(
       id: 'hwsub-${++_seq}',
@@ -102,9 +111,12 @@ class InMemoryHomeworkRepository {
       _submissionStore.put(_submissionsKey, _submissions),
       'homework submissions',
     );
-    return submission;
+    return Right(submission);
   }
 
-  bool hasSubmitted(String homeworkId, String studentId) =>
-      _submissions.any((s) => s.homeworkId == homeworkId && s.studentId == studentId);
+  @override
+  Future<Either<Failure, bool>> hasSubmitted(String homeworkId, String studentId) async {
+    final exists = _submissions.any((s) => s.homeworkId == homeworkId && s.studentId == studentId);
+    return Right(exists);
+  }
 }

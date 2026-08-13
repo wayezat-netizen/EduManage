@@ -1,16 +1,22 @@
-﻿import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../app/di/providers.dart';
+import '../../../../core/config/app_config.dart';
 import '../../../auth/data/repositories/mock_auth_repository.dart';
 import '../../../auth/domain/entities/app_user.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../data/repositories/mock/mock_message_repository.dart';
+import '../../data/repositories/supabase_message_repository.dart';
 import '../../data/static/messaging_roster.dart';
 import '../../domain/entities/message.dart';
 import '../../domain/entities/message_thread.dart';
 import '../../domain/repositories/message_repository.dart';
 
 final messageRepositoryProvider = Provider<MessageRepository>((ref) {
-  return MockMessageRepository();
+  if (!AppConfig.isConfigured || !supabaseIsReady) {
+    return MockMessageRepository();
+  }
+  return SupabaseMessageRepository(ref.watch(supabaseClientProvider));
 });
 
 /// Looks up a demo user's display name by id (used to name the *other* party

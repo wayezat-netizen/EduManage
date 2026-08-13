@@ -1,4 +1,4 @@
-import 'dart:typed_data';
+﻿import 'dart:typed_data';
 
 class HomeworkItem {
   const HomeworkItem({
@@ -12,6 +12,7 @@ class HomeworkItem {
     required this.dueDate,
     required this.assignedAt,
     this.attachmentName,
+    this.attachmentPath,
     this.attachmentBytes,
   });
 
@@ -25,5 +26,6 @@ class HomeworkItem {
   final DateTime dueDate;
   final DateTime assignedAt;
   final String? attachmentName;
+  final String? attachmentPath;
   final Uint8List? attachmentBytes;
 }

@@ -24,7 +24,13 @@ class AddSubjectScreen extends ConsumerStatefulWidget {
 class _AddSubjectScreenState extends ConsumerState<AddSubjectScreen> {
   final SubjectsRepository _repo = SubjectsRepository();
 
-  void _close() => context.go('/admin/subjects');
+void _close() {
+  if (context.canPop()) {
+    context.pop();
+  } else {
+    context.go('/admin/subjects');
+  }
+}
 
   @override
   Widget build(BuildContext context) {

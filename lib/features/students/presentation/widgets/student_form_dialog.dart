@@ -9,6 +9,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../../core/widgets/widgets.dart';
 import '../../domain/entities/student.dart';
@@ -175,6 +176,17 @@ class StudentFormDialog extends ConsumerWidget {
       );
     } else {
       await repo.addStudent(input);
+      // Naya student add hone ke baad, us ka login (email + school123)
+      // banane ke liye backfill function ko trigger karo. addStudent void
+      // return karti hai (naya id nahi milta), is liye backfill khud un
+      // students ko dhoond leti hai jinke abhi tak profile/login nahi bana.
+      try {
+        await Supabase.instance.client.functions.invoke(
+          'backfill-student-logins',
+        );
+      } catch (e) {
+        debugPrint('backfill-student-logins failed: $e');
+      }
     }
     ref.invalidate(studentsProvider);
   }
@@ -201,7 +213,7 @@ class StudentFormDialog extends ConsumerWidget {
       fields: _fields(classesAsync, sectionsAsync),
       initialValues: _initialValues,
       submitLabel: _isEditing ? 'Update' : 'Add',
-      successMessage: _isEditing ? 'Student updated.' : 'Student added.',
+      successMessage: _isEditing ? 'Student added.' : 'Student added.',
       onSubmit: (values) => _onSubmit(ref, values),
     );
   }

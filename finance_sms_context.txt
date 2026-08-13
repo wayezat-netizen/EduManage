@@ -1,0 +1,5063 @@
+﻿
+===== FILE: lib\core\data\base_repository.dart =====
+
+/// Generic repository â€” wraps a [BaseRemoteDataSource] and applies [guard] so
+/// every method returns `Either<Failure, T>`. Written once, reused by all
+/// entity repositories.
+///
+/// Domain-layer repository *interfaces* live in each feature's `domain/`; the
+/// concrete implementations extend this base to inherit uniform CRUD + error
+/// handling.
+library;
+
+import 'package:fpdart/fpdart.dart';
+
+import '../error/failure.dart';
+import '../network/guard.dart';
+import 'base_remote_data_source.dart';
+
+abstract class BaseRepository<T> {
+  const BaseRepository(this.dataSource);
+
+  final BaseRemoteDataSource<T> dataSource;
+
+  Future<Either<Failure, List<T>>> fetchAll({int? page, int size = 20}) =>
+      guard(() => dataSource.fetchAll(page: page, size: size));
+
+  Future<Either<Failure, T?>> fetchById(String id) =>
+      guard(() => dataSource.fetchById(id));
+
+  Future<Either<Failure, T>> create(Map<String, dynamic> data) =>
+      guard(() => dataSource.insert(data));
+
+  Future<Either<Failure, T>> update(String id, Map<String, dynamic> data) =>
+      guard(() => dataSource.update(id, data));
+
+  Future<Either<Failure, Unit>> delete(String id) =>
+      guard(() => dataSource.softDelete(id).then((_) => unit));
+
+  /// RLS-scoped realtime stream (does not go through [guard] â€” callers handle
+  /// stream errors in the presentation layer).
+  Stream<List<T>> watch() => dataSource.watch();
+}
+
+
+===== FILE: lib\core\data\base_remote_data_source.dart =====
+
+/// Generic Supabase CRUD data source â€” written ONCE, subclassed per entity.
+///
+/// RLS already scopes every query by `school_id` + role, so this class never
+/// adds a manual tenant filter. A concrete data source is a ~3-line subclass:
+///
+/// ```dart
+/// class StudentRemoteDataSource extends BaseRemoteDataSource<StudentDto> {
+///   StudentRemoteDataSource(super.client)
+///       : super(table: Tables.students, fromJson: StudentDto.fromJson);
+/// }
+/// ```
+library;
+
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+abstract class BaseRemoteDataSource<T> {
+  BaseRemoteDataSource(
+    this.client, {
+    required this.table,
+    required this._fromJson,
+  });
+
+  final SupabaseClient client;
+  final String table;
+  final T Function(Map<String, dynamic>) _fromJson;
+
+  /// Fetch a page of rows. Soft-deleted rows are excluded by default.
+  Future<List<T>> fetchAll({
+    int? page,
+    int size = 20,
+    String orderBy = 'created_at',
+    bool ascending = false,
+  }) async {
+    var query = client.from(table).select().isFilter('deleted_at', null);
+    final transformed = query.order(orderBy, ascending: ascending);
+    final rows = page == null
+        ? await transformed
+        : await transformed.range(page * size, page * size + size - 1);
+    return rows.map((e) => _fromJson(e)).toList();
+  }
+
+  Future<T?> fetchById(String id) async {
+    final row = await client.from(table).select().eq('id', id).maybeSingle();
+    return row == null ? null : _fromJson(row);
+  }
+
+  Future<T> insert(Map<String, dynamic> data) async =>
+      _fromJson(await client.from(table).insert(data).select().single());
+
+  Future<T> update(String id, Map<String, dynamic> data) async => _fromJson(
+    await client.from(table).update(data).eq('id', id).select().single(),
+  );
+
+  /// Soft delete â€” flips `deleted_at`. Hard deletes are intentionally absent.
+  Future<void> softDelete(String id) => client
+      .from(table)
+      .update({'deleted_at': DateTime.now().toIso8601String()})
+      .eq('id', id);
+
+  /// Realtime stream of the table (RLS-scoped). Used by notices, messaging,
+  /// live attendance dashboards.
+  Stream<List<T>> watch() => client
+      .from(table)
+      .stream(primaryKey: ['id'])
+      .map((rows) => rows.map(_fromJson).toList());
+}
+
+
+===== FILE: lib\core\constants\app_constants.dart =====
+
+/// Centralized constants â€” roles, statuses, and storage buckets.
+///
+/// Keeping these in one place is part of the anti-repetition mandate: string
+/// literals for roles/statuses are never scattered across features.
+library;
+
+/// The four application roles (build_plan Â§1.1). The string values MUST match
+/// the Postgres `user_role` enum and the `role` claim stamped onto the JWT.
+///
+/// The original 5-role scaffold (`vice_principal`, `parent`) was retired here;
+/// `parent` is merged into `student` for this scope, and `finance` (accountant)
+/// was added for the Finance module.
+enum AppRole {
+  admin('admin'),
+  teacher('teacher'),
+  student('student'),
+  finance('finance');
+
+  const AppRole(this.value);
+
+  /// The wire value stored in Postgres / the JWT claim.
+  final String value;
+
+  static AppRole fromValue(String value) => AppRole.values.firstWhere(
+    (r) => r.value == value,
+    orElse: () => AppRole.student,
+  );
+}
+
+/// Admission lifecycle states (see `students.admission_status`).
+class AdmissionStatus {
+  const AdmissionStatus._();
+  static const pending = 'pending';
+  static const approved = 'approved';
+  static const rejected = 'rejected';
+  static const transferred = 'transferred';
+  static const graduated = 'graduated';
+  static const expelled = 'expelled';
+}
+
+/// Daily attendance states (see `attendance.status`).
+///
+/// Four states, per the audit (Â§6) and plan Â§Phase 5 â€” Present / Absent / Late
+/// / Leave. `late` was added to reach the documented 4-state model (the earlier
+/// 3-state version was missing it).
+class AttendanceStatus {
+  const AttendanceStatus._();
+  static const present = 'present';
+  static const absent = 'absent';
+  static const late = 'late';
+  static const leave = 'leave';
+
+  /// Every state, in the display order used by the marking selector.
+  static const values = <String>[present, absent, late, leave];
+}
+
+/// Fee challan states (see `fee_challans.status`).
+///
+/// [partial] and [carriedOver] exist because a school counter takes part
+/// payments: a challan can be half-settled, and an unpaid balance is rolled
+/// onto the next month's bill rather than left as a second live demand for the
+/// same rupees. The challan it was rolled into is the one that gets chased.
+class FeeStatus {
+  const FeeStatus._();
+  static const pending = 'pending';
+  static const partial = 'partial';
+  static const paid = 'paid';
+  static const overdue = 'overdue';
+  static const carriedOver = 'carriedOver';
+}
+
+/// How a fee payment was tendered, for the receipt record.
+class PaymentMethod {
+  const PaymentMethod._();
+  static const cash = 'cash';
+  static const bank = 'bank';
+  static const online = 'online';
+  static const cheque = 'cheque';
+
+  static const values = <String>[cash, bank, online, cheque];
+
+  static String labelOf(String v) => switch (v) {
+    cash => 'Cash',
+    bank => 'Bank deposit',
+    online => 'Online transfer',
+    cheque => 'Cheque',
+    _ => v,
+  };
+}
+
+/// Scholarship approval states (see `scholarships.status`). The reference site
+/// exposed only APPROVED / NOT APPROVED (audit Â§B.4); a real workflow needs a
+/// distinct `pending` state before review, plus `rejected` as the terminal
+/// decline (Part-E decision 3: reject is an explicit, confirmed action).
+class ScholarshipStatus {
+  const ScholarshipStatus._();
+  static const pending = 'pending';
+  static const approved = 'approved';
+  static const rejected = 'rejected';
+}
+
+/// Staff employment states (see `staff.status`).
+class StaffStatus {
+  const StaffStatus._();
+  static const active = 'active';
+  static const left = 'left';
+}
+
+/// Admin-level portal access, separable from a staff member's `post`
+/// (see `staff.privilege`).
+class StaffPrivilege {
+  const StaffPrivilege._();
+  static const none = 'none';
+  static const admin = 'admin';
+  static const adminOfficer = 'admin_officer';
+  static const vicePrincipal = 'vice_principal';
+  static const schoolSoftwareAdministrator = 'school_software_administrator';
+  static const hostelWarden = 'hostel_warden';
+
+  /// Privileges that grant access to the administrator area. The server-side
+  /// policy remains the authority once these accounts are provisioned there.
+  static const administratorValues = <String>[
+    admin,
+    adminOfficer,
+    vicePrincipal,
+    schoolSoftwareAdministrator,
+    hostelWarden,
+  ];
+
+  static String labelOf(String value) => switch (value) {
+    admin => 'Administrator',
+    adminOfficer => 'Admin Officer',
+    vicePrincipal => 'Vice Principal',
+    schoolSoftwareAdministrator => 'School Software Administrator',
+    hostelWarden => 'Hostel Warden',
+    _ => 'No administrator access',
+  };
+}
+
+/// Curriculum tracks â€” used by the unified Exam entity and by
+/// teacher-subject-class assignments (see `curriculum_type`).
+class CurriculumType {
+  const CurriculumType._();
+  static const junior = 'junior';
+  static const middle = 'middle';
+  static const board = 'board';
+  static const cambridge = 'cambridge';
+}
+
+/// Supabase Storage bucket names.
+class StorageBuckets {
+  const StorageBuckets._();
+  static const avatars = 'avatars';
+  static const reportCards = 'report-cards';
+  static const documents = 'documents';
+  static const challans = 'challans';
+}
+
+/// Table names â€” referenced by the generic data sources so table strings are
+/// declared exactly once.
+class Tables {
+  const Tables._();
+  static const schools = 'schools';
+  static const profiles = 'profiles';
+  static const sections = 'sections';
+  static const classSections = 'class_sections';
+  static const subjects = 'subjects';
+  static const students = 'students';
+  static const enrollments = 'enrollments';
+  static const staff = 'staff';
+  static const teacherAssignments = 'teacher_subject_assignments';
+  static const attendance = 'attendance';
+  static const exams = 'exams';
+  static const results = 'results';
+  static const reportCards = 'report_cards';
+  static const feePlans = 'fee_plans';
+  static const feeChallans = 'fee_challans';
+  static const scholarships = 'scholarships';
+  static const notices = 'notices';
+  static const messages = 'messages';
+}
+
+
+===== FILE: C:\internship\EduManage-1\lib\features\finance\domain\entities\fee_challan.dart =====
+
+import 'package:freezed_annotation/freezed_annotation.dart';
+
+import '../../../../core/constants/app_constants.dart';
+
+part 'fee_challan.freezed.dart';
+
+@freezed
+class FeeChallan with _$FeeChallan {
+  const FeeChallan._();
+
+  const factory FeeChallan({
+    required String id,
+    required String schoolId,
+    required String studentId,
+    required String studentName,
+    required String className,
+    required String title,
+    required double amount,
+    required DateTime issueDate,
+    required DateTime dueDate,
+    required String status,
+    DateTime? paidDate,
+    String? challanNo,
+    int? installmentNumber,
+
+    // ---- Printed challan details (used by the PDF renderer) -----------------
+    String? contactNo,
+    String? guardianCnic,
+    String? schoolAccountNo,
+    String? footerNote,
+
+    // ---- Settlement (audit Â§5 "Challan lifecycle") --------------------------
+    /// Total received against this challan so far. A school counter takes part
+    /// payments, so settlement is a running figure, not a boolean.
+    @Default(0) double amountPaid,
+
+    /// Unpaid balance carried in from an earlier challan. Real schools roll a
+    /// shortfall onto the next month's bill rather than leaving two live
+    /// challans competing for the same rupees.
+    @Default(0) double arrears,
+
+    /// Set on the challan whose balance was rolled forward, pointing at the
+    /// challan that absorbed it â€” so the trail is followable in both
+    /// directions.
+    String? carriedToChallanId,
+
+    /// The billing month this challan covers, as `yyyy-MM`. Month-end runs use
+    /// it to tell "already issued" from "needs issuing".
+    String? billingPeriod,
+  }) = _FeeChallan;
+
+  /// What is actually owed on this challan: its own amount plus anything
+  /// rolled forward from a previous one.
+  double get payable => amount + arrears;
+
+  /// Money recorded against this challan.
+  ///
+  /// Rows created before per-payment records existed â€” and the seeded demo
+  /// data â€” carry `status: paid` with no [amountPaid]. Reading those as
+  /// nothing-collected would silently understate every historical report, so
+  /// a challan flagged paid counts as settled in full.
+  double get received =>
+      amountPaid > 0 ? amountPaid : (status == FeeStatus.paid ? payable : 0);
+
+  /// Still outstanding. Never negative â€” an overpayment is credited, not owed.
+  double get balance {
+    final b = payable - received;
+    return b < 0 ? 0 : double.parse(b.toStringAsFixed(2));
+  }
+
+  bool get isSettled => balance <= 0;
+
+  /// Money has been received, but not all of it.
+  bool get isPartiallyPaid => received > 0 && !isSettled;
+
+  /// True once the due date has passed and the challan is still unpaid.
+  /// A challan whose balance was carried forward is closed, not overdue â€”
+  /// chasing it would double-count the same debt.
+  bool get isOverdue =>
+      status != FeeStatus.paid &&
+      status != FeeStatus.carriedOver &&
+      !isSettled &&
+      dueDate.isBefore(DateTime.now());
+
+  /// The status this challan should carry given what has been received.
+  String get settlementStatus {
+    if (status == FeeStatus.carriedOver) return FeeStatus.carriedOver;
+    if (isSettled) return FeeStatus.paid;
+    if (isPartiallyPaid) return FeeStatus.partial;
+    return isOverdue ? FeeStatus.overdue : FeeStatus.pending;
+  }
+
+  String get issueDateFormatted =>
+      '${issueDate.day.toString().padLeft(2, '0')}-'
+      '${issueDate.month.toString().padLeft(2, '0')}-'
+      '${issueDate.year}';
+}
+
+
+===== FILE: C:\internship\EduManage-1\lib\features\finance\domain\entities\fee_challan.freezed.dart =====
+
+// coverage:ignore-file
+// GENERATED CODE - DO NOT MODIFY BY HAND
+// ignore_for_file: type=lint
+// ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
+
+part of 'fee_challan.dart';
+
+// **************************************************************************
+// FreezedGenerator
+// **************************************************************************
+
+T _$identity<T>(T value) => value;
+
+final _privateConstructorUsedError = UnsupportedError(
+  'It seems like you constructed your class using `MyClass._()`. This constructor is only meant to be used by freezed and you are not supposed to need it nor use it.\nPlease check the documentation here for more information: https://github.com/rrousselGit/freezed#adding-getters-and-methods-to-our-models',
+);
+
+/// @nodoc
+mixin _$FeeChallan {
+  String get id => throw _privateConstructorUsedError;
+  String get schoolId => throw _privateConstructorUsedError;
+  String get studentId => throw _privateConstructorUsedError;
+  String get studentName => throw _privateConstructorUsedError;
+  String get className => throw _privateConstructorUsedError;
+  String get title => throw _privateConstructorUsedError;
+  double get amount => throw _privateConstructorUsedError;
+  DateTime get issueDate => throw _privateConstructorUsedError;
+  DateTime get dueDate => throw _privateConstructorUsedError;
+  String get status => throw _privateConstructorUsedError;
+  DateTime? get paidDate => throw _privateConstructorUsedError;
+  String? get challanNo => throw _privateConstructorUsedError;
+  int? get installmentNumber =>
+      throw _privateConstructorUsedError; // ---- Printed challan details (used by the PDF renderer) -----------------
+  String? get contactNo => throw _privateConstructorUsedError;
+  String? get guardianCnic => throw _privateConstructorUsedError;
+  String? get schoolAccountNo => throw _privateConstructorUsedError;
+  String? get footerNote =>
+      throw _privateConstructorUsedError; // ---- Settlement (audit Â§5 "Challan lifecycle") --------------------------
+  /// Total received against this challan so far. A school counter takes part
+  /// payments, so settlement is a running figure, not a boolean.
+  double get amountPaid => throw _privateConstructorUsedError;
+
+  /// Unpaid balance carried in from an earlier challan. Real schools roll a
+  /// shortfall onto the next month's bill rather than leaving two live
+  /// challans competing for the same rupees.
+  double get arrears => throw _privateConstructorUsedError;
+
+  /// Set on the challan whose balance was rolled forward, pointing at the
+  /// challan that absorbed it â€” so the trail is followable in both
+  /// directions.
+  String? get carriedToChallanId => throw _privateConstructorUsedError;
+
+  /// The billing month this challan covers, as `yyyy-MM`. Month-end runs use
+  /// it to tell "already issued" from "needs issuing".
+  String? get billingPeriod => throw _privateConstructorUsedError;
+
+  /// Create a copy of FeeChallan
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  $FeeChallanCopyWith<FeeChallan> get copyWith =>
+      throw _privateConstructorUsedError;
+}
+
+/// @nodoc
+abstract class $FeeChallanCopyWith<$Res> {
+  factory $FeeChallanCopyWith(
+    FeeChallan value,
+    $Res Function(FeeChallan) then,
+  ) = _$FeeChallanCopyWithImpl<$Res, FeeChallan>;
+  @useResult
+  $Res call({
+    String id,
+    String schoolId,
+    String studentId,
+    String studentName,
+    String className,
+    String title,
+    double amount,
+    DateTime issueDate,
+    DateTime dueDate,
+    String status,
+    DateTime? paidDate,
+    String? challanNo,
+    int? installmentNumber,
+    String? contactNo,
+    String? guardianCnic,
+    String? schoolAccountNo,
+    String? footerNote,
+    double amountPaid,
+    double arrears,
+    String? carriedToChallanId,
+    String? billingPeriod,
+  });
+}
+
+/// @nodoc
+class _$FeeChallanCopyWithImpl<$Res, $Val extends FeeChallan>
+    implements $FeeChallanCopyWith<$Res> {
+  _$FeeChallanCopyWithImpl(this._value, this._then);
+
+  // ignore: unused_field
+  final $Val _value;
+  // ignore: unused_field
+  final $Res Function($Val) _then;
+
+  /// Create a copy of FeeChallan
+  /// with the given fields replaced by the non-null parameter values.
+  @pragma('vm:prefer-inline')
+  @override
+  $Res call({
+    Object? id = null,
+    Object? schoolId = null,
+    Object? studentId = null,
+    Object? studentName = null,
+    Object? className = null,
+    Object? title = null,
+    Object? amount = null,
+    Object? issueDate = null,
+    Object? dueDate = null,
+    Object? status = null,
+    Object? paidDate = freezed,
+    Object? challanNo = freezed,
+    Object? installmentNumber = freezed,
+    Object? contactNo = freezed,
+    Object? guardianCnic = freezed,
+    Object? schoolAccountNo = freezed,
+    Object? footerNote = freezed,
+    Object? amountPaid = null,
+    Object? arrears = null,
+    Object? carriedToChallanId = freezed,
+    Object? billingPeriod = freezed,
+  }) {
+    return _then(
+      _value.copyWith(
+            id: null == id
+                ? _value.id
+                : id // ignore: cast_nullable_to_non_nullable
+                      as String,
+            schoolId: null == schoolId
+                ? _value.schoolId
+                : schoolId // ignore: cast_nullable_to_non_nullable
+                      as String,
+            studentId: null == studentId
+                ? _value.studentId
+                : studentId // ignore: cast_nullable_to_non_nullable
+                      as String,
+            studentName: null == studentName
+                ? _value.studentName
+                : studentName // ignore: cast_nullable_to_non_nullable
+                      as String,
+            className: null == className
+                ? _value.className
+                : className // ignore: cast_nullable_to_non_nullable
+                      as String,
+            title: null == title
+                ? _value.title
+                : title // ignore: cast_nullable_to_non_nullable
+                      as String,
+            amount: null == amount
+                ? _value.amount
+                : amount // ignore: cast_nullable_to_non_nullable
+                      as double,
+            issueDate: null == issueDate
+                ? _value.issueDate
+                : issueDate // ignore: cast_nullable_to_non_nullable
+                      as DateTime,
+            dueDate: null == dueDate
+                ? _value.dueDate
+                : dueDate // ignore: cast_nullable_to_non_nullable
+                      as DateTime,
+            status: null == status
+                ? _value.status
+                : status // ignore: cast_nullable_to_non_nullable
+                      as String,
+            paidDate: freezed == paidDate
+                ? _value.paidDate
+                : paidDate // ignore: cast_nullable_to_non_nullable
+                      as DateTime?,
+            challanNo: freezed == challanNo
+                ? _value.challanNo
+                : challanNo // ignore: cast_nullable_to_non_nullable
+                      as String?,
+            installmentNumber: freezed == installmentNumber
+                ? _value.installmentNumber
+                : installmentNumber // ignore: cast_nullable_to_non_nullable
+                      as int?,
+            contactNo: freezed == contactNo
+                ? _value.contactNo
+                : contactNo // ignore: cast_nullable_to_non_nullable
+                      as String?,
+            guardianCnic: freezed == guardianCnic
+                ? _value.guardianCnic
+                : guardianCnic // ignore: cast_nullable_to_non_nullable
+                      as String?,
+            schoolAccountNo: freezed == schoolAccountNo
+                ? _value.schoolAccountNo
+                : schoolAccountNo // ignore: cast_nullable_to_non_nullable
+                      as String?,
+            footerNote: freezed == footerNote
+                ? _value.footerNote
+                : footerNote // ignore: cast_nullable_to_non_nullable
+                      as String?,
+            amountPaid: null == amountPaid
+                ? _value.amountPaid
+                : amountPaid // ignore: cast_nullable_to_non_nullable
+                      as double,
+            arrears: null == arrears
+                ? _value.arrears
+                : arrears // ignore: cast_nullable_to_non_nullable
+                      as double,
+            carriedToChallanId: freezed == carriedToChallanId
+                ? _value.carriedToChallanId
+                : carriedToChallanId // ignore: cast_nullable_to_non_nullable
+                      as String?,
+            billingPeriod: freezed == billingPeriod
+                ? _value.billingPeriod
+                : billingPeriod // ignore: cast_nullable_to_non_nullable
+                      as String?,
+          )
+          as $Val,
+    );
+  }
+}
+
+/// @nodoc
+abstract class _$$FeeChallanImplCopyWith<$Res>
+    implements $FeeChallanCopyWith<$Res> {
+  factory _$$FeeChallanImplCopyWith(
+    _$FeeChallanImpl value,
+    $Res Function(_$FeeChallanImpl) then,
+  ) = __$$FeeChallanImplCopyWithImpl<$Res>;
+  @override
+  @useResult
+  $Res call({
+    String id,
+    String schoolId,
+    String studentId,
+    String studentName,
+    String className,
+    String title,
+    double amount,
+    DateTime issueDate,
+    DateTime dueDate,
+    String status,
+    DateTime? paidDate,
+    String? challanNo,
+    int? installmentNumber,
+    String? contactNo,
+    String? guardianCnic,
+    String? schoolAccountNo,
+    String? footerNote,
+    double amountPaid,
+    double arrears,
+    String? carriedToChallanId,
+    String? billingPeriod,
+  });
+}
+
+/// @nodoc
+class __$$FeeChallanImplCopyWithImpl<$Res>
+    extends _$FeeChallanCopyWithImpl<$Res, _$FeeChallanImpl>
+    implements _$$FeeChallanImplCopyWith<$Res> {
+  __$$FeeChallanImplCopyWithImpl(
+    _$FeeChallanImpl _value,
+    $Res Function(_$FeeChallanImpl) _then,
+  ) : super(_value, _then);
+
+  /// Create a copy of FeeChallan
+  /// with the given fields replaced by the non-null parameter values.
+  @pragma('vm:prefer-inline')
+  @override
+  $Res call({
+    Object? id = null,
+    Object? schoolId = null,
+    Object? studentId = null,
+    Object? studentName = null,
+    Object? className = null,
+    Object? title = null,
+    Object? amount = null,
+    Object? issueDate = null,
+    Object? dueDate = null,
+    Object? status = null,
+    Object? paidDate = freezed,
+    Object? challanNo = freezed,
+    Object? installmentNumber = freezed,
+    Object? contactNo = freezed,
+    Object? guardianCnic = freezed,
+    Object? schoolAccountNo = freezed,
+    Object? footerNote = freezed,
+    Object? amountPaid = null,
+    Object? arrears = null,
+    Object? carriedToChallanId = freezed,
+    Object? billingPeriod = freezed,
+  }) {
+    return _then(
+      _$FeeChallanImpl(
+        id: null == id
+            ? _value.id
+            : id // ignore: cast_nullable_to_non_nullable
+                  as String,
+        schoolId: null == schoolId
+            ? _value.schoolId
+            : schoolId // ignore: cast_nullable_to_non_nullable
+                  as String,
+        studentId: null == studentId
+            ? _value.studentId
+            : studentId // ignore: cast_nullable_to_non_nullable
+                  as String,
+        studentName: null == studentName
+            ? _value.studentName
+            : studentName // ignore: cast_nullable_to_non_nullable
+                  as String,
+        className: null == className
+            ? _value.className
+            : className // ignore: cast_nullable_to_non_nullable
+                  as String,
+        title: null == title
+            ? _value.title
+            : title // ignore: cast_nullable_to_non_nullable
+                  as String,
+        amount: null == amount
+            ? _value.amount
+            : amount // ignore: cast_nullable_to_non_nullable
+                  as double,
+        issueDate: null == issueDate
+            ? _value.issueDate
+            : issueDate // ignore: cast_nullable_to_non_nullable
+                  as DateTime,
+        dueDate: null == dueDate
+            ? _value.dueDate
+            : dueDate // ignore: cast_nullable_to_non_nullable
+                  as DateTime,
+        status: null == status
+            ? _value.status
+            : status // ignore: cast_nullable_to_non_nullable
+                  as String,
+        paidDate: freezed == paidDate
+            ? _value.paidDate
+            : paidDate // ignore: cast_nullable_to_non_nullable
+                  as DateTime?,
+        challanNo: freezed == challanNo
+            ? _value.challanNo
+            : challanNo // ignore: cast_nullable_to_non_nullable
+                  as String?,
+        installmentNumber: freezed == installmentNumber
+            ? _value.installmentNumber
+            : installmentNumber // ignore: cast_nullable_to_non_nullable
+                  as int?,
+        contactNo: freezed == contactNo
+            ? _value.contactNo
+            : contactNo // ignore: cast_nullable_to_non_nullable
+                  as String?,
+        guardianCnic: freezed == guardianCnic
+            ? _value.guardianCnic
+            : guardianCnic // ignore: cast_nullable_to_non_nullable
+                  as String?,
+        schoolAccountNo: freezed == schoolAccountNo
+            ? _value.schoolAccountNo
+            : schoolAccountNo // ignore: cast_nullable_to_non_nullable
+                  as String?,
+        footerNote: freezed == footerNote
+            ? _value.footerNote
+            : footerNote // ignore: cast_nullable_to_non_nullable
+                  as String?,
+        amountPaid: null == amountPaid
+            ? _value.amountPaid
+            : amountPaid // ignore: cast_nullable_to_non_nullable
+                  as double,
+        arrears: null == arrears
+            ? _value.arrears
+            : arrears // ignore: cast_nullable_to_non_nullable
+                  as double,
+        carriedToChallanId: freezed == carriedToChallanId
+            ? _value.carriedToChallanId
+            : carriedToChallanId // ignore: cast_nullable_to_non_nullable
+                  as String?,
+        billingPeriod: freezed == billingPeriod
+            ? _value.billingPeriod
+            : billingPeriod // ignore: cast_nullable_to_non_nullable
+                  as String?,
+      ),
+    );
+  }
+}
+
+/// @nodoc
+
+class _$FeeChallanImpl extends _FeeChallan {
+  const _$FeeChallanImpl({
+    required this.id,
+    required this.schoolId,
+    required this.studentId,
+    required this.studentName,
+    required this.className,
+    required this.title,
+    required this.amount,
+    required this.issueDate,
+    required this.dueDate,
+    required this.status,
+    this.paidDate,
+    this.challanNo,
+    this.installmentNumber,
+    this.contactNo,
+    this.guardianCnic,
+    this.schoolAccountNo,
+    this.footerNote,
+    this.amountPaid = 0,
+    this.arrears = 0,
+    this.carriedToChallanId,
+    this.billingPeriod,
+  }) : super._();
+
+  @override
+  final String id;
+  @override
+  final String schoolId;
+  @override
+  final String studentId;
+  @override
+  final String studentName;
+  @override
+  final String className;
+  @override
+  final String title;
+  @override
+  final double amount;
+  @override
+  final DateTime issueDate;
+  @override
+  final DateTime dueDate;
+  @override
+  final String status;
+  @override
+  final DateTime? paidDate;
+  @override
+  final String? challanNo;
+  @override
+  final int? installmentNumber;
+  // ---- Printed challan details (used by the PDF renderer) -----------------
+  @override
+  final String? contactNo;
+  @override
+  final String? guardianCnic;
+  @override
+  final String? schoolAccountNo;
+  @override
+  final String? footerNote;
+  // ---- Settlement (audit Â§5 "Challan lifecycle") --------------------------
+  /// Total received against this challan so far. A school counter takes part
+  /// payments, so settlement is a running figure, not a boolean.
+  @override
+  @JsonKey()
+  final double amountPaid;
+
+  /// Unpaid balance carried in from an earlier challan. Real schools roll a
+  /// shortfall onto the next month's bill rather than leaving two live
+  /// challans competing for the same rupees.
+  @override
+  @JsonKey()
+  final double arrears;
+
+  /// Set on the challan whose balance was rolled forward, pointing at the
+  /// challan that absorbed it â€” so the trail is followable in both
+  /// directions.
+  @override
+  final String? carriedToChallanId;
+
+  /// The billing month this challan covers, as `yyyy-MM`. Month-end runs use
+  /// it to tell "already issued" from "needs issuing".
+  @override
+  final String? billingPeriod;
+
+  @override
+  String toString() {
+    return 'FeeChallan(id: $id, schoolId: $schoolId, studentId: $studentId, studentName: $studentName, className: $className, title: $title, amount: $amount, issueDate: $issueDate, dueDate: $dueDate, status: $status, paidDate: $paidDate, challanNo: $challanNo, installmentNumber: $installmentNumber, contactNo: $contactNo, guardianCnic: $guardianCnic, schoolAccountNo: $schoolAccountNo, footerNote: $footerNote, amountPaid: $amountPaid, arrears: $arrears, carriedToChallanId: $carriedToChallanId, billingPeriod: $billingPeriod)';
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other.runtimeType == runtimeType &&
+            other is _$FeeChallanImpl &&
+            (identical(other.id, id) || other.id == id) &&
+            (identical(other.schoolId, schoolId) ||
+                other.schoolId == schoolId) &&
+            (identical(other.studentId, studentId) ||
+                other.studentId == studentId) &&
+            (identical(other.studentName, studentName) ||
+                other.studentName == studentName) &&
+            (identical(other.className, className) ||
+                other.className == className) &&
+            (identical(other.title, title) || other.title == title) &&
+            (identical(other.amount, amount) || other.amount == amount) &&
+            (identical(other.issueDate, issueDate) ||
+                other.issueDate == issueDate) &&
+            (identical(other.dueDate, dueDate) || other.dueDate == dueDate) &&
+            (identical(other.status, status) || other.status == status) &&
+            (identical(other.paidDate, paidDate) ||
+                other.paidDate == paidDate) &&
+            (identical(other.challanNo, challanNo) ||
+                other.challanNo == challanNo) &&
+            (identical(other.installmentNumber, installmentNumber) ||
+                other.installmentNumber == installmentNumber) &&
+            (identical(other.contactNo, contactNo) ||
+                other.contactNo == contactNo) &&
+            (identical(other.guardianCnic, guardianCnic) ||
+                other.guardianCnic == guardianCnic) &&
+            (identical(other.schoolAccountNo, schoolAccountNo) ||
+                other.schoolAccountNo == schoolAccountNo) &&
+            (identical(other.footerNote, footerNote) ||
+                other.footerNote == footerNote) &&
+            (identical(other.amountPaid, amountPaid) ||
+                other.amountPaid == amountPaid) &&
+            (identical(other.arrears, arrears) || other.arrears == arrears) &&
+            (identical(other.carriedToChallanId, carriedToChallanId) ||
+                other.carriedToChallanId == carriedToChallanId) &&
+            (identical(other.billingPeriod, billingPeriod) ||
+                other.billingPeriod == billingPeriod));
+  }
+
+  @override
+  int get hashCode => Object.hashAll([
+    runtimeType,
+    id,
+    schoolId,
+    studentId,
+    studentName,
+    className,
+    title,
+    amount,
+    issueDate,
+    dueDate,
+    status,
+    paidDate,
+    challanNo,
+    installmentNumber,
+    contactNo,
+    guardianCnic,
+    schoolAccountNo,
+    footerNote,
+    amountPaid,
+    arrears,
+    carriedToChallanId,
+    billingPeriod,
+  ]);
+
+  /// Create a copy of FeeChallan
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  @override
+  @pragma('vm:prefer-inline')
+  _$$FeeChallanImplCopyWith<_$FeeChallanImpl> get copyWith =>
+      __$$FeeChallanImplCopyWithImpl<_$FeeChallanImpl>(this, _$identity);
+}
+
+abstract class _FeeChallan extends FeeChallan {
+  const factory _FeeChallan({
+    required final String id,
+    required final String schoolId,
+    required final String studentId,
+    required final String studentName,
+    required final String className,
+    required final String title,
+    required final double amount,
+    required final DateTime issueDate,
+    required final DateTime dueDate,
+    required final String status,
+    final DateTime? paidDate,
+    final String? challanNo,
+    final int? installmentNumber,
+    final String? contactNo,
+    final String? guardianCnic,
+    final String? schoolAccountNo,
+    final String? footerNote,
+    final double amountPaid,
+    final double arrears,
+    final String? carriedToChallanId,
+    final String? billingPeriod,
+  }) = _$FeeChallanImpl;
+  const _FeeChallan._() : super._();
+
+  @override
+  String get id;
+  @override
+  String get schoolId;
+  @override
+  String get studentId;
+  @override
+  String get studentName;
+  @override
+  String get className;
+  @override
+  String get title;
+  @override
+  double get amount;
+  @override
+  DateTime get issueDate;
+  @override
+  DateTime get dueDate;
+  @override
+  String get status;
+  @override
+  DateTime? get paidDate;
+  @override
+  String? get challanNo;
+  @override
+  int? get installmentNumber; // ---- Printed challan details (used by the PDF renderer) -----------------
+  @override
+  String? get contactNo;
+  @override
+  String? get guardianCnic;
+  @override
+  String? get schoolAccountNo;
+  @override
+  String? get footerNote; // ---- Settlement (audit Â§5 "Challan lifecycle") --------------------------
+  /// Total received against this challan so far. A school counter takes part
+  /// payments, so settlement is a running figure, not a boolean.
+  @override
+  double get amountPaid;
+
+  /// Unpaid balance carried in from an earlier challan. Real schools roll a
+  /// shortfall onto the next month's bill rather than leaving two live
+  /// challans competing for the same rupees.
+  @override
+  double get arrears;
+
+  /// Set on the challan whose balance was rolled forward, pointing at the
+  /// challan that absorbed it â€” so the trail is followable in both
+  /// directions.
+  @override
+  String? get carriedToChallanId;
+
+  /// The billing month this challan covers, as `yyyy-MM`. Month-end runs use
+  /// it to tell "already issued" from "needs issuing".
+  @override
+  String? get billingPeriod;
+
+  /// Create a copy of FeeChallan
+  /// with the given fields replaced by the non-null parameter values.
+  @override
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  _$$FeeChallanImplCopyWith<_$FeeChallanImpl> get copyWith =>
+      throw _privateConstructorUsedError;
+}
+
+
+===== FILE: C:\internship\EduManage-1\lib\features\finance\domain\entities\fee_payment.dart =====
+
+/// Domain entity â€” one receipt: money actually received against a challan.
+///
+/// Challans say what is owed; payments say what was taken, when, by what
+/// means. Keeping them separate is what makes part payments, refunds-by-
+/// correction and a day-book of collections possible â€” a single `paid` flag on
+/// the challan cannot answer "what did we collect on the 3rd?".
+///
+/// Pure Dart: no Flutter, no Supabase.
+library;
+
+import 'package:freezed_annotation/freezed_annotation.dart';
+
+part 'fee_payment.freezed.dart';
+
+@freezed
+class FeePayment with _$FeePayment {
+  const FeePayment._();
+
+  const factory FeePayment({
+    required String id,
+    required String schoolId,
+    required String challanId,
+    required String studentId,
+    required String studentName,
+    required String className,
+
+    /// Amount received in this transaction (never the challan total).
+    required double amount,
+    required DateTime paidDate,
+
+    /// One of [PaymentMethod].
+    required String method,
+
+    /// Human-readable receipt number handed to the payer.
+    required String receiptNo,
+
+    /// Free text â€” cheque number, depositor name, "paid by uncle", etc.
+    String? note,
+
+    /// The challan's outstanding balance immediately after this payment, so a
+    /// reprinted receipt still shows what it showed on the day.
+    @Default(0) double balanceAfter,
+  }) = _FeePayment;
+
+  bool get settledTheChallan => balanceAfter <= 0;
+}
+
+
+===== FILE: C:\internship\EduManage-1\lib\features\finance\domain\entities\fee_payment.freezed.dart =====
+
+// coverage:ignore-file
+// GENERATED CODE - DO NOT MODIFY BY HAND
+// ignore_for_file: type=lint
+// ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
+
+part of 'fee_payment.dart';
+
+// **************************************************************************
+// FreezedGenerator
+// **************************************************************************
+
+T _$identity<T>(T value) => value;
+
+final _privateConstructorUsedError = UnsupportedError(
+  'It seems like you constructed your class using `MyClass._()`. This constructor is only meant to be used by freezed and you are not supposed to need it nor use it.\nPlease check the documentation here for more information: https://github.com/rrousselGit/freezed#adding-getters-and-methods-to-our-models',
+);
+
+/// @nodoc
+mixin _$FeePayment {
+  String get id => throw _privateConstructorUsedError;
+  String get schoolId => throw _privateConstructorUsedError;
+  String get challanId => throw _privateConstructorUsedError;
+  String get studentId => throw _privateConstructorUsedError;
+  String get studentName => throw _privateConstructorUsedError;
+  String get className => throw _privateConstructorUsedError;
+
+  /// Amount received in this transaction (never the challan total).
+  double get amount => throw _privateConstructorUsedError;
+  DateTime get paidDate => throw _privateConstructorUsedError;
+
+  /// One of [PaymentMethod].
+  String get method => throw _privateConstructorUsedError;
+
+  /// Human-readable receipt number handed to the payer.
+  String get receiptNo => throw _privateConstructorUsedError;
+
+  /// Free text â€” cheque number, depositor name, "paid by uncle", etc.
+  String? get note => throw _privateConstructorUsedError;
+
+  /// The challan's outstanding balance immediately after this payment, so a
+  /// reprinted receipt still shows what it showed on the day.
+  double get balanceAfter => throw _privateConstructorUsedError;
+
+  /// Create a copy of FeePayment
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  $FeePaymentCopyWith<FeePayment> get copyWith =>
+      throw _privateConstructorUsedError;
+}
+
+/// @nodoc
+abstract class $FeePaymentCopyWith<$Res> {
+  factory $FeePaymentCopyWith(
+    FeePayment value,
+    $Res Function(FeePayment) then,
+  ) = _$FeePaymentCopyWithImpl<$Res, FeePayment>;
+  @useResult
+  $Res call({
+    String id,
+    String schoolId,
+    String challanId,
+    String studentId,
+    String studentName,
+    String className,
+    double amount,
+    DateTime paidDate,
+    String method,
+    String receiptNo,
+    String? note,
+    double balanceAfter,
+  });
+}
+
+/// @nodoc
+class _$FeePaymentCopyWithImpl<$Res, $Val extends FeePayment>
+    implements $FeePaymentCopyWith<$Res> {
+  _$FeePaymentCopyWithImpl(this._value, this._then);
+
+  // ignore: unused_field
+  final $Val _value;
+  // ignore: unused_field
+  final $Res Function($Val) _then;
+
+  /// Create a copy of FeePayment
+  /// with the given fields replaced by the non-null parameter values.
+  @pragma('vm:prefer-inline')
+  @override
+  $Res call({
+    Object? id = null,
+    Object? schoolId = null,
+    Object? challanId = null,
+    Object? studentId = null,
+    Object? studentName = null,
+    Object? className = null,
+    Object? amount = null,
+    Object? paidDate = null,
+    Object? method = null,
+    Object? receiptNo = null,
+    Object? note = freezed,
+    Object? balanceAfter = null,
+  }) {
+    return _then(
+      _value.copyWith(
+            id: null == id
+                ? _value.id
+                : id // ignore: cast_nullable_to_non_nullable
+                      as String,
+            schoolId: null == schoolId
+                ? _value.schoolId
+                : schoolId // ignore: cast_nullable_to_non_nullable
+                      as String,
+            challanId: null == challanId
+                ? _value.challanId
+                : challanId // ignore: cast_nullable_to_non_nullable
+                      as String,
+            studentId: null == studentId
+                ? _value.studentId
+                : studentId // ignore: cast_nullable_to_non_nullable
+                      as String,
+            studentName: null == studentName
+                ? _value.studentName
+                : studentName // ignore: cast_nullable_to_non_nullable
+                      as String,
+            className: null == className
+                ? _value.className
+                : className // ignore: cast_nullable_to_non_nullable
+                      as String,
+            amount: null == amount
+                ? _value.amount
+                : amount // ignore: cast_nullable_to_non_nullable
+                      as double,
+            paidDate: null == paidDate
+                ? _value.paidDate
+                : paidDate // ignore: cast_nullable_to_non_nullable
+                      as DateTime,
+            method: null == method
+                ? _value.method
+                : method // ignore: cast_nullable_to_non_nullable
+                      as String,
+            receiptNo: null == receiptNo
+                ? _value.receiptNo
+                : receiptNo // ignore: cast_nullable_to_non_nullable
+                      as String,
+            note: freezed == note
+                ? _value.note
+                : note // ignore: cast_nullable_to_non_nullable
+                      as String?,
+            balanceAfter: null == balanceAfter
+                ? _value.balanceAfter
+                : balanceAfter // ignore: cast_nullable_to_non_nullable
+                      as double,
+          )
+          as $Val,
+    );
+  }
+}
+
+/// @nodoc
+abstract class _$$FeePaymentImplCopyWith<$Res>
+    implements $FeePaymentCopyWith<$Res> {
+  factory _$$FeePaymentImplCopyWith(
+    _$FeePaymentImpl value,
+    $Res Function(_$FeePaymentImpl) then,
+  ) = __$$FeePaymentImplCopyWithImpl<$Res>;
+  @override
+  @useResult
+  $Res call({
+    String id,
+    String schoolId,
+    String challanId,
+    String studentId,
+    String studentName,
+    String className,
+    double amount,
+    DateTime paidDate,
+    String method,
+    String receiptNo,
+    String? note,
+    double balanceAfter,
+  });
+}
+
+/// @nodoc
+class __$$FeePaymentImplCopyWithImpl<$Res>
+    extends _$FeePaymentCopyWithImpl<$Res, _$FeePaymentImpl>
+    implements _$$FeePaymentImplCopyWith<$Res> {
+  __$$FeePaymentImplCopyWithImpl(
+    _$FeePaymentImpl _value,
+    $Res Function(_$FeePaymentImpl) _then,
+  ) : super(_value, _then);
+
+  /// Create a copy of FeePayment
+  /// with the given fields replaced by the non-null parameter values.
+  @pragma('vm:prefer-inline')
+  @override
+  $Res call({
+    Object? id = null,
+    Object? schoolId = null,
+    Object? challanId = null,
+    Object? studentId = null,
+    Object? studentName = null,
+    Object? className = null,
+    Object? amount = null,
+    Object? paidDate = null,
+    Object? method = null,
+    Object? receiptNo = null,
+    Object? note = freezed,
+    Object? balanceAfter = null,
+  }) {
+    return _then(
+      _$FeePaymentImpl(
+        id: null == id
+            ? _value.id
+            : id // ignore: cast_nullable_to_non_nullable
+                  as String,
+        schoolId: null == schoolId
+            ? _value.schoolId
+            : schoolId // ignore: cast_nullable_to_non_nullable
+                  as String,
+        challanId: null == challanId
+            ? _value.challanId
+            : challanId // ignore: cast_nullable_to_non_nullable
+                  as String,
+        studentId: null == studentId
+            ? _value.studentId
+            : studentId // ignore: cast_nullable_to_non_nullable
+                  as String,
+        studentName: null == studentName
+            ? _value.studentName
+            : studentName // ignore: cast_nullable_to_non_nullable
+                  as String,
+        className: null == className
+            ? _value.className
+            : className // ignore: cast_nullable_to_non_nullable
+                  as String,
+        amount: null == amount
+            ? _value.amount
+            : amount // ignore: cast_nullable_to_non_nullable
+                  as double,
+        paidDate: null == paidDate
+            ? _value.paidDate
+            : paidDate // ignore: cast_nullable_to_non_nullable
+                  as DateTime,
+        method: null == method
+            ? _value.method
+            : method // ignore: cast_nullable_to_non_nullable
+                  as String,
+        receiptNo: null == receiptNo
+            ? _value.receiptNo
+            : receiptNo // ignore: cast_nullable_to_non_nullable
+                  as String,
+        note: freezed == note
+            ? _value.note
+            : note // ignore: cast_nullable_to_non_nullable
+                  as String?,
+        balanceAfter: null == balanceAfter
+            ? _value.balanceAfter
+            : balanceAfter // ignore: cast_nullable_to_non_nullable
+                  as double,
+      ),
+    );
+  }
+}
+
+/// @nodoc
+
+class _$FeePaymentImpl extends _FeePayment {
+  const _$FeePaymentImpl({
+    required this.id,
+    required this.schoolId,
+    required this.challanId,
+    required this.studentId,
+    required this.studentName,
+    required this.className,
+    required this.amount,
+    required this.paidDate,
+    required this.method,
+    required this.receiptNo,
+    this.note,
+    this.balanceAfter = 0,
+  }) : super._();
+
+  @override
+  final String id;
+  @override
+  final String schoolId;
+  @override
+  final String challanId;
+  @override
+  final String studentId;
+  @override
+  final String studentName;
+  @override
+  final String className;
+
+  /// Amount received in this transaction (never the challan total).
+  @override
+  final double amount;
+  @override
+  final DateTime paidDate;
+
+  /// One of [PaymentMethod].
+  @override
+  final String method;
+
+  /// Human-readable receipt number handed to the payer.
+  @override
+  final String receiptNo;
+
+  /// Free text â€” cheque number, depositor name, "paid by uncle", etc.
+  @override
+  final String? note;
+
+  /// The challan's outstanding balance immediately after this payment, so a
+  /// reprinted receipt still shows what it showed on the day.
+  @override
+  @JsonKey()
+  final double balanceAfter;
+
+  @override
+  String toString() {
+    return 'FeePayment(id: $id, schoolId: $schoolId, challanId: $challanId, studentId: $studentId, studentName: $studentName, className: $className, amount: $amount, paidDate: $paidDate, method: $method, receiptNo: $receiptNo, note: $note, balanceAfter: $balanceAfter)';
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other.runtimeType == runtimeType &&
+            other is _$FeePaymentImpl &&
+            (identical(other.id, id) || other.id == id) &&
+            (identical(other.schoolId, schoolId) ||
+                other.schoolId == schoolId) &&
+            (identical(other.challanId, challanId) ||
+                other.challanId == challanId) &&
+            (identical(other.studentId, studentId) ||
+                other.studentId == studentId) &&
+            (identical(other.studentName, studentName) ||
+                other.studentName == studentName) &&
+            (identical(other.className, className) ||
+                other.className == className) &&
+            (identical(other.amount, amount) || other.amount == amount) &&
+            (identical(other.paidDate, paidDate) ||
+                other.paidDate == paidDate) &&
+            (identical(other.method, method) || other.method == method) &&
+            (identical(other.receiptNo, receiptNo) ||
+                other.receiptNo == receiptNo) &&
+            (identical(other.note, note) || other.note == note) &&
+            (identical(other.balanceAfter, balanceAfter) ||
+                other.balanceAfter == balanceAfter));
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    runtimeType,
+    id,
+    schoolId,
+    challanId,
+    studentId,
+    studentName,
+    className,
+    amount,
+    paidDate,
+    method,
+    receiptNo,
+    note,
+    balanceAfter,
+  );
+
+  /// Create a copy of FeePayment
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  @override
+  @pragma('vm:prefer-inline')
+  _$$FeePaymentImplCopyWith<_$FeePaymentImpl> get copyWith =>
+      __$$FeePaymentImplCopyWithImpl<_$FeePaymentImpl>(this, _$identity);
+}
+
+abstract class _FeePayment extends FeePayment {
+  const factory _FeePayment({
+    required final String id,
+    required final String schoolId,
+    required final String challanId,
+    required final String studentId,
+    required final String studentName,
+    required final String className,
+    required final double amount,
+    required final DateTime paidDate,
+    required final String method,
+    required final String receiptNo,
+    final String? note,
+    final double balanceAfter,
+  }) = _$FeePaymentImpl;
+  const _FeePayment._() : super._();
+
+  @override
+  String get id;
+  @override
+  String get schoolId;
+  @override
+  String get challanId;
+  @override
+  String get studentId;
+  @override
+  String get studentName;
+  @override
+  String get className;
+
+  /// Amount received in this transaction (never the challan total).
+  @override
+  double get amount;
+  @override
+  DateTime get paidDate;
+
+  /// One of [PaymentMethod].
+  @override
+  String get method;
+
+  /// Human-readable receipt number handed to the payer.
+  @override
+  String get receiptNo;
+
+  /// Free text â€” cheque number, depositor name, "paid by uncle", etc.
+  @override
+  String? get note;
+
+  /// The challan's outstanding balance immediately after this payment, so a
+  /// reprinted receipt still shows what it showed on the day.
+  @override
+  double get balanceAfter;
+
+  /// Create a copy of FeePayment
+  /// with the given fields replaced by the non-null parameter values.
+  @override
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  _$$FeePaymentImplCopyWith<_$FeePaymentImpl> get copyWith =>
+      throw _privateConstructorUsedError;
+}
+
+
+===== FILE: C:\internship\EduManage-1\lib\features\finance\domain\entities\fee_plan.dart =====
+
+/// Domain entity â€” a fee plan: the schedule of fee amounts that apply either to
+/// a whole class (a default) or to a single student (an override). Audit Â§B.4
+/// documents this as genuinely two-tier, so one entity carries both via
+/// [scope] rather than forking a class-plan and a student-plan type.
+///
+/// Pure Dart: no Flutter, no Supabase. The eight recurring fee categories plus
+/// [lateFee] are flattened here (they map to `FeeCategoryData` in the UI layer);
+/// [increaseFeePercent] is class-plan-only and [installments] student-plan-only.
+library;
+
+import 'package:freezed_annotation/freezed_annotation.dart';
+
+part 'fee_plan.freezed.dart';
+
+/// Which tier a [FeePlan] sits at (audit Â§B.4 "FeePlan hierarchy â€” two-tier").
+enum PlanScope {
+  /// A per-ClassSection default (carries "Increase in Fee %").
+  classPlan,
+
+  /// A per-student override (carries "No. of Installments").
+  studentPlan,
+}
+
+@freezed
+class FeePlan with _$FeePlan {
+  const FeePlan._();
+
+  const factory FeePlan({
+    required String id,
+    required String schoolId,
+    required PlanScope scope,
+    required String className,
+    // Present depending on [scope]: class plans carry [classId] only; student
+    // plans carry [studentId] + [studentName].
+    String? classId,
+    String? studentId,
+    String? studentName,
+    // â”€â”€ Fee categories (audit Â§B.4) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+    @Default(0) double admission,
+    @Default(0) double annual,
+    @Default(0) double security,
+    @Default(0) double tuition,
+    @Default(0) double lab,
+    @Default(0) double sport,
+    @Default(0) double exam,
+    @Default(0) double other,
+
+    /// Late fee / fine â€” audit Part-E decision 6 (the reference site had none).
+    @Default(0) double lateFee,
+
+    /// Class-plan only: annual fee escalation, per audit Â§B.4's unique field.
+    double? increaseFeePercent,
+
+    /// Student-plan only: number of installments the plan is split into.
+    int? installments,
+  }) = _FeePlan;
+
+  /// Sum of the eight recurring categories (late fee excluded â€” it's a fine,
+  /// not part of the standing fee).
+  double get baseTotal =>
+      admission + annual + security + tuition + lab + sport + exam + other;
+
+  /// Everything except tuition: the one-off / annual charges a family settles
+  /// when the student joins, rather than month by month.
+  double get oneTimeTotal => baseTotal - tuition;
+
+  /// How the plan is actually billed (see [InstallmentSchedule]).
+  ///
+  /// [tuitionDiscountPercent] is a scholarship â€” scholarships apply to tuition
+  /// only, so the discount reduces the tuition pot and never the joining fees.
+  InstallmentSchedule schedule({double tuitionDiscountPercent = 0}) =>
+      InstallmentSchedule.from(
+        oneTime: oneTimeTotal,
+        tuition: tuition,
+        count: (installments ?? 1).clamp(1, 60),
+        tuitionDiscountPercent: tuitionDiscountPercent.clamp(0, 100),
+      );
+}
+
+/// The real-world billing shape for a student plan:
+///
+/// * **First challan** â€” every non-tuition fee (admission, annual, security,
+///   lab, sport, exam, other) *plus* the first month's share of tuition.
+/// * **Every later challan** â€” that month's tuition share, nothing else.
+///
+/// A scholarship discounts tuition only, so it shrinks each tuition share
+/// evenly and leaves the joining fees untouched. Rounding is absorbed by the
+/// final instalment, so the challans always sum to the payable total exactly.
+class InstallmentSchedule {
+  const InstallmentSchedule({
+    required this.oneTime,
+    required this.tuitionGross,
+    required this.tuitionDiscount,
+    required this.amounts,
+  });
+
+  factory InstallmentSchedule.from({
+    required double oneTime,
+    required double tuition,
+    required int count,
+    required double tuitionDiscountPercent,
+  }) {
+    final n = count < 1 ? 1 : count;
+    final discount = tuition * tuitionDiscountPercent / 100;
+    final payableTuition = tuition - discount;
+    final perMonth = payableTuition / n;
+
+    final amounts = <double>[];
+    var running = 0.0;
+    for (var i = 0; i < n; i++) {
+      // The last instalment takes whatever rounding left behind, so the
+      // schedule sums to the payable total to the paisa.
+      final share = i == n - 1
+          ? double.parse((payableTuition - running).toStringAsFixed(2))
+          : double.parse(perMonth.toStringAsFixed(2));
+      running += share;
+      amounts.add(
+        i == 0 ? double.parse((oneTime + share).toStringAsFixed(2)) : share,
+      );
+    }
+    return InstallmentSchedule(
+      oneTime: oneTime,
+      tuitionGross: tuition,
+      tuitionDiscount: discount,
+      amounts: amounts,
+    );
+  }
+
+  /// Non-tuition fees, all billed on the first challan.
+  final double oneTime;
+
+  /// Tuition before any scholarship.
+  final double tuitionGross;
+
+  /// The scholarship amount taken off tuition.
+  final double tuitionDiscount;
+
+  /// One amount per challan, in order. `amounts.first` is the joining challan.
+  final List<double> amounts;
+
+  int get count => amounts.length;
+
+  double get tuitionPayable => tuitionGross - tuitionDiscount;
+
+  /// What the family pays across the whole plan.
+  double get total => oneTime + tuitionPayable;
+
+  /// The recurring monthly amount (every challan after the first).
+  double get perMonthTuition => amounts.length > 1 ? amounts[1] : 0;
+}
+
+
+===== FILE: C:\internship\EduManage-1\lib\features\finance\domain\entities\fee_plan.freezed.dart =====
+
+// coverage:ignore-file
+// GENERATED CODE - DO NOT MODIFY BY HAND
+// ignore_for_file: type=lint
+// ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
+
+part of 'fee_plan.dart';
+
+// **************************************************************************
+// FreezedGenerator
+// **************************************************************************
+
+T _$identity<T>(T value) => value;
+
+final _privateConstructorUsedError = UnsupportedError(
+  'It seems like you constructed your class using `MyClass._()`. This constructor is only meant to be used by freezed and you are not supposed to need it nor use it.\nPlease check the documentation here for more information: https://github.com/rrousselGit/freezed#adding-getters-and-methods-to-our-models',
+);
+
+/// @nodoc
+mixin _$FeePlan {
+  String get id => throw _privateConstructorUsedError;
+  String get schoolId => throw _privateConstructorUsedError;
+  PlanScope get scope => throw _privateConstructorUsedError;
+  String get className =>
+      throw _privateConstructorUsedError; // Present depending on [scope]: class plans carry [classId] only; student
+  // plans carry [studentId] + [studentName].
+  String? get classId => throw _privateConstructorUsedError;
+  String? get studentId => throw _privateConstructorUsedError;
+  String? get studentName =>
+      throw _privateConstructorUsedError; // â”€â”€ Fee categories (audit Â§B.4) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  double get admission => throw _privateConstructorUsedError;
+  double get annual => throw _privateConstructorUsedError;
+  double get security => throw _privateConstructorUsedError;
+  double get tuition => throw _privateConstructorUsedError;
+  double get lab => throw _privateConstructorUsedError;
+  double get sport => throw _privateConstructorUsedError;
+  double get exam => throw _privateConstructorUsedError;
+  double get other => throw _privateConstructorUsedError;
+
+  /// Late fee / fine â€” audit Part-E decision 6 (the reference site had none).
+  double get lateFee => throw _privateConstructorUsedError;
+
+  /// Class-plan only: annual fee escalation, per audit Â§B.4's unique field.
+  double? get increaseFeePercent => throw _privateConstructorUsedError;
+
+  /// Student-plan only: number of installments the plan is split into.
+  int? get installments => throw _privateConstructorUsedError;
+
+  /// Create a copy of FeePlan
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  $FeePlanCopyWith<FeePlan> get copyWith => throw _privateConstructorUsedError;
+}
+
+/// @nodoc
+abstract class $FeePlanCopyWith<$Res> {
+  factory $FeePlanCopyWith(FeePlan value, $Res Function(FeePlan) then) =
+      _$FeePlanCopyWithImpl<$Res, FeePlan>;
+  @useResult
+  $Res call({
+    String id,
+    String schoolId,
+    PlanScope scope,
+    String className,
+    String? classId,
+    String? studentId,
+    String? studentName,
+    double admission,
+    double annual,
+    double security,
+    double tuition,
+    double lab,
+    double sport,
+    double exam,
+    double other,
+    double lateFee,
+    double? increaseFeePercent,
+    int? installments,
+  });
+}
+
+/// @nodoc
+class _$FeePlanCopyWithImpl<$Res, $Val extends FeePlan>
+    implements $FeePlanCopyWith<$Res> {
+  _$FeePlanCopyWithImpl(this._value, this._then);
+
+  // ignore: unused_field
+  final $Val _value;
+  // ignore: unused_field
+  final $Res Function($Val) _then;
+
+  /// Create a copy of FeePlan
+  /// with the given fields replaced by the non-null parameter values.
+  @pragma('vm:prefer-inline')
+  @override
+  $Res call({
+    Object? id = null,
+    Object? schoolId = null,
+    Object? scope = null,
+    Object? className = null,
+    Object? classId = freezed,
+    Object? studentId = freezed,
+    Object? studentName = freezed,
+    Object? admission = null,
+    Object? annual = null,
+    Object? security = null,
+    Object? tuition = null,
+    Object? lab = null,
+    Object? sport = null,
+    Object? exam = null,
+    Object? other = null,
+    Object? lateFee = null,
+    Object? increaseFeePercent = freezed,
+    Object? installments = freezed,
+  }) {
+    return _then(
+      _value.copyWith(
+            id: null == id
+                ? _value.id
+                : id // ignore: cast_nullable_to_non_nullable
+                      as String,
+            schoolId: null == schoolId
+                ? _value.schoolId
+                : schoolId // ignore: cast_nullable_to_non_nullable
+                      as String,
+            scope: null == scope
+                ? _value.scope
+                : scope // ignore: cast_nullable_to_non_nullable
+                      as PlanScope,
+            className: null == className
+                ? _value.className
+                : className // ignore: cast_nullable_to_non_nullable
+                      as String,
+            classId: freezed == classId
+                ? _value.classId
+                : classId // ignore: cast_nullable_to_non_nullable
+                      as String?,
+            studentId: freezed == studentId
+                ? _value.studentId
+                : studentId // ignore: cast_nullable_to_non_nullable
+                      as String?,
+            studentName: freezed == studentName
+                ? _value.studentName
+                : studentName // ignore: cast_nullable_to_non_nullable
+                      as String?,
+            admission: null == admission
+                ? _value.admission
+                : admission // ignore: cast_nullable_to_non_nullable
+                      as double,
+            annual: null == annual
+                ? _value.annual
+                : annual // ignore: cast_nullable_to_non_nullable
+                      as double,
+            security: null == security
+                ? _value.security
+                : security // ignore: cast_nullable_to_non_nullable
+                      as double,
+            tuition: null == tuition
+                ? _value.tuition
+                : tuition // ignore: cast_nullable_to_non_nullable
+                      as double,
+            lab: null == lab
+                ? _value.lab
+                : lab // ignore: cast_nullable_to_non_nullable
+                      as double,
+            sport: null == sport
+                ? _value.sport
+                : sport // ignore: cast_nullable_to_non_nullable
+                      as double,
+            exam: null == exam
+                ? _value.exam
+                : exam // ignore: cast_nullable_to_non_nullable
+                      as double,
+            other: null == other
+                ? _value.other
+                : other // ignore: cast_nullable_to_non_nullable
+                      as double,
+            lateFee: null == lateFee
+                ? _value.lateFee
+                : lateFee // ignore: cast_nullable_to_non_nullable
+                      as double,
+            increaseFeePercent: freezed == increaseFeePercent
+                ? _value.increaseFeePercent
+                : increaseFeePercent // ignore: cast_nullable_to_non_nullable
+                      as double?,
+            installments: freezed == installments
+                ? _value.installments
+                : installments // ignore: cast_nullable_to_non_nullable
+                      as int?,
+          )
+          as $Val,
+    );
+  }
+}
+
+/// @nodoc
+abstract class _$$FeePlanImplCopyWith<$Res> implements $FeePlanCopyWith<$Res> {
+  factory _$$FeePlanImplCopyWith(
+    _$FeePlanImpl value,
+    $Res Function(_$FeePlanImpl) then,
+  ) = __$$FeePlanImplCopyWithImpl<$Res>;
+  @override
+  @useResult
+  $Res call({
+    String id,
+    String schoolId,
+    PlanScope scope,
+    String className,
+    String? classId,
+    String? studentId,
+    String? studentName,
+    double admission,
+    double annual,
+    double security,
+    double tuition,
+    double lab,
+    double sport,
+    double exam,
+    double other,
+    double lateFee,
+    double? increaseFeePercent,
+    int? installments,
+  });
+}
+
+/// @nodoc
+class __$$FeePlanImplCopyWithImpl<$Res>
+    extends _$FeePlanCopyWithImpl<$Res, _$FeePlanImpl>
+    implements _$$FeePlanImplCopyWith<$Res> {
+  __$$FeePlanImplCopyWithImpl(
+    _$FeePlanImpl _value,
+    $Res Function(_$FeePlanImpl) _then,
+  ) : super(_value, _then);
+
+  /// Create a copy of FeePlan
+  /// with the given fields replaced by the non-null parameter values.
+  @pragma('vm:prefer-inline')
+  @override
+  $Res call({
+    Object? id = null,
+    Object? schoolId = null,
+    Object? scope = null,
+    Object? className = null,
+    Object? classId = freezed,
+    Object? studentId = freezed,
+    Object? studentName = freezed,
+    Object? admission = null,
+    Object? annual = null,
+    Object? security = null,
+    Object? tuition = null,
+    Object? lab = null,
+    Object? sport = null,
+    Object? exam = null,
+    Object? other = null,
+    Object? lateFee = null,
+    Object? increaseFeePercent = freezed,
+    Object? installments = freezed,
+  }) {
+    return _then(
+      _$FeePlanImpl(
+        id: null == id
+            ? _value.id
+            : id // ignore: cast_nullable_to_non_nullable
+                  as String,
+        schoolId: null == schoolId
+            ? _value.schoolId
+            : schoolId // ignore: cast_nullable_to_non_nullable
+                  as String,
+        scope: null == scope
+            ? _value.scope
+            : scope // ignore: cast_nullable_to_non_nullable
+                  as PlanScope,
+        className: null == className
+            ? _value.className
+            : className // ignore: cast_nullable_to_non_nullable
+                  as String,
+        classId: freezed == classId
+            ? _value.classId
+            : classId // ignore: cast_nullable_to_non_nullable
+                  as String?,
+        studentId: freezed == studentId
+            ? _value.studentId
+            : studentId // ignore: cast_nullable_to_non_nullable
+                  as String?,
+        studentName: freezed == studentName
+            ? _value.studentName
+            : studentName // ignore: cast_nullable_to_non_nullable
+                  as String?,
+        admission: null == admission
+            ? _value.admission
+            : admission // ignore: cast_nullable_to_non_nullable
+                  as double,
+        annual: null == annual
+            ? _value.annual
+            : annual // ignore: cast_nullable_to_non_nullable
+                  as double,
+        security: null == security
+            ? _value.security
+            : security // ignore: cast_nullable_to_non_nullable
+                  as double,
+        tuition: null == tuition
+            ? _value.tuition
+            : tuition // ignore: cast_nullable_to_non_nullable
+                  as double,
+        lab: null == lab
+            ? _value.lab
+            : lab // ignore: cast_nullable_to_non_nullable
+                  as double,
+        sport: null == sport
+            ? _value.sport
+            : sport // ignore: cast_nullable_to_non_nullable
+                  as double,
+        exam: null == exam
+            ? _value.exam
+            : exam // ignore: cast_nullable_to_non_nullable
+                  as double,
+        other: null == other
+            ? _value.other
+            : other // ignore: cast_nullable_to_non_nullable
+                  as double,
+        lateFee: null == lateFee
+            ? _value.lateFee
+            : lateFee // ignore: cast_nullable_to_non_nullable
+                  as double,
+        increaseFeePercent: freezed == increaseFeePercent
+            ? _value.increaseFeePercent
+            : increaseFeePercent // ignore: cast_nullable_to_non_nullable
+                  as double?,
+        installments: freezed == installments
+            ? _value.installments
+            : installments // ignore: cast_nullable_to_non_nullable
+                  as int?,
+      ),
+    );
+  }
+}
+
+/// @nodoc
+
+class _$FeePlanImpl extends _FeePlan {
+  const _$FeePlanImpl({
+    required this.id,
+    required this.schoolId,
+    required this.scope,
+    required this.className,
+    this.classId,
+    this.studentId,
+    this.studentName,
+    this.admission = 0,
+    this.annual = 0,
+    this.security = 0,
+    this.tuition = 0,
+    this.lab = 0,
+    this.sport = 0,
+    this.exam = 0,
+    this.other = 0,
+    this.lateFee = 0,
+    this.increaseFeePercent,
+    this.installments,
+  }) : super._();
+
+  @override
+  final String id;
+  @override
+  final String schoolId;
+  @override
+  final PlanScope scope;
+  @override
+  final String className;
+  // Present depending on [scope]: class plans carry [classId] only; student
+  // plans carry [studentId] + [studentName].
+  @override
+  final String? classId;
+  @override
+  final String? studentId;
+  @override
+  final String? studentName;
+  // â”€â”€ Fee categories (audit Â§B.4) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  @override
+  @JsonKey()
+  final double admission;
+  @override
+  @JsonKey()
+  final double annual;
+  @override
+  @JsonKey()
+  final double security;
+  @override
+  @JsonKey()
+  final double tuition;
+  @override
+  @JsonKey()
+  final double lab;
+  @override
+  @JsonKey()
+  final double sport;
+  @override
+  @JsonKey()
+  final double exam;
+  @override
+  @JsonKey()
+  final double other;
+
+  /// Late fee / fine â€” audit Part-E decision 6 (the reference site had none).
+  @override
+  @JsonKey()
+  final double lateFee;
+
+  /// Class-plan only: annual fee escalation, per audit Â§B.4's unique field.
+  @override
+  final double? increaseFeePercent;
+
+  /// Student-plan only: number of installments the plan is split into.
+  @override
+  final int? installments;
+
+  @override
+  String toString() {
+    return 'FeePlan(id: $id, schoolId: $schoolId, scope: $scope, className: $className, classId: $classId, studentId: $studentId, studentName: $studentName, admission: $admission, annual: $annual, security: $security, tuition: $tuition, lab: $lab, sport: $sport, exam: $exam, other: $other, lateFee: $lateFee, increaseFeePercent: $increaseFeePercent, installments: $installments)';
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other.runtimeType == runtimeType &&
+            other is _$FeePlanImpl &&
+            (identical(other.id, id) || other.id == id) &&
+            (identical(other.schoolId, schoolId) ||
+                other.schoolId == schoolId) &&
+            (identical(other.scope, scope) || other.scope == scope) &&
+            (identical(other.className, className) ||
+                other.className == className) &&
+            (identical(other.classId, classId) || other.classId == classId) &&
+            (identical(other.studentId, studentId) ||
+                other.studentId == studentId) &&
+            (identical(other.studentName, studentName) ||
+                other.studentName == studentName) &&
+            (identical(other.admission, admission) ||
+                other.admission == admission) &&
+            (identical(other.annual, annual) || other.annual == annual) &&
+            (identical(other.security, security) ||
+                other.security == security) &&
+            (identical(other.tuition, tuition) || other.tuition == tuition) &&
+            (identical(other.lab, lab) || other.lab == lab) &&
+            (identical(other.sport, sport) || other.sport == sport) &&
+            (identical(other.exam, exam) || other.exam == exam) &&
+            (identical(other.other, this.other) || other.other == this.other) &&
+            (identical(other.lateFee, lateFee) || other.lateFee == lateFee) &&
+            (identical(other.increaseFeePercent, increaseFeePercent) ||
+                other.increaseFeePercent == increaseFeePercent) &&
+            (identical(other.installments, installments) ||
+                other.installments == installments));
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    runtimeType,
+    id,
+    schoolId,
+    scope,
+    className,
+    classId,
+    studentId,
+    studentName,
+    admission,
+    annual,
+    security,
+    tuition,
+    lab,
+    sport,
+    exam,
+    other,
+    lateFee,
+    increaseFeePercent,
+    installments,
+  );
+
+  /// Create a copy of FeePlan
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  @override
+  @pragma('vm:prefer-inline')
+  _$$FeePlanImplCopyWith<_$FeePlanImpl> get copyWith =>
+      __$$FeePlanImplCopyWithImpl<_$FeePlanImpl>(this, _$identity);
+}
+
+abstract class _FeePlan extends FeePlan {
+  const factory _FeePlan({
+    required final String id,
+    required final String schoolId,
+    required final PlanScope scope,
+    required final String className,
+    final String? classId,
+    final String? studentId,
+    final String? studentName,
+    final double admission,
+    final double annual,
+    final double security,
+    final double tuition,
+    final double lab,
+    final double sport,
+    final double exam,
+    final double other,
+    final double lateFee,
+    final double? increaseFeePercent,
+    final int? installments,
+  }) = _$FeePlanImpl;
+  const _FeePlan._() : super._();
+
+  @override
+  String get id;
+  @override
+  String get schoolId;
+  @override
+  PlanScope get scope;
+  @override
+  String get className; // Present depending on [scope]: class plans carry [classId] only; student
+  // plans carry [studentId] + [studentName].
+  @override
+  String? get classId;
+  @override
+  String? get studentId;
+  @override
+  String? get studentName; // â”€â”€ Fee categories (audit Â§B.4) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  @override
+  double get admission;
+  @override
+  double get annual;
+  @override
+  double get security;
+  @override
+  double get tuition;
+  @override
+  double get lab;
+  @override
+  double get sport;
+  @override
+  double get exam;
+  @override
+  double get other;
+
+  /// Late fee / fine â€” audit Part-E decision 6 (the reference site had none).
+  @override
+  double get lateFee;
+
+  /// Class-plan only: annual fee escalation, per audit Â§B.4's unique field.
+  @override
+  double? get increaseFeePercent;
+
+  /// Student-plan only: number of installments the plan is split into.
+  @override
+  int? get installments;
+
+  /// Create a copy of FeePlan
+  /// with the given fields replaced by the non-null parameter values.
+  @override
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  _$$FeePlanImplCopyWith<_$FeePlanImpl> get copyWith =>
+      throw _privateConstructorUsedError;
+}
+
+
+===== FILE: C:\internship\EduManage-1\lib\features\finance\domain\entities\finance_refs.dart =====
+
+/// Lightweight read-only references to a class and a student, used by the
+/// Finance screens' pickers and work queues (New Classes / New Admission).
+///
+/// These are intentionally minimal projections â€” the authoritative Class and
+/// Student entities live in Ayesha's School/Student modules. In Phase 2 the
+/// finance directory repository maps `class_sections` / `students` rows into
+/// these; for Phase 1 they are seeded locally so finance screens work without a
+/// cross-module dependency (build_plan Â§4C integration note).
+///
+/// Pure Dart, freezed for value equality (so they work as dropdown values).
+library;
+
+import 'package:freezed_annotation/freezed_annotation.dart';
+
+part 'finance_refs.freezed.dart';
+
+@freezed
+class ClassRef with _$ClassRef {
+  const factory ClassRef({required String id, required String name}) =
+      _ClassRef;
+}
+
+@freezed
+class StudentRef with _$StudentRef {
+  const factory StudentRef({
+    required String id,
+    required String name,
+    required String className,
+  }) = _StudentRef;
+}
+
+
+===== FILE: C:\internship\EduManage-1\lib\features\finance\domain\entities\finance_refs.freezed.dart =====
+
+// coverage:ignore-file
+// GENERATED CODE - DO NOT MODIFY BY HAND
+// ignore_for_file: type=lint
+// ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
+
+part of 'finance_refs.dart';
+
+// **************************************************************************
+// FreezedGenerator
+// **************************************************************************
+
+T _$identity<T>(T value) => value;
+
+final _privateConstructorUsedError = UnsupportedError(
+  'It seems like you constructed your class using `MyClass._()`. This constructor is only meant to be used by freezed and you are not supposed to need it nor use it.\nPlease check the documentation here for more information: https://github.com/rrousselGit/freezed#adding-getters-and-methods-to-our-models',
+);
+
+/// @nodoc
+mixin _$ClassRef {
+  String get id => throw _privateConstructorUsedError;
+  String get name => throw _privateConstructorUsedError;
+
+  /// Create a copy of ClassRef
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  $ClassRefCopyWith<ClassRef> get copyWith =>
+      throw _privateConstructorUsedError;
+}
+
+/// @nodoc
+abstract class $ClassRefCopyWith<$Res> {
+  factory $ClassRefCopyWith(ClassRef value, $Res Function(ClassRef) then) =
+      _$ClassRefCopyWithImpl<$Res, ClassRef>;
+  @useResult
+  $Res call({String id, String name});
+}
+
+/// @nodoc
+class _$ClassRefCopyWithImpl<$Res, $Val extends ClassRef>
+    implements $ClassRefCopyWith<$Res> {
+  _$ClassRefCopyWithImpl(this._value, this._then);
+
+  // ignore: unused_field
+  final $Val _value;
+  // ignore: unused_field
+  final $Res Function($Val) _then;
+
+  /// Create a copy of ClassRef
+  /// with the given fields replaced by the non-null parameter values.
+  @pragma('vm:prefer-inline')
+  @override
+  $Res call({Object? id = null, Object? name = null}) {
+    return _then(
+      _value.copyWith(
+            id: null == id
+                ? _value.id
+                : id // ignore: cast_nullable_to_non_nullable
+                      as String,
+            name: null == name
+                ? _value.name
+                : name // ignore: cast_nullable_to_non_nullable
+                      as String,
+          )
+          as $Val,
+    );
+  }
+}
+
+/// @nodoc
+abstract class _$$ClassRefImplCopyWith<$Res>
+    implements $ClassRefCopyWith<$Res> {
+  factory _$$ClassRefImplCopyWith(
+    _$ClassRefImpl value,
+    $Res Function(_$ClassRefImpl) then,
+  ) = __$$ClassRefImplCopyWithImpl<$Res>;
+  @override
+  @useResult
+  $Res call({String id, String name});
+}
+
+/// @nodoc
+class __$$ClassRefImplCopyWithImpl<$Res>
+    extends _$ClassRefCopyWithImpl<$Res, _$ClassRefImpl>
+    implements _$$ClassRefImplCopyWith<$Res> {
+  __$$ClassRefImplCopyWithImpl(
+    _$ClassRefImpl _value,
+    $Res Function(_$ClassRefImpl) _then,
+  ) : super(_value, _then);
+
+  /// Create a copy of ClassRef
+  /// with the given fields replaced by the non-null parameter values.
+  @pragma('vm:prefer-inline')
+  @override
+  $Res call({Object? id = null, Object? name = null}) {
+    return _then(
+      _$ClassRefImpl(
+        id: null == id
+            ? _value.id
+            : id // ignore: cast_nullable_to_non_nullable
+                  as String,
+        name: null == name
+            ? _value.name
+            : name // ignore: cast_nullable_to_non_nullable
+                  as String,
+      ),
+    );
+  }
+}
+
+/// @nodoc
+
+class _$ClassRefImpl implements _ClassRef {
+  const _$ClassRefImpl({required this.id, required this.name});
+
+  @override
+  final String id;
+  @override
+  final String name;
+
+  @override
+  String toString() {
+    return 'ClassRef(id: $id, name: $name)';
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other.runtimeType == runtimeType &&
+            other is _$ClassRefImpl &&
+            (identical(other.id, id) || other.id == id) &&
+            (identical(other.name, name) || other.name == name));
+  }
+
+  @override
+  int get hashCode => Object.hash(runtimeType, id, name);
+
+  /// Create a copy of ClassRef
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  @override
+  @pragma('vm:prefer-inline')
+  _$$ClassRefImplCopyWith<_$ClassRefImpl> get copyWith =>
+      __$$ClassRefImplCopyWithImpl<_$ClassRefImpl>(this, _$identity);
+}
+
+abstract class _ClassRef implements ClassRef {
+  const factory _ClassRef({
+    required final String id,
+    required final String name,
+  }) = _$ClassRefImpl;
+
+  @override
+  String get id;
+  @override
+  String get name;
+
+  /// Create a copy of ClassRef
+  /// with the given fields replaced by the non-null parameter values.
+  @override
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  _$$ClassRefImplCopyWith<_$ClassRefImpl> get copyWith =>
+      throw _privateConstructorUsedError;
+}
+
+/// @nodoc
+mixin _$StudentRef {
+  String get id => throw _privateConstructorUsedError;
+  String get name => throw _privateConstructorUsedError;
+  String get className => throw _privateConstructorUsedError;
+
+  /// Create a copy of StudentRef
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  $StudentRefCopyWith<StudentRef> get copyWith =>
+      throw _privateConstructorUsedError;
+}
+
+/// @nodoc
+abstract class $StudentRefCopyWith<$Res> {
+  factory $StudentRefCopyWith(
+    StudentRef value,
+    $Res Function(StudentRef) then,
+  ) = _$StudentRefCopyWithImpl<$Res, StudentRef>;
+  @useResult
+  $Res call({String id, String name, String className});
+}
+
+/// @nodoc
+class _$StudentRefCopyWithImpl<$Res, $Val extends StudentRef>
+    implements $StudentRefCopyWith<$Res> {
+  _$StudentRefCopyWithImpl(this._value, this._then);
+
+  // ignore: unused_field
+  final $Val _value;
+  // ignore: unused_field
+  final $Res Function($Val) _then;
+
+  /// Create a copy of StudentRef
+  /// with the given fields replaced by the non-null parameter values.
+  @pragma('vm:prefer-inline')
+  @override
+  $Res call({
+    Object? id = null,
+    Object? name = null,
+    Object? className = null,
+  }) {
+    return _then(
+      _value.copyWith(
+            id: null == id
+                ? _value.id
+                : id // ignore: cast_nullable_to_non_nullable
+                      as String,
+            name: null == name
+                ? _value.name
+                : name // ignore: cast_nullable_to_non_nullable
+                      as String,
+            className: null == className
+                ? _value.className
+                : className // ignore: cast_nullable_to_non_nullable
+                      as String,
+          )
+          as $Val,
+    );
+  }
+}
+
+/// @nodoc
+abstract class _$$StudentRefImplCopyWith<$Res>
+    implements $StudentRefCopyWith<$Res> {
+  factory _$$StudentRefImplCopyWith(
+    _$StudentRefImpl value,
+    $Res Function(_$StudentRefImpl) then,
+  ) = __$$StudentRefImplCopyWithImpl<$Res>;
+  @override
+  @useResult
+  $Res call({String id, String name, String className});
+}
+
+/// @nodoc
+class __$$StudentRefImplCopyWithImpl<$Res>
+    extends _$StudentRefCopyWithImpl<$Res, _$StudentRefImpl>
+    implements _$$StudentRefImplCopyWith<$Res> {
+  __$$StudentRefImplCopyWithImpl(
+    _$StudentRefImpl _value,
+    $Res Function(_$StudentRefImpl) _then,
+  ) : super(_value, _then);
+
+  /// Create a copy of StudentRef
+  /// with the given fields replaced by the non-null parameter values.
+  @pragma('vm:prefer-inline')
+  @override
+  $Res call({
+    Object? id = null,
+    Object? name = null,
+    Object? className = null,
+  }) {
+    return _then(
+      _$StudentRefImpl(
+        id: null == id
+            ? _value.id
+            : id // ignore: cast_nullable_to_non_nullable
+                  as String,
+        name: null == name
+            ? _value.name
+            : name // ignore: cast_nullable_to_non_nullable
+                  as String,
+        className: null == className
+            ? _value.className
+            : className // ignore: cast_nullable_to_non_nullable
+                  as String,
+      ),
+    );
+  }
+}
+
+/// @nodoc
+
+class _$StudentRefImpl implements _StudentRef {
+  const _$StudentRefImpl({
+    required this.id,
+    required this.name,
+    required this.className,
+  });
+
+  @override
+  final String id;
+  @override
+  final String name;
+  @override
+  final String className;
+
+  @override
+  String toString() {
+    return 'StudentRef(id: $id, name: $name, className: $className)';
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other.runtimeType == runtimeType &&
+            other is _$StudentRefImpl &&
+            (identical(other.id, id) || other.id == id) &&
+            (identical(other.name, name) || other.name == name) &&
+            (identical(other.className, className) ||
+                other.className == className));
+  }
+
+  @override
+  int get hashCode => Object.hash(runtimeType, id, name, className);
+
+  /// Create a copy of StudentRef
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  @override
+  @pragma('vm:prefer-inline')
+  _$$StudentRefImplCopyWith<_$StudentRefImpl> get copyWith =>
+      __$$StudentRefImplCopyWithImpl<_$StudentRefImpl>(this, _$identity);
+}
+
+abstract class _StudentRef implements StudentRef {
+  const factory _StudentRef({
+    required final String id,
+    required final String name,
+    required final String className,
+  }) = _$StudentRefImpl;
+
+  @override
+  String get id;
+  @override
+  String get name;
+  @override
+  String get className;
+
+  /// Create a copy of StudentRef
+  /// with the given fields replaced by the non-null parameter values.
+  @override
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  _$$StudentRefImplCopyWith<_$StudentRefImpl> get copyWith =>
+      throw _privateConstructorUsedError;
+}
+
+
+===== FILE: C:\internship\EduManage-1\lib\features\finance\domain\entities\finance_report.dart =====
+
+/// Read-only view models for the Finance report screens.
+///
+/// [NamedSummary] wraps a [FinanceSummary] with a label so the same aggregation
+/// (reused via [FinanceSummary.fromChallans]) can be presented per-class or
+/// per-student. [YearlySummary] is the single-row-per-academic-year shape the
+/// audit's "Yearly Reports" screen shows (Total Expected / Income Till Now /
+/// Remaining).
+///
+/// Pure Dart, freezed for value equality.
+library;
+
+import 'package:freezed_annotation/freezed_annotation.dart';
+
+import 'finance_summary.dart';
+
+part 'finance_report.freezed.dart';
+
+@freezed
+class NamedSummary with _$NamedSummary {
+  const factory NamedSummary({
+    required String label,
+    String? sublabel,
+    required FinanceSummary summary,
+  }) = _NamedSummary;
+}
+
+@freezed
+class YearlySummary with _$YearlySummary {
+  const YearlySummary._();
+
+  const factory YearlySummary({
+    required String year,
+    required double expected,
+    required double collected,
+  }) = _YearlySummary;
+
+  /// Expected income not yet collected.
+  double get remaining => expected - collected;
+
+  double get collectionRate => expected == 0 ? 0 : collected / expected;
+}
+
+
+===== FILE: C:\internship\EduManage-1\lib\features\finance\domain\entities\finance_report.freezed.dart =====
+
+// coverage:ignore-file
+// GENERATED CODE - DO NOT MODIFY BY HAND
+// ignore_for_file: type=lint
+// ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
+
+part of 'finance_report.dart';
+
+// **************************************************************************
+// FreezedGenerator
+// **************************************************************************
+
+T _$identity<T>(T value) => value;
+
+final _privateConstructorUsedError = UnsupportedError(
+  'It seems like you constructed your class using `MyClass._()`. This constructor is only meant to be used by freezed and you are not supposed to need it nor use it.\nPlease check the documentation here for more information: https://github.com/rrousselGit/freezed#adding-getters-and-methods-to-our-models',
+);
+
+/// @nodoc
+mixin _$NamedSummary {
+  String get label => throw _privateConstructorUsedError;
+  String? get sublabel => throw _privateConstructorUsedError;
+  FinanceSummary get summary => throw _privateConstructorUsedError;
+
+  /// Create a copy of NamedSummary
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  $NamedSummaryCopyWith<NamedSummary> get copyWith =>
+      throw _privateConstructorUsedError;
+}
+
+/// @nodoc
+abstract class $NamedSummaryCopyWith<$Res> {
+  factory $NamedSummaryCopyWith(
+    NamedSummary value,
+    $Res Function(NamedSummary) then,
+  ) = _$NamedSummaryCopyWithImpl<$Res, NamedSummary>;
+  @useResult
+  $Res call({String label, String? sublabel, FinanceSummary summary});
+
+  $FinanceSummaryCopyWith<$Res> get summary;
+}
+
+/// @nodoc
+class _$NamedSummaryCopyWithImpl<$Res, $Val extends NamedSummary>
+    implements $NamedSummaryCopyWith<$Res> {
+  _$NamedSummaryCopyWithImpl(this._value, this._then);
+
+  // ignore: unused_field
+  final $Val _value;
+  // ignore: unused_field
+  final $Res Function($Val) _then;
+
+  /// Create a copy of NamedSummary
+  /// with the given fields replaced by the non-null parameter values.
+  @pragma('vm:prefer-inline')
+  @override
+  $Res call({
+    Object? label = null,
+    Object? sublabel = freezed,
+    Object? summary = null,
+  }) {
+    return _then(
+      _value.copyWith(
+            label: null == label
+                ? _value.label
+                : label // ignore: cast_nullable_to_non_nullable
+                      as String,
+            sublabel: freezed == sublabel
+                ? _value.sublabel
+                : sublabel // ignore: cast_nullable_to_non_nullable
+                      as String?,
+            summary: null == summary
+                ? _value.summary
+                : summary // ignore: cast_nullable_to_non_nullable
+                      as FinanceSummary,
+          )
+          as $Val,
+    );
+  }
+
+  /// Create a copy of NamedSummary
+  /// with the given fields replaced by the non-null parameter values.
+  @override
+  @pragma('vm:prefer-inline')
+  $FinanceSummaryCopyWith<$Res> get summary {
+    return $FinanceSummaryCopyWith<$Res>(_value.summary, (value) {
+      return _then(_value.copyWith(summary: value) as $Val);
+    });
+  }
+}
+
+/// @nodoc
+abstract class _$$NamedSummaryImplCopyWith<$Res>
+    implements $NamedSummaryCopyWith<$Res> {
+  factory _$$NamedSummaryImplCopyWith(
+    _$NamedSummaryImpl value,
+    $Res Function(_$NamedSummaryImpl) then,
+  ) = __$$NamedSummaryImplCopyWithImpl<$Res>;
+  @override
+  @useResult
+  $Res call({String label, String? sublabel, FinanceSummary summary});
+
+  @override
+  $FinanceSummaryCopyWith<$Res> get summary;
+}
+
+/// @nodoc
+class __$$NamedSummaryImplCopyWithImpl<$Res>
+    extends _$NamedSummaryCopyWithImpl<$Res, _$NamedSummaryImpl>
+    implements _$$NamedSummaryImplCopyWith<$Res> {
+  __$$NamedSummaryImplCopyWithImpl(
+    _$NamedSummaryImpl _value,
+    $Res Function(_$NamedSummaryImpl) _then,
+  ) : super(_value, _then);
+
+  /// Create a copy of NamedSummary
+  /// with the given fields replaced by the non-null parameter values.
+  @pragma('vm:prefer-inline')
+  @override
+  $Res call({
+    Object? label = null,
+    Object? sublabel = freezed,
+    Object? summary = null,
+  }) {
+    return _then(
+      _$NamedSummaryImpl(
+        label: null == label
+            ? _value.label
+            : label // ignore: cast_nullable_to_non_nullable
+                  as String,
+        sublabel: freezed == sublabel
+            ? _value.sublabel
+            : sublabel // ignore: cast_nullable_to_non_nullable
+                  as String?,
+        summary: null == summary
+            ? _value.summary
+            : summary // ignore: cast_nullable_to_non_nullable
+                  as FinanceSummary,
+      ),
+    );
+  }
+}
+
+/// @nodoc
+
+class _$NamedSummaryImpl implements _NamedSummary {
+  const _$NamedSummaryImpl({
+    required this.label,
+    this.sublabel,
+    required this.summary,
+  });
+
+  @override
+  final String label;
+  @override
+  final String? sublabel;
+  @override
+  final FinanceSummary summary;
+
+  @override
+  String toString() {
+    return 'NamedSummary(label: $label, sublabel: $sublabel, summary: $summary)';
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other.runtimeType == runtimeType &&
+            other is _$NamedSummaryImpl &&
+            (identical(other.label, label) || other.label == label) &&
+            (identical(other.sublabel, sublabel) ||
+                other.sublabel == sublabel) &&
+            (identical(other.summary, summary) || other.summary == summary));
+  }
+
+  @override
+  int get hashCode => Object.hash(runtimeType, label, sublabel, summary);
+
+  /// Create a copy of NamedSummary
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  @override
+  @pragma('vm:prefer-inline')
+  _$$NamedSummaryImplCopyWith<_$NamedSummaryImpl> get copyWith =>
+      __$$NamedSummaryImplCopyWithImpl<_$NamedSummaryImpl>(this, _$identity);
+}
+
+abstract class _NamedSummary implements NamedSummary {
+  const factory _NamedSummary({
+    required final String label,
+    final String? sublabel,
+    required final FinanceSummary summary,
+  }) = _$NamedSummaryImpl;
+
+  @override
+  String get label;
+  @override
+  String? get sublabel;
+  @override
+  FinanceSummary get summary;
+
+  /// Create a copy of NamedSummary
+  /// with the given fields replaced by the non-null parameter values.
+  @override
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  _$$NamedSummaryImplCopyWith<_$NamedSummaryImpl> get copyWith =>
+      throw _privateConstructorUsedError;
+}
+
+/// @nodoc
+mixin _$YearlySummary {
+  String get year => throw _privateConstructorUsedError;
+  double get expected => throw _privateConstructorUsedError;
+  double get collected => throw _privateConstructorUsedError;
+
+  /// Create a copy of YearlySummary
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  $YearlySummaryCopyWith<YearlySummary> get copyWith =>
+      throw _privateConstructorUsedError;
+}
+
+/// @nodoc
+abstract class $YearlySummaryCopyWith<$Res> {
+  factory $YearlySummaryCopyWith(
+    YearlySummary value,
+    $Res Function(YearlySummary) then,
+  ) = _$YearlySummaryCopyWithImpl<$Res, YearlySummary>;
+  @useResult
+  $Res call({String year, double expected, double collected});
+}
+
+/// @nodoc
+class _$YearlySummaryCopyWithImpl<$Res, $Val extends YearlySummary>
+    implements $YearlySummaryCopyWith<$Res> {
+  _$YearlySummaryCopyWithImpl(this._value, this._then);
+
+  // ignore: unused_field
+  final $Val _value;
+  // ignore: unused_field
+  final $Res Function($Val) _then;
+
+  /// Create a copy of YearlySummary
+  /// with the given fields replaced by the non-null parameter values.
+  @pragma('vm:prefer-inline')
+  @override
+  $Res call({
+    Object? year = null,
+    Object? expected = null,
+    Object? collected = null,
+  }) {
+    return _then(
+      _value.copyWith(
+            year: null == year
+                ? _value.year
+                : year // ignore: cast_nullable_to_non_nullable
+                      as String,
+            expected: null == expected
+                ? _value.expected
+                : expected // ignore: cast_nullable_to_non_nullable
+                      as double,
+            collected: null == collected
+                ? _value.collected
+                : collected // ignore: cast_nullable_to_non_nullable
+                      as double,
+          )
+          as $Val,
+    );
+  }
+}
+
+/// @nodoc
+abstract class _$$YearlySummaryImplCopyWith<$Res>
+    implements $YearlySummaryCopyWith<$Res> {
+  factory _$$YearlySummaryImplCopyWith(
+    _$YearlySummaryImpl value,
+    $Res Function(_$YearlySummaryImpl) then,
+  ) = __$$YearlySummaryImplCopyWithImpl<$Res>;
+  @override
+  @useResult
+  $Res call({String year, double expected, double collected});
+}
+
+/// @nodoc
+class __$$YearlySummaryImplCopyWithImpl<$Res>
+    extends _$YearlySummaryCopyWithImpl<$Res, _$YearlySummaryImpl>
+    implements _$$YearlySummaryImplCopyWith<$Res> {
+  __$$YearlySummaryImplCopyWithImpl(
+    _$YearlySummaryImpl _value,
+    $Res Function(_$YearlySummaryImpl) _then,
+  ) : super(_value, _then);
+
+  /// Create a copy of YearlySummary
+  /// with the given fields replaced by the non-null parameter values.
+  @pragma('vm:prefer-inline')
+  @override
+  $Res call({
+    Object? year = null,
+    Object? expected = null,
+    Object? collected = null,
+  }) {
+    return _then(
+      _$YearlySummaryImpl(
+        year: null == year
+            ? _value.year
+            : year // ignore: cast_nullable_to_non_nullable
+                  as String,
+        expected: null == expected
+            ? _value.expected
+            : expected // ignore: cast_nullable_to_non_nullable
+                  as double,
+        collected: null == collected
+            ? _value.collected
+            : collected // ignore: cast_nullable_to_non_nullable
+                  as double,
+      ),
+    );
+  }
+}
+
+/// @nodoc
+
+class _$YearlySummaryImpl extends _YearlySummary {
+  const _$YearlySummaryImpl({
+    required this.year,
+    required this.expected,
+    required this.collected,
+  }) : super._();
+
+  @override
+  final String year;
+  @override
+  final double expected;
+  @override
+  final double collected;
+
+  @override
+  String toString() {
+    return 'YearlySummary(year: $year, expected: $expected, collected: $collected)';
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other.runtimeType == runtimeType &&
+            other is _$YearlySummaryImpl &&
+            (identical(other.year, year) || other.year == year) &&
+            (identical(other.expected, expected) ||
+                other.expected == expected) &&
+            (identical(other.collected, collected) ||
+                other.collected == collected));
+  }
+
+  @override
+  int get hashCode => Object.hash(runtimeType, year, expected, collected);
+
+  /// Create a copy of YearlySummary
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  @override
+  @pragma('vm:prefer-inline')
+  _$$YearlySummaryImplCopyWith<_$YearlySummaryImpl> get copyWith =>
+      __$$YearlySummaryImplCopyWithImpl<_$YearlySummaryImpl>(this, _$identity);
+}
+
+abstract class _YearlySummary extends YearlySummary {
+  const factory _YearlySummary({
+    required final String year,
+    required final double expected,
+    required final double collected,
+  }) = _$YearlySummaryImpl;
+  const _YearlySummary._() : super._();
+
+  @override
+  String get year;
+  @override
+  double get expected;
+  @override
+  double get collected;
+
+  /// Create a copy of YearlySummary
+  /// with the given fields replaced by the non-null parameter values.
+  @override
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  _$$YearlySummaryImplCopyWith<_$YearlySummaryImpl> get copyWith =>
+      throw _privateConstructorUsedError;
+}
+
+
+===== FILE: C:\internship\EduManage-1\lib\features\finance\domain\entities\finance_summary.dart =====
+
+/// Domain value object â€” the aggregated finance KPIs shown on the Finance
+/// dashboard (Expected Â· Collected Â· Pending Â· Defaulters, per build_plan Â§4C).
+///
+/// Pure Dart. Computed from a set of challans by [FinanceSummary.fromChallans]
+/// so the same aggregation is never duplicated across screens.
+library;
+
+import 'package:freezed_annotation/freezed_annotation.dart';
+
+import '../../../../core/constants/app_constants.dart';
+import 'fee_challan.dart';
+
+part 'finance_summary.freezed.dart';
+
+@freezed
+class FinanceSummary with _$FinanceSummary {
+  const FinanceSummary._();
+
+  const factory FinanceSummary({
+    required double expected,
+    required double collected,
+    required double pending,
+    required int defaulters,
+
+    /// Of [pending], how much is already past its due date.
+    @Default(0) double overdue,
+
+    /// Debt rolled forward from an earlier challan and still sitting in
+    /// [pending]. Reported separately because "this month's fees" and "last
+    /// month's shortfall" are different conversations with a guardian.
+    @Default(0) double arrears,
+
+    /// Challans that have taken some money but are not settled.
+    @Default(0) int partiallyPaid,
+  }) = _FinanceSummary;
+
+  /// Collection rate as a fraction 0..1 (0 when nothing is expected).
+  double get collectionRate => expected == 0 ? 0 : collected / expected;
+
+  /// Aggregate a list of challans into the headline KPIs.
+  ///
+  /// The accounting has to survive two things a naive `status == paid` sum
+  /// gets wrong:
+  ///
+  /// * **Part payments.** Money received against an unsettled challan is
+  ///   collected, not pending. Counting only fully-paid challans understates
+  ///   the day's takings.
+  /// * **Carried-forward debt.** When a balance rolls onto the next challan it
+  ///   exists in two places â€” as the source's balance and as the target's
+  ///   arrears. Summing both double-counts the same rupees, so carried-over
+  ///   challans are excluded from [pending]: the debt is counted where it is
+  ///   now owed, not where it started.
+  ///
+  /// [expected] is therefore derived (collected + pending) rather than summed
+  /// off the challans, which keeps it equal to the real net demand.
+  /// A "defaulter" is a distinct student with at least one overdue challan.
+  factory FinanceSummary.fromChallans(List<FeeChallan> challans) {
+    var collected = 0.0;
+    var pending = 0.0;
+    var overdue = 0.0;
+    var arrears = 0.0;
+    var partiallyPaid = 0;
+    final defaulterIds = <String>{};
+
+    for (final c in challans) {
+      // Real money, wherever it landed â€” including on a challan whose
+      // remaining balance was later rolled forward.
+      collected += c.received;
+
+      if (c.status == FeeStatus.carriedOver) continue;
+
+      pending += c.balance;
+      arrears += c.arrears;
+      if (c.isPartiallyPaid) partiallyPaid++;
+      if (c.isOverdue) {
+        overdue += c.balance;
+        defaulterIds.add(c.studentId);
+      }
+    }
+
+    double round(double v) => double.parse(v.toStringAsFixed(2));
+
+    return FinanceSummary(
+      expected: round(collected + pending),
+      collected: round(collected),
+      pending: round(pending),
+      defaulters: defaulterIds.length,
+      overdue: round(overdue),
+      arrears: round(arrears),
+      partiallyPaid: partiallyPaid,
+    );
+  }
+}
+
+
+===== FILE: C:\internship\EduManage-1\lib\features\finance\domain\entities\finance_summary.freezed.dart =====
+
+// coverage:ignore-file
+// GENERATED CODE - DO NOT MODIFY BY HAND
+// ignore_for_file: type=lint
+// ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
+
+part of 'finance_summary.dart';
+
+// **************************************************************************
+// FreezedGenerator
+// **************************************************************************
+
+T _$identity<T>(T value) => value;
+
+final _privateConstructorUsedError = UnsupportedError(
+  'It seems like you constructed your class using `MyClass._()`. This constructor is only meant to be used by freezed and you are not supposed to need it nor use it.\nPlease check the documentation here for more information: https://github.com/rrousselGit/freezed#adding-getters-and-methods-to-our-models',
+);
+
+/// @nodoc
+mixin _$FinanceSummary {
+  double get expected => throw _privateConstructorUsedError;
+  double get collected => throw _privateConstructorUsedError;
+  double get pending => throw _privateConstructorUsedError;
+  int get defaulters => throw _privateConstructorUsedError;
+
+  /// Of [pending], how much is already past its due date.
+  double get overdue => throw _privateConstructorUsedError;
+
+  /// Debt rolled forward from an earlier challan and still sitting in
+  /// [pending]. Reported separately because "this month's fees" and "last
+  /// month's shortfall" are different conversations with a guardian.
+  double get arrears => throw _privateConstructorUsedError;
+
+  /// Challans that have taken some money but are not settled.
+  int get partiallyPaid => throw _privateConstructorUsedError;
+
+  /// Create a copy of FinanceSummary
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  $FinanceSummaryCopyWith<FinanceSummary> get copyWith =>
+      throw _privateConstructorUsedError;
+}
+
+/// @nodoc
+abstract class $FinanceSummaryCopyWith<$Res> {
+  factory $FinanceSummaryCopyWith(
+    FinanceSummary value,
+    $Res Function(FinanceSummary) then,
+  ) = _$FinanceSummaryCopyWithImpl<$Res, FinanceSummary>;
+  @useResult
+  $Res call({
+    double expected,
+    double collected,
+    double pending,
+    int defaulters,
+    double overdue,
+    double arrears,
+    int partiallyPaid,
+  });
+}
+
+/// @nodoc
+class _$FinanceSummaryCopyWithImpl<$Res, $Val extends FinanceSummary>
+    implements $FinanceSummaryCopyWith<$Res> {
+  _$FinanceSummaryCopyWithImpl(this._value, this._then);
+
+  // ignore: unused_field
+  final $Val _value;
+  // ignore: unused_field
+  final $Res Function($Val) _then;
+
+  /// Create a copy of FinanceSummary
+  /// with the given fields replaced by the non-null parameter values.
+  @pragma('vm:prefer-inline')
+  @override
+  $Res call({
+    Object? expected = null,
+    Object? collected = null,
+    Object? pending = null,
+    Object? defaulters = null,
+    Object? overdue = null,
+    Object? arrears = null,
+    Object? partiallyPaid = null,
+  }) {
+    return _then(
+      _value.copyWith(
+            expected: null == expected
+                ? _value.expected
+                : expected // ignore: cast_nullable_to_non_nullable
+                      as double,
+            collected: null == collected
+                ? _value.collected
+                : collected // ignore: cast_nullable_to_non_nullable
+                      as double,
+            pending: null == pending
+                ? _value.pending
+                : pending // ignore: cast_nullable_to_non_nullable
+                      as double,
+            defaulters: null == defaulters
+                ? _value.defaulters
+                : defaulters // ignore: cast_nullable_to_non_nullable
+                      as int,
+            overdue: null == overdue
+                ? _value.overdue
+                : overdue // ignore: cast_nullable_to_non_nullable
+                      as double,
+            arrears: null == arrears
+                ? _value.arrears
+                : arrears // ignore: cast_nullable_to_non_nullable
+                      as double,
+            partiallyPaid: null == partiallyPaid
+                ? _value.partiallyPaid
+                : partiallyPaid // ignore: cast_nullable_to_non_nullable
+                      as int,
+          )
+          as $Val,
+    );
+  }
+}
+
+/// @nodoc
+abstract class _$$FinanceSummaryImplCopyWith<$Res>
+    implements $FinanceSummaryCopyWith<$Res> {
+  factory _$$FinanceSummaryImplCopyWith(
+    _$FinanceSummaryImpl value,
+    $Res Function(_$FinanceSummaryImpl) then,
+  ) = __$$FinanceSummaryImplCopyWithImpl<$Res>;
+  @override
+  @useResult
+  $Res call({
+    double expected,
+    double collected,
+    double pending,
+    int defaulters,
+    double overdue,
+    double arrears,
+    int partiallyPaid,
+  });
+}
+
+/// @nodoc
+class __$$FinanceSummaryImplCopyWithImpl<$Res>
+    extends _$FinanceSummaryCopyWithImpl<$Res, _$FinanceSummaryImpl>
+    implements _$$FinanceSummaryImplCopyWith<$Res> {
+  __$$FinanceSummaryImplCopyWithImpl(
+    _$FinanceSummaryImpl _value,
+    $Res Function(_$FinanceSummaryImpl) _then,
+  ) : super(_value, _then);
+
+  /// Create a copy of FinanceSummary
+  /// with the given fields replaced by the non-null parameter values.
+  @pragma('vm:prefer-inline')
+  @override
+  $Res call({
+    Object? expected = null,
+    Object? collected = null,
+    Object? pending = null,
+    Object? defaulters = null,
+    Object? overdue = null,
+    Object? arrears = null,
+    Object? partiallyPaid = null,
+  }) {
+    return _then(
+      _$FinanceSummaryImpl(
+        expected: null == expected
+            ? _value.expected
+            : expected // ignore: cast_nullable_to_non_nullable
+                  as double,
+        collected: null == collected
+            ? _value.collected
+            : collected // ignore: cast_nullable_to_non_nullable
+                  as double,
+        pending: null == pending
+            ? _value.pending
+            : pending // ignore: cast_nullable_to_non_nullable
+                  as double,
+        defaulters: null == defaulters
+            ? _value.defaulters
+            : defaulters // ignore: cast_nullable_to_non_nullable
+                  as int,
+        overdue: null == overdue
+            ? _value.overdue
+            : overdue // ignore: cast_nullable_to_non_nullable
+                  as double,
+        arrears: null == arrears
+            ? _value.arrears
+            : arrears // ignore: cast_nullable_to_non_nullable
+                  as double,
+        partiallyPaid: null == partiallyPaid
+            ? _value.partiallyPaid
+            : partiallyPaid // ignore: cast_nullable_to_non_nullable
+                  as int,
+      ),
+    );
+  }
+}
+
+/// @nodoc
+
+class _$FinanceSummaryImpl extends _FinanceSummary {
+  const _$FinanceSummaryImpl({
+    required this.expected,
+    required this.collected,
+    required this.pending,
+    required this.defaulters,
+    this.overdue = 0,
+    this.arrears = 0,
+    this.partiallyPaid = 0,
+  }) : super._();
+
+  @override
+  final double expected;
+  @override
+  final double collected;
+  @override
+  final double pending;
+  @override
+  final int defaulters;
+
+  /// Of [pending], how much is already past its due date.
+  @override
+  @JsonKey()
+  final double overdue;
+
+  /// Debt rolled forward from an earlier challan and still sitting in
+  /// [pending]. Reported separately because "this month's fees" and "last
+  /// month's shortfall" are different conversations with a guardian.
+  @override
+  @JsonKey()
+  final double arrears;
+
+  /// Challans that have taken some money but are not settled.
+  @override
+  @JsonKey()
+  final int partiallyPaid;
+
+  @override
+  String toString() {
+    return 'FinanceSummary(expected: $expected, collected: $collected, pending: $pending, defaulters: $defaulters, overdue: $overdue, arrears: $arrears, partiallyPaid: $partiallyPaid)';
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other.runtimeType == runtimeType &&
+            other is _$FinanceSummaryImpl &&
+            (identical(other.expected, expected) ||
+                other.expected == expected) &&
+            (identical(other.collected, collected) ||
+                other.collected == collected) &&
+            (identical(other.pending, pending) || other.pending == pending) &&
+            (identical(other.defaulters, defaulters) ||
+                other.defaulters == defaulters) &&
+            (identical(other.overdue, overdue) || other.overdue == overdue) &&
+            (identical(other.arrears, arrears) || other.arrears == arrears) &&
+            (identical(other.partiallyPaid, partiallyPaid) ||
+                other.partiallyPaid == partiallyPaid));
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    runtimeType,
+    expected,
+    collected,
+    pending,
+    defaulters,
+    overdue,
+    arrears,
+    partiallyPaid,
+  );
+
+  /// Create a copy of FinanceSummary
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  @override
+  @pragma('vm:prefer-inline')
+  _$$FinanceSummaryImplCopyWith<_$FinanceSummaryImpl> get copyWith =>
+      __$$FinanceSummaryImplCopyWithImpl<_$FinanceSummaryImpl>(
+        this,
+        _$identity,
+      );
+}
+
+abstract class _FinanceSummary extends FinanceSummary {
+  const factory _FinanceSummary({
+    required final double expected,
+    required final double collected,
+    required final double pending,
+    required final int defaulters,
+    final double overdue,
+    final double arrears,
+    final int partiallyPaid,
+  }) = _$FinanceSummaryImpl;
+  const _FinanceSummary._() : super._();
+
+  @override
+  double get expected;
+  @override
+  double get collected;
+  @override
+  double get pending;
+  @override
+  int get defaulters;
+
+  /// Of [pending], how much is already past its due date.
+  @override
+  double get overdue;
+
+  /// Debt rolled forward from an earlier challan and still sitting in
+  /// [pending]. Reported separately because "this month's fees" and "last
+  /// month's shortfall" are different conversations with a guardian.
+  @override
+  double get arrears;
+
+  /// Challans that have taken some money but are not settled.
+  @override
+  int get partiallyPaid;
+
+  /// Create a copy of FinanceSummary
+  /// with the given fields replaced by the non-null parameter values.
+  @override
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  _$$FinanceSummaryImplCopyWith<_$FinanceSummaryImpl> get copyWith =>
+      throw _privateConstructorUsedError;
+}
+
+
+===== FILE: C:\internship\EduManage-1\lib\features\finance\domain\entities\scholarship.dart =====
+
+/// Domain entity â€” a scholarship awarded to a student. Two-step workflow per
+/// audit Â§B.4: awarded (as [ScholarshipStatus.pending]) then approved/rejected.
+///
+/// A scholarship is either a [percentage] discount or a flat [amount] â€” the two
+/// are mutually exclusive (audit: "Award Scholarship By Amount" is a separate
+/// flat-discount option). [scope] never includes exam fee â€” the reference site
+/// confirmed Exam Fee is never a scholarship target.
+///
+/// Pure Dart: no Flutter, no Supabase.
+library;
+
+import 'package:freezed_annotation/freezed_annotation.dart';
+
+part 'scholarship.freezed.dart';
+
+/// The seven award categories (audit Â§B.4 exact list). "Merit Based" is a label
+/// only â€” the reference site ties no score threshold to it.
+enum ScholarshipType {
+  sibling,
+  needBased,
+  staff,
+  hafizQuran,
+  meritBased,
+  other,
+  sportBased,
+}
+
+/// Which fee categories a scholarship discounts (audit Â§B.4 "Scholarship On").
+/// Exam fee is deliberately absent â€” never a valid target.
+enum ScholarshipScope { tuitionOnly, admissionOnly, both }
+
+extension ScholarshipTypeLabel on ScholarshipType {
+  String get label => switch (this) {
+    ScholarshipType.sibling => 'Sibling',
+    ScholarshipType.needBased => 'Need Based',
+    ScholarshipType.staff => 'Staff',
+    ScholarshipType.hafizQuran => 'Hafiz Quran',
+    ScholarshipType.meritBased => 'Merit Based',
+    ScholarshipType.other => 'Other',
+    ScholarshipType.sportBased => 'Sport Based',
+  };
+}
+
+extension ScholarshipScopeLabel on ScholarshipScope {
+  String get label => switch (this) {
+    ScholarshipScope.tuitionOnly => 'Tuition Only',
+    ScholarshipScope.admissionOnly => 'Admission Only',
+    ScholarshipScope.both => 'Both',
+  };
+}
+
+@freezed
+class Scholarship with _$Scholarship {
+  const Scholarship._();
+
+  const factory Scholarship({
+    required String id,
+    required String schoolId,
+    required String studentId,
+    required String studentName,
+    required String className,
+    required ScholarshipType type,
+    required ScholarshipScope scope,
+
+    /// Percentage discount (0..100). Mutually exclusive with [amount].
+    double? percentage,
+
+    /// Flat discount amount. Mutually exclusive with [percentage].
+    double? amount,
+    required String status,
+    required DateTime awardedDate,
+  }) = _Scholarship;
+
+  /// True when this award is a flat amount rather than a percentage.
+  bool get isFlatAmount => amount != null;
+
+  /// Human-readable award value, e.g. `25%` or `Rs 5,000` â€” formatting of the
+  /// money case is left to the UI; this returns the raw percent form only.
+  String get percentLabel =>
+      percentage == null ? 'â€”' : '${percentage!.toStringAsFixed(0)}%';
+}
+
+
+===== FILE: C:\internship\EduManage-1\lib\features\finance\domain\entities\scholarship.freezed.dart =====
+
+// coverage:ignore-file
+// GENERATED CODE - DO NOT MODIFY BY HAND
+// ignore_for_file: type=lint
+// ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
+
+part of 'scholarship.dart';
+
+// **************************************************************************
+// FreezedGenerator
+// **************************************************************************
+
+T _$identity<T>(T value) => value;
+
+final _privateConstructorUsedError = UnsupportedError(
+  'It seems like you constructed your class using `MyClass._()`. This constructor is only meant to be used by freezed and you are not supposed to need it nor use it.\nPlease check the documentation here for more information: https://github.com/rrousselGit/freezed#adding-getters-and-methods-to-our-models',
+);
+
+/// @nodoc
+mixin _$Scholarship {
+  String get id => throw _privateConstructorUsedError;
+  String get schoolId => throw _privateConstructorUsedError;
+  String get studentId => throw _privateConstructorUsedError;
+  String get studentName => throw _privateConstructorUsedError;
+  String get className => throw _privateConstructorUsedError;
+  ScholarshipType get type => throw _privateConstructorUsedError;
+  ScholarshipScope get scope => throw _privateConstructorUsedError;
+
+  /// Percentage discount (0..100). Mutually exclusive with [amount].
+  double? get percentage => throw _privateConstructorUsedError;
+
+  /// Flat discount amount. Mutually exclusive with [percentage].
+  double? get amount => throw _privateConstructorUsedError;
+  String get status => throw _privateConstructorUsedError;
+  DateTime get awardedDate => throw _privateConstructorUsedError;
+
+  /// Create a copy of Scholarship
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  $ScholarshipCopyWith<Scholarship> get copyWith =>
+      throw _privateConstructorUsedError;
+}
+
+/// @nodoc
+abstract class $ScholarshipCopyWith<$Res> {
+  factory $ScholarshipCopyWith(
+    Scholarship value,
+    $Res Function(Scholarship) then,
+  ) = _$ScholarshipCopyWithImpl<$Res, Scholarship>;
+  @useResult
+  $Res call({
+    String id,
+    String schoolId,
+    String studentId,
+    String studentName,
+    String className,
+    ScholarshipType type,
+    ScholarshipScope scope,
+    double? percentage,
+    double? amount,
+    String status,
+    DateTime awardedDate,
+  });
+}
+
+/// @nodoc
+class _$ScholarshipCopyWithImpl<$Res, $Val extends Scholarship>
+    implements $ScholarshipCopyWith<$Res> {
+  _$ScholarshipCopyWithImpl(this._value, this._then);
+
+  // ignore: unused_field
+  final $Val _value;
+  // ignore: unused_field
+  final $Res Function($Val) _then;
+
+  /// Create a copy of Scholarship
+  /// with the given fields replaced by the non-null parameter values.
+  @pragma('vm:prefer-inline')
+  @override
+  $Res call({
+    Object? id = null,
+    Object? schoolId = null,
+    Object? studentId = null,
+    Object? studentName = null,
+    Object? className = null,
+    Object? type = null,
+    Object? scope = null,
+    Object? percentage = freezed,
+    Object? amount = freezed,
+    Object? status = null,
+    Object? awardedDate = null,
+  }) {
+    return _then(
+      _value.copyWith(
+            id: null == id
+                ? _value.id
+                : id // ignore: cast_nullable_to_non_nullable
+                      as String,
+            schoolId: null == schoolId
+                ? _value.schoolId
+                : schoolId // ignore: cast_nullable_to_non_nullable
+                      as String,
+            studentId: null == studentId
+                ? _value.studentId
+                : studentId // ignore: cast_nullable_to_non_nullable
+                      as String,
+            studentName: null == studentName
+                ? _value.studentName
+                : studentName // ignore: cast_nullable_to_non_nullable
+                      as String,
+            className: null == className
+                ? _value.className
+                : className // ignore: cast_nullable_to_non_nullable
+                      as String,
+            type: null == type
+                ? _value.type
+                : type // ignore: cast_nullable_to_non_nullable
+                      as ScholarshipType,
+            scope: null == scope
+                ? _value.scope
+                : scope // ignore: cast_nullable_to_non_nullable
+                      as ScholarshipScope,
+            percentage: freezed == percentage
+                ? _value.percentage
+                : percentage // ignore: cast_nullable_to_non_nullable
+                      as double?,
+            amount: freezed == amount
+                ? _value.amount
+                : amount // ignore: cast_nullable_to_non_nullable
+                      as double?,
+            status: null == status
+                ? _value.status
+                : status // ignore: cast_nullable_to_non_nullable
+                      as String,
+            awardedDate: null == awardedDate
+                ? _value.awardedDate
+                : awardedDate // ignore: cast_nullable_to_non_nullable
+                      as DateTime,
+          )
+          as $Val,
+    );
+  }
+}
+
+/// @nodoc
+abstract class _$$ScholarshipImplCopyWith<$Res>
+    implements $ScholarshipCopyWith<$Res> {
+  factory _$$ScholarshipImplCopyWith(
+    _$ScholarshipImpl value,
+    $Res Function(_$ScholarshipImpl) then,
+  ) = __$$ScholarshipImplCopyWithImpl<$Res>;
+  @override
+  @useResult
+  $Res call({
+    String id,
+    String schoolId,
+    String studentId,
+    String studentName,
+    String className,
+    ScholarshipType type,
+    ScholarshipScope scope,
+    double? percentage,
+    double? amount,
+    String status,
+    DateTime awardedDate,
+  });
+}
+
+/// @nodoc
+class __$$ScholarshipImplCopyWithImpl<$Res>
+    extends _$ScholarshipCopyWithImpl<$Res, _$ScholarshipImpl>
+    implements _$$ScholarshipImplCopyWith<$Res> {
+  __$$ScholarshipImplCopyWithImpl(
+    _$ScholarshipImpl _value,
+    $Res Function(_$ScholarshipImpl) _then,
+  ) : super(_value, _then);
+
+  /// Create a copy of Scholarship
+  /// with the given fields replaced by the non-null parameter values.
+  @pragma('vm:prefer-inline')
+  @override
+  $Res call({
+    Object? id = null,
+    Object? schoolId = null,
+    Object? studentId = null,
+    Object? studentName = null,
+    Object? className = null,
+    Object? type = null,
+    Object? scope = null,
+    Object? percentage = freezed,
+    Object? amount = freezed,
+    Object? status = null,
+    Object? awardedDate = null,
+  }) {
+    return _then(
+      _$ScholarshipImpl(
+        id: null == id
+            ? _value.id
+            : id // ignore: cast_nullable_to_non_nullable
+                  as String,
+        schoolId: null == schoolId
+            ? _value.schoolId
+            : schoolId // ignore: cast_nullable_to_non_nullable
+                  as String,
+        studentId: null == studentId
+            ? _value.studentId
+            : studentId // ignore: cast_nullable_to_non_nullable
+                  as String,
+        studentName: null == studentName
+            ? _value.studentName
+            : studentName // ignore: cast_nullable_to_non_nullable
+                  as String,
+        className: null == className
+            ? _value.className
+            : className // ignore: cast_nullable_to_non_nullable
+                  as String,
+        type: null == type
+            ? _value.type
+            : type // ignore: cast_nullable_to_non_nullable
+                  as ScholarshipType,
+        scope: null == scope
+            ? _value.scope
+            : scope // ignore: cast_nullable_to_non_nullable
+                  as ScholarshipScope,
+        percentage: freezed == percentage
+            ? _value.percentage
+            : percentage // ignore: cast_nullable_to_non_nullable
+                  as double?,
+        amount: freezed == amount
+            ? _value.amount
+            : amount // ignore: cast_nullable_to_non_nullable
+                  as double?,
+        status: null == status
+            ? _value.status
+            : status // ignore: cast_nullable_to_non_nullable
+                  as String,
+        awardedDate: null == awardedDate
+            ? _value.awardedDate
+            : awardedDate // ignore: cast_nullable_to_non_nullable
+                  as DateTime,
+      ),
+    );
+  }
+}
+
+/// @nodoc
+
+class _$ScholarshipImpl extends _Scholarship {
+  const _$ScholarshipImpl({
+    required this.id,
+    required this.schoolId,
+    required this.studentId,
+    required this.studentName,
+    required this.className,
+    required this.type,
+    required this.scope,
+    this.percentage,
+    this.amount,
+    required this.status,
+    required this.awardedDate,
+  }) : super._();
+
+  @override
+  final String id;
+  @override
+  final String schoolId;
+  @override
+  final String studentId;
+  @override
+  final String studentName;
+  @override
+  final String className;
+  @override
+  final ScholarshipType type;
+  @override
+  final ScholarshipScope scope;
+
+  /// Percentage discount (0..100). Mutually exclusive with [amount].
+  @override
+  final double? percentage;
+
+  /// Flat discount amount. Mutually exclusive with [percentage].
+  @override
+  final double? amount;
+  @override
+  final String status;
+  @override
+  final DateTime awardedDate;
+
+  @override
+  String toString() {
+    return 'Scholarship(id: $id, schoolId: $schoolId, studentId: $studentId, studentName: $studentName, className: $className, type: $type, scope: $scope, percentage: $percentage, amount: $amount, status: $status, awardedDate: $awardedDate)';
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other.runtimeType == runtimeType &&
+            other is _$ScholarshipImpl &&
+            (identical(other.id, id) || other.id == id) &&
+            (identical(other.schoolId, schoolId) ||
+                other.schoolId == schoolId) &&
+            (identical(other.studentId, studentId) ||
+                other.studentId == studentId) &&
+            (identical(other.studentName, studentName) ||
+                other.studentName == studentName) &&
+            (identical(other.className, className) ||
+                other.className == className) &&
+            (identical(other.type, type) || other.type == type) &&
+            (identical(other.scope, scope) || other.scope == scope) &&
+            (identical(other.percentage, percentage) ||
+                other.percentage == percentage) &&
+            (identical(other.amount, amount) || other.amount == amount) &&
+            (identical(other.status, status) || other.status == status) &&
+            (identical(other.awardedDate, awardedDate) ||
+                other.awardedDate == awardedDate));
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    runtimeType,
+    id,
+    schoolId,
+    studentId,
+    studentName,
+    className,
+    type,
+    scope,
+    percentage,
+    amount,
+    status,
+    awardedDate,
+  );
+
+  /// Create a copy of Scholarship
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  @override
+  @pragma('vm:prefer-inline')
+  _$$ScholarshipImplCopyWith<_$ScholarshipImpl> get copyWith =>
+      __$$ScholarshipImplCopyWithImpl<_$ScholarshipImpl>(this, _$identity);
+}
+
+abstract class _Scholarship extends Scholarship {
+  const factory _Scholarship({
+    required final String id,
+    required final String schoolId,
+    required final String studentId,
+    required final String studentName,
+    required final String className,
+    required final ScholarshipType type,
+    required final ScholarshipScope scope,
+    final double? percentage,
+    final double? amount,
+    required final String status,
+    required final DateTime awardedDate,
+  }) = _$ScholarshipImpl;
+  const _Scholarship._() : super._();
+
+  @override
+  String get id;
+  @override
+  String get schoolId;
+  @override
+  String get studentId;
+  @override
+  String get studentName;
+  @override
+  String get className;
+  @override
+  ScholarshipType get type;
+  @override
+  ScholarshipScope get scope;
+
+  /// Percentage discount (0..100). Mutually exclusive with [amount].
+  @override
+  double? get percentage;
+
+  /// Flat discount amount. Mutually exclusive with [percentage].
+  @override
+  double? get amount;
+  @override
+  String get status;
+  @override
+  DateTime get awardedDate;
+
+  /// Create a copy of Scholarship
+  /// with the given fields replaced by the non-null parameter values.
+  @override
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  _$$ScholarshipImplCopyWith<_$ScholarshipImpl> get copyWith =>
+      throw _privateConstructorUsedError;
+}
+
+
+===== FILE: lib\features\finance\domain\repositories\fee_plan_repository.dart =====
+
+/// Repository interface (domain layer) for fee plans â€” serves both the Class
+/// Fee Plan and Student Fee Plan screens off one abstraction (audit Â§B.4's
+/// two-tier hierarchy is modelled via [FeePlan.scope], not two repositories).
+///
+/// Presentation depends on this; the Supabase impl lands in Phase 2 behind the
+/// same interface (the in-memory mock is wired for Phase 1).
+library;
+
+import 'package:fpdart/fpdart.dart';
+
+import '../../../../core/error/failure.dart';
+import '../entities/fee_plan.dart';
+
+abstract class FeePlanRepository {
+  /// All class-scoped default plans for the school.
+  Future<Either<Failure, List<FeePlan>>> fetchClassPlans();
+
+  /// All student-scoped override plans for the school.
+  Future<Either<Failure, List<FeePlan>>> fetchStudentPlans();
+
+  /// Create or update a plan (keyed by [FeePlan.id]).
+  Future<Either<Failure, FeePlan>> savePlan(FeePlan plan);
+
+  /// Remove a plan.
+  Future<Either<Failure, Unit>> deletePlan(String id);
+}
+
+
+===== FILE: lib\features\finance\domain\repositories\scholarship_repository.dart =====
+
+/// Repository interface (domain layer) for scholarships. Backs both the
+/// Scholarship award screen and the "Scholarships Given" approval queue.
+library;
+
+import 'package:fpdart/fpdart.dart';
+
+import '../../../../core/error/failure.dart';
+import '../entities/scholarship.dart';
+
+abstract class ScholarshipRepository {
+  /// All scholarships for the school (award + approval screens both read this).
+  Future<Either<Failure, List<Scholarship>>> fetchScholarships();
+
+  /// Award a new scholarship (created as [ScholarshipStatus.pending]).
+  Future<Either<Failure, Scholarship>> award(Scholarship scholarship);
+
+  /// Approve/reject an existing award â€” the confirmed state-changing action
+  /// (audit Part-E decision 3: never a bare unconfirmed link).
+  Future<Either<Failure, Scholarship>> updateStatus(String id, String status);
+}
+
+
+===== FILE: lib\features\finance\data\repositories\mock\in_memory_fee_plan_repository.dart =====
+
+/// Phase-1 in-memory [FeePlanRepository] â€” canned data, no backend. Swapped for
+/// a Supabase-backed impl in Phase 2 behind the same interface.
+library;
+
+import 'package:fpdart/fpdart.dart';
+
+import '../../../../../core/error/failure.dart';
+import '../../../../../core/persistence/hive_boxes.dart';
+import '../../../../../core/persistence/id_sequence.dart';
+import '../../../../../core/persistence/json_box_store.dart';
+import '../../../domain/entities/fee_plan.dart';
+import '../../../domain/repositories/fee_plan_repository.dart';
+import '../../persistence/finance_json.dart';
+import 'mock_finance_data.dart';
+
+class InMemoryFeePlanRepository implements FeePlanRepository {
+  InMemoryFeePlanRepository()
+    : _store = JsonBoxStore<FeePlan>(
+        HiveBoxes.feePlans,
+        encode: feePlanToJson,
+        decode: feePlanFromJson,
+        idOf: (p) => p.id,
+      ) {
+    if (_store.isEmpty) {
+      _classPlans = seedClassPlans().toList();
+      _studentPlans = seedStudentPlans().toList();
+      _store
+        ..putAll(_classPlans)
+        ..putAll(_studentPlans);
+    } else {
+      final all = _store.readAll();
+      _classPlans = all.where((p) => p.scope == PlanScope.classPlan).toList();
+      _studentPlans = all
+          .where((p) => p.scope == PlanScope.studentPlan)
+          .toList();
+    }
+    // Resume past the ids already on disk â€” see [highestSequence].
+    _seq = highestSequence(
+      [..._classPlans, ..._studentPlans].map((p) => p.id),
+      'fp-',
+      floor: 100,
+    );
+  }
+
+  final JsonBoxStore<FeePlan> _store;
+  late final List<FeePlan> _classPlans;
+  late final List<FeePlan> _studentPlans;
+  late int _seq;
+
+  List<FeePlan> _listFor(PlanScope scope) =>
+      scope == PlanScope.classPlan ? _classPlans : _studentPlans;
+
+  @override
+  Future<Either<Failure, List<FeePlan>>> fetchClassPlans() async =>
+      Right(List.unmodifiable(_classPlans));
+
+  @override
+  Future<Either<Failure, List<FeePlan>>> fetchStudentPlans() async =>
+      Right(List.unmodifiable(_studentPlans));
+
+  @override
+  Future<Either<Failure, FeePlan>> savePlan(FeePlan plan) async {
+    final list = _listFor(plan.scope);
+    final i = list.indexWhere((p) => p.id == plan.id);
+    if (i == -1) {
+      // New plan â€” assign an id if the caller left it blank.
+      final saved = plan.id.isEmpty ? plan.copyWith(id: 'fp-${++_seq}') : plan;
+      list.add(saved);
+      await _store.put(saved);
+      return Right(saved);
+    }
+    list[i] = plan;
+    await _store.put(plan);
+    return Right(plan);
+  }
+
+  @override
+  Future<Either<Failure, Unit>> deletePlan(String id) async {
+    _classPlans.removeWhere((p) => p.id == id);
+    _studentPlans.removeWhere((p) => p.id == id);
+    await _store.delete(id);
+    return const Right(unit);
+  }
+}
+
+
+===== FILE: lib\features\finance\data\repositories\mock\in_memory_scholarship_repository.dart =====
+
+/// Phase-1 in-memory [ScholarshipRepository] â€” canned data, no backend.
+library;
+
+import 'package:fpdart/fpdart.dart';
+
+import '../../../../../core/error/failure.dart';
+import '../../../../../core/persistence/hive_boxes.dart';
+import '../../../../../core/persistence/id_sequence.dart';
+import '../../../../../core/persistence/json_box_store.dart';
+import '../../../domain/entities/scholarship.dart';
+import '../../../domain/repositories/scholarship_repository.dart';
+import '../../persistence/finance_json.dart';
+import 'mock_finance_data.dart';
+
+class InMemoryScholarshipRepository implements ScholarshipRepository {
+  InMemoryScholarshipRepository()
+    : _store = JsonBoxStore<Scholarship>(
+        HiveBoxes.scholarships,
+        encode: scholarshipToJson,
+        decode: scholarshipFromJson,
+        idOf: (s) => s.id,
+      ) {
+    if (_store.isEmpty) {
+      _items = seedScholarships();
+      _store.putAll(_items);
+    } else {
+      _items = _store.readAll();
+    }
+    // Resume past the ids already on disk â€” see [highestSequence].
+    _seq = highestSequence(_items.map((s) => s.id), 'sch-', floor: 100);
+  }
+
+  final JsonBoxStore<Scholarship> _store;
+  late final List<Scholarship> _items;
+  late int _seq;
+
+  @override
+  Future<Either<Failure, List<Scholarship>>> fetchScholarships() async =>
+      Right(List.unmodifiable(_items));
+
+  @override
+  Future<Either<Failure, Scholarship>> award(Scholarship scholarship) async {
+    final saved = scholarship.id.isEmpty
+        ? scholarship.copyWith(id: 'sch-${++_seq}')
+        : scholarship;
+    _items.add(saved);
+    await _store.put(saved);
+    return Right(saved);
+  }
+
+  @override
+  Future<Either<Failure, Scholarship>> updateStatus(
+    String id,
+    String status,
+  ) async {
+    final i = _items.indexWhere((s) => s.id == id);
+    if (i == -1) {
+      return const Left(ServerFailure('Scholarship not found.'));
+    }
+    final updated = _items[i].copyWith(status: status);
+    _items[i] = updated;
+    await _store.put(updated);
+    return Right(updated);
+  }
+}
+
+
+===== FILE: lib\features\finance\data\repositories\challan_repository_impl.dart =====
+
+/// Supabase-backed [ChallanRepository]. Presentation layer is untouched —
+/// it only ever depended on the domain interface.
+library;
+
+import 'package:fpdart/fpdart.dart';
+
+import '../../../../core/constants/app_constants.dart';
+import '../../../../core/error/failure.dart';
+import '../../domain/entities/fee_challan.dart';
+import '../../domain/entities/fee_payment.dart';
+import '../../domain/entities/fee_plan.dart';
+import '../../domain/repositories/challan_repository.dart';
+import '../datasources/fee_challan_remote_data_source.dart';
+
+class ChallanRepositoryImpl implements ChallanRepository {
+  ChallanRepositoryImpl(this._ds);
+  final FeeChallanRemoteDataSource _ds;
+
+  Future<Either<Failure, T>> _guard<T>(Future<T> Function() run) async {
+    try {
+      return Right(await run());
+    } catch (e) {
+      return Left(ServerFailure(e.toString()));
+    }
+  }
+
+  @override
+  Future<Either<Failure, List<FeeChallan>>> fetchChallans() =>
+      _guard(() => _ds.fetchChallans());
+
+  @override
+  Future<Either<Failure, List<FeePayment>>> fetchPayments() =>
+      _guard(() => _ds.fetchPayments());
+
+  @override
+  Future<Either<Failure, FeeChallan>> editChallan(FeeChallan challan) =>
+      _guard(
+        () => _ds.updateChallan(challan.id, {
+          'title': challan.title,
+          'amount': challan.amount,
+          'due_date': challan.dueDate.toIso8601String().substring(0, 10),
+        }),
+      );
+
+  @override
+  Future<Either<Failure, FeeChallan>> markPaid(String challanId) =>
+      _guard(() async {
+        final challans = await _ds.fetchChallans();
+        final c = challans.firstWhere((x) => x.id == challanId);
+        await _ds.recordPayment(
+          challanId: challanId,
+          studentId: c.studentId,
+          schoolId: c.schoolId,
+          amount: c.balance,
+          method: 'cash',
+        );
+        final updated = await _ds.fetchChallans();
+        return updated.firstWhere((x) => x.id == challanId);
+      });
+
+  @override
+  Future<Either<Failure, FeePayment>> recordPayment({
+    required String challanId,
+    required double amount,
+    required String method,
+    String? note,
+    DateTime? paidDate,
+  }) => _guard(() async {
+    final challans = await _ds.fetchChallans();
+    final c = challans.firstWhere((x) => x.id == challanId);
+    if (amount > c.balance) {
+      throw Exception('Payment exceeds outstanding balance');
+    }
+    return _ds.recordPayment(
+      challanId: challanId,
+      studentId: c.studentId,
+      schoolId: c.schoolId,
+      amount: amount,
+      method: method,
+      note: note,
+      paidDate: paidDate,
+    );
+  });
+
+  @override
+  Future<Either<Failure, List<FeeChallan>>> generateForClass({
+    required String className,
+    required String title,
+    required double amount,
+    required DateTime dueDate,
+  }) => _guard(() async {
+    final students = await _ds.fetchStudentsInClass(className);
+    if (students.isEmpty) {
+      throw Exception(
+        'Class "$className" exists but has no students assigned to it — '
+        'check the class roster before generating challans.',
+      );
+    }
+    final created = <FeeChallan>[];
+    for (final s in students) {
+      final row = await _ds.insertChallan({
+        'school_id': s['school_id'], // falls back to trigger/default if absent
+        'student_id': s['id'],
+        'title': title,
+        'amount': amount,
+        'issue_date': DateTime.now().toIso8601String().substring(0, 10),
+        'due_date': dueDate.toIso8601String().substring(0, 10),
+        'status': FeeStatus.pending,
+        'challan_no': 'CH-${DateTime.now().millisecondsSinceEpoch}-${s['id'].toString().substring(0, 4)}',
+      });
+      created.add(row);
+    }
+    return created;
+  });
+
+  @override
+  Future<Either<Failure, List<FeeChallan>>> generateInstallmentChallans(
+    FeePlan plan, {
+    double tuitionDiscountPercent = 0,
+  }) => _guard(() async {
+    if (plan.studentId == null) {
+      throw Exception('Plan has no student — only student plans bill.');
+    }
+    // Idempotent: wipe this plan's previous installment challans first.
+    await _ds.deleteChallansForPlan(plan.id);
+
+    final schedule = plan.schedule(tuitionDiscountPercent: tuitionDiscountPercent);
+    final created = <FeeChallan>[];
+    var due = DateTime.now();
+    for (var i = 0; i < schedule.count; i++) {
+      final row = await _ds.insertChallan({
+        'school_id': plan.schoolId,
+        'student_id': plan.studentId,
+        'fee_plan_id': plan.id,
+        'title': i == 0 ? 'Admission + Tuition — Installment 1' : 'Tuition — Installment ${i + 1}',
+        'amount': schedule.amounts[i],
+        'issue_date': DateTime.now().toIso8601String().substring(0, 10),
+        'due_date': due.toIso8601String().substring(0, 10),
+        'status': FeeStatus.pending,
+        'installment_number': i + 1,
+        'billing_period':
+            '${due.year}-${due.month.toString().padLeft(2, '0')}',
+      });
+      created.add(row);
+      due = DateTime(due.year, due.month + 1, due.day);
+    }
+    return created;
+  });
+
+  @override
+  Future<Either<Failure, List<FeeChallan>>> carryForwardOverdue({
+    DateTime? asOf,
+  }) => _guard(() async {
+    final now = asOf ?? DateTime.now();
+    final all = await _ds.fetchChallans();
+
+    final overdue = all.where(
+      (c) =>
+          c.status != FeeStatus.paid &&
+          c.status != FeeStatus.carriedOver &&
+          !c.isSettled &&
+          c.dueDate.isBefore(now),
+    );
+
+    final touched = <FeeChallan>[];
+    for (final source in overdue) {
+      // Next unpaid challan for the same student, due after `now`.
+      final candidates =
+          all
+              .where(
+                (c) =>
+                    c.studentId == source.studentId &&
+                    c.id != source.id &&
+                    c.status == FeeStatus.pending &&
+                    c.dueDate.isAfter(now),
+              )
+              .toList()
+            ..sort((a, b) => a.dueDate.compareTo(b.dueDate));
+
+      if (candidates.isEmpty) continue; // nothing to roll into — leave as is
+
+      final target = candidates.first;
+      final updatedTarget = await _ds.updateChallan(target.id, {
+        'arrears': target.arrears + source.balance,
+      });
+      await _ds.updateChallan(source.id, {
+        'status': FeeStatus.carriedOver,
+        'carried_to_challan_id': target.id,
+      });
+      touched.add(updatedTarget);
+    }
+    return touched;
+  });
+
+  @override
+  Future<Either<Failure, List<FeeChallan>>> issueMonthlyChallans({
+    required List<FeePlan> studentPlans,
+    DateTime? asOf,
+  }) => _guard(() async {
+    final now = asOf ?? DateTime.now();
+    final period = '${now.year}-${now.month.toString().padLeft(2, '0')}';
+    final existing = await _ds.fetchChallans();
+    final alreadyIssued = existing
+        .where((c) => c.billingPeriod == period)
+        .map((c) => c.studentId)
+        .toSet();
+
+    final created = <FeeChallan>[];
+    for (final plan in studentPlans) {
+      if (plan.studentId == null || plan.tuition <= 0) continue;
+      if (alreadyIssued.contains(plan.studentId)) continue;
+
+      final schedule = plan.schedule();
+      final row = await _ds.insertChallan({
+        'school_id': plan.schoolId,
+        'student_id': plan.studentId,
+        'fee_plan_id': plan.id,
+        'title': 'Tuition Fee — $period',
+        'amount': schedule.perMonthTuition,
+        'issue_date': now.toIso8601String().substring(0, 10),
+        'due_date': DateTime(now.year, now.month, now.day + 14)
+            .toIso8601String()
+            .substring(0, 10),
+        'status': FeeStatus.pending,
+        'billing_period': period,
+      });
+      created.add(row);
+    }
+    return created;
+  });
+}
+
+===== FILE: lib\features\finance\data\repositories\supabase\supabase_finance_directory_repository.dart =====
+
+/// Supabase-backed [FinanceDirectoryRepository] — reads the real `sections`
+/// (not just `classes`) and `students` tables. A "class" in the finance
+/// pickers means a SECTION (e.g. "6-A", "6-B") rather than a whole grade,
+/// because each grade here is split into a Boys section and a Girls
+/// section — picking by grade alone would mix them in one challan batch.
+library;
+
+import 'package:fpdart/fpdart.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../../../../core/error/failure.dart';
+import '../../../domain/entities/finance_refs.dart';
+import '../../../domain/repositories/finance_directory_repository.dart';
+
+class SupabaseFinanceDirectoryRepository implements FinanceDirectoryRepository {
+  SupabaseFinanceDirectoryRepository(this._client);
+  final SupabaseClient _client;
+
+  @override
+  Future<Either<Failure, List<ClassRef>>> fetchClasses() async {
+    try {
+      // Sections, not top-level classes — each section (6-A, 6-B, ...) is
+      // single-gender, so this is the granularity challans must be
+      // generated at.
+      final rows = await _client
+          .from('sections')
+          .select('id, name')
+          .not('class_id', 'is', null)
+          .order('name');
+      final sections = rows
+          .map<ClassRef>((r) => ClassRef(id: r['id'], name: r['name']))
+          .toList();
+      return Right(sections);
+    } catch (e) {
+      return Left(ServerFailure(e.toString()));
+    }
+  }
+
+  @override
+  Future<Either<Failure, List<StudentRef>>> fetchStudents() async {
+    try {
+      final rows = await _client
+          .from('students')
+          .select('id, full_name, sections(name)');
+      final students = rows.map<StudentRef>((r) {
+        final section = r['sections'] as Map<String, dynamic>?;
+        return StudentRef(
+          id: r['id'],
+          name: r['full_name'] ?? '',
+          className: section?['name'] ?? '',
+        );
+      }).toList();
+      return Right(students);
+    } catch (e) {
+      return Left(ServerFailure(e.toString()));
+    }
+  }
+}
+
+===== FILE: lib\features\finance\presentation\controllers\finance_providers.dart =====
+
+/// Finance dependency wiring (repositories).
+///
+/// ── PHASE 2 (current): [challanRepositoryProvider] and
+/// [financeDirectoryRepositoryProvider] are wired to Supabase-backed impls.
+/// Nothing in the presentation layer changes — it depends only on the domain
+/// interfaces. [feeReportRepositoryProvider] composes over whichever
+/// [ChallanRepository] is wired, so it is Phase-agnostic.
+library;
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../../../core/constants/app_constants.dart';
+import '../../data/datasources/fee_challan_remote_data_source.dart';
+import '../../data/repositories/challan_repository_impl.dart';
+import '../../data/repositories/fee_report_repository_impl.dart';
+import '../../domain/entities/scholarship.dart';
+import '../../data/repositories/mock/in_memory_fee_plan_repository.dart';
+import '../../data/repositories/mock/in_memory_scholarship_repository.dart';
+import '../../data/repositories/supabase/supabase_finance_directory_repository.dart';
+import '../../domain/repositories/challan_repository.dart';
+import '../../domain/repositories/fee_plan_repository.dart';
+import '../../domain/repositories/fee_report_repository.dart';
+import '../../domain/repositories/finance_directory_repository.dart';
+import '../../domain/repositories/scholarship_repository.dart';
+
+// ── PHASE-2 SWAP POINTS ──────────────────────────────────────────────────
+// challanRepositoryProvider and financeDirectoryRepositoryProvider are now
+// live on Supabase. The rest (fee plans, scholarships) are still in-memory
+// mocks — swap each the same way when you connect that table.
+final challanRepositoryProvider = Provider<ChallanRepository>(
+  (ref) => ChallanRepositoryImpl(
+    FeeChallanRemoteDataSource(Supabase.instance.client),
+  ),
+);
+
+final feePlanRepositoryProvider = Provider<FeePlanRepository>(
+  (ref) => InMemoryFeePlanRepository(),
+);
+
+final scholarshipRepositoryProvider = Provider<ScholarshipRepository>(
+  (ref) => InMemoryScholarshipRepository(),
+);
+
+/// Read-only class/student roster. Now backed by the real `classes` /
+/// `students` tables, so the Challan/Fee Plan pickers always agree with
+/// whatever is actually in the database.
+final financeDirectoryRepositoryProvider = Provider<FinanceDirectoryRepository>(
+  (ref) => SupabaseFinanceDirectoryRepository(Supabase.instance.client),
+);
+
+final feeReportRepositoryProvider = Provider<FeeReportRepository>(
+  (ref) => FeeReportRepositoryImpl(ref.watch(challanRepositoryProvider)),
+);
+
+/// The approved scholarship percentage to apply to a student's tuition.
+final tuitionDiscountProvider = FutureProvider.family<double, String>((
+  ref,
+  studentId,
+) async {
+  final result = await ref
+      .watch(scholarshipRepositoryProvider)
+      .fetchScholarships();
+  final approved = result
+      .getOrElse((_) => const [])
+      .where(
+        (s) =>
+            s.studentId == studentId &&
+            s.status == ScholarshipStatus.approved &&
+            s.percentage != null &&
+            (s.scope == ScholarshipScope.tuitionOnly ||
+                s.scope == ScholarshipScope.both),
+      );
+  if (approved.isEmpty) return 0;
+  return approved
+      .map((s) => s.percentage!)
+      .reduce((a, b) => a > b ? a : b)
+      .clamp(0, 100);
+});
+
+
+===== FILE: lib\features\messaging\domain\repositories\sms_repository.dart =====
+
+/// Repository interface (domain) for the one-way SMS broadcast log (audit Â§B.6).
+library;
+
+import '../entities/sms_message.dart';
+
+abstract class SmsRepository {
+  Future<List<SmsMessage>> fetchSent();
+
+  Future<void> send({
+    required String recipientGroup,
+    String? category,
+    required String message,
+    required int recipientCount,
+    String? targetDescription,
+  });
+}
+
+
+===== FILE: lib\features\messaging\data\repositories\mock\in_memory_sms_repository.dart =====
+
+/// Phase-1 in-memory [SmsRepository] â€” the sent-SMS log, no real gateway.
+library;
+
+import '../../../../../core/persistence/hive_boxes.dart';
+import '../../../../../core/persistence/id_sequence.dart';
+import '../../../../../core/persistence/json_box_store.dart';
+import '../../../domain/entities/sms_message.dart';
+import '../../../domain/repositories/sms_repository.dart';
+import '../../persistence/messaging_json.dart';
+
+class InMemorySmsRepository implements SmsRepository {
+  InMemorySmsRepository() {
+    // The sent-SMS log is a record of what the school actually broadcast, so it
+    // has to outlive the session â€” "View SMS" used to reset to the two seeded
+    // rows on every launch.
+    if (_store.isEmpty) {
+      _store.putAll(_sent);
+    } else {
+      _sent
+        ..clear()
+        ..addAll(_store.readAll());
+    }
+    _seq = highestSequence(_sent.map((s) => s.id), 'sms-', floor: 100);
+  }
+
+  final _store = JsonBoxStore<SmsMessage>(
+    HiveBoxes.smsMessages,
+    encode: smsMessageToJson,
+    decode: smsMessageFromJson,
+    idOf: (s) => s.id,
+  );
+
+  final List<SmsMessage> _sent = [
+    SmsMessage(
+      id: 'sms-01',
+      recipientGroup: SmsRecipient.student,
+      category: 'HOLIDAYS',
+      message: 'School closed on 14th August for Independence Day.',
+      recipientCount: 240,
+      sentAt: DateTime.now().subtract(const Duration(days: 2)),
+      targetDescription: 'Full Class: Grade 10 - A',
+    ),
+    SmsMessage(
+      id: 'sms-02',
+      recipientGroup: SmsRecipient.teacher,
+      message: 'Staff meeting tomorrow at 8:00 AM in the conference room.',
+      recipientCount: 18,
+      sentAt: DateTime.now().subtract(const Duration(days: 4)),
+      targetDescription: 'All Teachers',
+    ),
+  ];
+  late int _seq;
+
+  @override
+  Future<List<SmsMessage>> fetchSent() async {
+    final list = [..._sent]..sort((a, b) => b.sentAt.compareTo(a.sentAt));
+    return list;
+  }
+
+  @override
+  Future<void> send({
+    required String recipientGroup,
+    String? category,
+    required String message,
+    required int recipientCount,
+    String? targetDescription,
+  }) async {
+    final sms = SmsMessage(
+      id: 'sms-${++_seq}',
+      recipientGroup: recipientGroup,
+      category: category,
+      message: message,
+      recipientCount: recipientCount,
+      sentAt: DateTime.now(),
+      targetDescription: targetDescription,
+    );
+    _sent.add(sms);
+    persistInBackground(_store.put(sms), 'sms ${sms.id}');
+  }
+}
+
+
+===== FILE: lib\features\messaging\data\repositories\supabase_message_repository.dart =====
+
+import 'package:fpdart/fpdart.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../domain/entities/message.dart';
+import '../../domain/entities/message_thread.dart';
+import '../../domain/repositories/message_repository.dart';
+
+class SupabaseMessageRepository implements MessageRepository {
+  SupabaseMessageRepository(this._client);
+  final SupabaseClient _client;
+
+  Future<String> _getSchoolId() async {
+    final userId = _client.auth.currentUser?.id;
+    if (userId == null) throw StateError('No authenticated user found.');
+    final rows = await _client
+        .from('profiles')
+        .select('school_id')
+        .eq('id', userId)
+        .limit(1);
+    if (rows.isEmpty) throw StateError('User profile not found.');
+    return rows.first['school_id'] as String;
+  }
+
+  SenderRole _parseRole(String role) {
+    switch (role) {
+      case 'teacher':
+        return SenderRole.teacher;
+      case 'admin':
+        return SenderRole.admin;
+      case 'student':
+      default:
+        return SenderRole.student;
+    }
+  }
+
+  MessageThread _mapThread(Map<String, dynamic> r) {
+    return MessageThread(
+      id: r['id'] as String,
+      partyAId: r['party_a_id'] as String,
+      partyAName: r['party_a_name'] as String,
+      partyARole: _parseRole(r['party_a_role'] as String),
+      partyBId: r['party_b_id'] as String,
+      partyBName: r['party_b_name'] as String,
+      partyBRole: _parseRole(r['party_b_role'] as String),
+      lastMessagePreview: r['last_message_preview'] as String?,
+      lastMessageAt: r['last_message_at'] != null ? DateTime.parse(r['last_message_at'] as String) : null,
+      unreadForA: r['unread_for_a'] as int? ?? 0,
+      unreadForB: r['unread_for_b'] as int? ?? 0,
+    );
+  }
+
+  Message _mapMessage(Map<String, dynamic> r) {
+    return Message(
+      id: r['id'] as String,
+      threadId: r['thread_id'] as String,
+      senderId: r['sender_id'] as String,
+      senderName: r['sender_name'] as String,
+      senderRole: _parseRole(r['sender_role'] as String),
+      body: r['body'] as String,
+      sentAt: DateTime.parse(r['sent_at'] as String),
+      isRead: r['is_read'] as bool? ?? false,
+    );
+  }
+
+  @override
+  Future<Either<String, MessageThread>> getOrCreateThread({
+    required String partyAId,
+    required String partyAName,
+    required SenderRole partyARole,
+    required String partyBId,
+    required String partyBName,
+    required SenderRole partyBRole,
+  }) async {
+    try {
+      final schoolId = await _getSchoolId();
+
+      final rows = await _client
+          .from('message_threads')
+          .select()
+          .or('and(party_a_id.eq.$partyAId,party_b_id.eq.$partyBId),and(party_a_id.eq.$partyBId,party_b_id.eq.$partyAId)')
+          .isFilter('deleted_at', null);
+
+      if (rows.isNotEmpty) {
+        return Right(_mapThread(rows.first));
+      }
+
+      final newRow = await _client.from('message_threads').insert({
+        'school_id': schoolId,
+        'party_a_id': partyAId,
+        'party_a_name': partyAName,
+        'party_a_role': partyARole.name,
+        'party_b_id': partyBId,
+        'party_b_name': partyBName,
+        'party_b_role': partyBRole.name,
+        'unread_for_a': 0,
+        'unread_for_b': 0,
+      }).select().single();
+
+      return Right(_mapThread(newRow));
+    } catch (e) {
+      return Left(e.toString());
+    }
+  }
+
+  @override
+  Stream<List<Message>> watchMessages(String threadId) {
+    return _client
+        .from('messages')
+        .stream(primaryKey: ['id'])
+        .eq('thread_id', threadId)
+        .map((rows) {
+          final list = rows.map(_mapMessage).toList();
+          list.sort((a, b) => a.sentAt.compareTo(b.sentAt));
+          return list;
+        });
+  }
+
+  @override
+  Future<Either<String, Message>> sendMessage({
+    required String threadId,
+    required String senderId,
+    required String senderName,
+    required SenderRole senderRole,
+    required String body,
+  }) async {
+    try {
+      final trimmed = body.trim();
+      if (trimmed.isEmpty) return const Left('Message cannot be empty.');
+
+      final schoolId = await _getSchoolId();
+
+      final threadRow = await _client
+          .from('message_threads')
+          .select()
+          .eq('id', threadId)
+          .isFilter('deleted_at', null)
+          .maybeSingle();
+
+      if (threadRow == null) return const Left('Conversation not found.');
+      final thread = _mapThread(threadRow);
+
+      final msgRow = await _client.from('messages').insert({
+        'school_id': schoolId,
+        'thread_id': threadId,
+        'sender_id': senderId,
+        'sender_name': senderName,
+        'sender_role': senderRole.name,
+        'body': trimmed,
+        'sent_at': DateTime.now().toIso8601String(),
+        'is_read': false,
+      }).select().single();
+
+      final message = _mapMessage(msgRow);
+
+      final isPartyA = thread.partyAId == senderId;
+      await _client.from('message_threads').update({
+        'last_message_preview': trimmed,
+        'last_message_at': message.sentAt.toIso8601String(),
+        'unread_for_a': isPartyA ? thread.unreadForA : thread.unreadForA + 1,
+        'unread_for_b': isPartyA ? thread.unreadForB + 1 : thread.unreadForB,
+      }).eq('id', threadId);
+
+      return Right(message);
+    } catch (e) {
+      return Left(e.toString());
+    }
+  }
+
+  @override
+  Stream<List<MessageThread>> watchThreadsFor(String partyId) {
+    return _client
+        .from('message_threads')
+        .stream(primaryKey: ['id'])
+        .map((rows) {
+          final threads = rows
+              .map(_mapThread)
+              .where((t) => t.partyAId == partyId || t.partyBId == partyId)
+              .toList();
+          threads.sort((a, b) => (b.lastMessageAt ?? DateTime(0))
+              .compareTo(a.lastMessageAt ?? DateTime(0)));
+          return threads;
+        });
+  }
+
+  @override
+  Future<Either<String, Unit>> markThreadRead({
+    required String threadId,
+    required String readerId,
+  }) async {
+    try {
+      final threadRow = await _client
+          .from('message_threads')
+          .select()
+          .eq('id', threadId)
+          .isFilter('deleted_at', null)
+          .maybeSingle();
+
+      if (threadRow == null) return const Left('Conversation not found.');
+      final thread = _mapThread(threadRow);
+
+      final isPartyA = thread.partyAId == readerId;
+
+      await _client.from('message_threads').update({
+        'unread_for_a': isPartyA ? 0 : thread.unreadForA,
+        'unread_for_b': isPartyA ? thread.unreadForB : 0,
+      }).eq('id', threadId);
+
+      await _client
+          .from('messages')
+          .update({'is_read': true})
+          .eq('thread_id', threadId)
+          .neq('sender_id', readerId);
+
+      return const Right(unit);
+    } catch (e) {
+      return Left(e.toString());
+    }
+  }
+}
+
+
+===== FILE: lib\features\messaging\presentation\controllers\sms_providers.dart =====
+
+/// SMS (one-way broadcast) wiring + controller. Phase-1 in-memory.
+library;
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../data/repositories/mock/in_memory_sms_repository.dart';
+import '../../domain/entities/sms_message.dart';
+import '../../domain/repositories/sms_repository.dart';
+
+final smsRepositoryProvider = Provider<SmsRepository>(
+  (ref) => InMemorySmsRepository(),
+);
+
+class SmsController extends AsyncNotifier<List<SmsMessage>> {
+  @override
+  Future<List<SmsMessage>> build() async =>
+      ref.watch(smsRepositoryProvider).fetchSent();
+
+  Future<void> send({
+    required String recipientGroup,
+    String? category,
+    required String message,
+    required int recipientCount,
+    String? targetDescription,
+  }) async {
+    await ref
+        .read(smsRepositoryProvider)
+        .send(
+          recipientGroup: recipientGroup,
+          category: category,
+          message: message,
+          recipientCount: recipientCount,
+          targetDescription: targetDescription,
+        );
+    state = const AsyncLoading();
+    state = AsyncData(await ref.read(smsRepositoryProvider).fetchSent());
+  }
+}
+
+final smsControllerProvider =
+    AsyncNotifierProvider<SmsController, List<SmsMessage>>(SmsController.new);
+
+
+===== FILE: lib\features\messaging\presentation\controllers\message_providers.dart =====
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../../app/di/providers.dart';
+import '../../../../core/config/app_config.dart';
+import '../../../auth/data/repositories/mock_auth_repository.dart';
+import '../../../auth/domain/entities/app_user.dart';
+import '../../../auth/presentation/controllers/auth_controller.dart';
+import '../../data/repositories/mock/mock_message_repository.dart';
+import '../../data/repositories/supabase_message_repository.dart';
+import '../../data/static/messaging_roster.dart';
+import '../../domain/entities/message.dart';
+import '../../domain/entities/message_thread.dart';
+import '../../domain/repositories/message_repository.dart';
+
+final messageRepositoryProvider = Provider<MessageRepository>((ref) {
+  if (!AppConfig.isConfigured || !supabaseIsReady) {
+    return MockMessageRepository();
+  }
+  return SupabaseMessageRepository(ref.watch(supabaseClientProvider));
+});
+
+/// Looks up a demo user's display name by id (used to name the *other* party
+/// in a thread before that party has ever opened the chat themselves).
+String _nameFor(String userId) {
+  final match = demoAccounts.where((a) => a.user.id == userId);
+  return match.isEmpty ? userId : match.first.user.fullName;
+}
+
+/// Current signed-in user, required for every messaging screen. The router
+/// already keeps unauthenticated users out of these shells, so this should
+/// only ever be null for a single frame while auth resolves.
+AppUser? _currentUser(Ref ref) => ref.watch(authControllerProvider).valueOrNull;
+
+/// Thread between the signed-in student and their class teacher, resolved via
+/// the static [studentClassTeacherRoster] (Phase 2: replace with a real
+/// `classes.class_teacher_id` lookup).
+final studentTeacherThreadProvider = FutureProvider<MessageThread>((ref) async {
+  final student = _currentUser(ref);
+  if (student == null) throw StateError('Not signed in.');
+
+  final teacherId = studentClassTeacherRoster[student.id];
+  if (teacherId == null) {
+    throw StateError(
+      'No class teacher assigned for ${student.fullName}. '
+      'Add an entry in messaging_roster.dart.',
+    );
+  }
+
+  final repo = ref.watch(messageRepositoryProvider);
+  final result = await repo.getOrCreateThread(
+    partyAId: student.id,
+    partyAName: student.fullName,
+    partyARole: SenderRole.student,
+    partyBId: teacherId,
+    partyBName: _nameFor(teacherId),
+    partyBRole: SenderRole.teacher,
+  );
+  return result.match((l) => throw Exception(l), (r) => r);
+});
+
+/// Thread between the signed-in teacher and the single static admin account.
+final teacherAdminThreadProvider = FutureProvider<MessageThread>((ref) async {
+  final teacher = _currentUser(ref);
+  if (teacher == null) throw StateError('Not signed in.');
+
+  final repo = ref.watch(messageRepositoryProvider);
+  final result = await repo.getOrCreateThread(
+    partyAId: teacher.id,
+    partyAName: teacher.fullName,
+    partyARole: SenderRole.teacher,
+    partyBId: staticAdminId,
+    partyBName: _nameFor(staticAdminId),
+    partyBRole: SenderRole.admin,
+  );
+  return result.match((l) => throw Exception(l), (r) => r);
+});
+
+final messagesStreamProvider =
+    StreamProvider.family<List<Message>, String>((ref, threadId) {
+  return ref.watch(messageRepositoryProvider).watchMessages(threadId);
+});
+
+final threadsForPartyProvider =
+    StreamProvider.family<List<MessageThread>, String>((ref, partyId) {
+  return ref.watch(messageRepositoryProvider).watchThreadsFor(partyId);
+});
+
+class MessageComposerController extends StateNotifier<AsyncValue<void>> {
+  MessageComposerController(this._repo) : super(const AsyncData(null));
+  final MessageRepository _repo;
+
+  Future<bool> send({
+    required String threadId,
+    required String senderId,
+    required String senderName,
+    required SenderRole senderRole,
+    required String body,
+  }) async {
+    state = const AsyncLoading();
+    final result = await _repo.sendMessage(
+      threadId: threadId,
+      senderId: senderId,
+      senderName: senderName,
+      senderRole: senderRole,
+      body: body,
+    );
+    return result.match(
+      (l) {
+        state = AsyncError(l, StackTrace.current);
+        return false;
+      },
+      (r) {
+        state = const AsyncData(null);
+        return true;
+      },
+    );
+  }
+}
+
+final messageComposerControllerProvider =
+    StateNotifierProvider<MessageComposerController, AsyncValue<void>>((ref) {
+  return MessageComposerController(ref.watch(messageRepositoryProvider));
+});
+

@@ -7,6 +7,7 @@ import '../../../../core/widgets/widgets.dart';
 import '../../../student/presentation/controllers/student_providers.dart';
 import '../../domain/entities/homework_item.dart';
 import '../controllers/homework_providers.dart';
+import 'homework_pdf_viewer_page.dart';
 
 class StudentHomeworkPage extends ConsumerWidget {
   const StudentHomeworkPage({super.key});
@@ -24,17 +25,43 @@ class StudentHomeworkPage extends ConsumerWidget {
         if (classId == null) {
           return const Padding(padding: EdgeInsets.all(24), child: EmptyState(icon: Icons.class_outlined, title: 'No class assigned'));
         }
-        final homework = ref.watch(classHomeworkProvider(classId));
+        final homeworkAsync = ref.watch(classHomeworkProvider(classId));
 
-        return PageScaffold(
-          title: 'Homework',
-          subtitle: 'Assignments from your teachers.',
-          child: homework.isEmpty
-              ? const EmptyState(icon: Icons.menu_book_outlined, title: 'No homework assigned yet')
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [for (final h in homework) _HomeworkCard(item: h, studentId: studentId, studentName: student!.fullName)],
-                ),
+        return homeworkAsync.when(
+          loading: () => PageScaffold(
+            title: 'Homework',
+            subtitle: 'Assignments from your teachers.',
+            child: const Center(child: CircularProgressIndicator()),
+          ),
+          error: (e, _) => PageScaffold(
+            title: 'Homework',
+            subtitle: 'Assignments from your teachers.',
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: EmptyState(
+                icon: Icons.error_outline_rounded,
+                title: 'Could not load homework',
+                message: '$e',
+              ),
+            ),
+          ),
+          data: (homework) => PageScaffold(
+            title: 'Homework',
+            subtitle: 'Assignments from your teachers.',
+            child: homework.isEmpty
+                ? const EmptyState(icon: Icons.menu_book_outlined, title: 'No homework assigned yet')
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (final h in homework)
+                        _HomeworkCard(
+                          item: h,
+                          studentId: studentId,
+                          studentName: student!.fullName,
+                        )
+                    ],
+                  ),
+          ),
         );
       },
     );
@@ -50,7 +77,8 @@ class _HomeworkCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = Theme.of(context).extension<AppTokens>()!;
-    final submitted = ref.watch(hasSubmittedProvider((homeworkId: item.id, studentId: studentId)));
+    final submittedAsync = ref.watch(hasSubmittedProvider((homeworkId: item.id, studentId: studentId)));
+    final submitted = submittedAsync.valueOrNull ?? false;
     final overdue = DateTime.now().isAfter(item.dueDate);
 
     return Padding(
@@ -86,7 +114,17 @@ class _HomeworkCard extends ConsumerWidget {
               children: [
                 if (item.attachmentName != null)
                   TextButton.icon(
-                    onPressed: () => AppSnackbar.info(context, 'Attachment: ${item.attachmentName}'),
+                    onPressed: item.attachmentPath == null
+                        ? () => AppSnackbar.info(context, 'Attachment: ${item.attachmentName}')
+                        : () => Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => HomeworkPdfViewerPage(
+                                  attachmentPath: item.attachmentPath!,
+                                  title: item.title,
+                                ),
+                              ),
+                            ),
                     icon: const Icon(Icons.attach_file_rounded, size: 16),
                     label: Text(item.attachmentName!),
                   ),
@@ -111,7 +149,7 @@ class _HomeworkCard extends ConsumerWidget {
       withData: false,
     );
     if (result == null || result.files.isEmpty) return;
-    ref.read(homeworkSubmissionControllerProvider.notifier).submit(
+    await ref.read(homeworkSubmissionControllerProvider.notifier).submit(
           homeworkId: item.id,
           studentId: studentId,
           studentName: studentName,

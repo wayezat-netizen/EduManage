@@ -30,6 +30,8 @@ mixin _$AppUserDto {
   String get role => throw _privateConstructorUsedError;
   @JsonKey(name: 'avatar_url')
   String? get avatarUrl => throw _privateConstructorUsedError;
+  @JsonKey(name: 'student_id')
+  String? get studentId => throw _privateConstructorUsedError;
 
   /// Serializes this AppUserDto to a JSON map.
   Map<String, dynamic> toJson() => throw _privateConstructorUsedError;
@@ -55,6 +57,7 @@ abstract class $AppUserDtoCopyWith<$Res> {
     String email,
     String role,
     @JsonKey(name: 'avatar_url') String? avatarUrl,
+    @JsonKey(name: 'student_id') String? studentId,
   });
 }
 
@@ -79,6 +82,7 @@ class _$AppUserDtoCopyWithImpl<$Res, $Val extends AppUserDto>
     Object? email = null,
     Object? role = null,
     Object? avatarUrl = freezed,
+    Object? studentId = freezed,
   }) {
     return _then(
       _value.copyWith(
@@ -106,6 +110,10 @@ class _$AppUserDtoCopyWithImpl<$Res, $Val extends AppUserDto>
                 ? _value.avatarUrl
                 : avatarUrl // ignore: cast_nullable_to_non_nullable
                       as String?,
+            studentId: freezed == studentId
+                ? _value.studentId
+                : studentId // ignore: cast_nullable_to_non_nullable
+                      as String?,
           )
           as $Val,
     );
@@ -128,6 +136,7 @@ abstract class _$$AppUserDtoImplCopyWith<$Res>
     String email,
     String role,
     @JsonKey(name: 'avatar_url') String? avatarUrl,
+    @JsonKey(name: 'student_id') String? studentId,
   });
 }
 
@@ -151,6 +160,7 @@ class __$$AppUserDtoImplCopyWithImpl<$Res>
     Object? email = null,
     Object? role = null,
     Object? avatarUrl = freezed,
+    Object? studentId = freezed,
   }) {
     return _then(
       _$AppUserDtoImpl(
@@ -178,6 +188,10 @@ class __$$AppUserDtoImplCopyWithImpl<$Res>
             ? _value.avatarUrl
             : avatarUrl // ignore: cast_nullable_to_non_nullable
                   as String?,
+        studentId: freezed == studentId
+            ? _value.studentId
+            : studentId // ignore: cast_nullable_to_non_nullable
+                  as String?,
       ),
     );
   }
@@ -193,6 +207,7 @@ class _$AppUserDtoImpl extends _AppUserDto {
     required this.email,
     required this.role,
     @JsonKey(name: 'avatar_url') this.avatarUrl,
+    @JsonKey(name: 'student_id') this.studentId,
   }) : super._();
 
   factory _$AppUserDtoImpl.fromJson(Map<String, dynamic> json) =>
@@ -213,10 +228,13 @@ class _$AppUserDtoImpl extends _AppUserDto {
   @override
   @JsonKey(name: 'avatar_url')
   final String? avatarUrl;
+  @override
+  @JsonKey(name: 'student_id')
+  final String? studentId;
 
   @override
   String toString() {
-    return 'AppUserDto(id: $id, schoolId: $schoolId, fullName: $fullName, email: $email, role: $role, avatarUrl: $avatarUrl)';
+    return 'AppUserDto(id: $id, schoolId: $schoolId, fullName: $fullName, email: $email, role: $role, avatarUrl: $avatarUrl, studentId: $studentId)';
   }
 
   @override
@@ -232,13 +250,23 @@ class _$AppUserDtoImpl extends _AppUserDto {
             (identical(other.email, email) || other.email == email) &&
             (identical(other.role, role) || other.role == role) &&
             (identical(other.avatarUrl, avatarUrl) ||
-                other.avatarUrl == avatarUrl));
+                other.avatarUrl == avatarUrl) &&
+            (identical(other.studentId, studentId) ||
+                other.studentId == studentId));
   }
 
   @JsonKey(includeFromJson: false, includeToJson: false)
   @override
-  int get hashCode =>
-      Object.hash(runtimeType, id, schoolId, fullName, email, role, avatarUrl);
+  int get hashCode => Object.hash(
+    runtimeType,
+    id,
+    schoolId,
+    fullName,
+    email,
+    role,
+    avatarUrl,
+    studentId,
+  );
 
   /// Create a copy of AppUserDto
   /// with the given fields replaced by the non-null parameter values.
@@ -262,6 +290,7 @@ abstract class _AppUserDto extends AppUserDto {
     required final String email,
     required final String role,
     @JsonKey(name: 'avatar_url') final String? avatarUrl,
+    @JsonKey(name: 'student_id') final String? studentId,
   }) = _$AppUserDtoImpl;
   const _AppUserDto._() : super._();
 
@@ -283,6 +312,9 @@ abstract class _AppUserDto extends AppUserDto {
   @override
   @JsonKey(name: 'avatar_url')
   String? get avatarUrl;
+  @override
+  @JsonKey(name: 'student_id')
+  String? get studentId;
 
   /// Create a copy of AppUserDto
   /// with the given fields replaced by the non-null parameter values.

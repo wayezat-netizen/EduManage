@@ -122,7 +122,7 @@ class _TeacherMessagesPageState extends ConsumerState<TeacherMessagesPage>
                       ],
                     ),
                   ),
-                  if (unread > 0) StatusBadge('\$unread', tone: BadgeTone.info),
+                  if (unread > 0) StatusBadge('$unread', tone: BadgeTone.info),
                 ],
               ),
             );
@@ -144,7 +144,7 @@ class _AdminChatTab extends ConsumerWidget {
     final threadAsync = ref.watch(teacherAdminThreadProvider);
     return threadAsync.when(
       loading: () => const Center(child: CircularProgressIndicator()),
-      error: (e, _) => Center(child: Text('\$e')),
+      error: (e, _) => Center(child: Text('$e')),
       data: (thread) => ThreadChatView(
         thread: thread,
         selfId: teacherId,

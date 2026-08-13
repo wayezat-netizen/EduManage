@@ -29,7 +29,12 @@ class _SubjectsListScreenState extends ConsumerState<SubjectsListScreen> {
   String? _status;
   String? _className;
 
-  void _reload() => setState(() => _future = _repo.fetchSubjects());
+  // CHANGED: ab schoolCountsProvider bhi invalidate karta hai, taake summary
+  // cards (Total Subjects) bhi list ke sath sync ho kar refresh hon.
+  void _reload() {
+    ref.invalidate(schoolCountsProvider);
+    setState(() => _future = _repo.fetchSubjects());
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -144,16 +149,12 @@ class _SubjectsListScreenState extends ConsumerState<SubjectsListScreen> {
                       )
                     : null,
                 header: AppToolbar(
-                  // Everything lives in the left-aligned `search` slot so the
-                  // controls start from the left with no empty gap.
                   search: LayoutBuilder(
                     builder: (context, constraints) {
                       const gap = 12.0;
-                      // Wide enough to fit search + both dropdowns on one line.
                       final isWide = constraints.maxWidth >= 640;
 
                       if (isWide) {
-                        // Wide: single left-aligned row of fixed-width controls.
                         return Wrap(
                           spacing: gap,
                           runSpacing: gap,
@@ -167,8 +168,6 @@ class _SubjectsListScreenState extends ConsumerState<SubjectsListScreen> {
                         );
                       }
 
-                      // Small: full-width search, then the two dropdowns share
-                      // a single line below via Expanded.
                       return Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
@@ -292,12 +291,7 @@ class _SubjectsListScreenState extends ConsumerState<SubjectsListScreen> {
       builder: (context, constraints) {
         const gap = 12.0;
         final width = constraints.maxWidth;
-
-        // 4 across on wide screens, otherwise 2 per row.
         final columns = width >= 900 ? 4 : 2;
-
-        // Subtract the gaps between columns, then divide.
-        // Small epsilon avoids rounding overflow that can push a card down a row.
         final itemWidth = ((width - gap * (columns - 1)) / columns) - 0.01;
 
         return Wrap(

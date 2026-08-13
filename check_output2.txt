@@ -1,0 +1,984 @@
+﻿
+
+===== FILE: lib\features\subjects\presentation\screens\add_subject_screen.dart =====
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../../core/widgets/widgets.dart';
+import '../../../school_setup/presentation/controllers/class_providers.dart';
+import '../../../school_setup/presentation/controllers/section_providers.dart';
+import '../../data/subjects_repository.dart';
+
+/// Add Subject â€” routed inside the app shell, so it uses [AppFormView] rather
+/// than a pushed [AppFormPage]: the sidebar stays visible and the form matches
+/// every other School Setup form exactly.
+///
+/// Classes/teachers now come from the same providers [ClassesPage] uses, so
+/// anything added there shows up here immediately instead of a separate
+/// hardcoded list.
+class AddSubjectScreen extends ConsumerStatefulWidget {
+  const AddSubjectScreen({super.key});
+
+  @override
+  ConsumerState<AddSubjectScreen> createState() => _AddSubjectScreenState();
+}
+
+class _AddSubjectScreenState extends ConsumerState<AddSubjectScreen> {
+  final SubjectsRepository _repo = SubjectsRepository();
+
+  void _close() => context.go('/admin/subjects');
+
+  @override
+  Widget build(BuildContext context) {
+    final classesAsync = ref.watch(classesProvider);
+    final classes = classesAsync.valueOrNull ?? const [];
+    final sections = ref.watch(sectionsProvider).valueOrNull ?? const [];
+    final teachers = ref.watch(classTeachersProvider).valueOrNull ?? const [];
+    final loading = classesAsync.isLoading;
+
+    String sectionName(String id) {
+      for (final s in sections) {
+        if (s.id == id) return s.name;
+      }
+      return '';
+    }
+
+    return AppFormView(
+      title: 'Add Subject',
+      subtitle: 'Add a subject to a class and assign who teaches it.',
+      icon: Icons.menu_book_rounded,
+      breadcrumbs: const ['School Setup', 'Subjects', 'Add Subject'],
+      sectionLabel: 'Subject details',
+      loading: loading,
+      submitLabel: 'Create Subject',
+      successMessage: 'Subject added.',
+      onCancel: _close,
+      onSaved: _close,
+      fields: [
+        const SectionHeader(
+          'What is taught',
+          subtitle: 'Name the subject and the class it belongs to.',
+        ),
+        DropdownSpec(
+          'classId',
+          'Class',
+          required: true,
+          items: [
+            for (final c in classes)
+              (c.id, '${c.name} (${sectionName(c.sectionId)})'),
+          ],
+        ),
+        const TextSpec(
+          'name',
+          'Subject Name',
+          required: true,
+          hintText: 'e.g. Mathematics',
+        ),
+        const SectionHeader(
+          'Assignment',
+          subtitle: 'Who delivers it, and whether it is currently offered.',
+        ),
+        FieldRow([
+          DropdownSpec(
+            'teacherId',
+            'Teacher',
+            items: [
+              for (final t in teachers)
+                (t['id'] as String, t['full_name'] as String),
+            ],
+          ),
+          const DropdownSpec(
+            'status',
+            'Status',
+            required: true,
+            items: [('active', 'Active'), ('inactive', 'Inactive')],
+          ),
+        ]),
+      ],
+      initialValues: const {
+        'classId': null,
+        'name': '',
+        'teacherId': null,
+        'status': 'active',
+      },
+      onSubmit: (v) {
+        final selectedClass = classes.firstWhere((c) => c.id == v['classId']);
+        final teacherId = v['teacherId'] as String?;
+        final teacherName = teacherId == null
+            ? null
+            : teachers.firstWhere(
+                (t) => t['id'] == teacherId,
+                orElse: () => const {'full_name': null},
+              )['full_name'] as String?;
+
+        return _repo.insertSubject(
+          classId: selectedClass.id,
+          className: selectedClass.name,
+          sectionName: sectionName(selectedClass.sectionId),
+          name: (v['name'] as String).trim(),
+          teacherId: teacherId,
+          teacherName: teacherName,
+          status: v['status'] as String? ?? 'active',
+        );
+      },
+    );
+  }
+}
+
+
+===== FILE: lib\features\subjects\presentation\screens\edit_subject_screen.dart =====
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../../core/widgets/widgets.dart';
+import '../../../school_setup/presentation/controllers/class_providers.dart';
+import '../../data/subject_model.dart';
+import '../../data/subjects_repository.dart';
+
+/// Edit Subject â€” routed inside the app shell, so it shares [AppFormView] with
+/// every other School Setup form. A subject's class is fixed once created
+/// (moving it would orphan its marks), so the class is shown as context in the
+/// header rather than offered as an editable field.
+class EditSubjectScreen extends ConsumerStatefulWidget {
+  const EditSubjectScreen({super.key, required this.subjectId, this.initial});
+
+  final String subjectId;
+
+  /// Passed via `extra` when navigating from the list, so the form can render
+  /// immediately instead of re-fetching a record we already have.
+  final SubjectModel? initial;
+
+  @override
+  ConsumerState<EditSubjectScreen> createState() => _EditSubjectScreenState();
+}
+
+class _EditSubjectScreenState extends ConsumerState<EditSubjectScreen> {
+  final SubjectsRepository _repo = SubjectsRepository();
+
+  late final Future<SubjectModel> _subjectFuture = widget.initial != null
+      ? Future.value(widget.initial)
+      : _repo.fetchSubjectById(widget.subjectId);
+
+  void _close() => context.go('/admin/subjects');
+
+  @override
+  Widget build(BuildContext context) {
+    final teachersAsync = ref.watch(classTeachersProvider);
+    final teachers = teachersAsync.valueOrNull ?? const [];
+
+    return FutureBuilder<SubjectModel>(
+      future: _subjectFuture,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (snapshot.hasError || !snapshot.hasData) {
+          return EmptyState(
+            icon: Icons.error_outline_rounded,
+            title: 'Could not load subject',
+            message: '${snapshot.error ?? 'This subject no longer exists.'}',
+            action: FilledButton.icon(
+              onPressed: _close,
+              icon: const Icon(Icons.arrow_back_rounded, size: 18),
+              label: const Text('Back to Subjects'),
+            ),
+          );
+        }
+
+        final subject = snapshot.data!;
+        return AppFormView(
+          title: 'Edit Subject',
+          subtitle:
+              '${subject.name} Â· ${subject.className} Â· ${subject.sectionName}',
+          icon: Icons.menu_book_rounded,
+          breadcrumbs: const ['School Setup', 'Subjects', 'Edit Subject'],
+          sectionLabel: 'Subject details',
+          loading: teachersAsync.isLoading,
+          submitLabel: 'Save Changes',
+          successMessage: 'Subject updated.',
+          onCancel: _close,
+          onSaved: _close,
+          fields: [
+            const SectionHeader(
+              'What is taught',
+              subtitle:
+                  'The class a subject belongs to cannot be changed after it '
+                  'is created.',
+            ),
+            const TextSpec('name', 'Subject Name', required: true),
+            const SectionHeader(
+              'Assignment',
+              subtitle: 'Who delivers it, and whether it is currently offered.',
+            ),
+            FieldRow([
+              DropdownSpec(
+                'teacherId',
+                'Teacher',
+                items: [
+                  for (final t in teachers)
+                    (t['id'] as String, t['full_name'] as String),
+                ],
+              ),
+              const DropdownSpec(
+                'status',
+                'Status',
+                required: true,
+                items: [('active', 'Active'), ('inactive', 'Inactive')],
+              ),
+            ]),
+          ],
+          initialValues: {
+            'name': subject.name,
+            'teacherId': subject.teacherId,
+            'status': subject.status,
+          },
+          onSubmit: (v) {
+            final teacherId = v['teacherId'] as String?;
+            final teacherName = teacherId == null
+                ? null
+                : teachers.firstWhere(
+                    (t) => t['id'] == teacherId,
+                    orElse: () => const {'full_name': null},
+                  )['full_name'] as String?;
+
+            return _repo.updateSubject(
+              id: widget.subjectId,
+              name: (v['name'] as String).trim(),
+              teacherId: teacherId,
+              teacherName: teacherName,
+              status: v['status'] as String? ?? 'active',
+            );
+          },
+        );
+      },
+    );
+  }
+}
+
+
+===== FILE: lib\features\subjects\presentation\screens\subjects_list_screen.dart =====
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../../core/theme/app_tokens.dart';
+import '../../../../core/widgets/widgets.dart';
+import '../../../school_setup/presentation/controllers/school_counts_providers.dart';
+
+import '../../data/subject_model.dart';
+import '../../data/subjects_repository.dart';
+
+
+/// Subjects â€” the catalogue of what is taught, per class. Search runs against
+/// the loaded list rather than re-querying, so filtering is instant and the
+/// table never flashes a spinner while you type.
+class SubjectsListScreen extends ConsumerStatefulWidget {
+  const SubjectsListScreen({super.key});
+
+  @override
+  ConsumerState<SubjectsListScreen> createState() =>
+      _SubjectsListScreenState();
+}
+
+class _SubjectsListScreenState extends ConsumerState<SubjectsListScreen> {
+  final SubjectsRepository _repo = SubjectsRepository();
+
+  late Future<List<SubjectModel>> _future = _repo.fetchSubjects();
+  String _query = '';
+  String? _status;
+  String? _className;
+
+  void _reload() => setState(() => _future = _repo.fetchSubjects());
+
+  @override
+  Widget build(BuildContext context) {
+    return PageScaffold(
+      title: 'Subjects',
+      subtitle: 'The catalogue of subjects taught in each class.',
+      icon: Icons.menu_book_rounded,
+      actions: [
+        OutlinedButton.icon(
+          onPressed: _reload,
+          icon: const Icon(Icons.refresh_rounded, size: 18),
+          label: const Text('Refresh'),
+        ),
+        FilledButton.icon(
+          onPressed: () async {
+            await context.push('/admin/subjects/add');
+            if (mounted) _reload();
+          },
+          icon: const Icon(Icons.add_rounded, size: 18),
+          label: const Text('Add Subject'),
+        ),
+      ],
+      child: FutureBuilder<List<SubjectModel>>(
+        future: _future,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Padding(
+              padding: EdgeInsets.only(top: 80),
+              child: Center(child: CircularProgressIndicator()),
+            );
+          }
+          if (snapshot.hasError) {
+            return EmptyState(
+              icon: Icons.error_outline_rounded,
+              title: 'Could not load subjects',
+              message: '${snapshot.error}',
+              action: FilledButton.icon(
+                onPressed: _reload,
+                icon: const Icon(Icons.refresh_rounded, size: 18),
+                label: const Text('Retry'),
+              ),
+            );
+          }
+
+          final subjects = snapshot.data ?? const <SubjectModel>[];
+          final classes = {for (final s in subjects) s.className}.toList()
+            ..sort();
+
+          final filtered = subjects.where((s) {
+            final haystack =
+                '${s.name} ${s.className} ${s.sectionName} ${s.teacherName ?? ''}'
+                    .toLowerCase();
+            if (!haystack.contains(_query)) return false;
+            if (_status != null && s.status.toLowerCase() != _status) {
+              return false;
+            }
+            if (_className != null && s.className != _className) return false;
+            return true;
+          }).toList();
+
+          // Reusable controls so the toolbar can arrange them per screen size.
+          final searchField = AppSearchField(
+            hintText: 'Search subjects, classes, teachersâ€¦',
+            onChanged: (v) => setState(() => _query = v.trim().toLowerCase()),
+          );
+          final classDropdown = classes.isEmpty
+              ? null
+              : AppFilterDropdown<String>(
+                  label: 'Class',
+                  value: _className,
+                  allLabel: 'All classes',
+                  items: [for (final c in classes) (c, c)],
+                  onChanged: (v) => setState(() => _className = v),
+                );
+          final statusDropdown = AppFilterDropdown<String>(
+            label: 'Status',
+            value: _status,
+            allLabel: 'All statuses',
+            items: const [
+              ('active', 'Active'),
+              ('inactive', 'Inactive'),
+            ],
+            onChanged: (v) => setState(() => _status = v),
+          );
+
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _summary(subjects, classes.length),
+              const SizedBox(height: 24),
+              AppDataTable<SubjectModel>(
+                rows: filtered,
+                rowsPerPage: 12,
+                initialSortColumn: 0,
+                emptyIcon: subjects.isEmpty
+                    ? Icons.menu_book_outlined
+                    : Icons.filter_alt_off_rounded,
+                emptyTitle: subjects.isEmpty
+                    ? 'No subjects yet'
+                    : 'No matching subjects',
+                emptyMessage: subjects.isEmpty
+                    ? 'Add a subject to a class to start building the catalogue.'
+                    : 'Nothing matches your search or filters.',
+                emptyAction: subjects.isEmpty
+                    ? FilledButton.icon(
+                        onPressed: () async {
+                          await context.push('/admin/subjects/add');
+                          if (mounted) _reload();
+                        },
+                        icon: const Icon(Icons.add_rounded, size: 18),
+                        label: const Text('Add Subject'),
+                      )
+                    : null,
+                header: AppToolbar(
+                  // Everything lives in the left-aligned `search` slot so the
+                  // controls start from the left with no empty gap.
+                  search: LayoutBuilder(
+                    builder: (context, constraints) {
+                      const gap = 12.0;
+                      // Wide enough to fit search + both dropdowns on one line.
+                      final isWide = constraints.maxWidth >= 640;
+
+                      if (isWide) {
+                        // Wide: single left-aligned row of fixed-width controls.
+                        return Wrap(
+                          spacing: gap,
+                          runSpacing: gap,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            SizedBox(width: 320, child: searchField),
+                            if (classDropdown != null)
+                              SizedBox(width: 170, child: classDropdown),
+                            SizedBox(width: 170, child: statusDropdown),
+                          ],
+                        );
+                      }
+
+                      // Small: full-width search, then the two dropdowns share
+                      // a single line below via Expanded.
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          searchField,
+                          const SizedBox(height: gap),
+                          Row(
+                            children: [
+                              if (classDropdown != null) ...[
+                                Expanded(child: classDropdown),
+                                const SizedBox(width: gap),
+                              ],
+                              Expanded(child: statusDropdown),
+                            ],
+                          ),
+                        ],
+                      );
+                    },
+                  ),
+                ),
+                columns: [
+                  AppColumn(
+                    label: 'Subject',
+                    sortBy: (s) => s.name.toLowerCase(),
+                    cell: (s) =>
+                        NameCell(s.name, icon: Icons.menu_book_rounded),
+                  ),
+                  AppColumn(
+                    label: 'Class',
+                    sortBy: (s) => s.className.toLowerCase(),
+                    cell: (s) => ValueCell(s.className),
+                  ),
+                  AppColumn(
+                    label: 'Section',
+                    sortBy: (s) => s.sectionName.toLowerCase(),
+                    cell: (s) => ValueCell(s.sectionName),
+                  ),
+                  AppColumn(
+                    label: 'Teacher',
+                    sortBy: (s) => s.teacherName ?? '',
+                    cell: (s) => ValueCell(s.teacherName),
+                  ),
+                  AppColumn(
+                    label: 'Added',
+                    sortBy: (s) => s.createdAt,
+                    cell: (s) => DateCell(s.createdAt),
+                  ),
+                  AppColumn(
+                    label: 'Status',
+                    sortBy: (s) => s.status,
+                    cell: (s) => StatusBadge.forStatus(s.status),
+                  ),
+                  AppColumn(
+                    label: 'Actions',
+                    cell: (s) => RowActions([
+                      RowAction(
+                        icon: Icons.edit_outlined,
+                        tooltip: 'Edit subject',
+                        onPressed: () async {
+                          await context.push(
+                            '/admin/subjects/edit/${s.id}',
+                            extra: s,
+                          );
+                          if (mounted) _reload();
+                        },
+                      ),
+                    ]),
+                  ),
+                ],
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _summary(List<SubjectModel> subjects, int classCount) {
+    final t = Theme.of(context).extension<AppTokens>()!;
+    final active = subjects
+        .where((s) => s.status.toLowerCase() == 'active')
+        .length;
+    final unassigned = subjects.where((s) => s.teacherId == null).length;
+    // Real count when the school database is live; the catalogue otherwise.
+    final subjectCount =
+        ref.watch(schoolCountsProvider).valueOrNull?.subjects ??
+        subjects.length;
+
+    final cards = <Widget>[
+      StatCard(
+        label: 'Total Subjects',
+        value: '$subjectCount',
+        icon: Icons.menu_book_rounded,
+        caption: 'In the catalogue',
+      ),
+      StatCard(
+        label: 'Active',
+        value: '$active',
+        icon: Icons.check_circle_outline_rounded,
+        tint: t.green,
+        caption: '${subjects.length - active} inactive',
+      ),
+      StatCard(
+        label: 'Classes Covered',
+        value: '$classCount',
+        icon: Icons.class_rounded,
+        tint: t.violet,
+        caption: 'With at least one subject',
+      ),
+      StatCard(
+        label: 'Unassigned',
+        value: '$unassigned',
+        icon: Icons.person_off_outlined,
+        tint: t.amber,
+        caption: unassigned == 0
+            ? 'Every subject has a teacher'
+            : 'Awaiting a teacher',
+      ),
+    ];
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        const gap = 12.0;
+        final width = constraints.maxWidth;
+
+        // 4 across on wide screens, otherwise 2 per row.
+        final columns = width >= 900 ? 4 : 2;
+
+        // Subtract the gaps between columns, then divide.
+        // Small epsilon avoids rounding overflow that can push a card down a row.
+        final itemWidth = ((width - gap * (columns - 1)) / columns) - 0.01;
+
+        return Wrap(
+          spacing: gap,
+          runSpacing: gap,
+          children: [
+            for (final card in cards)
+              SizedBox(width: itemWidth, child: card),
+          ],
+        );
+      },
+    );
+  }
+}
+
+
+===== FILE: lib\features\school_setup\presentation\controllers\class_providers.dart =====
+import 'dart:convert';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../../teachers/presentation/controllers/staff_providers.dart';
+import '../../../attendance/data/repositories/mock/mock_attendance_data.dart';
+import '../../domain/entities/school_class.dart';
+import '../../domain/repositories/class_repository.dart';
+
+class LocalClassRepository implements ClassRepository {
+  static const _key = 'school_setup.classes.v5_real_client_data_final';
+  
+  Map<String, String>? _getTeacherForClass(String name) {
+    final match = RegExp(r'Class (\d+)').firstMatch(name);
+    if (match == null) return null;
+    final num = int.parse(match.group(1)!);
+    return switch (num) {
+      1 => {'id': 'staff-1', 'name': 'Ahmed Raza'},
+      2 => {'id': 'staff-2', 'name': 'Fatima Noor'},
+      3 => {'id': 'staff-5', 'name': 'Ayesha Khan'},
+      4 => {'id': 'staff-6', 'name': 'Wayez Ahmad'},
+      5 => {'id': 'staff-7', 'name': 'Hafsa Eman'},
+      6 => {'id': 'staff-8', 'name': 'Tariq Mahmood'},
+      7 => {'id': 'staff-9', 'name': 'Aisha Malik'},
+      8 => {'id': 'staff-10', 'name': 'Muhammad Bilal'},
+      9 => {'id': 'staff-11', 'name': 'Zainab Bibi'},
+      10 => {'id': 'staff-12', 'name': 'Khurram Shahzad'},
+      _ => null,
+    };
+  }
+
+  Future<List<SchoolClass>> _read() async {
+    final raw = (await SharedPreferences.getInstance()).getString(_key);
+    if (raw == null) {
+      final list = seedClasses.map((c) {
+        final teacher = _getTeacherForClass(c.name);
+        return SchoolClass(
+          id: c.id,
+          sectionId: c.id.startsWith('b-')
+              ? 'sec-boys-middle-ssc'
+              : (c.id.contains('ece')
+                  ? 'sec-girls-ece'
+                  : (c.id.contains('class-1') ||
+                          c.id.contains('class-2') ||
+                          c.id.contains('class-3') ||
+                          c.id.contains('class-4') ||
+                          c.id.contains('class-5')
+                      ? 'sec-girls-primary'
+                      : (c.id.contains('class-6') ||
+                              c.id.contains('class-7') ||
+                              c.id.contains('class-8')
+                          ? 'sec-girls-middle'
+                          : (c.id.contains('class-9') || c.id.contains('class-10')
+                              ? 'sec-girls-ssc'
+                              : 'sec-girls-hssc')))),
+          name: c.name,
+          studentCount: c.studentCount,
+          classType: c.name.split(' - ').first,
+          teacherId: teacher?['id'],
+          teacherName: teacher?['name'],
+          department: c.curriculumType == 'junior'
+              ? 'Junior'
+              : (c.curriculumType == 'middle'
+                  ? 'Middle'
+                  : (c.curriculumType == 'board' ? 'Board' : 'Cambridge')),
+          createdAt: DateTime.now(),
+          updatedAt: DateTime.now(),
+        );
+      }).toList();
+      await _write(list);
+      return list;
+    }
+    return (jsonDecode(raw) as List<dynamic>).map((item) {
+      final m = Map<String, dynamic>.from(item as Map);
+      return SchoolClass(
+        id: m['id'] as String, sectionId: m['sectionId'] as String,
+        name: m['name'] as String, studentCount: (m['studentCount'] as num?)?.toInt() ?? 0,
+        sectionName: m['sectionName'] as String?, classType: m['classType'] as String?,
+        teacherId: m['teacherId'] as String?, teacherName: m['teacherName'] as String?,
+        totalWeekDays: (m['totalWeekDays'] as num?)?.toInt(),
+        capacity: (m['capacity'] as num?)?.toInt(), description: m['description'] as String?,
+        department: m['department'] as String?, status: m['status'] as String? ?? 'active',
+        createdAt: DateTime.parse(m['createdAt'] as String), updatedAt: DateTime.parse(m['updatedAt'] as String),
+      );
+    }).toList();
+  }
+  Future<void> _write(List<SchoolClass> values) async {
+    await (await SharedPreferences.getInstance()).setString(_key, jsonEncode([
+      for (final c in values) {
+        'id': c.id, 'sectionId': c.sectionId, 'name': c.name, 'studentCount': c.studentCount,
+        'sectionName': c.sectionName, 'classType': c.classType, 'teacherId': c.teacherId,
+        'teacherName': c.teacherName, 'totalWeekDays': c.totalWeekDays, 'capacity': c.capacity,
+        'description': c.description, 'department': c.department, 'status': c.status,
+        'createdAt': c.createdAt.toIso8601String(), 'updatedAt': c.updatedAt.toIso8601String(),
+      },
+    ]));
+  }
+  @override Future<List<SchoolClass>> getClasses() => _read();
+  @override
+  Future<void> addClass({required String name, required String sectionId, String? classType,
+      String? teacherId, int? totalWeekDays, int? capacity, String? description, String? department}) async {
+    final rows = await _read(); final now = DateTime.now();
+    rows.add(SchoolClass(id: now.microsecondsSinceEpoch.toString(), name: name, sectionId: sectionId,
+      classType: classType, teacherId: teacherId, totalWeekDays: totalWeekDays, capacity: capacity,
+      description: description, department: department, createdAt: now, updatedAt: now));
+    await _write(rows);
+  }
+  @override
+  Future<void> updateClass({required String id, required String name, required String sectionId,
+      String? classType, String? teacherId, int? totalWeekDays, int? capacity, String? description,
+      String? department, String? status}) async {
+    final rows = await _read(); final i = rows.indexWhere((c) => c.id == id); if (i < 0) return;
+    rows[i] = rows[i].copyWith(name: name, sectionId: sectionId, classType: classType,
+      teacherId: teacherId, totalWeekDays: totalWeekDays, capacity: capacity, description: description,
+      department: department, status: status ?? rows[i].status, updatedAt: DateTime.now());
+    await _write(rows);
+  }
+  @override Future<void> deleteClass(String id) async { final rows = await _read(); rows.removeWhere((c) => c.id == id); await _write(rows); }
+}
+
+final classRepositoryProvider = Provider<ClassRepository>((ref) => LocalClassRepository());
+final classesProvider = FutureProvider<List<SchoolClass>>((ref) => ref.watch(classRepositoryProvider).getClasses());
+
+/// The same staff source that powers the Teachers page; new teachers therefore
+/// appear automatically in class forms.
+final classTeachersProvider = FutureProvider<List<Map<String, dynamic>>>((ref) async {
+  final result = await ref.watch(staffRepositoryProvider).fetchStaff();
+  return result.fold((_) => const [], (staff) => [
+    for (final s in staff.where((s) => s.isActive)) {'id': s.id, 'full_name': s.fullName},
+  ]);
+});
+
+
+
+===== FILE: lib\features\school_setup\domain\repositories\supabase\supabase_class_repository.dart =====
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../entities/school_class.dart';
+import '../class_repository.dart';
+
+class SupabaseClassRepository implements ClassRepository {
+  SupabaseClassRepository(this._client);
+  final SupabaseClient _client;
+
+  @override
+  Future<List<SchoolClass>> getClasses() async {
+    final rows = await _client
+        .from('classes')
+        .select('*, sections(name), staff(full_name)')
+        .order('name');
+    return (rows as List)
+        .cast<Map<String, dynamic>>()
+        .map(SchoolClass.fromJson)
+        .toList();
+  }
+
+  @override
+  Future<void> addClass({
+    required String name,
+    required String sectionId,
+    String? classType,
+    String? teacherId,
+    int? totalWeekDays,
+    int? capacity,
+    String? description,
+    String? department,
+  }) async {
+    await _client.from('classes').insert({
+      'name': name,
+      'section_id': sectionId,
+      'class_type': classType,
+      'teacher_id': teacherId,
+      'total_week_days': totalWeekDays,
+      'capacity': capacity,
+      'description': description,
+    });
+  }
+
+  @override
+  Future<void> updateClass({
+    required String id,
+    required String name,
+    required String sectionId,
+    String? classType,
+    String? teacherId,
+    int? totalWeekDays,
+    int? capacity,
+    String? description,
+    String? department,
+    String? status,
+  }) async {
+    await _client
+        .from('classes')
+        .update({
+          'name': name,
+          'section_id': sectionId,
+          'class_type': classType,
+          'teacher_id': teacherId,
+          'total_week_days': totalWeekDays,
+          'capacity': capacity,
+          'description': description,
+          'updated_at': DateTime.now().toIso8601String(),
+        })
+        .eq('id', id);
+  }
+
+  @override
+  Future<void> deleteClass(String id) async {
+    await _client.from('classes').delete().eq('id', id);
+  }
+}
+
+
+
+===== FILE: lib\features\finance\data\datasources\fee_challan_remote_data_source.dart =====
+/// Raw Supabase reads/writes for fee_challans + fee_payments.
+/// No Either/Failure wrapping here — that's the repository's job.
+library;
+
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../domain/entities/fee_challan.dart';
+import '../../domain/entities/fee_payment.dart';
+
+class FeeChallanRemoteDataSource {
+  FeeChallanRemoteDataSource(this._client);
+  final SupabaseClient _client;
+
+  static const _challanSelect =
+      '*, students(full_name, roll_no, class_id, classes(name))';
+
+  FeeChallan _mapChallan(Map<String, dynamic> r) {
+    final student = r['students'] as Map<String, dynamic>?;
+    final klass = student?['classes'] as Map<String, dynamic>?;
+    return FeeChallan(
+      id: r['id'],
+      schoolId: r['school_id'],
+      studentId: r['student_id'],
+      studentName: student?['full_name'] ?? '',
+      className: klass?['name'] ?? '',
+      title: r['title'],
+      amount: (r['amount'] as num).toDouble(),
+      issueDate: DateTime.parse(r['issue_date']),
+      dueDate: DateTime.parse(r['due_date']),
+      status: r['status'],
+      paidDate: r['paid_date'] == null ? null : DateTime.parse(r['paid_date']),
+      challanNo: r['challan_no'],
+      installmentNumber: r['installment_number'],
+      contactNo: r['contact_no'],
+      guardianCnic: r['guardian_cnic'],
+      schoolAccountNo: r['school_account_no'],
+      footerNote: r['footer_note'],
+      amountPaid: (r['amount_paid'] as num?)?.toDouble() ?? 0,
+      arrears: (r['arrears'] as num?)?.toDouble() ?? 0,
+      carriedToChallanId: r['carried_to_challan_id'],
+      billingPeriod: r['billing_period'],
+    );
+  }
+
+  FeePayment _mapPayment(Map<String, dynamic> r) {
+    final student = r['students'] as Map<String, dynamic>?;
+    final klass = student?['classes'] as Map<String, dynamic>?;
+    return FeePayment(
+      id: r['id'],
+      schoolId: r['school_id'],
+      challanId: r['challan_id'],
+      studentId: r['student_id'],
+      studentName: student?['full_name'] ?? '',
+      className: klass?['name'] ?? '',
+      amount: (r['amount'] as num).toDouble(),
+      paidDate: DateTime.parse(r['paid_date']),
+      method: r['method'],
+      receiptNo: r['receipt_no'],
+      note: r['note'],
+      balanceAfter: (r['balance_after'] as num?)?.toDouble() ?? 0,
+    );
+  }
+
+  // ── reads ──────────────────────────────────────────────────
+  Future<List<FeeChallan>> fetchChallans() async {
+    final rows = await _client
+        .from('fee_challans')
+        .select(_challanSelect)
+        .order('issue_date', ascending: false);
+    return rows.map<FeeChallan>(_mapChallan).toList();
+  }
+
+  Future<List<FeePayment>> fetchPayments() async {
+    final rows = await _client
+        .from('fee_payments')
+        .select('*, students(full_name, class_id, classes(name))')
+        .order('paid_date', ascending: false);
+    return rows.map<FeePayment>(_mapPayment).toList();
+  }
+
+  /// [sectionName] is a SECTION name (e.g. "10-A"), not a grade name — each
+  /// grade is split into a Boys section and a Girls section, and challans
+  /// must be generated per-section so the two never end up in one batch.
+  ///
+  /// Resolves the section first, then looks up students by section_id. This
+  /// separates two failure modes that used to look identical:
+  ///   1. No section with this name exists at all (typo / deleted section)
+  ///   2. The section exists but has zero students assigned to it
+  Future<List<Map<String, dynamic>>> fetchStudentsInClass(
+    String sectionName,
+  ) async {
+    final trimmedName = sectionName.trim();
+
+    final sectionRows = await _client
+        .from('sections')
+        .select('id, name')
+        .ilike('name', trimmedName);
+
+    if (sectionRows.isEmpty) {
+      throw Exception(
+        'No section named "$trimmedName" exists in the sections table '
+        '(check for typos or a stale dropdown value).',
+      );
+    }
+
+    final sectionIds = sectionRows.map((c) => c['id'] as String).toList();
+
+    return await _client
+        .from('students')
+        .select('id, school_id, full_name, section_id')
+        .inFilter('section_id', sectionIds);
+  }
+
+  // ── writes ─────────────────────────────────────────────────
+  Future<FeeChallan> insertChallan(Map<String, dynamic> data) async {
+    final row = await _client
+        .from('fee_challans')
+        .insert(data)
+        .select(_challanSelect)
+        .single();
+    return _mapChallan(row);
+  }
+
+  Future<FeeChallan> updateChallan(
+    String id,
+    Map<String, dynamic> data,
+  ) async {
+    final row = await _client
+        .from('fee_challans')
+        .update(data)
+        .eq('id', id)
+        .select(_challanSelect)
+        .single();
+    return _mapChallan(row);
+  }
+
+  Future<void> deleteChallansForPlan(String planId) async {
+    await _client.from('fee_challans').delete().eq('fee_plan_id', planId);
+  }
+
+  /// Atomic receipt + challan update via a Postgres RPC (avoids a race
+  /// between two counters taking a payment on the same challan at once).
+  Future<FeePayment> recordPayment({
+    required String challanId,
+    required String studentId,
+    required String schoolId,
+    required double amount,
+    required String method,
+    String? note,
+    DateTime? paidDate,
+  }) async {
+    final result = await _client.rpc(
+      'record_fee_payment',
+      params: {
+        'p_challan_id': challanId,
+        'p_student_id': studentId,
+        'p_school_id': schoolId,
+        'p_amount': amount,
+        'p_method': method,
+        'p_note': note,
+        'p_paid_date': (paidDate ?? DateTime.now()).toIso8601String(),
+      },
+    );
+    // The RPC returns the new fee_payments row as jsonb.
+    return _mapPayment(Map<String, dynamic>.from(result as Map));
+  }
+}
+
+
+===== FILE: lib\core\config\supabase_config.dart =====
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'app_config.dart';
+
+/// Boots the Supabase client using the credentials in [AppConfig].
+/// Call `await SupabaseConfig.initialize()` once, before runApp().
+class SupabaseConfig {
+  static bool get isConfigured => AppConfig.isConfigured;
+
+  static Future<void> initialize() async {
+    await Supabase.initialize(
+      url: AppConfig.supabaseUrl,
+      publishableKey: AppConfig.supabaseAnonKey,
+    );
+  }
+}
+
+/// Shorthand accessor so you don't have to write
+/// Supabase.instance.client everywhere.
+final supabase = Supabase.instance.client;

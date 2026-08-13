@@ -1,75 +1,73 @@
-/// Finance dependency wiring (repositories).
+/// Finance dependency wiring (repositories) + realtime stream providers.
 ///
-/// ── PHASE 1 (current): [challanRepositoryProvider] returns the in-memory mock
-/// so the UI is built and demoed without a backend (build_plan §8, Phase 1).
-/// ── PHASE 2: swap that one provider to the Supabase-backed impl:
-///
-/// ```dart
-/// final challanRepositoryProvider = Provider<ChallanRepository>(
-///   (ref) => ChallanRepositoryImpl(
-///     FeeChallanRemoteDataSource(ref.watch(supabaseClientProvider)),
-///   ),
-/// );
-/// ```
-///
-/// Nothing in the presentation layer changes — it depends only on the domain
-/// interfaces. [feeReportRepositoryProvider] composes over whichever
+/// ── PHASE 2 (current): challan, finance-directory, fee-plan, and
+/// scholarship repositories are all wired to Supabase-backed impls, each with
+/// a graceful offline fallback to its in-memory mock (same guard pattern as
+/// messaging). [feeReportRepositoryProvider] composes over whichever
 /// [ChallanRepository] is wired, so it is Phase-agnostic.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../../app/di/providers.dart';
 import '../../../../core/constants/app_constants.dart';
+import '../../../../core/config/app_config.dart';
+import '../../data/datasources/fee_challan_remote_data_source.dart';
+import '../../data/datasources/fee_plan_remote_data_source.dart';
+import '../../data/datasources/scholarship_remote_data_source.dart';
+import '../../data/repositories/challan_repository_impl.dart';
+import '../../data/repositories/fee_plan_repository_impl.dart';
 import '../../data/repositories/fee_report_repository_impl.dart';
+import '../../data/repositories/scholarship_repository_impl.dart';
+import '../../domain/entities/fee_plan.dart';
 import '../../domain/entities/scholarship.dart';
-import '../../data/repositories/mock/in_memory_challan_repository.dart';
 import '../../data/repositories/mock/in_memory_fee_plan_repository.dart';
-import '../../data/repositories/mock/in_memory_finance_directory_repository.dart';
 import '../../data/repositories/mock/in_memory_scholarship_repository.dart';
+import '../../data/repositories/supabase/supabase_finance_directory_repository.dart';
 import '../../domain/repositories/challan_repository.dart';
 import '../../domain/repositories/fee_plan_repository.dart';
 import '../../domain/repositories/fee_report_repository.dart';
 import '../../domain/repositories/finance_directory_repository.dart';
 import '../../domain/repositories/scholarship_repository.dart';
 
-// ── PHASE-2 SWAP POINTS ──────────────────────────────────────────────────────
-// Each provider below returns the in-memory mock for Phase 1. In Phase 2, swap
-// the body for the Supabase-backed impl (`*RepositoryImpl` over a
-// `*RemoteDataSource`); nothing in presentation changes — it depends only on
-// the domain interfaces.
-
-/// ⟵ PHASE-2 SWAP POINT (see library doc above).
 final challanRepositoryProvider = Provider<ChallanRepository>(
-  (ref) => InMemoryChallanRepository(),
+  (ref) => ChallanRepositoryImpl(
+    FeeChallanRemoteDataSource(Supabase.instance.client),
+  ),
 );
 
-final feePlanRepositoryProvider = Provider<FeePlanRepository>(
-  (ref) => InMemoryFeePlanRepository(),
-);
+/// Fee plans (class + student). Offline fallback to the Hive mock if
+/// Supabase isn't configured/reachable — same guard used by messaging.
+final feePlanRepositoryProvider = Provider<FeePlanRepository>((ref) {
+  if (!AppConfig.isConfigured || !supabaseIsReady) {
+    return InMemoryFeePlanRepository();
+  }
+  return FeePlanRepositoryImpl(
+    FeePlanRemoteDataSource(ref.watch(supabaseClientProvider)),
+  );
+});
 
-final scholarshipRepositoryProvider = Provider<ScholarshipRepository>(
-  (ref) => InMemoryScholarshipRepository(),
-);
+/// Scholarships. Same offline fallback pattern.
+final scholarshipRepositoryProvider = Provider<ScholarshipRepository>((ref) {
+  if (!AppConfig.isConfigured || !supabaseIsReady) {
+    return InMemoryScholarshipRepository();
+  }
+  return ScholarshipRepositoryImpl(
+    ScholarshipRemoteDataSource(ref.watch(supabaseClientProvider)),
+  );
+});
 
-/// Read-only class/student roster. Phase 2: back with Ayesha's
-/// `class_sections` / `students` tables (build_plan §4C).
-final financeDirectoryRepositoryProvider = Provider<FinanceDirectoryRepository>(
-  (ref) => InMemoryFinanceDirectoryRepository(),
-);
+final financeDirectoryRepositoryProvider =
+    Provider<FinanceDirectoryRepository>(
+      (ref) => SupabaseFinanceDirectoryRepository(Supabase.instance.client),
+    );
 
 final feeReportRepositoryProvider = Provider<FeeReportRepository>(
   (ref) => FeeReportRepositoryImpl(ref.watch(challanRepositoryProvider)),
 );
 
 /// The approved scholarship percentage to apply to a student's tuition.
-///
-/// Scholarships used to reach the bill only when granted inside the admission
-/// flow — a plan re-saved later from Finance silently re-issued every challan
-/// at full price and undid the award. Every challan run asks this now, so the
-/// discount follows the student wherever their fees are recomputed.
-///
-/// Lives here (not in `fee_workflow.dart`) so the plan forms can reach it
-/// without an import cycle; `fee_workflow.dart` re-exports it.
 final tuitionDiscountProvider = FutureProvider.family<double, String>((
   ref,
   studentId,
@@ -84,15 +82,70 @@ final tuitionDiscountProvider = FutureProvider.family<double, String>((
             s.studentId == studentId &&
             s.status == ScholarshipStatus.approved &&
             s.percentage != null &&
-            // Scope is honoured: an admission-only award must not discount
-            // tuition. Only awards that actually touch tuition count here.
             (s.scope == ScholarshipScope.tuitionOnly ||
                 s.scope == ScholarshipScope.both),
       );
   if (approved.isEmpty) return 0;
-  // Most generous award wins if a student somehow holds more than one.
   return approved
       .map((s) => s.percentage!)
       .reduce((a, b) => a > b ? a : b)
       .clamp(0, 100);
+});
+
+// ── REALTIME STREAMS ────────────────────────────────────────────────────
+// Supabase's `.stream()` can't carry the class/student-name joins the UI
+// needs, so each stream just watches the raw table for *any* change and
+// re-runs the joined fetch through the repository on every tick. Screens
+// that `ref.watch` these StreamProviders update the moment any device
+// inserts/edits/deletes a row — no manual refresh needed.
+
+final classFeePlansStreamProvider = StreamProvider<List<FeePlan>>((ref) {
+  final repo = ref.watch(feePlanRepositoryProvider);
+  if (!AppConfig.isConfigured || !supabaseIsReady) {
+    return Stream.fromFuture(
+      repo.fetchClassPlans().then((r) => r.getOrElse((_) => const [])),
+    );
+  }
+  return ref
+      .watch(supabaseClientProvider)
+      .from('fee_plans')
+      .stream(primaryKey: ['id'])
+      .asyncMap((_) async {
+        final result = await repo.fetchClassPlans();
+        return result.getOrElse((_) => const []);
+      });
+});
+
+final studentFeePlansStreamProvider = StreamProvider<List<FeePlan>>((ref) {
+  final repo = ref.watch(feePlanRepositoryProvider);
+  if (!AppConfig.isConfigured || !supabaseIsReady) {
+    return Stream.fromFuture(
+      repo.fetchStudentPlans().then((r) => r.getOrElse((_) => const [])),
+    );
+  }
+  return ref
+      .watch(supabaseClientProvider)
+      .from('fee_plans')
+      .stream(primaryKey: ['id'])
+      .asyncMap((_) async {
+        final result = await repo.fetchStudentPlans();
+        return result.getOrElse((_) => const []);
+      });
+});
+
+final scholarshipsStreamProvider = StreamProvider<List<Scholarship>>((ref) {
+  final repo = ref.watch(scholarshipRepositoryProvider);
+  if (!AppConfig.isConfigured || !supabaseIsReady) {
+    return Stream.fromFuture(
+      repo.fetchScholarships().then((r) => r.getOrElse((_) => const [])),
+    );
+  }
+  return ref
+      .watch(supabaseClientProvider)
+      .from('scholarships')
+      .stream(primaryKey: ['id'])
+      .asyncMap((_) async {
+        final result = await repo.fetchScholarships();
+        return result.getOrElse((_) => const []);
+      });
 });

@@ -8,7 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/widgets.dart';
 import '../../domain/entities/scholarship.dart';
-import '../controllers/scholarship_controller.dart';
+import '../controllers/finance_providers.dart';
 import '../../../../core/utils/money_format.dart';
 import '../widgets/scholarship_dialog.dart';
 
@@ -17,7 +17,7 @@ class ScholarshipPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final scholarships = ref.watch(scholarshipControllerProvider);
+    final scholarships = ref.watch(scholarshipsStreamProvider);
     return PageScaffold(
       title: 'Scholarships',
       subtitle: 'Award and track student scholarships.',
@@ -29,7 +29,7 @@ class ScholarshipPage extends ConsumerWidget {
       ),
       child: AsyncView<List<Scholarship>>(
         value: scholarships,
-        refresh: scholarshipControllerProvider,
+        refresh: scholarshipsStreamProvider,
         emptyIcon: Icons.volunteer_activism_rounded,
         emptyTitle: 'No scholarships yet',
         emptyMessage: 'Award a scholarship to get started.',

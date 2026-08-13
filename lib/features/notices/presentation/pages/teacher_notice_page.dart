@@ -10,8 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/widgets/widgets.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
-import '../../../teachers/data/repositories/mock/mock_staff_data.dart';
-import '../../../teachers/presentation/controllers/current_staff_provider.dart';
+import '../../../homework/presentation/controllers/homework_providers.dart';
 import '../../domain/entities/notice.dart';
 import '../controllers/notice_providers.dart';
 import '../widgets/notice_ui.dart';
@@ -73,17 +72,22 @@ class TeacherNoticesPage extends ConsumerWidget {
   }
 
   Future<void> _openCompose(BuildContext context, WidgetRef ref) async {
-    final staffId = ref.read(currentStaffIdProvider);
     final teacherName =
         ref.read(authControllerProvider).valueOrNull?.fullName ?? 'Teacher';
-    final myAssignments = staffId == null
-        ? const []
-        : seedAssignments().where((a) => a.staffId == staffId).toList();
-    final classes = <String>{for (final a in myAssignments) a.className}.toList()
+    late final HomeworkCatalog catalog;
+    try {
+      catalog = await ref.read(homeworkCatalogProvider.future);
+    } catch (e) {
+      if (context.mounted) {
+        AppSnackbar.error(context, 'Could not load classes/subjects: $e');
+      }
+      return;
+    }
+    final classes = <String>{for (final c in catalog.classes) c.name}.toList()
       ..sort();
-    final subjects =
-        <String>{for (final a in myAssignments) a.subjectName}.toList()..sort();
+    final subjects = catalog.subjects;
 
+    if (!context.mounted) return;
     await showDialog<void>(
       context: context,
       builder: (_) => _TeacherComposeDialog(

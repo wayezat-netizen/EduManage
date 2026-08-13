@@ -11,7 +11,7 @@ class SupabaseClassRepository implements ClassRepository {
   Future<List<SchoolClass>> getClasses() async {
     final rows = await _client
         .from('classes')
-        .select('*, sections(name), staff(full_name)')
+        .select('*, sections!classes_section_id_fkey(name), staff(full_name)')
         .order('name');
     return (rows as List)
         .cast<Map<String, dynamic>>()

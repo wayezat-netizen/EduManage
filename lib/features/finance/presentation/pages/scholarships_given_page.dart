@@ -12,7 +12,7 @@ import '../../../../core/widgets/widgets.dart';
 import '../../domain/entities/scholarship.dart';
 import '../../domain/entities/fee_plan.dart';
 import '../controllers/scholarship_controller.dart';
-import '../controllers/fee_plan_controllers.dart';
+import '../controllers/finance_providers.dart';
 import '../../../../core/utils/money_format.dart';
 import 'scholarship_page.dart' show scholarshipValueLabel;
 
@@ -30,7 +30,7 @@ class _ScholarshipsGivenPageState extends ConsumerState<ScholarshipsGivenPage> {
 
   @override
   Widget build(BuildContext context) {
-    final scholarships = ref.watch(scholarshipControllerProvider);
+    final scholarships = ref.watch(scholarshipsStreamProvider);
     // Counts come off the rows already loaded, so each tab says how much work
     // sits behind it before you open it.
     final all = scholarships.valueOrNull ?? const <Scholarship>[];
@@ -49,7 +49,7 @@ class _ScholarshipsGivenPageState extends ConsumerState<ScholarshipsGivenPage> {
           const SizedBox(height: 20),
           AsyncView<List<Scholarship>>(
             value: scholarships,
-            refresh: scholarshipControllerProvider,
+            refresh: scholarshipsStreamProvider,
             emptyIcon: Icons.fact_check_rounded,
             emptyTitle: 'No scholarships to review',
             builder: (list) {
@@ -189,9 +189,9 @@ class _Table extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final plans = ref.watch(studentFeePlanControllerProvider).valueOrNull ?? [];
+    final plans = ref.watch(studentFeePlansStreamProvider).valueOrNull ?? [];
     final classPlans =
-        ref.watch(classFeePlanControllerProvider).valueOrNull ?? [];
+        ref.watch(classFeePlansStreamProvider).valueOrNull ?? [];
     return AppDataTable<Scholarship>(
       rows: rows,
       initialSortColumn: 0,
