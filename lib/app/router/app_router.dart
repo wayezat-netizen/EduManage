@@ -43,6 +43,11 @@ import '../../features/exams/presentation/pages/junior_pages.dart';
 import '../../features/exams/presentation/pages/middle_pages.dart';
 import '../../features/homework/presentation/pages/teacher_homework_page.dart';
 import '../../features/homework/presentation/pages/student_homework_page.dart';
+import '../../features/teacher/presentation/pages/teacher_remarks_page.dart';
+import '../../features/finance/presentation/pages/payment_verification_page.dart';
+import '../../features/students/presentation/pages/class_section_student_directory_page.dart';
+import '../../features/assessments/presentation/pages/teacher_assessments_page.dart';
+import '../../features/assessments/presentation/pages/assessment_weightage_page.dart';
 import '../../features/notices/presentation/pages/notices_page.dart';
 import '../../features/student/presentation/pages/student_dashboard_page.dart';
 import '../../features/student/presentation/pages/student_fee_status_page.dart';
@@ -328,6 +333,7 @@ Widget _pageFor(AppRole role, NavItem item) => switch ((role, item.path)) {
   ),
   (AppRole.admin, 'posts') => const OrganisationDirectoryPage(posts: true),
   (AppRole.admin, 'exam-assessments') => const ExamAssessmentPage(),
+  (AppRole.admin, 'assessment-weightages') => const AssessmentWeightagePage(),
   (AppRole.admin, 'subjects') => const SubjectsListScreen(),
   // Teachers/Staff management (audit §2). One entity + form, filtered views.
   (AppRole.admin, 'teachers') => const StaffListPage(view: StaffView.teaching),
@@ -375,16 +381,21 @@ Widget _pageFor(AppRole role, NavItem item) => switch ((role, item.path)) {
   (AppRole.admin, 'edit-attendance') => const MarkAttendancePage(),
   (AppRole.admin, 'attendance-reports') => const AttendanceReportsPage(),
   (AppRole.admin, 'holidays') => const HolidaysPage(),
+  (AppRole.admin, 'fee-verification') => const PaymentVerificationPage(),
+  (AppRole.admin, 'student-directory') => const ClassSectionStudentDirectoryPage(),
+  (AppRole.admin, 'teacher-remarks') => const TeacherRemarksPage(),
   // Teacher (Saba).
   (AppRole.teacher, 'dashboard') => const TeacherDashboardPage(),
   (AppRole.teacher, 'pay') => const TeacherPayPage(),
   (AppRole.teacher, 'attendance') => const MarkAttendancePage(),
   (AppRole.teacher, 'timetable') => const TeacherTimetableRoute(),
   (AppRole.teacher, 'classes') => const TeacherClassesPage(),
-  (AppRole.teacher, 'students') => const TeacherClassesPage(),
+  (AppRole.teacher, 'students') => const ClassSectionStudentDirectoryPage(),
+  (AppRole.teacher, 'remarks') => const TeacherRemarksPage(),
   // Teacher enters marks across their classes (curriculum chosen in-page).
   (AppRole.teacher, 'marks') => const MarksEntryPage(),
   (AppRole.teacher, 'homework') => const TeacherHomeworkPage(),
+  (AppRole.teacher, 'assessments') => const TeacherAssessmentsPage(),
   // Teacher notices — view staff notices + post to their own classes' students.
   (AppRole.teacher, 'notices') => const TeacherNoticesPage(),
   // Phase 4: two-way messaging with students and the admin front office.

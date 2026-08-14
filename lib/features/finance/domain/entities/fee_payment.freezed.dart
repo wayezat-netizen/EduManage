@@ -37,6 +37,15 @@ mixin _$FeePayment {
   /// Free text — cheque number, depositor name, "paid by uncle", etc.
   String? get note => throw _privateConstructorUsedError;
 
+  /// Payment proof screenshot URL / base64 / path
+  String? get proofImageUrl => throw _privateConstructorUsedError;
+
+  /// Verification status: 'pending', 'verified', 'rejected'
+  String get verificationStatus => throw _privateConstructorUsedError;
+  String? get verifiedBy => throw _privateConstructorUsedError;
+  DateTime? get verifiedAt => throw _privateConstructorUsedError;
+  String? get rejectionReason => throw _privateConstructorUsedError;
+
   /// The challan's outstanding balance immediately after this payment, so a
   /// reprinted receipt still shows what it showed on the day.
   double get balanceAfter => throw _privateConstructorUsedError;
@@ -67,6 +76,11 @@ abstract class $FeePaymentCopyWith<$Res> {
     String method,
     String receiptNo,
     String? note,
+    String? proofImageUrl,
+    String verificationStatus,
+    String? verifiedBy,
+    DateTime? verifiedAt,
+    String? rejectionReason,
     double balanceAfter,
   });
 }
@@ -97,6 +111,11 @@ class _$FeePaymentCopyWithImpl<$Res, $Val extends FeePayment>
     Object? method = null,
     Object? receiptNo = null,
     Object? note = freezed,
+    Object? proofImageUrl = freezed,
+    Object? verificationStatus = null,
+    Object? verifiedBy = freezed,
+    Object? verifiedAt = freezed,
+    Object? rejectionReason = freezed,
     Object? balanceAfter = null,
   }) {
     return _then(
@@ -145,6 +164,26 @@ class _$FeePaymentCopyWithImpl<$Res, $Val extends FeePayment>
                 ? _value.note
                 : note // ignore: cast_nullable_to_non_nullable
                       as String?,
+            proofImageUrl: freezed == proofImageUrl
+                ? _value.proofImageUrl
+                : proofImageUrl // ignore: cast_nullable_to_non_nullable
+                      as String?,
+            verificationStatus: null == verificationStatus
+                ? _value.verificationStatus
+                : verificationStatus // ignore: cast_nullable_to_non_nullable
+                      as String,
+            verifiedBy: freezed == verifiedBy
+                ? _value.verifiedBy
+                : verifiedBy // ignore: cast_nullable_to_non_nullable
+                      as String?,
+            verifiedAt: freezed == verifiedAt
+                ? _value.verifiedAt
+                : verifiedAt // ignore: cast_nullable_to_non_nullable
+                      as DateTime?,
+            rejectionReason: freezed == rejectionReason
+                ? _value.rejectionReason
+                : rejectionReason // ignore: cast_nullable_to_non_nullable
+                      as String?,
             balanceAfter: null == balanceAfter
                 ? _value.balanceAfter
                 : balanceAfter // ignore: cast_nullable_to_non_nullable
@@ -176,6 +215,11 @@ abstract class _$$FeePaymentImplCopyWith<$Res>
     String method,
     String receiptNo,
     String? note,
+    String? proofImageUrl,
+    String verificationStatus,
+    String? verifiedBy,
+    DateTime? verifiedAt,
+    String? rejectionReason,
     double balanceAfter,
   });
 }
@@ -205,6 +249,11 @@ class __$$FeePaymentImplCopyWithImpl<$Res>
     Object? method = null,
     Object? receiptNo = null,
     Object? note = freezed,
+    Object? proofImageUrl = freezed,
+    Object? verificationStatus = null,
+    Object? verifiedBy = freezed,
+    Object? verifiedAt = freezed,
+    Object? rejectionReason = freezed,
     Object? balanceAfter = null,
   }) {
     return _then(
@@ -253,6 +302,26 @@ class __$$FeePaymentImplCopyWithImpl<$Res>
             ? _value.note
             : note // ignore: cast_nullable_to_non_nullable
                   as String?,
+        proofImageUrl: freezed == proofImageUrl
+            ? _value.proofImageUrl
+            : proofImageUrl // ignore: cast_nullable_to_non_nullable
+                  as String?,
+        verificationStatus: null == verificationStatus
+            ? _value.verificationStatus
+            : verificationStatus // ignore: cast_nullable_to_non_nullable
+                  as String,
+        verifiedBy: freezed == verifiedBy
+            ? _value.verifiedBy
+            : verifiedBy // ignore: cast_nullable_to_non_nullable
+                  as String?,
+        verifiedAt: freezed == verifiedAt
+            ? _value.verifiedAt
+            : verifiedAt // ignore: cast_nullable_to_non_nullable
+                  as DateTime?,
+        rejectionReason: freezed == rejectionReason
+            ? _value.rejectionReason
+            : rejectionReason // ignore: cast_nullable_to_non_nullable
+                  as String?,
         balanceAfter: null == balanceAfter
             ? _value.balanceAfter
             : balanceAfter // ignore: cast_nullable_to_non_nullable
@@ -277,6 +346,11 @@ class _$FeePaymentImpl extends _FeePayment {
     required this.method,
     required this.receiptNo,
     this.note,
+    this.proofImageUrl,
+    this.verificationStatus = 'verified',
+    this.verifiedBy,
+    this.verifiedAt,
+    this.rejectionReason,
     this.balanceAfter = 0,
   }) : super._();
 
@@ -311,6 +385,21 @@ class _$FeePaymentImpl extends _FeePayment {
   @override
   final String? note;
 
+  /// Payment proof screenshot URL / base64 / path
+  @override
+  final String? proofImageUrl;
+
+  /// Verification status: 'pending', 'verified', 'rejected'
+  @override
+  @JsonKey()
+  final String verificationStatus;
+  @override
+  final String? verifiedBy;
+  @override
+  final DateTime? verifiedAt;
+  @override
+  final String? rejectionReason;
+
   /// The challan's outstanding balance immediately after this payment, so a
   /// reprinted receipt still shows what it showed on the day.
   @override
@@ -319,7 +408,7 @@ class _$FeePaymentImpl extends _FeePayment {
 
   @override
   String toString() {
-    return 'FeePayment(id: $id, schoolId: $schoolId, challanId: $challanId, studentId: $studentId, studentName: $studentName, className: $className, amount: $amount, paidDate: $paidDate, method: $method, receiptNo: $receiptNo, note: $note, balanceAfter: $balanceAfter)';
+    return 'FeePayment(id: $id, schoolId: $schoolId, challanId: $challanId, studentId: $studentId, studentName: $studentName, className: $className, amount: $amount, paidDate: $paidDate, method: $method, receiptNo: $receiptNo, note: $note, proofImageUrl: $proofImageUrl, verificationStatus: $verificationStatus, verifiedBy: $verifiedBy, verifiedAt: $verifiedAt, rejectionReason: $rejectionReason, balanceAfter: $balanceAfter)';
   }
 
   @override
@@ -345,6 +434,16 @@ class _$FeePaymentImpl extends _FeePayment {
             (identical(other.receiptNo, receiptNo) ||
                 other.receiptNo == receiptNo) &&
             (identical(other.note, note) || other.note == note) &&
+            (identical(other.proofImageUrl, proofImageUrl) ||
+                other.proofImageUrl == proofImageUrl) &&
+            (identical(other.verificationStatus, verificationStatus) ||
+                other.verificationStatus == verificationStatus) &&
+            (identical(other.verifiedBy, verifiedBy) ||
+                other.verifiedBy == verifiedBy) &&
+            (identical(other.verifiedAt, verifiedAt) ||
+                other.verifiedAt == verifiedAt) &&
+            (identical(other.rejectionReason, rejectionReason) ||
+                other.rejectionReason == rejectionReason) &&
             (identical(other.balanceAfter, balanceAfter) ||
                 other.balanceAfter == balanceAfter));
   }
@@ -363,6 +462,11 @@ class _$FeePaymentImpl extends _FeePayment {
     method,
     receiptNo,
     note,
+    proofImageUrl,
+    verificationStatus,
+    verifiedBy,
+    verifiedAt,
+    rejectionReason,
     balanceAfter,
   );
 
@@ -388,6 +492,11 @@ abstract class _FeePayment extends FeePayment {
     required final String method,
     required final String receiptNo,
     final String? note,
+    final String? proofImageUrl,
+    final String verificationStatus,
+    final String? verifiedBy,
+    final DateTime? verifiedAt,
+    final String? rejectionReason,
     final double balanceAfter,
   }) = _$FeePaymentImpl;
   const _FeePayment._() : super._();
@@ -422,6 +531,20 @@ abstract class _FeePayment extends FeePayment {
   /// Free text — cheque number, depositor name, "paid by uncle", etc.
   @override
   String? get note;
+
+  /// Payment proof screenshot URL / base64 / path
+  @override
+  String? get proofImageUrl;
+
+  /// Verification status: 'pending', 'verified', 'rejected'
+  @override
+  String get verificationStatus;
+  @override
+  String? get verifiedBy;
+  @override
+  DateTime? get verifiedAt;
+  @override
+  String? get rejectionReason;
 
   /// The challan's outstanding balance immediately after this payment, so a
   /// reprinted receipt still shows what it showed on the day.

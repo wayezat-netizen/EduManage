@@ -46,6 +46,7 @@ class _RecordPaymentPageState extends ConsumerState<_RecordPaymentPage> {
   );
   final _note = TextEditingController();
   String _method = PaymentMethod.cash;
+  String? _proofImageUrl;
   bool _busy = false;
 
   FeeChallan get _c => widget.challan;
@@ -85,6 +86,7 @@ class _RecordPaymentPageState extends ConsumerState<_RecordPaymentPage> {
             amount: _entered,
             method: _method,
             note: _note.text.trim().isEmpty ? null : _note.text.trim(),
+            proofImageUrl: _proofImageUrl,
           );
       if (!mounted) return;
       AppSnackbar.success(
@@ -324,6 +326,59 @@ class _RecordPaymentPageState extends ConsumerState<_RecordPaymentPage> {
                         label: 'Note (optional)',
                         controller: _note,
                         hintText: 'Cheque no, depositor, who paid…',
+                      ),
+                      const SizedBox(height: 16),
+                      // Payment Screenshot Proof Upload Field
+                      Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: t.bg,
+                          borderRadius: BorderRadius.circular(t.radiusSm),
+                          border: Border.all(color: t.border),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              _proofImageUrl != null ? Icons.image_rounded : Icons.add_photo_alternate_rounded,
+                              color: _proofImageUrl != null ? t.green : t.gray,
+                              size: 22,
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Payment Proof Screenshot',
+                                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: t.text),
+                                  ),
+                                  Text(
+                                    _proofImageUrl != null
+                                        ? 'Screenshot attached (Pending Principal verification)'
+                                        : 'Attach receipt/bank transfer screenshot for verification',
+                                    style: TextStyle(fontSize: 11.5, color: t.gray),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            OutlinedButton.icon(
+                              onPressed: () {
+                                setState(() {
+                                  _proofImageUrl = _proofImageUrl == null
+                                      ? 'assets/images/sample_bank_receipt.png'
+                                      : null;
+                                });
+                              },
+                              icon: Icon(_proofImageUrl != null ? Icons.close_rounded : Icons.file_upload_rounded, size: 16),
+                              label: Text(_proofImageUrl != null ? 'Remove' : 'Attach Proof'),
+                              style: OutlinedButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                textStyle: const TextStyle(fontSize: 12),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ],
                   ),

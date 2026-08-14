@@ -36,7 +36,9 @@ class DayAttendance {
 /// How far back a student's attendance list reaches.
 enum AttendanceRange {
   week('This week', 7),
-  month('This month', 30);
+  month('This month', 30),
+  term1('Term 1', 90),
+  term2('Term 2', 90);
 
   const AttendanceRange(this.label, this.days);
   final String label;

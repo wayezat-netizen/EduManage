@@ -40,6 +40,7 @@ class HiveBoxes {
   static const examResults = 'exam_results';
   static const notices = 'notices';
   static const homework = 'homework';
+  static const assessments = 'assessments';
   static const messageThreads = 'message_threads';
   static const messages = 'messages';
   static const smsMessages = 'sms_messages';
@@ -59,6 +60,7 @@ class HiveBoxes {
     examResults,
     notices,
     homework,
+    assessments,
     messageThreads,
     messages,
     smsMessages,

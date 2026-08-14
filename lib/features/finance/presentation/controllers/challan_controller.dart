@@ -86,6 +86,7 @@ class ChallanController extends AsyncNotifier<List<FeeChallan>> {
     required double amount,
     required String method,
     String? note,
+    String? proofImageUrl,
   }) async {
     final repo = ref.read(challanRepositoryProvider);
     final result = await repo.recordPayment(
@@ -93,6 +94,7 @@ class ChallanController extends AsyncNotifier<List<FeeChallan>> {
       amount: amount,
       method: method,
       note: note,
+      proofImageUrl: proofImageUrl,
     );
     final payment = result.getOrElse((f) => throw Exception(f.message));
     await _refresh();

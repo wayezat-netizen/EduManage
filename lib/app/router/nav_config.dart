@@ -90,6 +90,11 @@ class AppNav {
       label: 'Challan',
       icon: Icons.receipt_long_rounded,
     ),
+    NavItem(
+      path: 'fee-verification',
+      label: 'Payment Verification',
+      icon: Icons.fact_check_rounded,
+    ),
   ];
 
   static const _scholarshipItems = <NavItem>[
@@ -191,15 +196,31 @@ class AppNav {
           label: 'Results',
           icon: Icons.grade_rounded,
         ),
-        NavItem(path: 'middle-add-point', label: 'Add Point', icon: Icons.add_task_rounded),
+        NavItem(
+          path: 'middle-add-point',
+          label: 'Add Point',
+          icon: Icons.add_task_rounded,
+        ),
         NavItem(
           path: 'middle-performance',
           label: 'My Performance Duration',
           icon: Icons.insights_rounded,
         ),
-        NavItem(path: 'middle-point-system', label: 'Point System', icon: Icons.stars_rounded),
-        NavItem(path: 'middle-extra-classes', label: 'Extra Classes', icon: Icons.co_present_rounded),
-        NavItem(path: 'middle-syllabus', label: 'Syllabus', icon: Icons.menu_book_rounded),
+        NavItem(
+          path: 'middle-point-system',
+          label: 'Point System',
+          icon: Icons.stars_rounded,
+        ),
+        NavItem(
+          path: 'middle-extra-classes',
+          label: 'Extra Classes',
+          icon: Icons.co_present_rounded,
+        ),
+        NavItem(
+          path: 'middle-syllabus',
+          label: 'Syllabus',
+          icon: Icons.menu_book_rounded,
+        ),
         NavItem(
           path: 'middle-annual',
           label: 'Annual Result',
@@ -244,15 +265,31 @@ class AppNav {
           label: 'Student Results',
           icon: Icons.grade_rounded,
         ),
-        NavItem(path: 'board-add-point', label: 'Add Point', icon: Icons.add_task_rounded),
+        NavItem(
+          path: 'board-add-point',
+          label: 'Add Point',
+          icon: Icons.add_task_rounded,
+        ),
         NavItem(
           path: 'board-performance',
           label: 'My Performance Duration',
           icon: Icons.insights_rounded,
         ),
-        NavItem(path: 'board-point-system', label: 'Point System', icon: Icons.stars_rounded),
-        NavItem(path: 'board-extra-classes', label: 'Extra Classes', icon: Icons.co_present_rounded),
-        NavItem(path: 'board-syllabus', label: 'Syllabus', icon: Icons.menu_book_rounded),
+        NavItem(
+          path: 'board-point-system',
+          label: 'Point System',
+          icon: Icons.stars_rounded,
+        ),
+        NavItem(
+          path: 'board-extra-classes',
+          label: 'Extra Classes',
+          icon: Icons.co_present_rounded,
+        ),
+        NavItem(
+          path: 'board-syllabus',
+          label: 'Syllabus',
+          icon: Icons.menu_book_rounded,
+        ),
         NavItem(
           path: 'board-annual',
           label: 'Annual Result',
@@ -292,15 +329,31 @@ class AppNav {
           label: 'Results',
           icon: Icons.grade_rounded,
         ),
-        NavItem(path: 'cambridge-add-point', label: 'Add Point', icon: Icons.add_task_rounded),
+        NavItem(
+          path: 'cambridge-add-point',
+          label: 'Add Point',
+          icon: Icons.add_task_rounded,
+        ),
         NavItem(
           path: 'cambridge-performance',
           label: 'My Performance Duration',
           icon: Icons.insights_rounded,
         ),
-        NavItem(path: 'cambridge-point-system', label: 'Point System', icon: Icons.stars_rounded),
-        NavItem(path: 'cambridge-extra-classes', label: 'Extra Classes', icon: Icons.co_present_rounded),
-        NavItem(path: 'cambridge-syllabus', label: 'Syllabus', icon: Icons.menu_book_rounded),
+        NavItem(
+          path: 'cambridge-point-system',
+          label: 'Point System',
+          icon: Icons.stars_rounded,
+        ),
+        NavItem(
+          path: 'cambridge-extra-classes',
+          label: 'Extra Classes',
+          icon: Icons.co_present_rounded,
+        ),
+        NavItem(
+          path: 'cambridge-syllabus',
+          label: 'Syllabus',
+          icon: Icons.menu_book_rounded,
+        ),
         NavItem(
           path: 'cambridge-annual',
           label: 'Annual Result',
@@ -567,6 +620,13 @@ class AppNav {
         icon: Icons.assignment_rounded,
       ),
     ),
+    NavLeaf(
+      NavItem(
+        path: 'assessment-weightages',
+        label: 'Assessment Weightages',
+        icon: Icons.percent_rounded,
+      ),
+    ),
 
     NavHeading('Finance'),
 
@@ -695,14 +755,17 @@ class AppNav {
         icon: Icons.assignment_turned_in_rounded,
       ),
     ),
+    NavLeaf(
+      NavItem(
+        path: 'assessments',
+        label: 'Quizzes & Assignments',
+        icon: Icons.quiz_rounded,
+      ),
+    ),
     // Phase 4: two-way messaging with students (per class) and the admin
     // front office — replaces the old one-way "Contact" convention entirely.
     NavLeaf(
-      NavItem(
-        path: 'messages',
-        label: 'Messages',
-        icon: Icons.chat_rounded,
-      ),
+      NavItem(path: 'messages', label: 'Messages', icon: Icons.chat_rounded),
     ),
     NavLeaf(
       NavItem(
@@ -712,17 +775,20 @@ class AppNav {
       ),
     ),
     NavLeaf(
-      NavItem(
-        path: 'classes',
-        label: 'My Classes',
-        icon: Icons.class_rounded,
-      ),
+      NavItem(path: 'classes', label: 'My Classes', icon: Icons.class_rounded),
     ),
     NavLeaf(
       NavItem(
         path: 'students',
         label: 'My Students',
         icon: Icons.people_rounded,
+      ),
+    ),
+    NavLeaf(
+      NavItem(
+        path: 'remarks',
+        label: 'Teacher Remarks',
+        icon: Icons.rate_review_rounded,
       ),
     ),
     NavLeaf(

@@ -112,6 +112,7 @@ class InMemoryChallanRepository implements ChallanRepository {
     required double amount,
     required String method,
     String? note,
+    String? proofImageUrl,
     DateTime? paidDate,
   }) async {
     final i = _challans.indexWhere((c) => c.id == challanId);
@@ -164,11 +165,38 @@ class InMemoryChallanRepository implements ChallanRepository {
       method: method,
       receiptNo: 'RCPT-$_receiptSeq',
       note: note,
+      proofImageUrl: proofImageUrl,
+      verificationStatus: proofImageUrl != null ? 'pending' : 'verified',
       balanceAfter: updated.balance,
     );
     _payments.add(payment);
     await _paymentStore.put(payment);
     return Right(payment);
+  }
+
+  @override
+  Future<Either<Failure, FeePayment>> verifyPayment({
+    required String paymentId,
+    required String verifiedBy,
+    required bool approve,
+    String? rejectionReason,
+  }) async {
+    final idx = _payments.indexWhere((p) => p.id == paymentId);
+    if (idx == -1) {
+      return const Left(ServerFailure('Payment receipt not found.'));
+    }
+
+    final existing = _payments[idx];
+    final updated = existing.copyWith(
+      verificationStatus: approve ? 'verified' : 'rejected',
+      verifiedBy: verifiedBy,
+      verifiedAt: DateTime.now(),
+      rejectionReason: approve ? null : rejectionReason,
+    );
+
+    _payments[idx] = updated;
+    await _paymentStore.put(updated);
+    return Right(updated);
   }
 
   @override

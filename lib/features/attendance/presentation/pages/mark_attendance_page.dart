@@ -17,6 +17,7 @@ import '../../../../core/widgets/widgets.dart';
 import '../../domain/entities/student_attendance.dart';
 import '../controllers/attendance_providers.dart';
 import '../controllers/mark_attendance_controller.dart';
+import '../widgets/csv_attendance_import_dialog.dart';
 
 final _dateFmt = DateFormat('EEE, d MMM yyyy');
 
@@ -306,7 +307,7 @@ class _ViewToggleButton extends StatelessWidget {
   }
 }
 
-class _Controls extends StatelessWidget {
+class _Controls extends ConsumerWidget {
   const _Controls({
     required this.classesAsync,
     required this.selectedClass,
@@ -334,7 +335,7 @@ class _Controls extends StatelessWidget {
   final VoidCallback onSave;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final t = Theme.of(context).extension<AppTokens>()!;
     return AppCard(
       child: Wrap(
@@ -394,6 +395,29 @@ class _Controls extends StatelessWidget {
             onPressed: onPickDate,
             icon: const Icon(Icons.calendar_today_rounded, size: 18),
             label: Text(_dateFmt.format(date)),
+          ),
+          OutlinedButton.icon(
+            onPressed: selectedClass == null
+                ? null
+                : () {
+                    final selectedClassName = selectedClass ?? 'Selected Class';
+                    CsvAttendanceImportDialog.show(
+                      context,
+                      classId: selectedClass!,
+                      className: selectedClassName,
+                      onImportConfirmed: (list) async {
+                        // Batch save imported records
+                        for (final s in list) {
+                          ref.read(markAttendanceControllerProvider.notifier).setStatus(
+                                s.studentId,
+                                s.status,
+                              );
+                        }
+                      },
+                    );
+                  },
+            icon: const Icon(Icons.upload_file_rounded, size: 18),
+            label: const Text('Import CSV'),
           ),
           if (onMarkAllPresent != null)
             TextButton.icon(

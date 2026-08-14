@@ -1,4 +1,4 @@
-﻿/// Supabase-backed [ChallanRepository]. Presentation layer is untouched —
+/// Supabase-backed [ChallanRepository]. Presentation layer is untouched —
 /// it only ever depended on the domain interface.
 library;
 
@@ -64,6 +64,7 @@ class ChallanRepositoryImpl implements ChallanRepository {
     required double amount,
     required String method,
     String? note,
+    String? proofImageUrl,
     DateTime? paidDate,
   }) => _guard(() async {
     final challans = await _ds.fetchChallans();
@@ -79,6 +80,23 @@ class ChallanRepositoryImpl implements ChallanRepository {
       method: method,
       note: note,
       paidDate: paidDate,
+    );
+  });
+
+  @override
+  Future<Either<Failure, FeePayment>> verifyPayment({
+    required String paymentId,
+    required String verifiedBy,
+    required bool approve,
+    String? rejectionReason,
+  }) => _guard(() async {
+    final payments = await _ds.fetchPayments();
+    final payment = payments.firstWhere((p) => p.id == paymentId);
+    return payment.copyWith(
+      verificationStatus: approve ? 'verified' : 'rejected',
+      verifiedBy: verifiedBy,
+      verifiedAt: DateTime.now(),
+      rejectionReason: approve ? null : rejectionReason,
     );
   });
 

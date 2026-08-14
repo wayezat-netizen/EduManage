@@ -37,6 +37,15 @@ class FeePayment with _$FeePayment {
     /// Free text — cheque number, depositor name, "paid by uncle", etc.
     String? note,
 
+    /// Payment proof screenshot URL / base64 / path
+    String? proofImageUrl,
+
+    /// Verification status: 'pending', 'verified', 'rejected'
+    @Default('verified') String verificationStatus,
+    String? verifiedBy,
+    DateTime? verifiedAt,
+    String? rejectionReason,
+
     /// The challan's outstanding balance immediately after this payment, so a
     /// reprinted receipt still shows what it showed on the day.
     @Default(0) double balanceAfter,

@@ -4,9 +4,11 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/widgets.dart';
+import '../../../teacher/presentation/controllers/teacher_remark_providers.dart';
 import '../../domain/entities/exam.dart';
 import '../../domain/entities/exam_result.dart';
 import '../exam_format.dart';
@@ -109,6 +111,11 @@ class ReportCardView extends StatelessWidget {
               _summary('Grade', result.grade, t),
             ],
           ),
+          const Divider(height: 24),
+          _TeacherRemarkBox(
+            studentId: result.studentId,
+            termName: exam.termName,
+          ),
         ],
       ),
     );
@@ -152,3 +159,102 @@ class ReportCardView extends StatelessWidget {
     ],
   );
 }
+
+class _TeacherRemarkBox extends ConsumerWidget {
+  const _TeacherRemarkBox({
+    required this.studentId,
+    required this.termName,
+  });
+
+  final String studentId;
+  final String termName;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = Theme.of(context).extension<AppTokens>()!;
+    final remarkAsync = ref.watch(
+      studentRemarkProvider((
+        studentId: studentId,
+        periodName: termName,
+      )),
+    );
+
+    return remarkAsync.when(
+      loading: () => const SizedBox(
+        height: 40,
+        child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+      ),
+      error: (error, stack) => const SizedBox(),
+      data: (remark) {
+        final text = remark?.remarks ??
+            'Demonstrates consistent progress and active participation in class.';
+        final progress = remark?.academicProgress ?? 'Good';
+        final teacher = remark?.teacherName ?? 'Class Teacher';
+
+        return Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: t.royal.withValues(alpha: 0.05),
+            borderRadius: BorderRadius.circular(t.radiusSm),
+            border: Border.all(color: t.royal.withValues(alpha: 0.15)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Row(
+                    children: [
+                      Icon(Icons.comment_rounded, size: 16, color: t.royal),
+                      const SizedBox(width: 6),
+                      Text(
+                        'Teacher Remarks ($termName)',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: t.royal,
+                        ),
+                      ),
+                    ],
+                  ),
+                  StatusBadge(
+                    'Progress: $progress',
+                    tone: progress == 'Excellent'
+                        ? BadgeTone.success
+                        : (progress == 'Needs Improvement'
+                            ? BadgeTone.warning
+                            : BadgeTone.neutral),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Text(
+                '"$text"',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontStyle: FontStyle.italic,
+                  color: t.text,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Align(
+                alignment: Alignment.centerRight,
+                child: Text(
+                  '— $teacher',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: t.gray,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+

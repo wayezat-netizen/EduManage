@@ -66,7 +66,16 @@ abstract class ChallanRepository {
     required double amount,
     required String method,
     String? note,
+    String? proofImageUrl,
     DateTime? paidDate,
+  });
+
+  /// Principal / Admin payment verification.
+  Future<Either<Failure, FeePayment>> verifyPayment({
+    required String paymentId,
+    required String verifiedBy,
+    required bool approve,
+    String? rejectionReason,
   });
 
   /// Month-end roll-forward: every challan that is past due and still owes
