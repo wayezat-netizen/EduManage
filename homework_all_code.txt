@@ -1,0 +1,1670 @@
+
+===== FILE: lib\features\homework\data\repositories\supabase_homework_repository.dart =====
+
+import 'dart:typed_data';
+import 'package:fpdart/fpdart.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../../../core/error/failure.dart';
+import '../../../../core/network/guard.dart';
+import '../../domain/entities/homework_item.dart';
+import '../../domain/entities/homework_submission.dart';
+import '../../domain/repositories/homework_repository.dart';
+
+class SupabaseHomeworkRepository implements HomeworkRepository {
+  SupabaseHomeworkRepository(this._client);
+  final SupabaseClient _client;
+
+  // Private bucket jahan PDFs store hoti hain.
+  static const _bucket = 'documents';
+
+  Future<String> _getSchoolId() async {
+    final userId = _client.auth.currentUser?.id;
+    if (userId == null) throw StateError('No authenticated user found.');
+    final rows = await _client
+        .from('profiles')
+        .select('school_id')
+        .eq('id', userId)
+        .limit(1);
+    if (rows.isEmpty) throw StateError('User profile not found.');
+    return rows.first['school_id'] as String;
+  }
+
+  HomeworkItem _mapHomework(Map<String, dynamic> r) {
+    return HomeworkItem(
+      id: r['id'] as String,
+      teacherId: r['teacher_id'] as String,
+      classId: r['class_id'] as String,
+      className: r['class_name'] as String,
+      subjectName: r['subject_name'] as String,
+      title: r['title'] as String,
+      description: r['description'] as String,
+      dueDate: DateTime.parse(r['due_date'] as String),
+      assignedAt: DateTime.parse(r['assigned_at'] as String),
+      attachmentName: r['attachment_name'] as String?,
+      attachmentPath: r['attachment_path'] as String?,
+    );
+  }
+
+  HomeworkSubmission _mapSubmission(Map<String, dynamic> r) {
+    return HomeworkSubmission(
+      id: r['id'] as String,
+      homeworkId: r['homework_id'] as String,
+      studentId: r['student_id'] as String,
+      studentName: r['student_name'] as String,
+      fileName: r['file_name'] as String,
+      submittedAt: DateTime.parse(r['submitted_at'] as String),
+      dueDate: DateTime.parse(r['due_date'] as String),
+    );
+  }
+
+  @override
+  Future<Either<Failure, List<HomeworkItem>>> fetchForClass(String classId) => guard(() async {
+    final rows = await _client
+        .from('homework')
+        .select()
+        .eq('class_id', classId)
+        .isFilter('deleted_at', null)
+        .order('assigned_at', ascending: false);
+    return rows.map(_mapHomework).toList();
+  });
+
+  @override
+  Future<Either<Failure, List<HomeworkItem>>> fetchAllAssignedByTeacher(String teacherId) => guard(() async {
+    final rows = await _client
+        .from('homework')
+        .select()
+        .eq('teacher_id', teacherId)
+        .isFilter('deleted_at', null)
+        .order('assigned_at', ascending: false);
+    return rows.map(_mapHomework).toList();
+  });
+
+  @override
+  Future<Either<Failure, HomeworkItem>> assign({
+    required String teacherId,
+    required String classId,
+    required String className,
+    required String subjectName,
+    required String title,
+    required String description,
+    required DateTime dueDate,
+    String? attachmentName,
+    Uint8List? attachmentBytes,
+  }) => guard(() async {
+    final schoolId = await _getSchoolId();
+
+    // Agar PDF di gayi hai to poori file bucket mein upload karo.
+    // Path: <schoolId>/homework/<timestamp>_<filename>
+    String? attachmentPath;
+    if (attachmentBytes != null && attachmentName != null && attachmentName.isNotEmpty) {
+      final safeName = attachmentName.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
+      final path = '$schoolId/homework/${DateTime.now().millisecondsSinceEpoch}_$safeName';
+      await _client.storage.from(_bucket).uploadBinary(
+            path,
+            attachmentBytes,
+            fileOptions: const FileOptions(upsert: true),
+          );
+      attachmentPath = path;
+    }
+
+    final row = await _client.from('homework').insert({
+      'school_id': schoolId,
+      'teacher_id': teacherId,
+      'class_id': classId,
+      'class_name': className,
+      'subject_name': subjectName,
+      'title': title,
+      'description': description,
+      'due_date': dueDate.toIso8601String(),
+      'assigned_at': DateTime.now().toIso8601String(),
+      'attachment_name': attachmentName,
+      'attachment_path': attachmentPath,
+    }).select().single();
+    return _mapHomework(row);
+  });
+
+  @override
+  Future<Either<Failure, List<HomeworkSubmission>>> submissionsFor(String homeworkId) => guard(() async {
+    final rows = await _client
+        .from('homework_submissions')
+        .select()
+        .eq('homework_id', homeworkId)
+        .isFilter('deleted_at', null);
+    return rows.map(_mapSubmission).toList();
+  });
+
+  @override
+  Future<Either<Failure, HomeworkSubmission>> submit({
+    required String homeworkId,
+    required String studentId,
+    required String studentName,
+    required String fileName,
+    required DateTime dueDate,
+  }) => guard(() async {
+    final schoolId = await _getSchoolId();
+    final row = await _client.from('homework_submissions').upsert({
+      'school_id': schoolId,
+      'homework_id': homeworkId,
+      'student_id': studentId,
+      'student_name': studentName,
+      'file_name': fileName,
+      'submitted_at': DateTime.now().toIso8601String(),
+      'due_date': dueDate.toIso8601String(),
+    }).select().single();
+    return _mapSubmission(row);
+  });
+
+  @override
+  Future<Either<Failure, bool>> hasSubmitted(String homeworkId, String studentId) => guard(() async {
+    final rows = await _client
+        .from('homework_submissions')
+        .select('id')
+        .eq('homework_id', homeworkId)
+        .eq('student_id', studentId)
+        .isFilter('deleted_at', null);
+    return rows.isNotEmpty;
+  });
+}
+
+===== FILE: lib\features\homework\data\repositories\mock\in_memory_homework_repository.dart =====
+
+import 'dart:typed_data';
+import 'package:fpdart/fpdart.dart';
+
+import '../../../../../core/error/failure.dart';
+import '../../../../../core/persistence/hive_boxes.dart';
+import '../../../../../core/persistence/id_sequence.dart';
+import '../../../../../core/persistence/json_box_store.dart';
+import '../../../domain/entities/homework_item.dart';
+import '../../../domain/entities/homework_submission.dart';
+import '../../../domain/repositories/homework_repository.dart';
+import '../../persistence/homework_json.dart';
+
+class InMemoryHomeworkRepository implements HomeworkRepository {
+  InMemoryHomeworkRepository() {
+    _items.addAll(_itemStore.read(_itemsKey));
+    _submissions.addAll(_submissionStore.read(_submissionsKey));
+    _seq = highestSequenceAcross(
+      [..._items.map((i) => i.id), ..._submissions.map((s) => s.id)],
+      const ['hw-', 'hwsub-'],
+    );
+  }
+
+  static const _itemsKey = 'items';
+  static const _submissionsKey = 'submissions';
+
+  final _itemStore = JsonListStore<HomeworkItem>(
+    HiveBoxes.homework,
+    encode: homeworkItemToJson,
+    decode: homeworkItemFromJson,
+  );
+  final _submissionStore = JsonListStore<HomeworkSubmission>(
+    HiveBoxes.homework,
+    encode: homeworkSubmissionToJson,
+    decode: homeworkSubmissionFromJson,
+  );
+
+  final List<HomeworkItem> _items = [];
+  final List<HomeworkSubmission> _submissions = [];
+  late int _seq;
+
+  @override
+  Future<Either<Failure, List<HomeworkItem>>> fetchForClass(String classId) async {
+    final list = _items.where((h) => h.classId == classId).toList()
+      ..sort((a, b) => b.assignedAt.compareTo(a.assignedAt));
+    return Right(list);
+  }
+
+  @override
+  Future<Either<Failure, List<HomeworkItem>>> fetchAllAssignedByTeacher(String teacherId) async {
+    final list = _items.where((h) => h.teacherId == teacherId).toList()
+      ..sort((a, b) => b.assignedAt.compareTo(a.assignedAt));
+    return Right(list);
+  }
+
+  @override
+  Future<Either<Failure, HomeworkItem>> assign({
+    required String teacherId,
+    required String classId,
+    required String className,
+    required String subjectName,
+    required String title,
+    required String description,
+    required DateTime dueDate,
+    String? attachmentName,
+    Uint8List? attachmentBytes,
+  }) async {
+    final item = HomeworkItem(
+      id: 'hw-${++_seq}',
+      teacherId: teacherId,
+      classId: classId,
+      className: className,
+      subjectName: subjectName,
+      title: title,
+      description: description,
+      dueDate: dueDate,
+      assignedAt: DateTime.now(),
+      attachmentName: attachmentName,
+      attachmentBytes: attachmentBytes,
+    );
+    _items.add(item);
+    persistInBackground(_itemStore.put(_itemsKey, _items), 'homework list');
+    return Right(item);
+  }
+
+  @override
+  Future<Either<Failure, List<HomeworkSubmission>>> submissionsFor(String homeworkId) async {
+    final list = _submissions.where((s) => s.homeworkId == homeworkId).toList();
+    return Right(list);
+  }
+
+  @override
+  Future<Either<Failure, HomeworkSubmission>> submit({
+    required String homeworkId,
+    required String studentId,
+    required String studentName,
+    required String fileName,
+    required DateTime dueDate,
+  }) async {
+    _submissions.removeWhere((s) => s.homeworkId == homeworkId && s.studentId == studentId);
+    final submission = HomeworkSubmission(
+      id: 'hwsub-${++_seq}',
+      homeworkId: homeworkId,
+      studentId: studentId,
+      studentName: studentName,
+      fileName: fileName,
+      submittedAt: DateTime.now(),
+      dueDate: dueDate,
+    );
+    _submissions.add(submission);
+    persistInBackground(
+      _submissionStore.put(_submissionsKey, _submissions),
+      'homework submissions',
+    );
+    return Right(submission);
+  }
+
+  @override
+  Future<Either<Failure, bool>> hasSubmitted(String homeworkId, String studentId) async {
+    final exists = _submissions.any((s) => s.homeworkId == homeworkId && s.studentId == studentId);
+    return Right(exists);
+  }
+}
+
+===== FILE: lib\features\homework\domain\entities\homework_item.dart =====
+
+import 'dart:typed_data';
+
+class HomeworkItem {
+  const HomeworkItem({
+    required this.id,
+    required this.teacherId,
+    required this.classId,
+    required this.className,
+    required this.subjectName,
+    required this.title,
+    required this.description,
+    required this.dueDate,
+    required this.assignedAt,
+    this.attachmentName,
+    this.attachmentPath,
+    this.attachmentBytes,
+  });
+
+  final String id;
+  final String teacherId;
+  final String classId;
+  final String className;
+  final String subjectName;
+  final String title;
+  final String description;
+  final DateTime dueDate;
+  final DateTime assignedAt;
+  final String? attachmentName;
+  final String? attachmentPath;
+  final Uint8List? attachmentBytes;
+}
+
+===== FILE: lib\features\homework\domain\entities\homework_submission.dart =====
+
+class HomeworkSubmission {
+  const HomeworkSubmission({
+    required this.id,
+    required this.homeworkId,
+    required this.studentId,
+    required this.studentName,
+    required this.fileName,
+    required this.submittedAt,
+    required this.dueDate,
+  });
+
+  final String id;
+  final String homeworkId;
+  final String studentId;
+  final String studentName;
+  final String fileName;
+  final DateTime submittedAt;
+  final DateTime dueDate;
+
+  bool get isLate => submittedAt.isAfter(dueDate);
+}
+
+===== FILE: lib\features\homework\domain\repositories\homework_repository.dart =====
+
+import 'dart:typed_data';
+import 'package:fpdart/fpdart.dart';
+
+import '../../../../core/error/failure.dart';
+import '../entities/homework_item.dart';
+import '../entities/homework_submission.dart';
+
+abstract class HomeworkRepository {
+  Future<Either<Failure, List<HomeworkItem>>> fetchForClass(String classId);
+
+  Future<Either<Failure, List<HomeworkItem>>> fetchAllAssignedByTeacher(String teacherId);
+
+  Future<Either<Failure, HomeworkItem>> assign({
+    required String teacherId,
+    required String classId,
+    required String className,
+    required String subjectName,
+    required String title,
+    required String description,
+    required DateTime dueDate,
+    String? attachmentName,
+    Uint8List? attachmentBytes,
+  });
+
+  Future<Either<Failure, List<HomeworkSubmission>>> submissionsFor(String homeworkId);
+
+  Future<Either<Failure, HomeworkSubmission>> submit({
+    required String homeworkId,
+    required String studentId,
+    required String studentName,
+    required String fileName,
+    required DateTime dueDate,
+  });
+
+  Future<Either<Failure, bool>> hasSubmitted(String homeworkId, String studentId);
+}
+
+===== FILE: lib\features\homework\presentation\controllers\homework_providers.dart =====
+
+import 'dart:typed_data';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../../app/di/providers.dart';
+import '../../../../core/config/app_config.dart';
+import '../../../auth/presentation/controllers/auth_controller.dart';
+import '../../../teachers/domain/entities/teacher_assignment.dart';
+import '../../../teachers/presentation/controllers/current_staff_provider.dart';
+import '../../../teachers/presentation/controllers/staff_providers.dart';
+import '../../data/repositories/mock/in_memory_homework_repository.dart';
+import '../../data/repositories/supabase_homework_repository.dart';
+import '../../domain/entities/homework_item.dart';
+import '../../domain/entities/homework_submission.dart';
+import '../../domain/repositories/homework_repository.dart';
+
+final homeworkRepositoryProvider = Provider<HomeworkRepository>((ref) {
+  if (!AppConfig.isConfigured || !supabaseIsReady) {
+    return InMemoryHomeworkRepository();
+  }
+  return SupabaseHomeworkRepository(ref.watch(supabaseClientProvider));
+});
+
+class HomeworkClassOption {
+  const HomeworkClassOption({required this.id, required this.name});
+
+  final String id;
+  final String name;
+}
+
+class HomeworkCatalog {
+  const HomeworkCatalog({required this.classes, required this.subjects});
+
+  final List<HomeworkClassOption> classes;
+  final List<String> subjects;
+}
+
+String _classLabel(Map<String, dynamic> row) {
+  final label = [
+    row['class_name'] as String?,
+    row['name'] as String?,
+  ].whereType<String>().where((s) => s.trim().isNotEmpty).join(' - ');
+  return label.isEmpty ? row['id'] as String : label;
+}
+
+final currentHomeworkTeacherIdProvider = Provider<String?>((ref) {
+  final staff = ref.watch(currentStaffProvider).valueOrNull;
+  if (!AppConfig.isConfigured || !supabaseIsReady) {
+    return staff?.id;
+  }
+  final user = ref.watch(authControllerProvider).valueOrNull;
+  return staff?.profileId ?? user?.id;
+});
+
+final homeworkCatalogProvider =
+    FutureProvider.autoDispose<HomeworkCatalog>((ref) async {
+  final staffId = ref.watch(currentStaffIdProvider);
+  var assignments = <TeacherAssignment>[];
+  if (staffId != null) {
+    try {
+      assignments = await ref.watch(teacherAssignmentsProvider(staffId).future);
+    } catch (_) {
+      assignments = <TeacherAssignment>[];
+    }
+  }
+
+  final assignedClasses = {
+    for (final a in assignments)
+      a.classId.split('|').first: HomeworkClassOption(
+        id: a.classId.split('|').first,
+        name: a.className,
+      ),
+  };
+  final assignedSubjects = assignments.map((a) => a.subjectName).toSet();
+
+  if (!AppConfig.isConfigured || !supabaseIsReady) {
+    return HomeworkCatalog(
+      classes: assignedClasses.values.toList(),
+      subjects: assignedSubjects.toList()..sort(),
+    );
+  }
+
+  final client = ref.watch(supabaseClientProvider);
+
+  final sectionRows = await client
+      .from('sections')
+      .select('id, name, class_name, class_teacher_id')
+      .isFilter('deleted_at', null)
+      .order('name');
+  final subjectRows = await client
+      .from('subjects')
+      .select('name')
+      .isFilter('deleted_at', null)
+      .order('name');
+
+  final teacherProfileId = ref.watch(currentHomeworkTeacherIdProvider);
+
+  // Poori school ki live list (admin view / fallback ke liye).
+  final allLiveClasses = [
+    for (final row in sectionRows)
+      HomeworkClassOption(
+        id: row['id'] as String,
+        name: _classLabel(row),
+      ),
+  ];
+
+  final liveSubjects = [
+    for (final row in subjectRows)
+      if ((row['name'] as String?)?.trim().isNotEmpty ?? false)
+        (row['name'] as String).trim(),
+  ];
+  final subjects = assignedSubjects.isNotEmpty
+      ? assignedSubjects.toList()
+      : liveSubjects.toSet().toList();
+  subjects.sort();
+
+  // Agar teacher login hai -> sirf uski apni assigned classes dikhao,
+  // chahe empty hi kyun na ho (koi poori-school fallback nahi).
+  // Agar admin view hai (teacherProfileId == null) -> poori list dikhao.
+  return HomeworkCatalog(
+    classes: teacherProfileId != null
+        ? assignedClasses.values.toList()
+        : allLiveClasses,
+    subjects: subjects,
+  );
+});
+
+/// Version counter — bumping it forces every dependent provider to re-read
+/// from the repository. Mirrors the same pattern used by
+/// [HomeworkSubmissionController]/[homeworkSubmissionsProvider] below.
+class HomeworkController extends Notifier<int> {
+  @override
+  int build() => 0;
+
+  Future<String?> assign({
+    required String teacherId,
+    required String classId,
+    required String className,
+    required String subjectName,
+    required String title,
+    required String description,
+    required DateTime dueDate,
+    String? attachmentName,
+    Uint8List? attachmentBytes,
+  }) async {
+    final result = await ref.read(homeworkRepositoryProvider).assign(
+          teacherId: teacherId,
+          classId: classId,
+          className: className,
+          subjectName: subjectName,
+          title: title,
+          description: description,
+          dueDate: dueDate,
+          attachmentName: attachmentName,
+          attachmentBytes: attachmentBytes,
+        );
+    return result.fold(
+      (failure) => failure.message,
+      (_) {
+        state++;
+        return null;
+      },
+    );
+  }
+}
+
+final homeworkControllerProvider = NotifierProvider<HomeworkController, int>(HomeworkController.new);
+
+/// Homework assigned by ONE specific teacher only (fixes cross-teacher leak).
+final teacherHomeworkProvider = FutureProvider.family<List<HomeworkItem>, String>((ref, teacherId) async {
+  ref.watch(homeworkControllerProvider);
+  final repo = ref.watch(homeworkRepositoryProvider);
+  final result = await repo.fetchAllAssignedByTeacher(teacherId);
+  return result.fold(
+    (failure) => throw failure,
+    (list) => list,
+  );
+});
+
+final classHomeworkProvider = FutureProvider.family<List<HomeworkItem>, String>((ref, classId) async {
+  ref.watch(homeworkControllerProvider);
+  final repo = ref.watch(homeworkRepositoryProvider);
+  final result = await repo.fetchForClass(classId);
+  return result.fold(
+    (failure) => throw failure,
+    (list) => list,
+  );
+});
+
+class HomeworkSubmissionController extends Notifier<int> {
+  @override
+  int build() => 0;
+
+  Future<void> submit({
+    required String homeworkId,
+    required String studentId,
+    required String studentName,
+    required String fileName,
+    required DateTime dueDate,
+  }) async {
+    final result = await ref.read(homeworkRepositoryProvider).submit(
+          homeworkId: homeworkId,
+          studentId: studentId,
+          studentName: studentName,
+          fileName: fileName,
+          dueDate: dueDate,
+        );
+    result.fold(
+      (failure) => null,
+      (_) => state++,
+    );
+  }
+}
+
+final homeworkSubmissionControllerProvider = NotifierProvider<HomeworkSubmissionController, int>(HomeworkSubmissionController.new);
+
+final homeworkSubmissionsProvider = FutureProvider.family<List<HomeworkSubmission>, String>((ref, homeworkId) async {
+  ref.watch(homeworkSubmissionControllerProvider);
+  final repo = ref.watch(homeworkRepositoryProvider);
+  final result = await repo.submissionsFor(homeworkId);
+  return result.fold(
+    (failure) => throw failure,
+    (list) => list,
+  );
+});
+
+final hasSubmittedProvider = FutureProvider.family<bool, ({String homeworkId, String studentId})>((ref, args) async {
+  ref.watch(homeworkSubmissionControllerProvider);
+  final repo = ref.watch(homeworkRepositoryProvider);
+  final result = await repo.hasSubmitted(args.homeworkId, args.studentId);
+  return result.fold(
+    (failure) => throw failure,
+    (val) => val,
+  );
+});
+/// Supabase 'documents' bucket private hai, is liye view karne ke liye
+/// ek time-limited signed URL banate hain (1 ghanta valid).
+final homeworkAttachmentUrlProvider =
+    FutureProvider.family<String, String>((ref, attachmentPath) async {
+  final client = ref.watch(supabaseClientProvider);
+  return client.storage.from('documents').createSignedUrl(attachmentPath, 3600);
+});
+
+===== FILE: lib\features\homework\presentation\pages\teacher_homework_page.dart =====
+
+import 'dart:typed_data';
+
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../../core/theme/app_tokens.dart';
+import '../../../../core/widgets/widgets.dart';
+import '../../../attendance/data/repositories/mock/mock_attendance_data.dart' as roster;
+import '../../domain/entities/homework_item.dart';
+import '../../domain/entities/homework_submission.dart';
+import '../controllers/homework_providers.dart';
+
+class TeacherHomeworkPage extends ConsumerStatefulWidget {
+  const TeacherHomeworkPage({super.key});
+
+  @override
+  ConsumerState<TeacherHomeworkPage> createState() => _TeacherHomeworkPageState();
+}
+
+class _TeacherHomeworkPageState extends ConsumerState<TeacherHomeworkPage> {
+  HomeworkItem? _viewing;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).extension<AppTokens>()!;
+    final teacherId = ref.watch(currentHomeworkTeacherIdProvider);
+    final catalogAsync = ref.watch(homeworkCatalogProvider);
+    final homeworkAsync = teacherId == null
+        ? const AsyncValue<List<HomeworkItem>>.data([])
+        : ref.watch(teacherHomeworkProvider(teacherId));
+
+    if (_viewing != null) {
+      return _SubmissionsView(item: _viewing!, onBack: () => setState(() => _viewing = null));
+    }
+
+    return PageScaffold(
+      title: 'Homework',
+      subtitle: 'Assign homework to your classes and review submissions.',
+      action: FilledButton.icon(
+        onPressed: catalogAsync.hasValue && teacherId != null
+            ? () => _openAssignDialog(context, ref, catalogAsync.requireValue)
+            : null,
+        icon: const Icon(Icons.add_task_rounded, size: 18),
+        label: const Text('Assign Homework'),
+      ),
+      child: homeworkAsync.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (e, _) => Padding(
+          padding: const EdgeInsets.all(24),
+          child: EmptyState(
+            icon: Icons.error_outline_rounded,
+            title: 'Could not load homework',
+            message: '$e',
+          ),
+        ),
+        data: (rows) => rows.isEmpty
+          ? const EmptyState(
+              icon: Icons.menu_book_outlined,
+              title: 'No homework assigned yet',
+              message: 'Use Assign Homework to post work for a class.',
+            )
+          : AppDataTable<HomeworkItem>(
+              rows: rows,
+              columns: [
+                AppColumn(label: 'Class', cell: (h) => Text(h.className)),
+                AppColumn(label: 'Subject', cell: (h) => Text(h.subjectName)),
+                AppColumn(label: 'Title', cell: (h) => Text(h.title)),
+                AppColumn(label: 'Due', cell: (h) => Text('${h.dueDate.day}/${h.dueDate.month}/${h.dueDate.year}')),
+                AppColumn(
+                  label: 'Attachment',
+                  cell: (h) => h.attachmentName == null
+                      ? Text('—', style: TextStyle(color: t.grayLt))
+                      : Row(mainAxisSize: MainAxisSize.min, children: [
+                          Icon(Icons.attach_file_rounded, size: 14, color: t.royal),
+                          const SizedBox(width: 4),
+                          Flexible(child: Text(h.attachmentName!, overflow: TextOverflow.ellipsis)),
+                        ]),
+                ),
+                AppColumn(
+                  label: '',
+                  cell: (h) => TextButton.icon(
+                    onPressed: () => setState(() => _viewing = h),
+                    icon: const Icon(Icons.visibility_rounded, size: 16),
+                    label: const Text('View Homework'),
+                  ),
+                ),
+              ],
+            ),
+      ),
+    );
+  }
+
+  Future<void> _openAssignDialog(
+    BuildContext context,
+    WidgetRef ref,
+    HomeworkCatalog catalog,
+  ) async {
+    final classes = {for (final c in catalog.classes) c.id: c.name};
+    final subjects = catalog.subjects;
+    String? classId = classes.keys.isEmpty ? null : classes.keys.first;
+    String? subject = subjects.isEmpty ? null : subjects.first;
+    final titleCtrl = TextEditingController();
+    final descCtrl = TextEditingController();
+    DateTime dueDate = DateTime.now().add(const Duration(days: 3));
+    String? attachmentName;
+    Uint8List? attachmentBytes;
+
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setLocal) => AlertDialog(
+          title: const Text('Assign Homework'),
+          content: SizedBox(
+            width: 420,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  DropdownButtonFormField<String>(
+                    initialValue: classId,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Class',
+                      helperText: 'Uses live sections from Supabase',
+                    ),
+                    items: [for (final e in classes.entries) DropdownMenuItem(value: e.key, child: Text(e.value))],
+                    onChanged: (v) => setLocal(() => classId = v),
+                  ),
+                  const SizedBox(height: 10),
+                  DropdownButtonFormField<String>(
+                    initialValue: subject,
+                    isExpanded: true,
+                    decoration: const InputDecoration(labelText: 'Subject'),
+                    items: [for (final s in subjects) DropdownMenuItem(value: s, child: Text(s))],
+                    onChanged: (v) => setLocal(() => subject = v),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(controller: titleCtrl, decoration: const InputDecoration(labelText: 'Title')),
+                  const SizedBox(height: 10),
+                  TextField(controller: descCtrl, maxLines: 3, decoration: const InputDecoration(labelText: 'Instructions')),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(child: Text('Due: ${dueDate.day}/${dueDate.month}/${dueDate.year}')),
+                      TextButton(
+                        onPressed: () async {
+                          final picked = await showDatePicker(
+                            context: dialogContext,
+                            initialDate: dueDate,
+                            firstDate: DateTime.now(),
+                            lastDate: DateTime.now().add(const Duration(days: 180)),
+                          );
+                          if (picked != null) setLocal(() => dueDate = picked);
+                        },
+                        child: const Text('Change'),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      final result = await FilePicker.platform.pickFiles(
+                        type: FileType.custom,
+                        allowedExtensions: const ['pdf'],
+                        withData: true,
+                      );
+                      if (result != null && result.files.isNotEmpty) {
+                        setLocal(() {
+                          attachmentName = result.files.first.name;
+                          attachmentBytes = result.files.first.bytes;
+                        });
+                      }
+                    },
+                    icon: const Icon(Icons.picture_as_pdf_rounded, size: 18),
+                    label: Text(attachmentName ?? 'Attach PDF'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
+            FilledButton(
+              onPressed: () async {
+                if (classId == null) {
+                  AppSnackbar.warning(context, 'No class found. Add sections/classes first.');
+                  return;
+                }
+                if (subject == null) {
+                  AppSnackbar.warning(context, 'No subject found. Add subjects first.');
+                  return;
+                }
+                if (titleCtrl.text.trim().isEmpty) {
+                  AppSnackbar.warning(context, 'Title is required.');
+                  return;
+                }
+                final teacherId = ref.read(currentHomeworkTeacherIdProvider);
+                if (teacherId == null) {
+                  AppSnackbar.warning(context, 'Teacher profile is still loading.');
+                  return;
+                }
+                final error = await ref.read(homeworkControllerProvider.notifier).assign(
+                  teacherId: teacherId,
+                  classId: classId!,
+                  className: classes[classId] ?? classId!,
+                  subjectName: subject!,
+                  title: titleCtrl.text.trim(),
+                  description: descCtrl.text.trim(),
+                  dueDate: dueDate,
+                  attachmentName: attachmentName,
+                  attachmentBytes: attachmentBytes,
+                );
+                if (!context.mounted) return;
+                if (error == null) {
+                  Navigator.pop(dialogContext);
+                  AppSnackbar.success(context, 'Homework assigned.');
+                } else {
+                  AppSnackbar.error(
+                    context,
+                    'Homework was not saved: $error',
+                  );
+                }
+              },
+              child: const Text('Assign'),
+            ),
+          ],
+        ),
+      ),
+    );
+    // Dialog-scoped controllers: owned here, so disposed here once the route is
+    // gone. Without this every "Assign Homework" opened leaked two of them.
+    titleCtrl.dispose();
+    descCtrl.dispose();
+  }
+}
+
+class _SubmissionsView extends ConsumerWidget {
+  const _SubmissionsView({required this.item, required this.onBack});
+  final HomeworkItem item;
+  final VoidCallback onBack;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = Theme.of(context).extension<AppTokens>()!;
+    final submissionsAsync = ref.watch(homeworkSubmissionsProvider(item.id));
+
+    return submissionsAsync.when(
+      loading: () => PageScaffold(
+        title: 'Submissions — ${item.title}',
+        subtitle: '${item.className} · ${item.subjectName} · Due ${item.dueDate.day}/${item.dueDate.month}/${item.dueDate.year}',
+        action: OutlinedButton.icon(onPressed: onBack, icon: const Icon(Icons.arrow_back_rounded, size: 18), label: const Text('Back')),
+        child: const Center(child: CircularProgressIndicator()),
+      ),
+      error: (e, _) => PageScaffold(
+        title: 'Submissions — ${item.title}',
+        subtitle: '${item.className} · ${item.subjectName} · Due ${item.dueDate.day}/${item.dueDate.month}/${item.dueDate.year}',
+        action: OutlinedButton.icon(onPressed: onBack, icon: const Icon(Icons.arrow_back_rounded, size: 18), label: const Text('Back')),
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: EmptyState(
+            icon: Icons.error_outline_rounded,
+            title: 'Could not load submissions',
+            message: '$e',
+          ),
+        ),
+      ),
+      data: (submissions) {
+        final classRoster = roster.seedRosters()[item.classId] ?? const [];
+        final submittedIds = submissions.map((s) => s.studentId).toSet();
+        final pending = classRoster.where((s) => !submittedIds.contains(s.studentId)).toList();
+
+        return PageScaffold(
+          title: 'Submissions — ${item.title}',
+          subtitle: '${item.className} · ${item.subjectName} · Due ${item.dueDate.day}/${item.dueDate.month}/${item.dueDate.year}',
+          action: OutlinedButton.icon(onPressed: onBack, icon: const Icon(Icons.arrow_back_rounded, size: 18), label: const Text('Back')),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (submissions.any((s) => s.isLate))
+                Container(
+                  margin: const EdgeInsets.only(bottom: 16),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(color: t.amberLt, borderRadius: BorderRadius.circular(t.radiusSm)),
+                  child: Row(
+                    children: [
+                      Icon(Icons.notifications_active_rounded, color: t.goldDark, size: 18),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          '${submissions.where((s) => s.isLate).length} student(s) submitted this late.',
+                          style: TextStyle(color: t.text, fontWeight: FontWeight.w600, fontSize: 12.5),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              submissions.isEmpty
+                  ? const EmptyState(icon: Icons.upload_file_outlined, title: 'No submissions yet')
+                  : AppDataTable<HomeworkSubmission>(
+                      rows: submissions,
+                      columns: [
+                        AppColumn(label: 'Student', cell: (s) => Text(s.studentName)),
+                        AppColumn(label: 'File', cell: (s) => Text(s.fileName)),
+                        AppColumn(
+                          label: 'Submitted',
+                          cell: (s) => Text('${s.submittedAt.day}/${s.submittedAt.month} ${s.submittedAt.hour}:${s.submittedAt.minute.toString().padLeft(2, '0')}'),
+                        ),
+                        AppColumn(
+                          label: 'Status',
+                          cell: (s) => StatusBadge(s.isLate ? 'Late' : 'On time', tone: s.isLate ? BadgeTone.danger : BadgeTone.success),
+                        ),
+                      ],
+                    ),
+              if (pending.isNotEmpty) ...[
+                const SizedBox(height: 20),
+                Text('Not Submitted (${pending.length})', style: TextStyle(color: t.text, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 8),
+                Wrap(spacing: 8, runSpacing: 8, children: [for (final s in pending) StatusBadge(s.studentName, tone: BadgeTone.warning)]),
+              ],
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+===== FILE: lib\features\homework\presentation\pages\student_homework_page.dart =====
+
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../../core/theme/app_tokens.dart';
+import '../../../../core/widgets/widgets.dart';
+import '../../../student/presentation/controllers/student_providers.dart';
+import '../../domain/entities/homework_item.dart';
+import '../controllers/homework_providers.dart';
+import 'homework_pdf_viewer_page.dart';
+
+class StudentHomeworkPage extends ConsumerWidget {
+  const StudentHomeworkPage({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final studentAsync = ref.watch(currentStudentProvider);
+    final studentId = ref.watch(currentStudentIdProvider);
+
+    return studentAsync.when(
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (e, _) => Padding(padding: const EdgeInsets.all(24), child: EmptyState(icon: Icons.error_outline_rounded, title: 'Could not load', message: '$e')),
+      data: (student) {
+        final classId = student?.classId;
+        if (classId == null) {
+          return const Padding(padding: EdgeInsets.all(24), child: EmptyState(icon: Icons.class_outlined, title: 'No class assigned'));
+        }
+        final homeworkAsync = ref.watch(classHomeworkProvider(classId));
+
+        return homeworkAsync.when(
+          loading: () => PageScaffold(
+            title: 'Homework',
+            subtitle: 'Assignments from your teachers.',
+            child: const Center(child: CircularProgressIndicator()),
+          ),
+          error: (e, _) => PageScaffold(
+            title: 'Homework',
+            subtitle: 'Assignments from your teachers.',
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: EmptyState(
+                icon: Icons.error_outline_rounded,
+                title: 'Could not load homework',
+                message: '$e',
+              ),
+            ),
+          ),
+          data: (homework) => PageScaffold(
+            title: 'Homework',
+            subtitle: 'Assignments from your teachers.',
+            child: homework.isEmpty
+                ? const EmptyState(icon: Icons.menu_book_outlined, title: 'No homework assigned yet')
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (final h in homework)
+                        _HomeworkCard(
+                          item: h,
+                          studentId: studentId,
+                          studentName: student!.fullName,
+                        )
+                    ],
+                  ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _HomeworkCard extends ConsumerWidget {
+  const _HomeworkCard({required this.item, required this.studentId, required this.studentName});
+  final HomeworkItem item;
+  final String studentId;
+  final String studentName;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = Theme.of(context).extension<AppTokens>()!;
+    final submittedAsync = ref.watch(hasSubmittedProvider((homeworkId: item.id, studentId: studentId)));
+    final submitted = submittedAsync.valueOrNull ?? false;
+    final overdue = DateTime.now().isAfter(item.dueDate);
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: AppCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(item.title, style: TextStyle(color: t.text, fontWeight: FontWeight.w700, fontSize: 14)),
+                      const SizedBox(height: 2),
+                      Text(item.subjectName, style: TextStyle(color: t.gray, fontSize: 12)),
+                    ],
+                  ),
+                ),
+                StatusBadge(
+                  submitted ? 'Submitted' : (overdue ? 'Overdue' : 'Pending'),
+                  tone: submitted ? BadgeTone.success : (overdue ? BadgeTone.danger : BadgeTone.warning),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            if (item.description.isNotEmpty) Text(item.description, style: TextStyle(color: t.text, fontSize: 13)),
+            const SizedBox(height: 8),
+            Text('Due ${item.dueDate.day}/${item.dueDate.month}/${item.dueDate.year}', style: TextStyle(color: t.gray, fontSize: 11.5)),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                if (item.attachmentName != null)
+                  TextButton.icon(
+                    onPressed: item.attachmentPath == null
+                        ? () => AppSnackbar.info(context, 'Attachment: ${item.attachmentName}')
+                        : () => Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => HomeworkPdfViewerPage(
+                                  attachmentPath: item.attachmentPath!,
+                                  title: item.title,
+                                ),
+                              ),
+                            ),
+                    icon: const Icon(Icons.attach_file_rounded, size: 16),
+                    label: Text(item.attachmentName!),
+                  ),
+                const Spacer(),
+                FilledButton.icon(
+                  onPressed: () => _pickAndSubmit(context, ref),
+                  icon: const Icon(Icons.upload_file_rounded, size: 16),
+                  label: Text(submitted ? 'Resubmit' : 'Submit Homework'),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _pickAndSubmit(BuildContext context, WidgetRef ref) async {
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: const ['pdf', 'doc', 'docx'],
+      withData: false,
+    );
+    if (result == null || result.files.isEmpty) return;
+    await ref.read(homeworkSubmissionControllerProvider.notifier).submit(
+          homeworkId: item.id,
+          studentId: studentId,
+          studentName: studentName,
+          fileName: result.files.first.name,
+          dueDate: item.dueDate,
+        );
+    if (context.mounted) AppSnackbar.success(context, 'Homework submitted.');
+  }
+}
+
+===== FILE: lib\features\teacher\domain\entities\teacher_homework_item.dart =====
+
+/// Plain Dart model (no Freezed → no codegen needed) for one homework item a
+/// teacher has assigned to one class. Backs the Teacher Dashboard timeline's
+/// edit + done/not-done controls.
+library;
+
+class TeacherHomeworkItem {
+  final String id;
+  final String classId;
+  final String className;
+  final String subjectName;
+  final String title;
+  final DateTime dueDate;
+  final String dueTime;
+  final bool done;
+
+  const TeacherHomeworkItem({
+    required this.id,
+    required this.classId,
+    required this.className,
+    required this.subjectName,
+    required this.title,
+    required this.dueDate,
+    required this.dueTime,
+    this.done = false,
+  });
+
+  TeacherHomeworkItem copyWith({
+    String? title,
+    DateTime? dueDate,
+    String? dueTime,
+    bool? done,
+  }) {
+    return TeacherHomeworkItem(
+      id: id,
+      classId: classId,
+      className: className,
+      subjectName: subjectName,
+      title: title ?? this.title,
+      dueDate: dueDate ?? this.dueDate,
+      dueTime: dueTime ?? this.dueTime,
+      done: done ?? this.done,
+    );
+  }
+}
+
+===== FILE: lib\features\teacher\presentation\controllers\teacher_homework_providers.dart =====
+
+/// In-memory homework list for the signed-in teacher, seeded from their
+/// subject/class assignments. Supports edit + toggle-done for the Dashboard
+/// timeline. Phase 2: swap the seed step for a real homework repository once
+/// one exists — nothing else in presentation would change.
+library;
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../teachers/domain/entities/teacher_assignment.dart';
+import '../../../teachers/presentation/controllers/current_staff_provider.dart';
+import '../../../teachers/presentation/controllers/staff_providers.dart';
+import '../../domain/entities/teacher_homework_item.dart';
+
+class TeacherHomeworkController
+    extends AsyncNotifier<List<TeacherHomeworkItem>> {
+  @override
+  Future<List<TeacherHomeworkItem>> build() async {
+    final staffId = ref.watch(currentStaffIdProvider);
+    if (staffId == null) return [];
+
+    final result = await ref
+        .watch(staffRepositoryProvider)
+        .fetchAssignments(staffId);
+    final assignments = result.fold(
+      (failure) => <TeacherAssignment>[],
+      (list) => list,
+    );
+
+    final now = DateTime.now();
+    return [
+      for (var i = 0; i < assignments.length; i++)
+        TeacherHomeworkItem(
+          id: 'hw-${assignments[i].id}',
+          classId: assignments[i].classId,
+          className: assignments[i].className,
+          subjectName: assignments[i].subjectName,
+          title: '${assignments[i].subjectName} — Exercise ${i + 1}',
+          dueDate: now.add(Duration(days: i + 1)),
+          dueTime: '${9 + i}:00 AM',
+          done: false,
+        ),
+    ];
+  }
+
+  void toggleDone(String id) {
+    final current = state.valueOrNull;
+    if (current == null) return;
+    state = AsyncData([
+      for (final h in current)
+        if (h.id == id) h.copyWith(done: !h.done) else h,
+    ]);
+  }
+
+  void edit(String id, {String? title, DateTime? dueDate, String? dueTime}) {
+    final current = state.valueOrNull;
+    if (current == null) return;
+    state = AsyncData([
+      for (final h in current)
+        if (h.id == id)
+          h.copyWith(title: title, dueDate: dueDate, dueTime: dueTime)
+        else
+          h,
+    ]);
+  }
+}
+
+final teacherHomeworkControllerProvider =
+    AsyncNotifierProvider<TeacherHomeworkController, List<TeacherHomeworkItem>>(
+      TeacherHomeworkController.new,
+    );
+
+===== FILE: supabase\migrations\0009_exams_homework_messages_notices.sql =====
+
+-- ─────────────────────────────────────────────────────────────────────────────
+-- EduManage — Migration 0009: exams, results, homework, messaging, notices
+--
+-- Reuses the RLS foundation from 0001. Depends on 0002 and 0008.
+-- ─────────────────────────────────────────────────────────────────────────────
+
+-- ── Exams ────────────────────────────────────────────────────────────────────
+-- RLS helpers ---------------------------------------------------------------
+-- Some live projects have had feature migrations pasted into the SQL Editor
+-- without the full 0001 foundation. Keep these definitions here too so this
+-- migration can run safely after a partial/manual setup.
+create or replace function auth_school_id() returns uuid
+  language sql stable
+  security definer
+  set search_path = public
+  as $$
+    select coalesce(
+      nullif(auth.jwt() ->> 'school_id', '')::uuid,
+      (select p.school_id from profiles p where p.id = auth.uid())
+    )
+  $$;
+
+create or replace function auth_role() returns text
+  language sql stable
+  security definer
+  set search_path = public
+  as $$
+    select coalesce(
+      nullif(auth.jwt() ->> 'role', ''),
+      (select p.role::text from profiles p where p.id = auth.uid())
+    )
+  $$;
+
+create table if not exists exams (
+  id              uuid primary key default gen_random_uuid(),
+  school_id       uuid not null references schools(id),
+  curriculum_type text not null,                         -- junior|middle|board|cambridge
+  class_id        uuid not null references sections(id), -- sections IS the Unit in live DB
+  class_name      text not null,                         -- cached class section name
+  term_name       text not null,                         -- e.g. "First Term"
+  name            text not null,                         -- e.g. "Mid Term Examination"
+  subjects        jsonb not null default '[]'::jsonb,    -- Array of ExamSubject DTOs
+  locked          boolean not null default false,
+  board_group_id  uuid,
+  exam_type       text,
+  created_at      timestamptz not null default now(),
+  updated_at      timestamptz not null default now(),
+  deleted_at      timestamptz
+);
+
+alter table exams enable row level security;
+
+drop policy if exists tenant_read_exams on exams;
+create policy tenant_read_exams on exams for select
+  using (school_id = auth_school_id());
+
+drop policy if exists staff_write_exams on exams;
+create policy staff_write_exams on exams for all
+  using (school_id = auth_school_id() and auth_role() in ('admin', 'teacher'))
+  with check (school_id = auth_school_id() and auth_role() in ('admin', 'teacher'));
+
+
+-- ── Results ──────────────────────────────────────────────────────────────────
+create table if not exists results (
+  id             uuid primary key default gen_random_uuid(),
+  school_id      uuid not null references schools(id),
+  exam_id        uuid not null references exams(id) on delete cascade,
+  student_id     uuid not null references students(id) on delete cascade,
+  student_name   text not null,
+  subject_id     text not null,
+  marks_obtained numeric(6,2),
+  created_at     timestamptz not null default now(),
+  updated_at     timestamptz not null default now(),
+  deleted_at     timestamptz,
+  unique (exam_id, student_id, subject_id)
+);
+
+alter table results enable row level security;
+
+drop policy if exists tenant_read_results on results;
+create policy tenant_read_results on results for select
+  using (school_id = auth_school_id());
+
+drop policy if exists staff_write_results on results;
+create policy staff_write_results on results for all
+  using (school_id = auth_school_id() and auth_role() in ('admin', 'teacher'))
+  with check (school_id = auth_school_id() and auth_role() in ('admin', 'teacher'));
+
+
+-- ── Homework ─────────────────────────────────────────────────────────────────
+create table if not exists homework (
+  id              uuid primary key default gen_random_uuid(),
+  school_id       uuid not null references schools(id),
+  teacher_id      uuid not null references profiles(id),
+  class_id        uuid not null references sections(id),
+  class_name      text not null,
+  subject_name    text not null,
+  title           text not null,
+  description     text not null,
+  due_date        timestamptz not null,
+  assigned_at     timestamptz not null default now(),
+  attachment_name text,
+  created_at      timestamptz not null default now(),
+  updated_at      timestamptz not null default now(),
+  deleted_at      timestamptz
+);
+
+alter table homework enable row level security;
+
+drop policy if exists tenant_read_homework on homework;
+create policy tenant_read_homework on homework for select
+  using (school_id = auth_school_id());
+
+drop policy if exists staff_write_homework on homework;
+create policy staff_write_homework on homework for all
+  using (school_id = auth_school_id() and auth_role() in ('admin', 'teacher'))
+  with check (school_id = auth_school_id() and auth_role() in ('admin', 'teacher'));
+
+
+-- ── Homework Submissions ─────────────────────────────────────────────────────
+create table if not exists homework_submissions (
+  id           uuid primary key default gen_random_uuid(),
+  school_id    uuid not null references schools(id),
+  homework_id  uuid not null references homework(id) on delete cascade,
+  student_id   uuid not null references students(id) on delete cascade,
+  student_name text not null,
+  file_name    text not null,
+  submitted_at timestamptz not null default now(),
+  due_date     timestamptz not null,
+  created_at   timestamptz not null default now(),
+  deleted_at   timestamptz,
+  unique (homework_id, student_id)
+);
+
+alter table homework_submissions enable row level security;
+
+drop policy if exists tenant_read_submissions on homework_submissions;
+create policy tenant_read_submissions on homework_submissions for select
+  using (school_id = auth_school_id());
+
+drop policy if exists student_write_submissions on homework_submissions;
+create policy student_write_submissions on homework_submissions for all
+  using (school_id = auth_school_id() and auth_role() = 'student')
+  with check (school_id = auth_school_id() and auth_role() = 'student');
+
+
+-- ── Message Threads ──────────────────────────────────────────────────────────
+create table if not exists message_threads (
+  id                   uuid primary key default gen_random_uuid(),
+  school_id            uuid not null references schools(id),
+  party_a_id           uuid not null,
+  party_a_name         text not null,
+  party_a_role         text not null,
+  party_b_id           uuid not null,
+  party_b_name         text not null,
+  party_b_role         text not null,
+  last_message_preview text,
+  last_message_at      timestamptz,
+  unread_for_a         integer not null default 0,
+  unread_for_b         integer not null default 0,
+  created_at           timestamptz not null default now(),
+  updated_at           timestamptz not null default now(),
+  deleted_at           timestamptz
+);
+
+alter table message_threads enable row level security;
+
+drop policy if exists read_own_threads on message_threads;
+create policy read_own_threads on message_threads for select
+  using (school_id = auth_school_id() and (party_a_id = auth.uid() or party_b_id = auth.uid()));
+
+drop policy if exists write_own_threads on message_threads;
+create policy write_own_threads on message_threads for all
+  using (school_id = auth_school_id() and (party_a_id = auth.uid() or party_b_id = auth.uid()))
+  with check (school_id = auth_school_id() and (party_a_id = auth.uid() or party_b_id = auth.uid()));
+
+
+-- ── Messages ─────────────────────────────────────────────────────────────────
+create table if not exists messages (
+  id          uuid primary key default gen_random_uuid(),
+  school_id   uuid not null references schools(id),
+  thread_id   uuid not null references message_threads(id) on delete cascade,
+  sender_id   uuid not null,
+  sender_name text not null,
+  sender_role text not null,
+  body        text not null,
+  sent_at     timestamptz not null default now(),
+  is_read     boolean not null default false,
+  created_at  timestamptz not null default now()
+);
+
+alter table messages enable row level security;
+
+drop policy if exists read_own_messages on messages;
+create policy read_own_messages on messages for select
+  using (
+    school_id = auth_school_id() 
+    and exists (
+      select 1 from message_threads t 
+      where t.id = thread_id and (t.party_a_id = auth.uid() or t.party_b_id = auth.uid())
+    )
+  );
+
+drop policy if exists write_own_messages on messages;
+create policy write_own_messages on messages for insert
+  with check (
+    school_id = auth_school_id()
+    and sender_id = auth.uid()
+    and exists (
+      select 1 from message_threads t 
+      where t.id = thread_id and (t.party_a_id = auth.uid() or t.party_b_id = auth.uid())
+    )
+  );
+
+-- Read receipts are written by either participant after opening a thread.
+drop policy if exists update_own_message_read_state on messages;
+create policy update_own_message_read_state on messages for update
+  using (
+    school_id = auth_school_id()
+    and exists (
+      select 1 from message_threads t
+      where t.id = thread_id and (t.party_a_id = auth.uid() or t.party_b_id = auth.uid())
+    )
+  )
+  with check (
+    school_id = auth_school_id()
+    and exists (
+      select 1 from message_threads t
+      where t.id = thread_id and (t.party_a_id = auth.uid() or t.party_b_id = auth.uid())
+    )
+  );
+
+
+-- ── Notices ──────────────────────────────────────────────────────────────────
+create table if not exists notices (
+  id                uuid primary key default gen_random_uuid(),
+  school_id         uuid not null references schools(id),
+  title             text not null,
+  body              text not null,
+  published_at      timestamptz not null default now(),
+  pinned            boolean not null default false,
+  audience          text not null default 'all',         -- all|students|teachers
+  saved             boolean not null default false,      -- global default
+  scheduled_for     timestamptz,
+  target_class      text,
+  notice_type       text not null default 'notice',      -- notice|homework|assignment|test
+  category          text,
+  priority          text not null default 'normal',
+  expires_at        timestamptz,
+  attachment_name   text,
+  created_by        text,
+  created_by_role   text not null default 'admin',
+  target_section    text,
+  target_student_id text,
+  target_teacher_id text,
+  subject           text,
+  due_date          timestamptz,
+  read_by           text[] not null default '{}'::text[], -- array of user ids who read it
+  created_at        timestamptz not null default now(),
+  updated_at        timestamptz not null default now(),
+  deleted_at        timestamptz
+);
+
+alter table notices enable row level security;
+
+drop policy if exists tenant_read_notices on notices;
+create policy tenant_read_notices on notices for select
+  using (school_id = auth_school_id());
+
+drop policy if exists staff_write_notices on notices;
+create policy staff_write_notices on notices for all
+  using (school_id = auth_school_id() and auth_role() in ('admin', 'teacher'))
+  with check (school_id = auth_school_id() and auth_role() in ('admin', 'teacher'));
+
+-- Any signed-in member may append their id to read_by. Column-level UPDATE
+-- privileges keep title/body/audience and other notice fields immutable here.
+grant update (read_by) on notices to authenticated;
+drop policy if exists member_mark_notice_read on notices;
+create policy member_mark_notice_read on notices for update
+  using (school_id = auth_school_id())
+  with check (school_id = auth_school_id());
+
+===== FILE: supabase\migrations\0008_live_schema_reconcile.sql =====
+
+-- ─────────────────────────────────────────────────────────────────────────────
+-- EduManage — Migration 0008: reconcile the migrations with the LIVE schema.
+--
+-- WHY THIS EXISTS
+-- The deployed database drifted from 0002/0003: the roster tables were rebuilt
+-- by hand (see 0007's inserts, which already assume the new shape) and the app
+-- repositories were still written against the 0002/0003 column names. That
+-- combination silently broke every Supabase-backed read/write:
+--
+--   0002/0003 said                     the live database actually has
+--   ─────────────────────────────      ────────────────────────────────────────
+--   class_sections (table)             no such table — `sections` is the roster
+--                                      unit, with a new `classes` table above it
+--   students.class_id → class_sections students.section_id → sections   (+ a
+--                                      separate students.class_id → classes)
+--   students.admission_status          students.status
+--   attendance.class_id                attendance.section_id
+--   attendance.date                    attendance.attendance_date
+--   teacher_subject_assignments        …carries NO school_id, and carries the
+--     .school_id + FKs to subjects /   denormalized labels subject_name /
+--     class_sections                   class_name instead of joinable FKs
+--
+-- This migration makes a fresh database match the deployed one, and is a no-op
+-- (every statement is idempotent) against the database that is already live.
+--
+-- The ONE genuinely new thing here is the `weekday` / `period` / `room` trio on
+-- teacher_subject_assignments: the admin's subject-assignment screen has always
+-- captured a timetable slot, and the live table has nowhere to put it. The app
+-- degrades gracefully without them (StaffRepositoryImpl retries the query on
+-- SQLSTATE 42703 and simply stops persisting the slot), so applying this is what
+-- turns that part of the screen back on.
+-- ─────────────────────────────────────────────────────────────────────────────
+
+-- ── Classes: the grouping above a section ("Class 9", "ECE I") ───────────────
+create table if not exists classes (
+  id              uuid primary key default gen_random_uuid(),
+  school_id       uuid not null references schools(id),
+  name            text not null,
+  curriculum_type text,                                  -- junior|middle|board|cambridge
+  created_at      timestamptz not null default now(),
+  updated_at      timestamptz not null default now(),
+  deleted_at      timestamptz
+);
+
+-- ── Sections: the roster unit ("9-A", "Class 1 (Girls)") ─────────────────────
+-- This is what students sit in and what attendance is recorded against. It
+-- replaces the `class_sections` table 0002 described.
+alter table sections add column if not exists class_name       text;
+alter table sections add column if not exists class_id         uuid references classes(id);
+alter table sections add column if not exists curriculum_type  text;
+alter table sections add column if not exists class_teacher_id uuid references profiles(id);
+alter table sections add column if not exists capacity         smallint;
+
+create index if not exists sections_class_idx on sections (school_id, class_id);
+
+-- ── Subjects ─────────────────────────────────────────────────────────────────
+alter table subjects add column if not exists curriculum_type text;
+
+-- ── Students ─────────────────────────────────────────────────────────────────
+-- `section_id` is the placement that matters (roster / attendance / marking);
+-- `class_id` records the coarser grouping. `status` replaces the 0002
+-- `admission_status` column.
+alter table students add column if not exists section_id    uuid references sections(id);
+alter table students add column if not exists class_id      uuid references classes(id);
+alter table students add column if not exists status        text not null default 'active';
+alter table students add column if not exists gender        text;
+alter table students add column if not exists date_of_birth date;
+alter table students add column if not exists address       text;
+
+create index if not exists students_section_idx on students (school_id, section_id);
+create index if not exists students_status_idx  on students (school_id, status);
+
+-- ── Attendance ───────────────────────────────────────────────────────────────
+-- Keyed on (student, section, date) with a free-text remark per row.
+alter table attendance add column if not exists section_id      uuid references sections(id);
+alter table attendance add column if not exists attendance_date date not null default current_date;
+alter table attendance add column if not exists remarks         text;
+
+create index if not exists attendance_section_date_idx
+  on attendance (school_id, section_id, attendance_date);
+
+-- Idempotent re-marking: AttendanceRepositoryImpl.saveAttendance matches on the
+-- primary key rather than relying on this, but the constraint keeps the table
+-- honest against any other writer.
+create unique index if not exists attendance_student_date_uidx
+  on attendance (student_id, attendance_date);
+
+-- ── Teacher ↔ subject ↔ class assignments ────────────────────────────────────
+-- No `school_id`: the row is tenant-scoped through `staff_id`. No FKs to
+-- `subjects` / `sections` either, so the display labels live on the row —
+-- which is why StaffRepositoryImpl selects `subject_name` / `class_name`
+-- instead of embedding a join.
+alter table teacher_subject_assignments add column if not exists subject_name    text;
+alter table teacher_subject_assignments add column if not exists class_name      text;
+alter table teacher_subject_assignments add column if not exists curriculum_type text;
+-- NEW (none of these exist on the live database — see the header note). The
+-- timetable slot the admin's subject-assignment screen captures.
+alter table teacher_subject_assignments
+  add column if not exists weekday smallint check (weekday between 1 and 7);
+alter table teacher_subject_assignments add column if not exists period text;
+alter table teacher_subject_assignments add column if not exists room   text;
+
+-- ── RLS for the new `classes` table ──────────────────────────────────────────
+-- Same pattern as every other reference table (0002): the school reads, admin
+-- writes. `create policy` has no IF NOT EXISTS, so guard it.
+alter table classes enable row level security;
+
+do $$ begin
+  create policy tenant_read_classes on classes for select
+    using (school_id = auth_school_id());
+exception when duplicate_object then null; end $$;
+
+do $$ begin
+  create policy admin_write_classes on classes for all
+    using      (school_id = auth_school_id() and auth_role() = 'admin')
+    with check (school_id = auth_school_id() and auth_role() = 'admin');
+exception when duplicate_object then null; end $$;
+
+-- ─────────────────────────────────────────────────────────────────────────────
+-- STILL OPEN (not fixed here — these need a decision, not a column):
+--
+--  1. `students` has no `profile_id`, so 0002's `student_read_self` and 0003's
+--     `student_read_own_attendance` policies cannot match a signed-in student
+--     to their own row. A student login therefore reads NOTHING today. Add
+--     `students.profile_id uuid references profiles(id)` and backfill it when
+--     student accounts are provisioned.
+--  2. `teacher_subject_assignments` RLS from 0006 filters on `school_id`, which
+--     this table does not have. Re-express those policies through `staff_id`
+--     (`exists (select 1 from staff s where s.id = staff_id and s.school_id =
+--     auth_school_id())`) or the assignments stay unreadable.
+--  3. The exams / finance / notices / homework / timetable tables from
+--     0003–0005 are NOT deployed. Those modules remain on local data.
+-- ─────────────────────────────────────────────────────────────────────────────

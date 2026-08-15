@@ -13,6 +13,7 @@ library;
 
 import 'package:flutter/material.dart';
 
+import '../../../../core/constants/app_constants.dart';
 import '../../../../core/theme/app_tokens.dart';
 import '../../domain/entities/exam_result.dart';
 import '../exam_format.dart';
@@ -26,6 +27,7 @@ class MarksCell extends StatelessWidget {
     this.maxMarks, {
     super.key,
     this.strong = false,
+    this.curriculumType = CurriculumType.middle,
   });
 
   /// Null until the mark is entered.
@@ -34,6 +36,8 @@ class MarksCell extends StatelessWidget {
 
   /// Heavier weight for a row total, as opposed to a per-subject score.
   final bool strong;
+
+  final String curriculumType;
 
   @override
   Widget build(BuildContext context) {
@@ -44,7 +48,7 @@ class MarksCell extends StatelessWidget {
     }
     // Below the pass mark the figure itself carries the warning — the same red
     // the Result column uses, so a scan down the marks agrees with the badges.
-    final failing = maxMarks > 0 && (value / maxMarks) * 100 < kPassPercentage;
+    final failing = maxMarks > 0 && (value / maxMarks) * 100 < passPercentageFor(curriculumType);
     return Row(
       mainAxisSize: MainAxisSize.min,
       textBaseline: TextBaseline.alphabetic,
@@ -91,10 +95,10 @@ class GradeCell extends StatelessWidget {
       return Text('—', style: TextStyle(fontSize: 13, color: t.grayLt));
     }
     final tone = switch (g) {
-      'A+' || 'A' => t.green,
+      'A*' || 'A-1' || 'A+' || 'A' => t.green,
       'B+' || 'B' => t.royal,
       'C' => t.amber,
-      'D' => t.gold,
+      'D' || 'E' => t.gold,
       _ => t.red,
     };
     return Container(

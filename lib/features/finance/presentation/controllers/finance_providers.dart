@@ -22,6 +22,7 @@ import '../../data/repositories/fee_report_repository_impl.dart';
 import '../../data/repositories/scholarship_repository_impl.dart';
 import '../../domain/entities/fee_plan.dart';
 import '../../domain/entities/scholarship.dart';
+import '../../data/repositories/mock/in_memory_challan_repository.dart';
 import '../../data/repositories/mock/in_memory_fee_plan_repository.dart';
 import '../../data/repositories/mock/in_memory_scholarship_repository.dart';
 import '../../data/repositories/supabase/supabase_finance_directory_repository.dart';
@@ -32,9 +33,14 @@ import '../../domain/repositories/finance_directory_repository.dart';
 import '../../domain/repositories/scholarship_repository.dart';
 
 final challanRepositoryProvider = Provider<ChallanRepository>(
-  (ref) => ChallanRepositoryImpl(
-    FeeChallanRemoteDataSource(Supabase.instance.client),
-  ),
+  (ref) {
+    if (!AppConfig.isConfigured || !supabaseIsReady) {
+      return InMemoryChallanRepository();
+    }
+    return ChallanRepositoryImpl(
+      FeeChallanRemoteDataSource(ref.watch(supabaseClientProvider)),
+    );
+  },
 );
 
 /// Fee plans (class + student). Offline fallback to the Hive mock if

@@ -85,6 +85,7 @@ class SupabaseAssessmentRepository implements AssessmentRepository {
           'term_id': termId,
           'term_name': termName,
           'kind': kind.value,
+           'component_type': kind.value,
           'title': title.trim(),
           'description': description?.trim().isEmpty ?? true
               ? null

@@ -1,0 +1,638 @@
+====================================================
+FILE: lib\features\exams\data\repositories\supabase_exam_repository.dart
+====================================================
+import 'package:fpdart/fpdart.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../../../core/error/failure.dart';
+import '../../../../core/network/guard.dart';
+import '../../domain/entities/exam.dart';
+import '../../domain/repositories/exam_repository.dart';
+import 'mock/mock_exam_data.dart' show seedSubjectsForClass;
+
+class SupabaseExamRepository implements ExamRepository {
+  SupabaseExamRepository(this._client);
+  final SupabaseClient _client;
+
+  Future<String> _getSchoolId() async {
+    final userId = _client.auth.currentUser?.id;
+    if (userId == null) throw StateError('No authenticated user found.');
+    final rows = await _client
+        .from('profiles')
+        .select('school_id')
+        .eq('id', userId)
+        .limit(1);
+    if (rows.isEmpty) throw StateError('User profile not found.');
+    return rows.first['school_id'] as String;
+  }
+
+  Exam _mapExam(Map<String, dynamic> r) {
+    final subjectsList = r['subjects'] as List? ?? const [];
+    return Exam(
+      id: r['id'] as String,
+      schoolId: r['school_id'] as String,
+      curriculumType: r['curriculum_type'] as String,
+      classId: r['class_id'] as String,
+      className: r['class_name'] as String,
+      termName: r['term_name'] as String,
+      name: r['name'] as String,
+      subjects: [
+        for (final s in subjectsList)
+          ExamSubject(
+            subjectId: s['subjectId'] as String,
+            subjectName: s['subjectName'] as String,
+            maxMarks: (s['maxMarks'] as num).toDouble(),
+          )
+      ],
+      locked: r['locked'] as bool? ?? false,
+      boardGroupId: r['board_group_id'] as String?,
+      examType: r['exam_type'] as String?,
+    );
+  }
+
+  @override
+  Future<Either<Failure, List<Exam>>> fetchExams(String curriculumType) => guard(() async {
+    final rows = await _client
+        .from('exams')
+        .select()
+        .eq('curriculum_type', curriculumType)
+        .isFilter('deleted_at', null)
+        .order('created_at', ascending: false);
+    return rows.map(_mapExam).toList();
+  });
+
+  @override
+  Future<Either<Failure, List<Exam>>> startTerm({
+    required String curriculumType,
+    required String termName,
+  }) async {
+    final result = await guard(() async {
+      final schoolId = await _getSchoolId();
+
+      // In live schema, sections is the unit unit. Find sections for curriculumType.
+      final sections = await _client
+          .from('sections')
+          .select('id, name')
+          .eq('curriculum_type', curriculumType)
+          .isFilter('deleted_at', null);
+
+      final created = <Exam>[];
+      for (final sec in sections) {
+        final classId = sec['id'] as String;
+        final className = sec['name'] as String? ?? '—';
+
+        final existing = await _client
+            .from('exams')
+            .select('id')
+            .eq('class_id', classId)
+            .eq('term_name', termName)
+            .isFilter('deleted_at', null)
+            .limit(1);
+
+        if (existing.isNotEmpty) continue;
+
+        final subjectsJson = seedSubjectsForClass(classId).map((s) => {
+          'subjectId': s.subjectId,
+          'subjectName': s.subjectName,
+          'maxMarks': s.maxMarks,
+        }).toList();
+
+        final row = await _client.from('exams').insert({
+          'school_id': schoolId,
+          'curriculum_type': curriculumType,
+          'class_id': classId,
+          'class_name': className,
+          'term_name': termName,
+          'name': '$termName Examination',
+          'subjects': subjectsJson,
+          'locked': false,
+        }).select().single();
+
+        created.add(_mapExam(row));
+      }
+      return created;
+    });
+
+    return result.fold(
+      (failure) => Left(failure),
+      (created) {
+        if (created.isEmpty) {
+          return Left(
+            ValidationFailure('Every class already has a $termName exam.'),
+          );
+        }
+        return Right(created);
+      },
+    );
+  }
+
+  @override
+  Future<Either<Failure, Exam>> createExam({
+    required String curriculumType,
+    required String classId,
+    required String className,
+    required String termName,
+    required String name,
+    required List<ExamSubject> subjects,
+    String? boardGroupId,
+    String? examType,
+  }) => guard(() async {
+    final schoolId = await _getSchoolId();
+    final row = await _client.from('exams').insert({
+      'school_id': schoolId,
+      'curriculum_type': curriculumType,
+      'class_id': classId,
+      'class_name': className,
+      'term_name': termName,
+      'name': name,
+      'subjects': subjects.map((s) => {
+        'subjectId': s.subjectId,
+        'subjectName': s.subjectName,
+        'maxMarks': s.maxMarks,
+      }).toList(),
+      'locked': false,
+      'board_group_id': boardGroupId,
+      'exam_type': examType,
+    }).select().single();
+
+    return _mapExam(row);
+  });
+
+  @override
+  Future<Either<Failure, Exam?>> examForStudent(String studentId) => guard(() async {
+    final studentRow = await _client
+        .from('students')
+        .select('section_id')
+        .eq('id', studentId)
+        .isFilter('deleted_at', null)
+        .maybeSingle();
+
+    if (studentRow == null || studentRow['section_id'] == null) {
+      return null;
+    }
+    final classId = studentRow['section_id'] as String;
+
+    final examRows = await _client
+        .from('exams')
+        .select()
+        .eq('class_id', classId)
+        .isFilter('deleted_at', null)
+        .order('created_at', ascending: false)
+        .limit(1);
+
+    if (examRows.isEmpty) return null;
+    return _mapExam(examRows.first);
+  });
+}
+
+
+
+====================================================
+FILE: lib\features\exams\data\repositories\supabase_mark_repository.dart
+====================================================
+import 'package:fpdart/fpdart.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../../../core/error/failure.dart';
+import '../../../../core/network/guard.dart';
+import '../../domain/entities/mark.dart';
+import '../../domain/repositories/mark_repository.dart';
+
+class SupabaseMarkRepository implements MarkRepository {
+  SupabaseMarkRepository(this._client);
+  final SupabaseClient _client;
+
+  Future<String> _getSchoolId() async {
+    final userId = _client.auth.currentUser?.id;
+    if (userId == null) throw StateError('No authenticated user found.');
+    final rows = await _client
+        .from('profiles')
+        .select('school_id')
+        .eq('id', userId)
+        .limit(1);
+    if (rows.isEmpty) throw StateError('User profile not found.');
+    return rows.first['school_id'] as String;
+  }
+
+  @override
+  Future<Either<Failure, List<Mark>>> fetchGrid({
+    required String examId,
+    required String classId,
+    required String subjectId,
+  }) => guard(() async {
+    final students = await _client
+        .from('students')
+        .select('id, full_name')
+        .eq('section_id', classId)
+        .eq('status', 'active')
+        .isFilter('deleted_at', null)
+        .order('roll_no');
+
+    final existingMarks = await _client
+        .from('results')
+        .select()
+        .eq('exam_id', examId)
+        .eq('subject_id', subjectId)
+        .isFilter('deleted_at', null);
+
+    final marked = {
+      for (final m in existingMarks) m['student_id'] as String: m
+    };
+
+    return [
+      for (final s in students)
+        Mark(
+          examId: examId,
+          studentId: s['id'] as String,
+          studentName: s['full_name'] as String? ?? '—',
+          subjectId: subjectId,
+          marksObtained: marked[s['id']]?['marks_obtained'] != null
+              ? (marked[s['id']]!['marks_obtained'] as num).toDouble()
+              : null,
+        )
+    ];
+  });
+
+  @override
+  Future<Either<Failure, List<Mark>>> fetchExamMarks(String examId) => guard(() async {
+    final rows = await _client
+        .from('results')
+        .select('*, students(full_name)')
+        .eq('exam_id', examId)
+        .isFilter('deleted_at', null);
+
+    return rows.map((r) {
+      final student = r['students'] as Map<String, dynamic>?;
+      return Mark(
+        examId: r['exam_id'] as String,
+        studentId: r['student_id'] as String,
+        studentName: student?['full_name'] as String? ?? r['student_name'] as String? ?? '—',
+        subjectId: r['subject_id'] as String,
+        marksObtained: r['marks_obtained'] != null
+            ? (r['marks_obtained'] as num).toDouble()
+            : null,
+      );
+    }).toList();
+  });
+
+  @override
+  Future<Either<Failure, Unit>> saveMarks(List<Mark> marks) => guard(() async {
+    if (marks.isEmpty) return unit;
+    final schoolId = await _getSchoolId();
+
+    final rows = [
+      for (final m in marks)
+        {
+          'school_id': schoolId,
+          'exam_id': m.examId,
+          'student_id': m.studentId,
+          'student_name': m.studentName,
+          'subject_id': m.subjectId,
+          'marks_obtained': m.marksObtained,
+        }
+    ];
+
+    await _client.from('results').upsert(rows);
+    return unit;
+  });
+}
+
+
+
+====================================================
+FILE: lib\features\exams\data\repositories\mock\in_memory_exam_repository.dart
+====================================================
+/// Phase-1 in-memory [ExamRepository] — seeded exams derived from the shared
+/// roster; "Start Term" generates new per-class exams. No backend.
+library;
+
+import 'package:fpdart/fpdart.dart';
+
+import '../../../../../core/error/failure.dart';
+import '../../../../../core/persistence/hive_boxes.dart';
+import '../../../../../core/persistence/id_sequence.dart';
+import '../../../../../core/persistence/json_box_store.dart';
+import '../../../../attendance/data/repositories/mock/mock_attendance_data.dart'
+    as roster;
+import '../../../domain/entities/exam.dart';
+import '../../../domain/repositories/exam_repository.dart';
+import '../../persistence/exam_json.dart';
+import 'mock_exam_data.dart';
+
+class InMemoryExamRepository implements ExamRepository {
+  InMemoryExamRepository() {
+    // Exams created by "Start Term" / "Add Board Exam" are now durable — they
+    // used to disappear on restart, taking every mark entered against them out
+    // of reach.
+    if (_store.isEmpty) {
+      _exams = seedExams().toList();
+      _store.putAll(_exams);
+    } else {
+      _exams = _store.readAll();
+    }
+    // Exam ids carry the counter in their LAST segment
+    // (`exam-<classId>-<n>` / `exam-<curriculum>-<n>`), so scan trailing
+    // numbers rather than a fixed prefix.
+    _seq = highestTrailingSequence(_exams.map((e) => e.id), floor: 100);
+  }
+
+  final _store = JsonBoxStore<Exam>(
+    HiveBoxes.exams,
+    encode: examToJson,
+    decode: examFromJson,
+    idOf: (e) => e.id,
+  );
+
+  late final List<Exam> _exams;
+  late int _seq;
+
+  @override
+  Future<Either<Failure, List<Exam>>> fetchExams(String curriculumType) async =>
+      Right(_exams.where((e) => e.curriculumType == curriculumType).toList());
+
+  @override
+  Future<Either<Failure, List<Exam>>> startTerm({
+    required String curriculumType,
+    required String termName,
+  }) async {
+    final classes = roster.seedClasses.where(
+      (c) => c.curriculumType == curriculumType,
+    );
+    final created = <Exam>[];
+    for (final c in classes) {
+      final already = _exams.any(
+        (e) => e.classId == c.id && e.termName == termName,
+      );
+      if (already) continue;
+      _seq++;
+      created.add(
+        Exam(
+          id: 'exam-${c.id}-$_seq',
+          schoolId: 'demo-school',
+          curriculumType: curriculumType,
+          classId: c.id,
+          className: c.name,
+          termName: termName,
+          name: '$termName Examination',
+          subjects: seedSubjects(curriculumType),
+        ),
+      );
+    }
+    if (created.isEmpty) {
+      return Left(
+        ValidationFailure('Every class already has a $termName exam.'),
+      );
+    }
+    _exams.addAll(created);
+    persistInBackground(_store.putAll(created), '${created.length} exams');
+    return Right(created);
+  }
+
+  @override
+  Future<Either<Failure, Exam>> createExam({
+    required String curriculumType,
+    required String classId,
+    required String className,
+    required String termName,
+    required String name,
+    required List<ExamSubject> subjects,
+    String? boardGroupId,
+    String? examType,
+  }) async {
+    _seq++;
+    final exam = Exam(
+      id: 'exam-$curriculumType-$_seq',
+      schoolId: 'demo-school',
+      curriculumType: curriculumType,
+      classId: classId,
+      className: className,
+      termName: termName,
+      name: name,
+      subjects: subjects,
+      boardGroupId: boardGroupId,
+      examType: examType,
+    );
+    _exams.add(exam);
+    persistInBackground(_store.put(exam), 'exam ${exam.id}');
+    return Right(exam);
+  }
+
+  @override
+  Future<Either<Failure, Exam?>> examForStudent(String studentId) async {
+    final classId = classIdForStudent(studentId);
+    if (classId == null) return const Right(null);
+    final matches = _exams.where((e) => e.classId == classId).toList();
+    return Right(matches.isEmpty ? null : matches.first);
+  }
+}
+
+
+
+====================================================
+FILE: lib\features\exams\data\repositories\mock\in_memory_mark_repository.dart
+====================================================
+/// Phase-1 in-memory [MarkRepository]. Seeded marks for the mid-term exams;
+/// [fetchGrid] returns one row per student in the class (blank if unmarked).
+library;
+
+import 'package:fpdart/fpdart.dart';
+
+import '../../../../../core/error/failure.dart';
+import '../../../../../core/persistence/hive_boxes.dart';
+import '../../../../../core/persistence/json_box_store.dart';
+import '../../../../attendance/data/repositories/mock/mock_attendance_data.dart'
+    as roster;
+import '../../../domain/entities/mark.dart';
+import '../../../domain/repositories/mark_repository.dart';
+import '../../persistence/exam_json.dart';
+import 'mock_exam_data.dart';
+
+class InMemoryMarkRepository implements MarkRepository {
+  InMemoryMarkRepository() : _marks = seedMarks().toList() {
+    // Entered marks are now durable. A teacher who filled in a whole exam's
+    // grid, saw "Marks saved." and restarted the app previously came back to an
+    // empty grid — the single most damaging thing this module could do.
+    //
+    // Stored one list per exam: that is how the grid is read and written, so a
+    // save touches exactly the exams that changed.
+    for (final entry in _store.readAll().entries) {
+      _marks
+        ..removeWhere((m) => m.examId == entry.key)
+        ..addAll(entry.value);
+    }
+  }
+
+  final _store = JsonListStore<Mark>(
+    HiveBoxes.examResults,
+    encode: markToJson,
+    decode: markFromJson,
+  );
+
+  final List<Mark> _marks;
+
+  /// Rewrite the stored list for each exam touched by a save.
+  void _persistExams(Set<String> examIds) {
+    for (final examId in examIds) {
+      persistInBackground(
+        _store.put(examId, _marks.where((m) => m.examId == examId).toList()),
+        'marks for $examId',
+      );
+    }
+  }
+
+  @override
+  Future<Either<Failure, List<Mark>>> fetchGrid({
+    required String examId,
+    required String classId,
+    required String subjectId,
+  }) async {
+    final existing = {
+      for (final m in _marks)
+        if (m.examId == examId && m.subjectId == subjectId) m.studentId: m,
+    };
+    final students = roster.seedRosters()[classId] ?? const [];
+    return Right([
+      for (final st in students)
+        existing[st.studentId] ??
+            Mark(
+              examId: examId,
+              studentId: st.studentId,
+              studentName: st.studentName,
+              subjectId: subjectId,
+            ),
+    ]);
+  }
+
+  double _generateMark(String studentId, String subjectId, double maxMarks) {
+    final seed = (studentId + subjectId).codeUnits.fold<int>(0, (a, b) => a + b);
+    final pct = 35 + (seed % 60); // 35..94
+    return (pct / 100 * maxMarks).roundToDouble();
+  }
+
+  @override
+  Future<Either<Failure, List<Mark>>> fetchExamMarks(String examId) async {
+    final examMatches = seedExams().where((e) => e.id == examId);
+    if (examMatches.isNotEmpty) {
+      final exam = examMatches.first;
+      final students = roster.seedRosters()[exam.classId] ?? const [];
+      for (final st in students) {
+        for (final subj in exam.subjects) {
+          final hasMark = _marks.any((m) =>
+              m.examId == examId &&
+              m.studentId == st.studentId &&
+              m.subjectId == subj.subjectId);
+          if (!hasMark) {
+            _marks.add(Mark(
+              examId: examId,
+              studentId: st.studentId,
+              studentName: st.studentName,
+              subjectId: subj.subjectId,
+              marksObtained: _generateMark(st.studentId, subj.subjectId, subj.maxMarks),
+            ));
+          }
+        }
+      }
+    }
+    return Right(_marks.where((m) => m.examId == examId).toList());
+  }
+
+  @override
+  Future<Either<Failure, Unit>> saveMarks(List<Mark> marks) async {
+    for (final m in marks) {
+      _marks.removeWhere(
+        (x) =>
+            x.examId == m.examId &&
+            x.studentId == m.studentId &&
+            x.subjectId == m.subjectId,
+      );
+      // Only persist entered marks (a blank clears any previous value).
+      if (m.marksObtained != null) _marks.add(m);
+    }
+    _persistExams({for (final m in marks) m.examId});
+    return const Right(unit);
+  }
+}
+
+
+
+====================================================
+FILE: lib\features\exams\domain\entities\academic_calendar.dart
+====================================================
+/// Academic Year + Term (audit §B.3). Terms are school-wide (never per-class)
+/// and gate the whole examination pipeline: "Start Term Examination" for a term
+/// is what generates the downstream exam rows. An [AcademicYear] is the
+/// container; a [Term] belongs to one year.
+///
+/// Pure Dart: no Flutter, no Supabase.
+library;
+
+import 'package:freezed_annotation/freezed_annotation.dart';
+
+part 'academic_calendar.freezed.dart';
+
+@freezed
+class AcademicYear with _$AcademicYear {
+  const factory AcademicYear({
+    required String id,
+    required String schoolId,
+    required String label,
+    required DateTime startDate,
+    required DateTime endDate,
+    @Default(false) bool current,
+  }) = _AcademicYear;
+}
+
+@freezed
+class Term with _$Term {
+  const factory Term({
+    required String id,
+    required String academicYearId,
+    required String name,
+    required DateTime startDate,
+    required DateTime endDate,
+    String? description,
+  }) = _Term;
+}
+
+
+
+====================================================
+FILE: lib\features\school_setup\domain\entities\term.dart
+====================================================
+import 'package:freezed_annotation/freezed_annotation.dart';
+
+part 'term.freezed.dart';
+part 'term.g.dart';
+
+@freezed
+class Term with _$Term {
+  const factory Term({
+    required String id,
+    required String schoolId,
+    required String academicYearId,
+    String? academicYearName,
+    required String name,
+    DateTime? startDate,
+    DateTime? endDate,
+    required DateTime createdAt,
+  }) = _Term;
+
+  factory Term.fromJson(Map<String, dynamic> json) => Term(
+    id: json['id'] as String,
+    schoolId: json['school_id'] as String,
+    academicYearId: json['academic_year_id'] as String,
+    academicYearName:
+        (json['academic_years'] as Map<String, dynamic>?)?['name'] as String?,
+    name: json['name'] as String,
+    startDate: json['start_date'] == null
+        ? null
+        : DateTime.parse(json['start_date'] as String),
+    endDate: json['end_date'] == null
+        ? null
+        : DateTime.parse(json['end_date'] as String),
+    createdAt: DateTime.parse(json['created_at'] as String),
+  );
+}
+
+
+

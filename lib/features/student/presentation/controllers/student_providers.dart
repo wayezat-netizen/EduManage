@@ -6,6 +6,8 @@ import '../../../finance/domain/entities/fee_challan.dart';
 import '../../../finance/presentation/controllers/finance_providers.dart';
 import '../../../students/domain/entities/student.dart';
 import '../../../students/presentation/controllers/student_providers.dart' as admin;
+import '../../../finance/domain/entities/fee_payment.dart';
+import '../../../finance/presentation/controllers/challan_controller.dart';
 import '../../data/repositories/mock/in_memory_student_repository.dart';
 import '../../domain/entities/student_dashboard_summary.dart';
 import '../../domain/repositories/student_repository.dart';
@@ -81,4 +83,10 @@ final studentFeeChallansProvider = FutureProvider<List<FeeChallan>>((
   return result
       .map((all) => all.where((c) => c.studentId == studentId).toList())
       .getOrElse((failure) => throw failure);
+});
+
+final studentFeePaymentsProvider = FutureProvider<List<FeePayment>>((ref) async {
+  final studentId = ref.watch(currentStudentIdProvider);
+  final payments = await ref.watch(feePaymentsProvider.future);
+  return payments.where((p) => p.studentId == studentId).toList();
 });

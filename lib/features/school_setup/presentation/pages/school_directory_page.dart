@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../../core/config/school_identity.dart';
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/widgets.dart';
 
@@ -18,16 +19,16 @@ final schoolDirectoryProvider =
 class _SchoolDirectory extends StateNotifier<Map<String, String>> {
   _SchoolDirectory()
     : super(const {
-        'name': 'EduManage Demo School',
+        'name': SchoolIdentity.name,
         'description': 'A modern learning community.',
-        'email': 'info@edumanage.edu',
+        'email': 'info@futurefoundation.edu.pk',
         'phone': '+92 300 1234567',
         'fax': '',
         'currency': 'PKR',
-        'website': 'www.edumanage.edu',
+        'website': 'www.futurefoundation.edu.pk',
         'address': 'Main Campus Road',
-        'state': 'Punjab',
-        'city': 'Lahore',
+        'state': 'Sindh',
+        'city': SchoolIdentity.city,
         'postalCode': '54000',
         'country': 'Pakistan',
         'logo': '',
@@ -426,7 +427,7 @@ class _IdentityCard extends StatelessWidget {
         child: logoBytes != null
             ? Image.memory(logoBytes, fit: BoxFit.cover)
             : Image.asset(
-                'assets/images/school_logo.png',
+                SchoolIdentity.logoAsset,
                 fit: BoxFit.cover,
                 errorBuilder: (context, error, stackTrace) => Center(
                   child: Text(

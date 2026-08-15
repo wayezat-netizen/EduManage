@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/config/school_identity.dart';
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../portal_palette.dart';
@@ -137,7 +138,10 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                       child: _EntranceAnimation(
                         child: ConstrainedBox(
                           constraints: const BoxConstraints(maxWidth: 480),
-                          child: _PortalCardNarrow(onSelect: onSelect),
+                          child: _PortalCardNarrow(
+                            onSelect: onSelect,
+                            rolesOnly: true,
+                          ),
                         ),
                       ),
                     ),
@@ -1033,8 +1037,12 @@ class _PortalPanel extends StatelessWidget {
 
 /// The rounded portal card used on narrow layouts.
 class _PortalCardNarrow extends StatelessWidget {
-  const _PortalCardNarrow({required this.onSelect});
+  const _PortalCardNarrow({
+    required this.onSelect,
+    this.rolesOnly = false,
+  });
   final ValueChanged<String> onSelect;
+  final bool rolesOnly;
 
   @override
   Widget build(BuildContext context) {
@@ -1062,7 +1070,11 @@ class _PortalCardNarrow extends StatelessWidget {
           isXs ? 16 : 24,
           isXs ? 18 : 24,
         ),
-        child: _PortalContent(onSelect: onSelect, large: false),
+        child: _PortalContent(
+          onSelect: onSelect,
+          large: false,
+          rolesOnly: rolesOnly,
+        ),
       ),
     );
   }
@@ -1070,9 +1082,14 @@ class _PortalCardNarrow extends StatelessWidget {
 
 /// Shared portal content: logo, welcome, role tiles, security note, help tile.
 class _PortalContent extends StatelessWidget {
-  const _PortalContent({required this.onSelect, required this.large});
+  const _PortalContent({
+    required this.onSelect,
+    required this.large,
+    this.rolesOnly = false,
+  });
   final ValueChanged<String> onSelect;
   final bool large;
+  final bool rolesOnly;
 
   @override
   Widget build(BuildContext context) {
@@ -1087,7 +1104,7 @@ class _PortalContent extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.center,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Container(
+        if (!rolesOnly) Container(
           width: logoSize,
           height: logoSize,
           decoration: BoxDecoration(
@@ -1112,8 +1129,8 @@ class _PortalContent extends StatelessWidget {
             ),
           ),
         ),
-        SizedBox(height: large ? 22 : (isXs ? 14 : 18)),
-        RichText(
+        if (!rolesOnly) SizedBox(height: large ? 22 : (isXs ? 14 : 18)),
+        if (!rolesOnly) RichText(
           textAlign: TextAlign.center,
           text: TextSpan(
             style: AppFont.display(
@@ -1128,14 +1145,14 @@ class _PortalContent extends StatelessWidget {
             children: const [
               TextSpan(text: 'Welcome to '),
               TextSpan(
-                text: 'EduManage',
+                text: SchoolIdentity.shortName,
                 style: TextStyle(color: _accent),
               ),
             ],
           ),
         ),
-        const SizedBox(height: 8),
-        const Text(
+        if (!rolesOnly) const SizedBox(height: 8),
+        if (!rolesOnly) const Text(
           'Please select your role to continue',
           textAlign: TextAlign.center,
           style: TextStyle(
@@ -1145,7 +1162,7 @@ class _PortalContent extends StatelessWidget {
             height: 1.45,
           ),
         ),
-        SizedBox(height: large ? 34 : (isXs ? 22 : 28)),
+        SizedBox(height: rolesOnly ? 0 : (large ? 34 : (isXs ? 22 : 28))),
         // Each role keeps its own identity, now inside one violet family.
         _RoleTile(
           icon: Icons.admin_panel_settings_rounded,
@@ -1176,8 +1193,8 @@ class _PortalContent extends StatelessWidget {
           compactPadding: isXs,
           onTap: () => onSelect('student'),
         ),
-        SizedBox(height: large ? 30 : (isXs ? 18 : 22)),
-        Row(
+        if (!rolesOnly) SizedBox(height: large ? 30 : (isXs ? 18 : 22)),
+        if (!rolesOnly) Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             const Icon(Icons.lock_outline_rounded, size: 13, color: _muted),
@@ -1195,8 +1212,8 @@ class _PortalContent extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: 16),
-        _HelpTile(t: t),
+        if (!rolesOnly) const SizedBox(height: 16),
+        if (!rolesOnly) _HelpTile(t: t),
       ],
     );
   }

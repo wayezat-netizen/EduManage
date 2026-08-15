@@ -6,13 +6,14 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/config/school_identity.dart';
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/utils/money_format.dart';
 import '../../../students/domain/entities/student.dart';
 import '../../domain/entities/fee_challan.dart';
 import '../challan_pdf.dart' show studentByIdProvider, particularsFor;
 
-const _schoolName = 'Future Foundation School';
+const _schoolName = SchoolIdentity.name;
 
 class ChallanViewPage extends ConsumerWidget {
   const ChallanViewPage({super.key, required this.challan});

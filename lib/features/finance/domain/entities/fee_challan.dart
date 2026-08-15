@@ -22,6 +22,7 @@ class FeeChallan with _$FeeChallan {
     DateTime? paidDate,
     String? challanNo,
     int? installmentNumber,
+    String? feePlanId,
 
     // ---- Printed challan details (used by the PDF renderer) -----------------
     String? contactNo,

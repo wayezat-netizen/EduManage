@@ -482,7 +482,7 @@ class _AnnualResultsPageState extends ConsumerState<AnnualResultsPage> {
                         // GradeCell, not StatusBadge.forStatus: the badge's
                         // status vocabulary has no entry for 'A+'/'B', so every
                         // grade came out as the same neutral grey pill.
-                        cell: (r) => GradeCell(gradeFor(r.averagePercent)),
+                        cell: (r) => GradeCell(gradeFor(r.averagePercent, widget.curriculumType)),
                       ),
                     ],
                   ),
@@ -517,7 +517,7 @@ class _AnnualResultsPageState extends ConsumerState<AnnualResultsPage> {
                       ),
                       AppColumn(
                         label: 'Performance Status',
-                        cell: (c) => GradeCell(gradeFor(c.averagePercent)),
+                        cell: (c) => GradeCell(gradeFor(c.averagePercent, widget.curriculumType)),
                       ),
                     ],
                   ),
@@ -622,7 +622,7 @@ class _AnnualResultsPageState extends ConsumerState<AnnualResultsPage> {
                         ),
                         StatCard(
                           label: 'Annual Grade',
-                          value: gradeFor(cumulativeAvg),
+                          value: gradeFor(cumulativeAvg, widget.curriculumType),
                           icon: Icons.workspace_premium_rounded,
                           showChevron: false,
                         ),
@@ -653,9 +653,10 @@ class _AnnualResultsPageState extends ConsumerState<AnnualResultsPage> {
                                 r.obtainedMarks,
                                 r.totalMaxMarks,
                                 strong: true,
+                                curriculumType: widget.curriculumType,
                               ),
                               const SizedBox(width: 14),
-                              GradeCell(gradeFor(r.percentage)),
+                              GradeCell(gradeFor(r.percentage, widget.curriculumType)),
                             ],
                           ),
                           const SizedBox(height: 16),
@@ -669,7 +670,7 @@ class _AnnualResultsPageState extends ConsumerState<AnnualResultsPage> {
                               AppColumn(
                                 label: 'Marks',
                                 numeric: true,
-                                cell: (s) => MarksCell(s.obtained, s.maxMarks),
+                                cell: (s) => MarksCell(s.obtained, s.maxMarks, curriculumType: widget.curriculumType),
                               ),
                               AppColumn(
                                 label: 'Subject Grade',
@@ -678,6 +679,7 @@ class _AnnualResultsPageState extends ConsumerState<AnnualResultsPage> {
                                       ? '—'
                                       : gradeFor(
                                           (s.obtained! / s.maxMarks) * 100,
+                                          widget.curriculumType,
                                         ),
                                 ),
                               ),

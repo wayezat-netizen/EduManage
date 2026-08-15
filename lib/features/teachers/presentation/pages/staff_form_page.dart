@@ -462,7 +462,7 @@ class _StaffFormViewState extends ConsumerState<StaffFormView> {
                                     _classTeacherOf,
                                     'Class Teacher Of',
                                     icon: Icons.groups_2_outlined,
-                                    hint: 'e.g. Grade 5 - A (optional)',
+                                    hint: 'e.g. Junior 5 - A (optional)',
                                   ),
                                 ),
                                 const _Gap(),

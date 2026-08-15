@@ -34,10 +34,12 @@ class CsvAttendanceImportDialog extends ConsumerStatefulWidget {
     required this.classId,
     required this.className,
     required this.onImportConfirmed,
+    this.defaultTerm = 'Term 1',
   });
 
   final String classId;
   final String className;
+  final String defaultTerm;
   final Future<void> Function(List<StudentAttendance> attendanceList) onImportConfirmed;
 
   static Future<void> show(
@@ -45,6 +47,7 @@ class CsvAttendanceImportDialog extends ConsumerStatefulWidget {
     required String classId,
     required String className,
     required Future<void> Function(List<StudentAttendance> attendanceList) onImportConfirmed,
+    String defaultTerm = 'Term 1',
   }) {
     return showDialog<void>(
       context: context,
@@ -53,6 +56,7 @@ class CsvAttendanceImportDialog extends ConsumerStatefulWidget {
         classId: classId,
         className: className,
         onImportConfirmed: onImportConfirmed,
+        defaultTerm: defaultTerm,
       ),
     );
   }
@@ -71,10 +75,16 @@ class _CsvAttendanceImportDialogState extends ConsumerState<CsvAttendanceImportD
 5,Emaan Fatima,2026-08-10,present,Term 1''',
   );
 
-  String _selectedTerm = 'Term 1';
+  late String _selectedTerm;
   List<CsvAttendanceRow> _parsedRows = [];
   bool _parsed = false;
   bool _importing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedTerm = widget.defaultTerm;
+  }
 
   @override
   void dispose() {

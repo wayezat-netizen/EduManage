@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/config/school_identity.dart';
 import '../../domain/entities/school_profile.dart';
 import '../../domain/repositories/school_profile_repository.dart';
 
@@ -10,7 +11,7 @@ class MockSchoolProfileRepository implements SchoolProfileRepository {
 
     return SchoolProfile(
       id: 'local-school-1',
-      name: 'EduManage Demo School',
+      name: SchoolIdentity.name,
       totalStudents: 0,
       totalStaff: 0,
       totalClasses: 0,

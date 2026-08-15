@@ -48,17 +48,10 @@ class AuthRemoteDataSource {
     required String oldPassword,
     required String newPassword,
   }) async {
-    final user = _client.auth.currentUser;
-    if (user?.email == null) {
-      throw const AuthException('Your session has expired. Please sign in again.');
-    }
-    // Re-authentication prevents a borrowed, unlocked session from changing
-    // credentials without knowing the existing password.
-    await _client.auth.signInWithPassword(
-      email: user!.email!,
-      password: oldPassword,
+    await _client.functions.invoke(
+      'change-password',
+      body: {'oldPassword': oldPassword, 'newPassword': newPassword},
     );
-    await _client.auth.updateUser(UserAttributes(password: newPassword));
   }
 
   /// Emits `true` when authenticated, `false` otherwise.

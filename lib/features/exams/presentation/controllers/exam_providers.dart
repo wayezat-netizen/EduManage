@@ -111,6 +111,7 @@ final examResultsProvider = FutureProvider.autoDispose
           StudentExamResult(
             studentId: studentId,
             studentName: names[studentId]!,
+            curriculumType: exam.curriculumType,
             scores: [
               for (final subj in exam.subjects)
                 SubjectScore(
@@ -118,6 +119,7 @@ final examResultsProvider = FutureProvider.autoDispose
                   maxMarks: subj.maxMarks,
                   obtained:
                       bySubject[studentId]?[subj.subjectId]?.marksObtained,
+                  curriculumType: exam.curriculumType,
                 ),
             ],
           ),

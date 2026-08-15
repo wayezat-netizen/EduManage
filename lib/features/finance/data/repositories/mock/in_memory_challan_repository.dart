@@ -2,7 +2,6 @@
 /// Finance UI be built and demoed before Supabase tables/RLS are wired
 /// (build_plan §8, Phase 1). Swapped for [ChallanRepositoryImpl] in Phase 2.
 library;
-
 import 'package:fpdart/fpdart.dart';
 
 import '../../../../../core/constants/app_constants.dart';
@@ -138,19 +137,24 @@ class InMemoryChallanRepository implements ChallanRepository {
     }
 
     final when = paidDate ?? DateTime.now();
-    final paidSoFar = double.parse(
-      (challan.amountPaid + amount).toStringAsFixed(2),
-    );
-    final updated = challan.copyWith(
-      amountPaid: paidSoFar,
-      // Settled challans carry the date of the payment that closed them.
-      paidDate: paidSoFar >= challan.payable ? when : challan.paidDate,
-      status: paidSoFar >= challan.payable
-          ? FeeStatus.paid
-          : FeeStatus.partial,
-    );
-    _challans[i] = updated;
-    await _store.put(updated);
+    final bool requiresVerification = proofImageUrl != null;
+    
+    FeeChallan updated = challan;
+    if (!requiresVerification) {
+      final paidSoFar = double.parse(
+        (challan.amountPaid + amount).toStringAsFixed(2),
+      );
+      updated = challan.copyWith(
+        amountPaid: paidSoFar,
+        // Settled challans carry the date of the payment that closed them.
+        paidDate: paidSoFar >= challan.payable ? when : challan.paidDate,
+        status: paidSoFar >= challan.payable
+            ? FeeStatus.paid
+            : FeeStatus.partial,
+      );
+      _challans[i] = updated;
+      await _store.put(updated);
+    }
 
     _receiptSeq++;
     final payment = FeePayment(
@@ -166,8 +170,8 @@ class InMemoryChallanRepository implements ChallanRepository {
       receiptNo: 'RCPT-$_receiptSeq',
       note: note,
       proofImageUrl: proofImageUrl,
-      verificationStatus: proofImageUrl != null ? 'pending' : 'verified',
-      balanceAfter: updated.balance,
+      verificationStatus: requiresVerification ? 'pending' : 'verified',
+      balanceAfter: requiresVerification ? challan.balance : updated.balance,
     );
     _payments.add(payment);
     await _paymentStore.put(payment);
@@ -196,6 +200,31 @@ class InMemoryChallanRepository implements ChallanRepository {
 
     _payments[idx] = updated;
     await _paymentStore.put(updated);
+
+    if (approve) {
+      final challanIdx = _challans.indexWhere((c) => c.id == existing.challanId);
+      if (challanIdx != -1) {
+        final challan = _challans[challanIdx];
+        final paidSoFar = double.parse(
+          (challan.amountPaid + existing.amount).toStringAsFixed(2),
+        );
+        final updatedChallan = challan.copyWith(
+          amountPaid: paidSoFar,
+          paidDate: paidSoFar >= challan.payable ? updated.paidDate : challan.paidDate,
+          status: paidSoFar >= challan.payable
+              ? FeeStatus.paid
+              : FeeStatus.partial,
+        );
+        _challans[challanIdx] = updatedChallan;
+        await _store.put(updatedChallan);
+
+        final finalPayment = updated.copyWith(balanceAfter: updatedChallan.balance);
+        _payments[idx] = finalPayment;
+        await _paymentStore.put(finalPayment);
+        return Right(finalPayment);
+      }
+    }
+
     return Right(updated);
   }
 
@@ -360,20 +389,14 @@ class InMemoryChallanRepository implements ChallanRepository {
     final count = schedule.count;
     final title = 'Fee Plan — ${plan.className}';
 
-    // Idempotent re-issue: drop any prior installment challans for this
-    // student + plan before re-creating them. Matched on the title *prefix*,
-    // since each installment now carries its own suffix.
-    final removedIds = [
-      for (final c in _challans)
-        if (c.studentId == studentId &&
-            c.title.startsWith(title) &&
-            c.installmentNumber != null)
-          c.id,
-    ];
-    _challans.removeWhere((c) => removedIds.contains(c.id));
-    for (final id in removedIds) {
-      await _store.delete(id);
-    }
+    // A plan may be opened/saved again after a family has made a payment.
+    // Preserve that original schedule rather than silently deleting and
+    // recreating challans. The admin can edit a current installment itself.
+    final existing = _challans
+        .where((c) => c.challanNo?.startsWith('CH-${plan.id}-I') == true)
+        .toList()
+      ..sort((a, b) => (a.installmentNumber ?? 0).compareTo(b.installmentNumber ?? 0));
+    if (existing.isNotEmpty) return Right(existing);
 
     final now = DateTime.now();
     final created = <FeeChallan>[];
@@ -397,6 +420,7 @@ class InMemoryChallanRepository implements ChallanRepository {
           status: FeeStatus.pending,
           challanNo: 'CH-${plan.id}-I$n',
           installmentNumber: n,
+          feePlanId: plan.id,
         ),
       );
     }

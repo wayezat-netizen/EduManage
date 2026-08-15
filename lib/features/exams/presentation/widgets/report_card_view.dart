@@ -14,10 +14,16 @@ import '../../domain/entities/exam_result.dart';
 import '../exam_format.dart';
 
 class ReportCardView extends StatelessWidget {
-  const ReportCardView({super.key, required this.exam, required this.result});
+  const ReportCardView({
+    super.key,
+    required this.exam,
+    required this.result,
+    this.reportPeriod,
+  });
 
   final Exam exam;
   final StudentExamResult result;
+  final String? reportPeriod;
 
   @override
   Widget build(BuildContext context) {
@@ -114,7 +120,7 @@ class ReportCardView extends StatelessWidget {
           const Divider(height: 24),
           _TeacherRemarkBox(
             studentId: result.studentId,
-            termName: exam.termName,
+            termName: reportPeriod ?? exam.termName,
           ),
         ],
       ),

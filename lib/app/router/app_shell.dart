@@ -12,6 +12,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/constants/app_constants.dart';
+import '../../core/config/school_identity.dart';
 import '../../core/persistence/hive_boxes.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/theme/theme_controller.dart';
@@ -232,7 +233,7 @@ class _MenuBarOnly extends StatelessWidget {
               ),
               const SizedBox(width: 4),
               Image.asset(
-                'assets/images/school_logo.png',
+                SchoolIdentity.logoAsset,
                 width: 34,
                 height: 34,
                 fit: BoxFit.contain,
@@ -241,7 +242,7 @@ class _MenuBarOnly extends StatelessWidget {
               const SizedBox(width: 9),
               Expanded(
                 child: Text(
-                  'EduManage',
+                  SchoolIdentity.shortName,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -436,7 +437,7 @@ class _SidebarContent extends ConsumerWidget {
                         ),
                       ],
                       image: DecorationImage(
-                        image: AssetImage('assets/images/school_logo.png'),
+                        image: AssetImage(SchoolIdentity.logoAsset),
                         fit: BoxFit.cover,
                       ),
                     ),
@@ -558,7 +559,7 @@ class _SidebarProfileCard extends ConsumerWidget {
 
     final avatarImage = profile.avatarBytes != null
         ? Image.memory(profile.avatarBytes!, fit: BoxFit.cover)
-        : Image.asset('assets/images/school_logo.png', fit: BoxFit.cover);
+        : Image.asset(SchoolIdentity.logoAsset, fit: BoxFit.cover);
 
     if (collapsed) {
       return Column(

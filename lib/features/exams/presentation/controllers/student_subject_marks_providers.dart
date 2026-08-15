@@ -8,11 +8,18 @@ import '../../domain/entities/exam_result.dart';
 import 'exam_providers.dart';
 
 class SubjectExamMark {
-  const SubjectExamMark({required this.examName, required this.termName, this.obtained, required this.maxMarks});
+  const SubjectExamMark({
+    required this.examName,
+    required this.termName,
+    this.obtained,
+    required this.maxMarks,
+    this.curriculumType = CurriculumType.middle,
+  });
   final String examName;
   final String termName;
   final double? obtained;
   final double maxMarks;
+  final String curriculumType;
   bool get isEntered => obtained != null;
   double get percent => (isEntered && maxMarks > 0) ? (obtained! / maxMarks * 100) : 0;
 }
@@ -45,7 +52,13 @@ final studentAllSubjectMarksProvider = FutureProvider.autoDispose
   for (final (exam, result) in matchingResults) {
     for (final score in result.scores) {
       (bySubject[score.subjectName] ??= []).add(
-        SubjectExamMark(examName: exam.name, termName: exam.termName, obtained: score.obtained, maxMarks: score.maxMarks),
+        SubjectExamMark(
+          examName: exam.name,
+          termName: exam.termName,
+          obtained: score.obtained,
+          maxMarks: score.maxMarks,
+          curriculumType: score.curriculumType,
+        ),
       );
     }
   }

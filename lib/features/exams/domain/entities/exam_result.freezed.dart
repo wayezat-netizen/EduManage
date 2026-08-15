@@ -22,6 +22,7 @@ mixin _$SubjectScore {
 
   /// Null until the mark is entered.
   double? get obtained => throw _privateConstructorUsedError;
+  String get curriculumType => throw _privateConstructorUsedError;
 
   /// Create a copy of SubjectScore
   /// with the given fields replaced by the non-null parameter values.
@@ -37,7 +38,12 @@ abstract class $SubjectScoreCopyWith<$Res> {
     $Res Function(SubjectScore) then,
   ) = _$SubjectScoreCopyWithImpl<$Res, SubjectScore>;
   @useResult
-  $Res call({String subjectName, double maxMarks, double? obtained});
+  $Res call({
+    String subjectName,
+    double maxMarks,
+    double? obtained,
+    String curriculumType,
+  });
 }
 
 /// @nodoc
@@ -58,6 +64,7 @@ class _$SubjectScoreCopyWithImpl<$Res, $Val extends SubjectScore>
     Object? subjectName = null,
     Object? maxMarks = null,
     Object? obtained = freezed,
+    Object? curriculumType = null,
   }) {
     return _then(
       _value.copyWith(
@@ -73,6 +80,10 @@ class _$SubjectScoreCopyWithImpl<$Res, $Val extends SubjectScore>
                 ? _value.obtained
                 : obtained // ignore: cast_nullable_to_non_nullable
                       as double?,
+            curriculumType: null == curriculumType
+                ? _value.curriculumType
+                : curriculumType // ignore: cast_nullable_to_non_nullable
+                      as String,
           )
           as $Val,
     );
@@ -88,7 +99,12 @@ abstract class _$$SubjectScoreImplCopyWith<$Res>
   ) = __$$SubjectScoreImplCopyWithImpl<$Res>;
   @override
   @useResult
-  $Res call({String subjectName, double maxMarks, double? obtained});
+  $Res call({
+    String subjectName,
+    double maxMarks,
+    double? obtained,
+    String curriculumType,
+  });
 }
 
 /// @nodoc
@@ -108,6 +124,7 @@ class __$$SubjectScoreImplCopyWithImpl<$Res>
     Object? subjectName = null,
     Object? maxMarks = null,
     Object? obtained = freezed,
+    Object? curriculumType = null,
   }) {
     return _then(
       _$SubjectScoreImpl(
@@ -123,6 +140,10 @@ class __$$SubjectScoreImplCopyWithImpl<$Res>
             ? _value.obtained
             : obtained // ignore: cast_nullable_to_non_nullable
                   as double?,
+        curriculumType: null == curriculumType
+            ? _value.curriculumType
+            : curriculumType // ignore: cast_nullable_to_non_nullable
+                  as String,
       ),
     );
   }
@@ -135,6 +156,7 @@ class _$SubjectScoreImpl extends _SubjectScore {
     required this.subjectName,
     required this.maxMarks,
     this.obtained,
+    this.curriculumType = CurriculumType.middle,
   }) : super._();
 
   @override
@@ -145,10 +167,13 @@ class _$SubjectScoreImpl extends _SubjectScore {
   /// Null until the mark is entered.
   @override
   final double? obtained;
+  @override
+  @JsonKey()
+  final String curriculumType;
 
   @override
   String toString() {
-    return 'SubjectScore(subjectName: $subjectName, maxMarks: $maxMarks, obtained: $obtained)';
+    return 'SubjectScore(subjectName: $subjectName, maxMarks: $maxMarks, obtained: $obtained, curriculumType: $curriculumType)';
   }
 
   @override
@@ -161,11 +186,14 @@ class _$SubjectScoreImpl extends _SubjectScore {
             (identical(other.maxMarks, maxMarks) ||
                 other.maxMarks == maxMarks) &&
             (identical(other.obtained, obtained) ||
-                other.obtained == obtained));
+                other.obtained == obtained) &&
+            (identical(other.curriculumType, curriculumType) ||
+                other.curriculumType == curriculumType));
   }
 
   @override
-  int get hashCode => Object.hash(runtimeType, subjectName, maxMarks, obtained);
+  int get hashCode =>
+      Object.hash(runtimeType, subjectName, maxMarks, obtained, curriculumType);
 
   /// Create a copy of SubjectScore
   /// with the given fields replaced by the non-null parameter values.
@@ -181,6 +209,7 @@ abstract class _SubjectScore extends SubjectScore {
     required final String subjectName,
     required final double maxMarks,
     final double? obtained,
+    final String curriculumType,
   }) = _$SubjectScoreImpl;
   const _SubjectScore._() : super._();
 
@@ -192,6 +221,8 @@ abstract class _SubjectScore extends SubjectScore {
   /// Null until the mark is entered.
   @override
   double? get obtained;
+  @override
+  String get curriculumType;
 
   /// Create a copy of SubjectScore
   /// with the given fields replaced by the non-null parameter values.
@@ -206,6 +237,7 @@ mixin _$StudentExamResult {
   String get studentId => throw _privateConstructorUsedError;
   String get studentName => throw _privateConstructorUsedError;
   List<SubjectScore> get scores => throw _privateConstructorUsedError;
+  String get curriculumType => throw _privateConstructorUsedError;
 
   /// Create a copy of StudentExamResult
   /// with the given fields replaced by the non-null parameter values.
@@ -221,7 +253,12 @@ abstract class $StudentExamResultCopyWith<$Res> {
     $Res Function(StudentExamResult) then,
   ) = _$StudentExamResultCopyWithImpl<$Res, StudentExamResult>;
   @useResult
-  $Res call({String studentId, String studentName, List<SubjectScore> scores});
+  $Res call({
+    String studentId,
+    String studentName,
+    List<SubjectScore> scores,
+    String curriculumType,
+  });
 }
 
 /// @nodoc
@@ -242,6 +279,7 @@ class _$StudentExamResultCopyWithImpl<$Res, $Val extends StudentExamResult>
     Object? studentId = null,
     Object? studentName = null,
     Object? scores = null,
+    Object? curriculumType = null,
   }) {
     return _then(
       _value.copyWith(
@@ -257,6 +295,10 @@ class _$StudentExamResultCopyWithImpl<$Res, $Val extends StudentExamResult>
                 ? _value.scores
                 : scores // ignore: cast_nullable_to_non_nullable
                       as List<SubjectScore>,
+            curriculumType: null == curriculumType
+                ? _value.curriculumType
+                : curriculumType // ignore: cast_nullable_to_non_nullable
+                      as String,
           )
           as $Val,
     );
@@ -272,7 +314,12 @@ abstract class _$$StudentExamResultImplCopyWith<$Res>
   ) = __$$StudentExamResultImplCopyWithImpl<$Res>;
   @override
   @useResult
-  $Res call({String studentId, String studentName, List<SubjectScore> scores});
+  $Res call({
+    String studentId,
+    String studentName,
+    List<SubjectScore> scores,
+    String curriculumType,
+  });
 }
 
 /// @nodoc
@@ -292,6 +339,7 @@ class __$$StudentExamResultImplCopyWithImpl<$Res>
     Object? studentId = null,
     Object? studentName = null,
     Object? scores = null,
+    Object? curriculumType = null,
   }) {
     return _then(
       _$StudentExamResultImpl(
@@ -307,6 +355,10 @@ class __$$StudentExamResultImplCopyWithImpl<$Res>
             ? _value._scores
             : scores // ignore: cast_nullable_to_non_nullable
                   as List<SubjectScore>,
+        curriculumType: null == curriculumType
+            ? _value.curriculumType
+            : curriculumType // ignore: cast_nullable_to_non_nullable
+                  as String,
       ),
     );
   }
@@ -319,6 +371,7 @@ class _$StudentExamResultImpl extends _StudentExamResult {
     required this.studentId,
     required this.studentName,
     required final List<SubjectScore> scores,
+    this.curriculumType = CurriculumType.middle,
   }) : _scores = scores,
        super._();
 
@@ -335,8 +388,12 @@ class _$StudentExamResultImpl extends _StudentExamResult {
   }
 
   @override
+  @JsonKey()
+  final String curriculumType;
+
+  @override
   String toString() {
-    return 'StudentExamResult(studentId: $studentId, studentName: $studentName, scores: $scores)';
+    return 'StudentExamResult(studentId: $studentId, studentName: $studentName, scores: $scores, curriculumType: $curriculumType)';
   }
 
   @override
@@ -348,7 +405,9 @@ class _$StudentExamResultImpl extends _StudentExamResult {
                 other.studentId == studentId) &&
             (identical(other.studentName, studentName) ||
                 other.studentName == studentName) &&
-            const DeepCollectionEquality().equals(other._scores, _scores));
+            const DeepCollectionEquality().equals(other._scores, _scores) &&
+            (identical(other.curriculumType, curriculumType) ||
+                other.curriculumType == curriculumType));
   }
 
   @override
@@ -357,6 +416,7 @@ class _$StudentExamResultImpl extends _StudentExamResult {
     studentId,
     studentName,
     const DeepCollectionEquality().hash(_scores),
+    curriculumType,
   );
 
   /// Create a copy of StudentExamResult
@@ -376,6 +436,7 @@ abstract class _StudentExamResult extends StudentExamResult {
     required final String studentId,
     required final String studentName,
     required final List<SubjectScore> scores,
+    final String curriculumType,
   }) = _$StudentExamResultImpl;
   const _StudentExamResult._() : super._();
 
@@ -385,6 +446,8 @@ abstract class _StudentExamResult extends StudentExamResult {
   String get studentName;
   @override
   List<SubjectScore> get scores;
+  @override
+  String get curriculumType;
 
   /// Create a copy of StudentExamResult
   /// with the given fields replaced by the non-null parameter values.

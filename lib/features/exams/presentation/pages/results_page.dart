@@ -99,12 +99,12 @@ class _ResultsTable extends ConsumerWidget {
               label: exam.subjects[i].subjectName,
               numeric: true,
               cell: (r) =>
-                  MarksCell(r.scores[i].obtained, r.scores[i].maxMarks),
+                  MarksCell(r.scores[i].obtained, r.scores[i].maxMarks, curriculumType: r.curriculumType),
             ),
           AppColumn(
             label: 'Total',
             numeric: true,
-            cell: (r) => MarksCell(r.obtainedTotal, r.maxTotal, strong: true),
+            cell: (r) => MarksCell(r.obtainedTotal, r.maxTotal, strong: true, curriculumType: r.curriculumType),
             sortBy: (r) => r.obtainedTotal,
           ),
           AppColumn(

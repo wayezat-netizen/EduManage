@@ -19,6 +19,7 @@ class ClassSectionStudentDirectoryPage extends ConsumerStatefulWidget {
 class _ClassSectionStudentDirectoryPageState
     extends ConsumerState<ClassSectionStudentDirectoryPage> {
   String? _selectedClassId = 'g-class-6';
+  String? _selectedCategory; // null = All, 'junior', 'middle', 'board', 'cambridge'
   final _searchController = TextEditingController();
   String _searchQuery = '';
 
@@ -56,7 +57,17 @@ class _ClassSectionStudentDirectoryPageState
         value: studentsAsync,
         refresh: studentsProvider,
         builder: (allStudents) {
-          // Filter students by selected class and search query
+          String getCurriculumLabel(String? type) {
+            return switch (type) {
+              'junior' => 'Junior',
+              'middle' => 'Middle',
+              'board' => 'Board / SSC',
+              'cambridge' => 'Junior Cambridge',
+              _ => 'General',
+            };
+          }
+
+          // Filter students by selected class, category, and search query
           List<Student> filtered = allStudents;
 
           if (_selectedClassId != null) {
@@ -80,6 +91,10 @@ class _ClassSectionStudentDirectoryPageState
                   )
                   .toList();
             }
+          } else if (_selectedCategory != null) {
+            final categoryClassIds = classes.where((c) => c.curriculumType == _selectedCategory).map((c) => c.id).toSet();
+            final categoryClassNames = classes.where((c) => c.curriculumType == _selectedCategory).map((c) => c.name).toSet();
+            filtered = filtered.where((s) => categoryClassIds.contains(s.classId) || categoryClassNames.contains(s.className)).toList();
           }
 
           if (_searchQuery.trim().isNotEmpty) {
@@ -95,7 +110,7 @@ class _ClassSectionStudentDirectoryPageState
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Top Class & Section selector chips bar
+              // Top Class & Section selector chips bar organized by Curriculum to reduce scrolling
               AppCard(
                 padding: const EdgeInsets.all(16),
                 child: Column(
@@ -121,6 +136,57 @@ class _ClassSectionStudentDirectoryPageState
                       ],
                     ),
                     const SizedBox(height: 12),
+                    // Curriculum category selector
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          ChoiceChip(
+                            label: const Text('All Curriculums'),
+                            selected: _selectedCategory == null,
+                            selectedColor: t.royal.withValues(alpha: 0.15),
+                            labelStyle: TextStyle(
+                              color: _selectedCategory == null ? t.royal : t.text,
+                              fontWeight: _selectedCategory == null ? FontWeight.bold : FontWeight.normal,
+                            ),
+                            onSelected: (selected) {
+                              if (selected) {
+                                setState(() {
+                                  _selectedCategory = null;
+                                  _selectedClassId = null;
+                                });
+                              }
+                            },
+                          ),
+                          const SizedBox(width: 8),
+                          for (final cat in ['junior', 'middle', 'board', 'cambridge']) ...[
+                            ChoiceChip(
+                              label: Text(getCurriculumLabel(cat)),
+                              selected: _selectedCategory == cat,
+                              selectedColor: t.royal.withValues(alpha: 0.15),
+                              labelStyle: TextStyle(
+                                color: _selectedCategory == cat ? t.royal : t.text,
+                                fontWeight: _selectedCategory == cat ? FontWeight.bold : FontWeight.normal,
+                              ),
+                              onSelected: (selected) {
+                                if (selected) {
+                                  setState(() {
+                                    _selectedCategory = cat;
+                                    final catClasses = classes.where((c) => c.curriculumType == cat).toList();
+                                    _selectedClassId = catClasses.isNotEmpty ? catClasses.first.id : null;
+                                  });
+                                }
+                              },
+                            ),
+                            const SizedBox(width: 8),
+                          ],
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    // Section selector for current category
+                    const Divider(height: 1),
+                    const SizedBox(height: 12),
                     SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
                       child: Row(
@@ -133,7 +199,7 @@ class _ClassSectionStudentDirectoryPageState
                             },
                           ),
                           const SizedBox(width: 8),
-                          for (final cls in classes) ...[
+                          for (final cls in (_selectedCategory == null ? classes : classes.where((c) => c.curriculumType == _selectedCategory))) ...[
                             ChoiceChip(
                               label: Text('${cls.name} (${cls.studentCount})'),
                               selected: _selectedClassId == cls.id,
@@ -193,13 +259,18 @@ class _ClassSectionStudentDirectoryPageState
                       physics: const NeverScrollableScrollPhysics(),
                       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                         crossAxisCount: crossCount,
-                        childAspectRatio: 2.5,
+                        childAspectRatio: 2.6,
                         crossAxisSpacing: 14,
                         mainAxisSpacing: 14,
                       ),
                       itemCount: filtered.length,
                       itemBuilder: (context, index) {
                         final student = filtered[index];
+                        final studentClass = classes.firstWhere(
+                          (c) => c.id == student.classId || c.name == student.className,
+                          orElse: () => classes.first,
+                        );
+                        final labelCurriculum = getCurriculumLabel(studentClass.curriculumType);
                         return InkWell(
                           onTap: () => _showStudentQuickSheet(context, student, t),
                           borderRadius: BorderRadius.circular(t.radiusSm),
@@ -242,8 +313,10 @@ class _ClassSectionStudentDirectoryPageState
                                       ),
                                       const SizedBox(height: 2),
                                       Text(
-                                        'Roll #${student.rollNumber ?? "${index + 1}"} · ${student.className ?? "Grade 6"}',
+                                        'Roll #${student.rollNumber ?? "${index + 1}"} · ${student.className} ($labelCurriculum)',
                                         style: TextStyle(fontSize: 12, color: t.gray),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
                                       ),
                                       const SizedBox(height: 4),
                                       Row(

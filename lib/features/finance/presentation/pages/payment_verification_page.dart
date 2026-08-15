@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../app/di/providers.dart';
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/widgets.dart';
 import '../../domain/entities/fee_payment.dart';
@@ -64,9 +65,7 @@ class _PaymentVerificationPageState extends ConsumerState<PaymentVerificationPag
                 ),
                 clipBehavior: Clip.antiAlias,
                 child: payment.proofImageUrl != null && payment.proofImageUrl!.isNotEmpty
-                    ? (payment.proofImageUrl!.startsWith('http')
-                        ? Image.network(payment.proofImageUrl!, fit: BoxFit.contain)
-                        : Image.asset('assets/images/placeholder_receipt.png', errorBuilder: (ctx, err, stack) => _buildPlaceholderReceipt(t, payment)))
+                    ? _AdminPrivateProofImage(path: payment.proofImageUrl!)
                     : _buildPlaceholderReceipt(t, payment),
               ),
               const SizedBox(height: 16),
@@ -210,44 +209,7 @@ class _PaymentVerificationPageState extends ConsumerState<PaymentVerificationPag
         value: paymentsAsync,
         refresh: feePaymentsProvider,
         builder: (allPayments) {
-          // Synthetic pending payments if list lacks screenshot items
           final payments = List<FeePayment>.from(allPayments);
-          if (!payments.any((p) => p.verificationStatus == 'pending')) {
-            payments.insertAll(0, [
-              FeePayment(
-                id: 'pay-proof-01',
-                schoolId: 'demo-school',
-                challanId: 'chal-101',
-                studentId: 'std-01',
-                studentName: 'Aamir Khan',
-                className: 'Grade 6 - A',
-                amount: 8500,
-                paidDate: DateTime.now().subtract(const Duration(hours: 3)),
-                method: 'Bank Transfer',
-                receiptNo: 'RCPT-ONLINE-901',
-                note: 'Fee paid via Habib Bank Ltd Mobile App',
-                proofImageUrl: 'assets/images/sample_bank_receipt.png',
-                verificationStatus: 'pending',
-                balanceAfter: 0,
-              ),
-              FeePayment(
-                id: 'pay-proof-02',
-                schoolId: 'demo-school',
-                challanId: 'chal-102',
-                studentId: 'std-02',
-                studentName: 'Bisma Malik',
-                className: 'Grade 6 - A',
-                amount: 7200,
-                paidDate: DateTime.now().subtract(const Duration(hours: 8)),
-                method: 'EasyPaisa / JazzCash',
-                receiptNo: 'RCPT-ONLINE-902',
-                note: 'Fee payment screenshot attached',
-                proofImageUrl: 'assets/images/sample_easypaisa_receipt.png',
-                verificationStatus: 'pending',
-                balanceAfter: 0,
-              ),
-            ]);
-          }
 
           final pendingList = payments.where((p) => p.verificationStatus == 'pending').toList();
           final verifiedList = payments.where((p) => p.verificationStatus == 'verified').toList();
@@ -397,6 +359,25 @@ class _PaymentVerificationPageState extends ConsumerState<PaymentVerificationPag
           );
         },
       ),
+    );
+  }
+}
+
+class _AdminPrivateProofImage extends ConsumerWidget {
+  const _AdminPrivateProofImage({required this.path});
+  final String path;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final future = path.startsWith('http')
+        ? Future<String>.value(path)
+        : ref.read(supabaseClientProvider).storage.from('payment-proofs').createSignedUrl(path, 300);
+    return FutureBuilder<String>(
+      future: future,
+      builder: (context, snapshot) {
+        if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
+        return Image.network(snapshot.data!, fit: BoxFit.contain);
+      },
     );
   }
 }

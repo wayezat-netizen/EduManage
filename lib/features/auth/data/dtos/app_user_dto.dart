@@ -21,6 +21,8 @@ class AppUserDto with _$AppUserDto {
     required String role,
     @JsonKey(name: 'avatar_url') String? avatarUrl,
     @JsonKey(name: 'student_id') String? studentId,   // <-- naya
+    @JsonKey(name: 'needs_password_change') @Default(false)
+    bool needsPasswordChange,
   }) = _AppUserDto;
 
   factory AppUserDto.fromJson(Map<String, dynamic> json) =>
@@ -34,5 +36,6 @@ class AppUserDto with _$AppUserDto {
     role: AppRole.fromValue(role),
     avatarUrl: avatarUrl,
     studentId: studentId,   // <-- naya
+    needsPasswordChange: needsPasswordChange,
   );
 }

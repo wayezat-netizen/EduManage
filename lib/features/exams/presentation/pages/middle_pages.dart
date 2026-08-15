@@ -90,6 +90,8 @@ class _FailRow {
   final double percentage;
 }
 
+final _passMarkStr = passPercentageFor(CurriculumType.middle).toStringAsFixed(0);
+
 class ClassSuccessTablePage extends ConsumerWidget {
   const ClassSuccessTablePage({super.key});
 
@@ -101,7 +103,7 @@ class ClassSuccessTablePage extends ConsumerWidget {
       title: 'Classes Success Table',
       subtitle:
           'Pass/fail counts and averages per Middle class exam '
-          '(pass mark $kPassPercentage%).',
+          '(pass mark $_passMarkStr%).',
       child: AsyncView<List<_ClassSuccess>>(
         value: rows,
         refresh: _successProvider,
@@ -148,7 +150,7 @@ class FailStudentsPage extends ConsumerWidget {
     final rows = ref.watch(_failProvider);
     return PageScaffold(
       title: 'Fail Students',
-      subtitle: 'Middle students below the $kPassPercentage% pass threshold.',
+      subtitle: 'Middle students below the $_passMarkStr% pass threshold.',
       child: AsyncView<List<_FailRow>>(
         value: rows,
         refresh: _failProvider,
