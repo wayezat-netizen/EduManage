@@ -192,9 +192,14 @@ class _MarksGridState extends ConsumerState<_MarksGrid> {
   bool _built = false;
   bool _saving = false;
 
+  /// Read during build, so a [subjectId] the exam no longer carries (its
+  /// subject list was edited after this page opened) must not throw — fall
+  /// back to the conventional 100-mark paper.
   double get _maxMarks => widget.exam.subjects
-      .firstWhere((s) => s.subjectId == widget.subjectId)
-      .maxMarks;
+      .where((s) => s.subjectId == widget.subjectId)
+      .map((s) => s.maxMarks)
+      .firstOrNull ??
+      100;
 
   void _buildControllers(List<Mark> grid) {
     for (final c in _controllers.values) {

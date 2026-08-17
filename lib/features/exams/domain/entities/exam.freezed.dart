@@ -209,6 +209,12 @@ mixin _$Exam {
   /// Locked exams are read-only (audit: classes/exams can be "Locked").
   bool get locked => throw _privateConstructorUsedError;
 
+  /// When this exam sits in the calendar. The monthly performance report
+  /// groups by it; the term report does not need it, because [termName]
+  /// already places the exam. Null on rows created before it existed, which
+  /// simply keeps them out of the monthly view.
+  DateTime? get heldOn => throw _privateConstructorUsedError;
+
   /// Board only — the [BoardGroup] this exam is tied to (audit §B.3).
   String? get boardGroupId => throw _privateConstructorUsedError;
 
@@ -238,6 +244,7 @@ abstract class $ExamCopyWith<$Res> {
     String name,
     List<ExamSubject> subjects,
     bool locked,
+    DateTime? heldOn,
     String? boardGroupId,
     String? examType,
   });
@@ -267,6 +274,7 @@ class _$ExamCopyWithImpl<$Res, $Val extends Exam>
     Object? name = null,
     Object? subjects = null,
     Object? locked = null,
+    Object? heldOn = freezed,
     Object? boardGroupId = freezed,
     Object? examType = freezed,
   }) {
@@ -308,6 +316,10 @@ class _$ExamCopyWithImpl<$Res, $Val extends Exam>
                 ? _value.locked
                 : locked // ignore: cast_nullable_to_non_nullable
                       as bool,
+            heldOn: freezed == heldOn
+                ? _value.heldOn
+                : heldOn // ignore: cast_nullable_to_non_nullable
+                      as DateTime?,
             boardGroupId: freezed == boardGroupId
                 ? _value.boardGroupId
                 : boardGroupId // ignore: cast_nullable_to_non_nullable
@@ -340,6 +352,7 @@ abstract class _$$ExamImplCopyWith<$Res> implements $ExamCopyWith<$Res> {
     String name,
     List<ExamSubject> subjects,
     bool locked,
+    DateTime? heldOn,
     String? boardGroupId,
     String? examType,
   });
@@ -366,6 +379,7 @@ class __$$ExamImplCopyWithImpl<$Res>
     Object? name = null,
     Object? subjects = null,
     Object? locked = null,
+    Object? heldOn = freezed,
     Object? boardGroupId = freezed,
     Object? examType = freezed,
   }) {
@@ -407,6 +421,10 @@ class __$$ExamImplCopyWithImpl<$Res>
             ? _value.locked
             : locked // ignore: cast_nullable_to_non_nullable
                   as bool,
+        heldOn: freezed == heldOn
+            ? _value.heldOn
+            : heldOn // ignore: cast_nullable_to_non_nullable
+                  as DateTime?,
         boardGroupId: freezed == boardGroupId
             ? _value.boardGroupId
             : boardGroupId // ignore: cast_nullable_to_non_nullable
@@ -433,6 +451,7 @@ class _$ExamImpl implements _Exam {
     required this.name,
     required final List<ExamSubject> subjects,
     this.locked = false,
+    this.heldOn,
     this.boardGroupId,
     this.examType,
   }) : _subjects = subjects;
@@ -464,6 +483,13 @@ class _$ExamImpl implements _Exam {
   @JsonKey()
   final bool locked;
 
+  /// When this exam sits in the calendar. The monthly performance report
+  /// groups by it; the term report does not need it, because [termName]
+  /// already places the exam. Null on rows created before it existed, which
+  /// simply keeps them out of the monthly view.
+  @override
+  final DateTime? heldOn;
+
   /// Board only — the [BoardGroup] this exam is tied to (audit §B.3).
   @override
   final String? boardGroupId;
@@ -476,7 +502,7 @@ class _$ExamImpl implements _Exam {
 
   @override
   String toString() {
-    return 'Exam(id: $id, schoolId: $schoolId, curriculumType: $curriculumType, classId: $classId, className: $className, termName: $termName, name: $name, subjects: $subjects, locked: $locked, boardGroupId: $boardGroupId, examType: $examType)';
+    return 'Exam(id: $id, schoolId: $schoolId, curriculumType: $curriculumType, classId: $classId, className: $className, termName: $termName, name: $name, subjects: $subjects, locked: $locked, heldOn: $heldOn, boardGroupId: $boardGroupId, examType: $examType)';
   }
 
   @override
@@ -497,6 +523,7 @@ class _$ExamImpl implements _Exam {
             (identical(other.name, name) || other.name == name) &&
             const DeepCollectionEquality().equals(other._subjects, _subjects) &&
             (identical(other.locked, locked) || other.locked == locked) &&
+            (identical(other.heldOn, heldOn) || other.heldOn == heldOn) &&
             (identical(other.boardGroupId, boardGroupId) ||
                 other.boardGroupId == boardGroupId) &&
             (identical(other.examType, examType) ||
@@ -515,6 +542,7 @@ class _$ExamImpl implements _Exam {
     name,
     const DeepCollectionEquality().hash(_subjects),
     locked,
+    heldOn,
     boardGroupId,
     examType,
   );
@@ -539,6 +567,7 @@ abstract class _Exam implements Exam {
     required final String name,
     required final List<ExamSubject> subjects,
     final bool locked,
+    final DateTime? heldOn,
     final String? boardGroupId,
     final String? examType,
   }) = _$ExamImpl;
@@ -563,6 +592,13 @@ abstract class _Exam implements Exam {
   /// Locked exams are read-only (audit: classes/exams can be "Locked").
   @override
   bool get locked;
+
+  /// When this exam sits in the calendar. The monthly performance report
+  /// groups by it; the term report does not need it, because [termName]
+  /// already places the exam. Null on rows created before it existed, which
+  /// simply keeps them out of the monthly view.
+  @override
+  DateTime? get heldOn;
 
   /// Board only — the [BoardGroup] this exam is tied to (audit §B.3).
   @override

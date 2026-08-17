@@ -71,6 +71,7 @@ class InMemoryExamRepository implements ExamRepository {
           termName: termName,
           name: '$termName Examination',
           subjects: seedSubjects(curriculumType),
+          heldOn: DateTime.now(),
         ),
       );
     }
@@ -105,6 +106,7 @@ class InMemoryExamRepository implements ExamRepository {
       termName: termName,
       name: name,
       subjects: subjects,
+      heldOn: DateTime.now(),
       boardGroupId: boardGroupId,
       examType: examType,
     );

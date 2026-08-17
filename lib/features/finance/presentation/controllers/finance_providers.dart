@@ -8,7 +8,6 @@
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../../app/di/providers.dart';
 import '../../../../core/constants/app_constants.dart';
@@ -22,7 +21,9 @@ import '../../data/repositories/fee_report_repository_impl.dart';
 import '../../data/repositories/scholarship_repository_impl.dart';
 import '../../domain/entities/fee_plan.dart';
 import '../../domain/entities/scholarship.dart';
+import '../../data/repositories/mock/in_memory_challan_repository.dart';
 import '../../data/repositories/mock/in_memory_fee_plan_repository.dart';
+import '../../data/repositories/mock/in_memory_finance_directory_repository.dart';
 import '../../data/repositories/mock/in_memory_scholarship_repository.dart';
 import '../../data/repositories/supabase/supabase_finance_directory_repository.dart';
 import '../../domain/repositories/challan_repository.dart';
@@ -31,11 +32,14 @@ import '../../domain/repositories/fee_report_repository.dart';
 import '../../domain/repositories/finance_directory_repository.dart';
 import '../../domain/repositories/scholarship_repository.dart';
 
-final challanRepositoryProvider = Provider<ChallanRepository>(
-  (ref) => ChallanRepositoryImpl(
-    FeeChallanRemoteDataSource(Supabase.instance.client),
-  ),
-);
+final challanRepositoryProvider = Provider<ChallanRepository>((ref) {
+  if (!AppConfig.isConfigured || !supabaseIsReady) {
+    return InMemoryChallanRepository();
+  }
+  return ChallanRepositoryImpl(
+    FeeChallanRemoteDataSource(ref.watch(supabaseClientProvider)),
+  );
+});
 
 /// Fee plans (class + student). Offline fallback to the Hive mock if
 /// Supabase isn't configured/reachable — same guard used by messaging.
@@ -59,9 +63,14 @@ final scholarshipRepositoryProvider = Provider<ScholarshipRepository>((ref) {
 });
 
 final financeDirectoryRepositoryProvider =
-    Provider<FinanceDirectoryRepository>(
-      (ref) => SupabaseFinanceDirectoryRepository(Supabase.instance.client),
-    );
+    Provider<FinanceDirectoryRepository>((ref) {
+      if (!AppConfig.isConfigured || !supabaseIsReady) {
+        return InMemoryFinanceDirectoryRepository();
+      }
+      return SupabaseFinanceDirectoryRepository(
+        ref.watch(supabaseClientProvider),
+      );
+    });
 
 final feeReportRepositoryProvider = Provider<FeeReportRepository>(
   (ref) => FeeReportRepositoryImpl(ref.watch(challanRepositoryProvider)),

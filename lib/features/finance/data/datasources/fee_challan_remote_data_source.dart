@@ -58,6 +58,15 @@ class FeeChallanRemoteDataSource {
       receiptNo: r['receipt_no'],
       note: r['note'],
       balanceAfter: (r['balance_after'] as num?)?.toDouble() ?? 0,
+      proofImageUrl: r['proof_image_url'],
+      // Rows written before verification existed carry no status; the entity's
+      // own default ('verified') is the right reading for those.
+      verificationStatus: r['verification_status'] ?? 'verified',
+      verifiedBy: r['verified_by'],
+      verifiedAt: r['verified_at'] == null
+          ? null
+          : DateTime.parse(r['verified_at']),
+      rejectionReason: r['rejection_reason'],
     );
   }
 
@@ -163,5 +172,15 @@ class FeeChallanRemoteDataSource {
     );
     // The RPC returns the new fee_payments row as jsonb.
     return _mapPayment(Map<String, dynamic>.from(result as Map));
+  }
+
+  Future<FeePayment> updatePayment(String id, Map<String, dynamic> data) async {
+    final row = await _client
+        .from('fee_payments')
+        .update(data)
+        .eq('id', id)
+        .select('*, students(full_name, class_id, classes(name))')
+        .single();
+    return _mapPayment(row);
   }
 }

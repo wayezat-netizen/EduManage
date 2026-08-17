@@ -149,7 +149,7 @@ pw.Widget _challanSlip(FeeChallan c, {required String copyLabel}) {
                 crossAxisAlignment: pw.CrossAxisAlignment.end,
                 children: [
                   pw.Text(
-                    'Challan #: ${c.challanNo ?? c.id.substring(0, 8)}',
+                    'Challan #: ${c.shortRef}',
                     style: const pw.TextStyle(fontSize: 9),
                   ),
                   pw.Text(

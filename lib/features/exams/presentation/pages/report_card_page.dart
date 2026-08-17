@@ -213,10 +213,28 @@ class ReportCardRouteData {
 class ReportCardDetailPage extends StatelessWidget {
   const ReportCardDetailPage({super.key, required this.data});
 
-  final ReportCardRouteData data;
+  /// Null when the route was reached without its `extra` — a browser refresh
+  /// or a pasted link. The card cannot be rebuilt from the URL alone, so the
+  /// page says so instead of crashing.
+  final ReportCardRouteData? data;
 
   @override
   Widget build(BuildContext context) {
+    final data = this.data;
+    if (data == null) {
+      return const PageScaffold(
+        title: 'Report Card Detail',
+        subtitle: 'Open a report card from the Results list.',
+        breadcrumbs: ['Exams', 'Results', 'Report Card'],
+        child: EmptyState(
+          icon: Icons.description_rounded,
+          title: 'No report card to show',
+          message:
+              'This page is opened from a row in the Results list. Go back to '
+              'Results and pick a student.',
+        ),
+      );
+    }
     return PageScaffold(
       title: 'Report Card Detail',
       subtitle: '${data.result.studentName} — ${data.exam.termName}',

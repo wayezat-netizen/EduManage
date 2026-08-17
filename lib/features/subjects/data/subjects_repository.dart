@@ -1,16 +1,24 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../app/di/providers.dart';
+import '../../../core/config/app_config.dart';
 import 'subject_model.dart';
 
 /// Supabase-backed subjects catalogue. Public API purani mock repository
 /// jaisi hi hai (fetchSubjects, fetchSubjectById, updateSubject,
 /// insertSubject) — isliye add/edit/list screens ko change nahi karna pada.
 class SubjectsRepository {
-  SubjectsRepository({SupabaseClient? client})
-      : _client = client ?? Supabase.instance.client;
+  SubjectsRepository({SupabaseClient? client}) : _injected = client;
 
-  final SupabaseClient _client;
+  final SupabaseClient? _injected;
+
+  /// Resolved per call, not in the constructor: the screens build this
+  /// repository as a field initializer, so reaching for `Supabase.instance`
+  /// there took the whole screen down when Supabase had not been initialized
+  /// (tests, offline start-up). Now only an actual query fails, and the list
+  /// screen already renders that as an error state.
+  SupabaseClient get _client => _injected ?? Supabase.instance.client;
 
   // App-wide pattern: school_id RLS policies mein already `current_school_id()`
   // Postgres function se resolve hota hai (staff/admin policies dekhein).
@@ -110,6 +118,13 @@ class SubjectsRepository {
 
 final subjectsRepositoryProvider =
     Provider<SubjectsRepository>((ref) => SubjectsRepository());
-final subjectsListProvider = FutureProvider<List<SubjectModel>>((ref) {
+/// Subjects have no offline store, so with no Supabase client there is nothing
+/// to read — an empty catalogue, not an error. Screens that consume this (the
+/// student dashboard) then render around it instead of replacing themselves
+/// with a failure state. A query that fails while Supabase *is* up still
+/// surfaces its error, and the admin Subjects screens hold their own
+/// repository so they keep reporting real failures either way.
+final subjectsListProvider = FutureProvider<List<SubjectModel>>((ref) async {
+  if (!AppConfig.isConfigured || !supabaseIsReady) return const [];
   return ref.watch(subjectsRepositoryProvider).fetchSubjects();
 });

@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/widgets.dart';
+import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../domain/entities/fee_payment.dart';
 import '../controllers/challan_controller.dart';
 import '../controllers/finance_providers.dart';
@@ -63,10 +64,18 @@ class _PaymentVerificationPageState extends ConsumerState<PaymentVerificationPag
                   border: Border.all(color: t.border),
                 ),
                 clipBehavior: Clip.antiAlias,
-                child: payment.proofImageUrl != null && payment.proofImageUrl!.isNotEmpty
-                    ? (payment.proofImageUrl!.startsWith('http')
-                        ? Image.network(payment.proofImageUrl!, fit: BoxFit.contain)
-                        : Image.asset('assets/images/placeholder_receipt.png', errorBuilder: (ctx, err, stack) => _buildPlaceholderReceipt(t, payment)))
+                // An uploaded proof is a URL. Anything else (the local
+                // attach-proof stand-in) has no file behind it, so it draws the
+                // summary card below rather than reaching for a bundled asset
+                // that does not exist.
+                child:
+                    (payment.proofImageUrl?.startsWith('http') ?? false)
+                    ? Image.network(
+                        payment.proofImageUrl!,
+                        fit: BoxFit.contain,
+                        errorBuilder: (_, _, _) =>
+                            _buildPlaceholderReceipt(t, payment),
+                      )
                     : _buildPlaceholderReceipt(t, payment),
               ),
               const SizedBox(height: 16),
@@ -175,12 +184,19 @@ class _PaymentVerificationPageState extends ConsumerState<PaymentVerificationPag
 
     try {
       final repo = ref.read(challanRepositoryProvider);
-      await repo.verifyPayment(
+      // `payments.verified_by` is a profile reference, so it takes the signed-in
+      // user's id — not a display label.
+      final verifier = ref.read(authControllerProvider).valueOrNull;
+      if (verifier == null) {
+        throw Exception('You must be signed in to verify a payment.');
+      }
+      final result = await repo.verifyPayment(
         paymentId: payment.id,
-        verifiedBy: 'Principal / Admin',
+        verifiedBy: verifier.id,
         approve: approve,
         rejectionReason: rejectionReason,
       );
+      result.fold((failure) => throw Exception(failure.message), (_) {});
 
       ref.invalidate(feePaymentsProvider);
 
@@ -209,46 +225,7 @@ class _PaymentVerificationPageState extends ConsumerState<PaymentVerificationPag
       child: AsyncView<List<FeePayment>>(
         value: paymentsAsync,
         refresh: feePaymentsProvider,
-        builder: (allPayments) {
-          // Synthetic pending payments if list lacks screenshot items
-          final payments = List<FeePayment>.from(allPayments);
-          if (!payments.any((p) => p.verificationStatus == 'pending')) {
-            payments.insertAll(0, [
-              FeePayment(
-                id: 'pay-proof-01',
-                schoolId: 'demo-school',
-                challanId: 'chal-101',
-                studentId: 'std-01',
-                studentName: 'Aamir Khan',
-                className: 'Grade 6 - A',
-                amount: 8500,
-                paidDate: DateTime.now().subtract(const Duration(hours: 3)),
-                method: 'Bank Transfer',
-                receiptNo: 'RCPT-ONLINE-901',
-                note: 'Fee paid via Habib Bank Ltd Mobile App',
-                proofImageUrl: 'assets/images/sample_bank_receipt.png',
-                verificationStatus: 'pending',
-                balanceAfter: 0,
-              ),
-              FeePayment(
-                id: 'pay-proof-02',
-                schoolId: 'demo-school',
-                challanId: 'chal-102',
-                studentId: 'std-02',
-                studentName: 'Bisma Malik',
-                className: 'Grade 6 - A',
-                amount: 7200,
-                paidDate: DateTime.now().subtract(const Duration(hours: 8)),
-                method: 'EasyPaisa / JazzCash',
-                receiptNo: 'RCPT-ONLINE-902',
-                note: 'Fee payment screenshot attached',
-                proofImageUrl: 'assets/images/sample_easypaisa_receipt.png',
-                verificationStatus: 'pending',
-                balanceAfter: 0,
-              ),
-            ]);
-          }
-
+        builder: (payments) {
           final pendingList = payments.where((p) => p.verificationStatus == 'pending').toList();
           final verifiedList = payments.where((p) => p.verificationStatus == 'verified').toList();
           final rejectedList = payments.where((p) => p.verificationStatus == 'rejected').toList();

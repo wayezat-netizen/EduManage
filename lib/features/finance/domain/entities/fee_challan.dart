@@ -49,6 +49,11 @@ class FeeChallan with _$FeeChallan {
     String? billingPeriod,
   }) = _FeeChallan;
 
+  /// The reference to print on the challan card and PDF. Falls back to the
+  /// raw id when no challan number was issued — never a fixed-width slice of
+  /// it, because locally generated ids ("chal-7") are shorter than that.
+  String get shortRef => challanNo ?? id;
+
   /// What is actually owed on this challan: its own amount plus anything
   /// rolled forward from a previous one.
   double get payable => amount + arrears;

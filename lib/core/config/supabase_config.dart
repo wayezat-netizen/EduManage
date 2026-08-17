@@ -17,4 +17,9 @@ class SupabaseConfig {
 
 /// Shorthand accessor so you don't have to write
 /// Supabase.instance.client everywhere.
-final supabase = Supabase.instance.client;
+///
+/// A getter, not a `final`: as a top-level field this was evaluated the first
+/// time any library touched it, which threw when [SupabaseConfig.initialize]
+/// had not run (tests, offline start-up). Resolving per call lets callers that
+/// only reach for it inside a user action keep working once the client is up.
+SupabaseClient get supabase => Supabase.instance.client;

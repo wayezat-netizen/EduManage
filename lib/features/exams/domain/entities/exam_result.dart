@@ -17,21 +17,18 @@ library;
 
 import 'package:freezed_annotation/freezed_annotation.dart';
 
+import 'grade_scale.dart';
+
 part 'exam_result.freezed.dart';
 
 /// Pass mark as a percentage.
 const double kPassPercentage = 40;
 
 /// Letter grade for a 0–100 percentage.
-String gradeFor(double percentage) {
-  if (percentage >= 90) return 'A+';
-  if (percentage >= 80) return 'A';
-  if (percentage >= 70) return 'B+';
-  if (percentage >= 60) return 'B';
-  if (percentage >= 50) return 'C';
-  if (percentage >= 40) return 'D';
-  return 'R';
-}
+///
+/// Delegates to [GradeScale.standard] so the thresholds live in one place and
+/// the legend the performance reports print cannot drift from them.
+String gradeFor(double percentage) => GradeScale.standard.gradeFor(percentage);
 
 @freezed
 class SubjectScore with _$SubjectScore {

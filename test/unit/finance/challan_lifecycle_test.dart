@@ -433,4 +433,65 @@ void main() {
     expect(receipts, hasLength(2));
     expect(receipts.fold<double>(0, (s, p) => s + p.amount), 36000);
   });
+
+  group('verifyPayment', () {
+    // The principal's decision has to survive a re-read — it used to be
+    // returned to the caller and never written down.
+    Future<(InMemoryChallanRepository, String)> takeAPayment() async {
+      final repo = InMemoryChallanRepository();
+      await repo.generateInstallmentChallans(_joiningPlan());
+      final challan = (await challansFor(repo, 'std-join')).first;
+      final payment = (await repo.recordPayment(
+        challanId: challan.id,
+        amount: 5000,
+        method: PaymentMethod.cash,
+        proofImageUrl: 'https://example.test/receipt.png',
+      )).getOrElse((f) => throw f);
+      expect(payment.verificationStatus, 'pending');
+      return (repo, payment.id);
+    }
+
+    test('an approval is persisted against the receipt', () async {
+      final (repo, paymentId) = await takeAPayment();
+      await repo.verifyPayment(
+        paymentId: paymentId,
+        verifiedBy: 'user-1',
+        approve: true,
+      );
+
+      final stored = (await repo.fetchPayments())
+          .getOrElse((f) => throw f)
+          .firstWhere((p) => p.id == paymentId);
+      expect(stored.verificationStatus, 'verified');
+      expect(stored.verifiedBy, 'user-1');
+      expect(stored.verifiedAt, isNotNull);
+      expect(stored.rejectionReason, isNull);
+    });
+
+    test('a rejection keeps its reason', () async {
+      final (repo, paymentId) = await takeAPayment();
+      await repo.verifyPayment(
+        paymentId: paymentId,
+        verifiedBy: 'user-1',
+        approve: false,
+        rejectionReason: 'Screenshot unreadable',
+      );
+
+      final stored = (await repo.fetchPayments())
+          .getOrElse((f) => throw f)
+          .firstWhere((p) => p.id == paymentId);
+      expect(stored.verificationStatus, 'rejected');
+      expect(stored.rejectionReason, 'Screenshot unreadable');
+    });
+
+    test('an unknown receipt fails rather than inventing one', () async {
+      final repo = InMemoryChallanRepository();
+      final result = await repo.verifyPayment(
+        paymentId: 'no-such-payment',
+        verifiedBy: 'user-1',
+        approve: true,
+      );
+      expect(result.isLeft(), isTrue);
+    });
+  });
 }
