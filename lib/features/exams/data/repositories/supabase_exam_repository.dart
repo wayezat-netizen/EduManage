@@ -28,7 +28,8 @@ class SupabaseExamRepository implements ExamRepository {
   /// sets one, otherwise read from its name (ECE and 1–5 junior, 6–8 middle,
   /// 9–12 board) so the exam calendar works on the school's real sections.
   static String _curriculumOf(String? stored, String name) {
-    if (stored != null && stored.isNotEmpty) return stored;
+    // Legacy rows store title case ('Cambridge'); ids are canonical lowercase.
+    if (stored != null && stored.isNotEmpty) return stored.toLowerCase();
     final key = name.toLowerCase();
     if (key.contains('ece')) return CurriculumType.junior;
     final grade = int.tryParse(
@@ -74,7 +75,11 @@ class SupabaseExamRepository implements ExamRepository {
     final rows = await _client
         .from('exams')
         .select()
-        .eq('curriculum_type', curriculumType)
+        // Older live rows use title case (for example `Cambridge`) while the
+        // app stores canonical lowercase curriculum ids. A case-sensitive
+        // equality filter hid real exams and made Promotion/Report Card look
+        // empty even though startTerm correctly detected those same rows.
+        .ilike('curriculum_type', curriculumType)
         .isFilter('deleted_at', null)
         .order('created_at', ascending: false);
     return rows.map(_mapExam).toList();
@@ -94,8 +99,15 @@ class SupabaseExamRepository implements ExamRepository {
       // Results showed an empty Exam picker with no way to fill it.
       final sections = await _client
           .from('sections')
+          // Read unfiltered: `curriculum_type` is empty on some deployed rows
+          // and title-cased on others, so neither an eq nor an ilike filter
+          // finds them all. _curriculumOf below copes with both.
           .select('id, name, curriculum_type')
           .isFilter('deleted_at', null);
+
+      if (sections.isEmpty) {
+        return const _TermCreationResult.noSections();
+      }
 
       final created = <Exam>[];
       for (final sec in sections) {
@@ -136,18 +148,27 @@ class SupabaseExamRepository implements ExamRepository {
 
         created.add(_mapExam(row));
       }
-      return created;
+      return _TermCreationResult.created(created);
     });
 
     return result.fold(
       (failure) => Left(failure),
-      (created) {
-        if (created.isEmpty) {
+      (outcome) {
+        if (outcome.noSections) {
+          return Left(
+            ValidationFailure(
+              'No active ${curriculumType[0].toUpperCase()}${curriculumType.substring(1)} '
+              'sections were found. Create a class and section first, or apply '
+              'migration 0014 to backfill existing sections.',
+            ),
+          );
+        }
+        if (outcome.exams.isEmpty) {
           return Left(
             ValidationFailure('Every class already has a $termName exam.'),
           );
         }
-        return Right(created);
+        return Right(outcome.exams);
       },
     );
   }
@@ -209,4 +230,17 @@ class SupabaseExamRepository implements ExamRepository {
     if (examRows.isEmpty) return null;
     return _mapExam(examRows.first);
   });
+}
+
+/// Internal result only: an empty creation can mean either "already created"
+/// or "there are no classes to create an exam for". The UI needs to tell
+/// these two situations apart so an administrator can fix the real cause.
+class _TermCreationResult {
+  const _TermCreationResult.created(this.exams) : noSections = false;
+  const _TermCreationResult.noSections()
+      : exams = const [],
+        noSections = true;
+
+  final List<Exam> exams;
+  final bool noSections;
 }

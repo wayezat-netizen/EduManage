@@ -339,18 +339,22 @@ as $$
           and a.attendance_date < b.term_end
       )::integer as term_absent_days
     from attendance a cross join bounds b
-    where a.section_id = p_section_id and a.deleted_at is null
+    -- The deployed attendance table has no soft-delete column. Attendance
+    -- records are retained, so filtering by section is sufficient here.
+    where a.section_id = p_section_id
     group by a.student_id
   )
   select
-    st.id, st.roll_no, st.full_name,
-    coalesce(sec.curriculum_type, 'middle'),
-    r.subject_id,
-    coalesce(sub.name, r.subject_id),
-    r.marks_obtained,
-    coalesce(r.max_marks, 100),
-    coalesce(at.monthly_absent_days, 0),
-    coalesce(at.term_absent_days, 0)
+    st.id as student_id,
+    st.roll_no as roll_no,
+    st.full_name as student_name,
+    coalesce(sec.curriculum_type, 'middle') as curriculum_type,
+    r.subject_id as subject_id,
+    coalesce(sub.name, r.subject_id) as subject_name,
+    r.marks_obtained as marks_obtained,
+    coalesce(r.max_marks, 100) as max_marks,
+    coalesce(at.monthly_absent_days, 0) as monthly_absent_days,
+    coalesce(at.term_absent_days, 0) as term_absent_days
   from students st
   join sections sec on sec.id = st.section_id
   left join results r on r.student_id = st.id
@@ -363,13 +367,12 @@ as $$
           and term_exam.term_name = p_term_name
       )
     )
-  left join exams e on e.id = r.exam_id and e.deleted_at is null
   left join subjects sub on sub.id::text = r.subject_id and sub.deleted_at is null
   left join attendance_totals at on at.student_id = st.id
   where st.section_id = p_section_id
     and st.deleted_at is null
     and st.status = 'active'
-  order by st.roll_no nulls last, st.full_name, subject_name;
+  order by st.roll_no nulls last, st.full_name, coalesce(sub.name, r.subject_id);
 $$;
 
 revoke all on function class_monthly_performance(uuid, date, text) from public;

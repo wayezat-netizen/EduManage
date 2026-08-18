@@ -591,12 +591,28 @@ class _ChallanLedgerPage extends ConsumerWidget {
                   ),
                   const SizedBox(height: 16),
                   if (mine.isEmpty)
-                    const EmptyState(
+                    EmptyState(
                       icon: Icons.receipt_outlined,
-                      title: 'No payments recorded',
-                      message:
-                          'Nothing has been received against this '
-                          'challan yet.',
+                      title: challan.received > 0
+                          ? 'No receipt details available'
+                          : 'No payments recorded',
+                      message: challan.received > 0
+                          ? 'This challan was marked settled before receipt '
+                              'tracking was enabled. Its amount is included '
+                              'in the received total, but there is no '
+                              'transaction row to display.'
+                          : 'This challan is still unpaid. Record a payment '
+                              'to create its first receipt.',
+                      action: challan.balance > 0
+                          ? AppButton(
+                              label: 'Record payment',
+                              icon: Icons.payments_rounded,
+                              onPressed: () => openRecordPaymentPage(
+                                context,
+                                challan,
+                              ),
+                            )
+                          : null,
                     )
                   else
                     AppDataTable<dynamic>(

@@ -55,20 +55,27 @@ class _PromotionPageState extends ConsumerState<PromotionPage> {
                 ),
                 SizedBox(
                   width: 240,
-                  // Same picker as Results — AppDropdownField renders the
-                  // AsyncValue's loading/error states itself.
-                  child: AppDropdownField<Exam>(
-                    label: 'Exam',
-                    value: _exam,
-                    itemsAsync: exams.whenData(
-                      (list) => [
-                        for (final e in list)
-                          (e, '${e.className} · ${e.termName}'),
-                      ],
+                  child: exams.when(
+                    loading: () => const LinearProgressIndicator(),
+                    error: (error, _) => InputDecorator(
+                      decoration: const InputDecoration(labelText: 'Exam'),
+                      child: Text('Could not load exams: $error'),
                     ),
-                    onChanged: (e) => setState(() => _exam = e),
+                    data: (list) => list.isEmpty
+                        ? _NoPromotionExamsField(curriculum: _curriculum)
+                        : AppDropdownField<Exam>(
+                            label: 'Exam',
+                            value: _exam,
+                            items: [
+                              for (final e in list)
+                                (e, '${e.className} · ${e.termName}'),
+                            ],
+                            onChanged: (e) => setState(() => _exam = e),
+                          ),
                   ),
                 ),
+                if (exams.valueOrNull?.isEmpty ?? false)
+                  _CreatePromotionExamsButton(curriculum: _curriculum),
               ],
             ),
           ),
@@ -85,6 +92,43 @@ class _PromotionPageState extends ConsumerState<PromotionPage> {
       ),
     );
   }
+}
+
+class _NoPromotionExamsField extends StatelessWidget {
+  const _NoPromotionExamsField({required this.curriculum});
+
+  final String curriculum;
+
+  @override
+  Widget build(BuildContext context) => InputDecorator(
+        decoration: const InputDecoration(labelText: 'Exam'),
+        child: Text('No ${curriculumLabel(curriculum)} exams yet'),
+      );
+}
+
+class _CreatePromotionExamsButton extends ConsumerWidget {
+  const _CreatePromotionExamsButton({required this.curriculum});
+
+  final String curriculum;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => TextButton.icon(
+        icon: const Icon(Icons.add_rounded, size: 18),
+        label: const Text('Create final-term exams'),
+        onPressed: () async {
+          final created = await ref
+              .read(examListControllerProvider(curriculum).notifier)
+              .startTerm('Annual term (Final Term 2026-27)');
+          if (!context.mounted) return;
+          created.match(
+            (failure) => AppSnackbar.error(context, failure.message),
+            (exams) => AppSnackbar.success(
+              context,
+              '${exams.length} final-term exam(s) created.',
+            ),
+          );
+        },
+      );
 }
 
 class _PromotionPanel extends ConsumerWidget {
