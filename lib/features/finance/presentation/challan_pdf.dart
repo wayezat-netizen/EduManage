@@ -75,6 +75,7 @@ pw.Widget _voucher(
   FeeChallan c, {
   required String copyLabel,
   required pw.ImageProvider logo,
+  Student? student,
 }) {
   final title = c.title.length > 36 ? '${c.title.substring(0, 33)}...' : c.title;
   final nextDue = c.installmentNumber == null
@@ -88,11 +89,11 @@ pw.Widget _voucher(
         pw.SizedBox(width: 48, height: 48, child: pw.Image(logo, fit: pw.BoxFit.contain)),
         pw.Expanded(
           child: pw.Column(children: [
-            pw.Text(copyLabel, style: _text(size: 7, bold: true)),
             pw.SizedBox(height: 2),
             pw.Text(SchoolIdentity.name.toUpperCase(), textAlign: pw.TextAlign.center,
                 style: _text(size: 8.5, bold: true, color: PdfColors.blue900)),
-            pw.Text(SchoolIdentity.city, style: _text(size: 8, bold: true, color: PdfColors.blue900)),
+            pw.Text('HIGHER SECONDARY SCHOOL', style: _text(size: 7.2, bold: true, color: PdfColors.blue900)),
+            pw.Text('Fee Challan — $copyLabel', style: _text(size: 6.6, bold: true)),
             pw.Text(SchoolIdentity.founded, style: _text(size: 6.5)),
           ]),
         ),
@@ -123,9 +124,9 @@ pw.Widget _voucher(
       pw.SizedBox(height: 4),
       pw.Row(children: [
         pw.Expanded(child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-          _line('Form No.', c.challanNo ?? c.id),
-          _line('Program', c.className),
-          _line('Semester', c.billingPeriod ?? 'Academic Session'),
+          _line('Student Name', c.studentName),
+          _line('Class', c.className),
+          _line('Status', c.settlementStatus.toUpperCase()),
         ])),
         pw.SizedBox(width: 8),
         pw.Expanded(child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
@@ -135,12 +136,36 @@ pw.Widget _voucher(
         ])),
       ]),
       pw.SizedBox(height: 3),
-      pw.Text('In the bank statement, Form No. of the student should be quoted against credit.',
-          textAlign: pw.TextAlign.center, style: _text(size: 6.9, bold: true)),
+      pw.Container(
+        decoration: pw.BoxDecoration(border: pw.Border.all(color: PdfColors.grey500, width: .4)),
+        child: pw.Column(children: [
+          pw.Container(
+            color: PdfColors.grey200,
+            padding: const pw.EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+            child: pw.Row(children: [
+              pw.Expanded(child: pw.Text('Particulars', style: _text(size: 6.7, bold: true))),
+              pw.SizedBox(width: 58, child: pw.Text('Amount', textAlign: pw.TextAlign.right, style: _text(size: 6.7, bold: true))),
+            ]),
+          ),
+          _feeRow(title, formatPkr(c.amount)),
+          if (c.arrears > 0) _feeRow('Arrears brought forward', formatPkr(c.arrears)),
+          if (c.received > 0) _feeRow('Already received', '- ${formatPkr(c.received)}'),
+          _feeRow('Total Payable', formatPkr(c.balance), total: true),
+        ]),
+      ),
       pw.SizedBox(height: 3),
-      _line('Credit', SchoolIdentity.bankName),
+      pw.Text('Payment Instructions', style: _text(size: 6.7, bold: true)),
+      pw.Text('• Pay ${formatPkr(c.balance)} on or before ${_date(c.dueDate)}.  • Fees once paid are non-refundable.', style: _text(size: 5.8)),
+      pw.SizedBox(height: 3),
+      _line('Form No.', c.challanNo ?? c.id),
+      _line('Program', c.className),
+      _line('Semester', c.billingPeriod ?? 'Academic Session'),
+      _line('Roll No.', student?.rollNumber ?? '—'),
+      pw.SizedBox(height: 2),
+      pw.Text('In the bank statement, Form No. of the student should be quoted against credit.',
+          textAlign: pw.TextAlign.center, style: _text(size: 6.1, bold: true)),
+      _line('Credit', c.schoolAccountNo ?? SchoolIdentity.bankName),
       _line('Received from', c.studentName),
-      _line('Class / Roll', c.className),
       pw.SizedBox(height: 2),
       pw.Container(
         decoration: pw.BoxDecoration(border: pw.Border.all(color: PdfColors.grey500, width: .4)),
@@ -158,7 +183,7 @@ pw.Widget _voucher(
         ]),
       ),
       pw.SizedBox(height: 3),
-      pw.Text(nextDue, style: _text(size: 6.3, bold: true)),
+      pw.Text(nextDue, style: _text(size: 6.1, bold: true)),
       pw.SizedBox(height: 2),
       pw.Text('Please do not accept this fee voucher after ${_date(c.dueDate)}.', style: _text(size: 6.3, bold: true)),
       pw.Spacer(),
@@ -179,11 +204,11 @@ Future<Uint8List> buildChallanPdf({required FeeChallan challan, required Student
     pageFormat: PdfPageFormat.a4.landscape,
     margin: const pw.EdgeInsets.all(10),
     build: (_) => pw.Row(children: [
-      pw.Expanded(child: _voucher(challan, copyLabel: "Bank's Copy", logo: logo)),
+      pw.Expanded(child: _voucher(challan, copyLabel: "Bank's Copy", logo: logo, student: student)),
       pw.SizedBox(width: 7),
-      pw.Expanded(child: _voucher(challan, copyLabel: "Account's Copy", logo: logo)),
+      pw.Expanded(child: _voucher(challan, copyLabel: "Account's Copy", logo: logo, student: student)),
       pw.SizedBox(width: 7),
-      pw.Expanded(child: _voucher(challan, copyLabel: "Student's Copy", logo: logo)),
+      pw.Expanded(child: _voucher(challan, copyLabel: "Student's Copy", logo: logo, student: student)),
     ]),
   ));
   return doc.save();

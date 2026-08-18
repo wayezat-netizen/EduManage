@@ -58,7 +58,11 @@ class SupabaseExamRepository implements ExamRepository {
     final rows = await _client
         .from('exams')
         .select()
-        .eq('curriculum_type', curriculumType)
+        // Older live rows use title case (for example `Cambridge`) while the
+        // app stores canonical lowercase curriculum ids. A case-sensitive
+        // equality filter hid real exams and made Promotion/Report Card look
+        // empty even though startTerm correctly detected those same rows.
+        .ilike('curriculum_type', curriculumType)
         .isFilter('deleted_at', null)
         .order('created_at', ascending: false);
     return rows.map(_mapExam).toList();
@@ -76,8 +80,15 @@ class SupabaseExamRepository implements ExamRepository {
       final sections = await _client
           .from('sections')
           .select('id, name')
-          .eq('curriculum_type', curriculumType)
+          // Existing schools can contain title-cased legacy values; use the
+          // same tolerant lookup as [fetchExams] so the recovery button can
+          // actually create the missing class exams.
+          .ilike('curriculum_type', curriculumType)
           .isFilter('deleted_at', null);
+
+      if (sections.isEmpty) {
+        return const _TermCreationResult.noSections();
+      }
 
       final created = <Exam>[];
       for (final sec in sections) {
@@ -113,18 +124,27 @@ class SupabaseExamRepository implements ExamRepository {
 
         created.add(_mapExam(row));
       }
-      return created;
+      return _TermCreationResult.created(created);
     });
 
     return result.fold(
       (failure) => Left(failure),
-      (created) {
-        if (created.isEmpty) {
+      (outcome) {
+        if (outcome.noSections) {
+          return Left(
+            ValidationFailure(
+              'No active ${curriculumType[0].toUpperCase()}${curriculumType.substring(1)} '
+              'sections were found. Create a class and section first, or apply '
+              'migration 0014 to backfill existing sections.',
+            ),
+          );
+        }
+        if (outcome.exams.isEmpty) {
           return Left(
             ValidationFailure('Every class already has a $termName exam.'),
           );
         }
-        return Right(created);
+        return Right(outcome.exams);
       },
     );
   }
@@ -186,4 +206,17 @@ class SupabaseExamRepository implements ExamRepository {
     if (examRows.isEmpty) return null;
     return _mapExam(examRows.first);
   });
+}
+
+/// Internal result only: an empty creation can mean either "already created"
+/// or "there are no classes to create an exam for". The UI needs to tell
+/// these two situations apart so an administrator can fix the real cause.
+class _TermCreationResult {
+  const _TermCreationResult.created(this.exams) : noSections = false;
+  const _TermCreationResult.noSections()
+      : exams = const [],
+        noSections = true;
+
+  final List<Exam> exams;
+  final bool noSections;
 }

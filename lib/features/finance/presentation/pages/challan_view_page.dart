@@ -42,8 +42,8 @@ class ChallanViewPage extends ConsumerWidget {
   }
 }
 
-/// Reusable, code-drawn challan card — same shape as admission_challan.dart's
-/// AdmissionChallanCard so both challan types feel like one family.
+/// Reusable on-screen HBL voucher preview. The PDF renderer uses the same
+/// school, bank, QuickPay, student and fee data for its three printable copies.
 class ChallanCard extends StatelessWidget {
   const ChallanCard({
     super.key,
@@ -93,40 +93,95 @@ class ChallanCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Header
           Container(
-            padding: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.only(bottom: 10),
             decoration: BoxDecoration(
-              border: Border(bottom: BorderSide(color: t.navy, width: 2)),
+              border: Border(bottom: BorderSide(color: t.border)),
             ),
             child: Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                Image.asset(
+                  SchoolIdentity.logoAsset,
+                  width: compact ? 42 : 58,
+                  height: compact ? 42 : 58,
+                  fit: BoxFit.contain,
+                ),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                    crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
                       Text(
                         _schoolName,
+                        textAlign: TextAlign.center,
                         style: TextStyle(
-                          fontSize: 20,
+                          fontSize: compact ? 15 : 18,
                           fontWeight: FontWeight.w800,
                           color: t.navy,
                         ),
                       ),
-                      Text('Fee Challan — ${c.title}', style: TextStyle(color: t.text)),
+                      Text(
+                        'HIGHER SECONDARY SCHOOL',
+                        style: TextStyle(
+                          fontSize: compact ? 9 : 11,
+                          fontWeight: FontWeight.w700,
+                          color: t.navy,
+                        ),
+                      ),
+                      Text('Fee Challan', style: TextStyle(color: t.text)),
                     ],
                   ),
                 ),
-                Text(
-                  'Challan #\n${c.shortRef}',
-                  textAlign: TextAlign.right,
-                  style: TextStyle(fontSize: 11, color: t.gray),
+                Container(
+                  padding: const EdgeInsets.only(left: 10),
+                  decoration: BoxDecoration(
+                    border: Border(left: BorderSide(color: t.border)),
+                  ),
+                  child: Column(
+                    children: [
+                      Text(
+                        SchoolIdentity.bankLabel,
+                        style: TextStyle(
+                          color: t.green,
+                          fontSize: compact ? 20 : 26,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                      Text(
+                        'HABIB BANK\nLIMITED',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: compact ? 7 : 8,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 8),
+          Text(
+            SchoolIdentity.bankInstructions,
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: compact ? 9 : 11, fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 8),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            decoration: BoxDecoration(
+              border: Border.symmetric(horizontal: BorderSide(color: t.border)),
+            ),
+            child: Text(
+              'QuickPay ID: ${c.shortRef}',
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+            ),
+          ),
+          const SizedBox(height: 12),
 
           // Info grid
           Wrap(
@@ -138,8 +193,7 @@ class ChallanCard extends StatelessWidget {
                   children: [
                     kv('Student Name', c.studentName),
                     kv('Class', c.className),
-                    if (c.installmentNumber != null)
-                      kv('Installment', '#${c.installmentNumber}'),
+                    kv('Status', c.settlementStatus.toUpperCase()),
                   ],
                 ),
               ),
@@ -149,7 +203,7 @@ class ChallanCard extends StatelessWidget {
                   children: [
                     kv('Issue Date', c.issueDateFormatted),
                     kv('Due Date', formatDate(c.dueDate)),
-                    kv('Status', c.settlementStatus.toUpperCase()),
+                    kv('Expiry Date', formatDate(c.dueDate)),
                   ],
                 ),
               ),
@@ -283,6 +337,17 @@ class ChallanCard extends StatelessWidget {
                 child: Text('•  ${c.footerNote!.trim()}',
                     style: TextStyle(fontSize: 12, color: t.gray)),
               ),
+            const SizedBox(height: 12),
+            Text(
+              'Form No.: ${c.shortRef}    •    Program: ${c.className}    •    '
+              'Semester: ${c.billingPeriod ?? 'Academic session'}',
+              style: TextStyle(fontSize: 11, color: t.gray),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Credit: ${c.schoolAccountNo ?? SchoolIdentity.bankName}',
+              style: TextStyle(fontSize: 11, color: t.gray),
+            ),
           ],
         ],
       ),

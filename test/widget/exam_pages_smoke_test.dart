@@ -7,6 +7,7 @@ import 'package:edumanage/core/constants/app_constants.dart';
 import 'package:edumanage/core/theme/app_themes.dart';
 import 'package:edumanage/features/attendance/data/repositories/mock/mock_attendance_data.dart'
     as roster;
+import 'package:edumanage/features/class_performance/presentation/pages/class_performance_page.dart';
 import 'package:edumanage/features/exams/data/repositories/mock/mock_exam_data.dart';
 import 'package:edumanage/features/exams/presentation/pages/exam_list_page.dart';
 import 'package:edumanage/features/exams/presentation/pages/marks_entry_page.dart';
@@ -99,6 +100,55 @@ void main() {
     expect(find.text('Promotion'), findsOneWidget);
     expect(find.text('Select an exam'), findsOneWidget);
   });
+
+  for (final size in [
+    const Size(320, 800),
+    const Size(768, 1024),
+    const Size(1440, 900),
+  ]) {
+    testWidgets(
+      'Report Card, Promotion and Class Performance do not overflow at $size',
+      (tester) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(
+            theme: AppThemes.themeFor(AppThemeId.cleanBlue),
+            home: const Scaffold(body: ReportCardPage()),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(
+            theme: AppThemes.themeFor(AppThemeId.cleanBlue),
+            home: const Scaffold(body: PromotionPage()),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+        await tester.pumpWidget(
+          ProviderScope(
+            child: MaterialApp(
+              theme: AppThemes.themeFor(AppThemeId.cleanBlue),
+              home: const Scaffold(body: ClassPerformancePage()),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
 
   testWidgets('Student Marks & Grades renders the demo student\'s result',
       (tester) async {

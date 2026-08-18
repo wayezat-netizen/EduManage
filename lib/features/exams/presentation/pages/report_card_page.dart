@@ -99,28 +99,32 @@ class _ReportCardPageState extends ConsumerState<ReportCardPage> {
                   child: exams.when(
                     loading: () => const LinearProgressIndicator(),
                     error: (e, _) => Text('Error: $e'),
-                    data: (list) => DropdownButtonFormField<Exam>(
-                      initialValue: _exam,
-                      isExpanded: true,
-                      decoration: const InputDecoration(
-                        labelText: 'Exam',
-                        isDense: true,
-                      ),
-                      hint: const Text('Select exam'),
-                      items: [
-                        for (final e in list)
-                          DropdownMenuItem(
-                            value: e,
-                            child: Text('${e.className} · ${e.termName}'),
+                    data: (list) => list.isEmpty
+                        ? _NoExamsField(curriculum: _curriculum)
+                        : DropdownButtonFormField<Exam>(
+                            initialValue: _exam,
+                            isExpanded: true,
+                            decoration: const InputDecoration(
+                              labelText: 'Exam',
+                              isDense: true,
+                            ),
+                            hint: const Text('Select exam'),
+                            items: [
+                              for (final e in list)
+                                DropdownMenuItem(
+                                  value: e,
+                                  child: Text('${e.className} · ${e.termName}'),
+                                ),
+                            ],
+                            onChanged: (e) => setState(() {
+                              _exam = e;
+                              _pickedStudent = null;
+                            }),
                           ),
-                      ],
-                      onChanged: (e) => setState(() {
-                        _exam = e;
-                        _pickedStudent = null;
-                      }),
-                    ),
                   ),
                 ),
+                if (exams.valueOrNull?.isEmpty ?? false)
+                  _CreateFinalTermExamsButton(curriculum: _curriculum),
                 SizedBox(
                   width: 220,
                   child: (results?.valueOrNull != null)
@@ -184,6 +188,43 @@ class _ReportCardPageState extends ConsumerState<ReportCardPage> {
       ),
     );
   }
+}
+
+class _NoExamsField extends StatelessWidget {
+  const _NoExamsField({required this.curriculum});
+
+  final String curriculum;
+
+  @override
+  Widget build(BuildContext context) => InputDecorator(
+        decoration: const InputDecoration(labelText: 'Exam', isDense: true),
+        child: Text('No ${curriculumLabel(curriculum)} exams yet'),
+      );
+}
+
+class _CreateFinalTermExamsButton extends ConsumerWidget {
+  const _CreateFinalTermExamsButton({required this.curriculum});
+
+  final String curriculum;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => TextButton.icon(
+        icon: const Icon(Icons.add_rounded, size: 18),
+        label: const Text('Create final-term exams'),
+        onPressed: () async {
+          final created = await ref
+              .read(examListControllerProvider(curriculum).notifier)
+              .startTerm('Annual term (Final Term 2026-27)');
+          if (!context.mounted) return;
+          created.match(
+            (failure) => AppSnackbar.error(context, failure.message),
+            (exams) => AppSnackbar.success(
+              context,
+              '${exams.length} final-term exam(s) created.',
+            ),
+          );
+        },
+      );
 }
 
 /// The Student role's own report card — no pickers, resolves their class exam.

@@ -42,6 +42,14 @@ class _ClassPerformancePageState extends ConsumerState<ClassPerformancePage> {
   Widget build(BuildContext context) {
     final t = Theme.of(context).extension<AppTokens>()!;
     final classes = ref.watch(classesListProvider);
+    final students = ref.watch(studentsProvider);
+    // A performance table cannot be generated for an empty section. Limiting
+    // this picker to sections that actually contain an active student avoids a
+    // misleading "No students found" result for catalogue-only classes.
+    final populatedSectionIds = students.valueOrNull
+        ?.where((student) => student.status == 'active' && student.classId != null)
+        .map((student) => student.classId!)
+        .toSet();
     final terms = ref.watch(classPerformanceTermsProvider);
     final records = _submitted == null
         ? null
@@ -69,19 +77,43 @@ class _ClassPerformancePageState extends ConsumerState<ClassPerformancePage> {
                     child: classes.when(
                       loading: () => const LinearProgressIndicator(),
                       error: (error, _) => Text('Could not load classes: $error'),
-                      data: (items) => DropdownButtonFormField<String>(
-                        initialValue: _sectionId,
-                        isExpanded: true,
-                        decoration: const InputDecoration(labelText: 'Class / section'),
-                        items: [
-                          for (final item in items)
-                            DropdownMenuItem(
-                              value: item['id'] as String,
-                              child: Text(item['name'] as String),
-                            ),
-                        ],
-                        onChanged: (value) => setState(() => _sectionId = value),
-                      ),
+                      data: (items) {
+                        final populated = populatedSectionIds == null
+                            ? items
+                            : items
+                                .where(
+                                  (item) => populatedSectionIds.contains(
+                                    item['id'],
+                                  ),
+                                )
+                                .toList();
+                        return DropdownButtonFormField<String>(
+                          initialValue: populated.any(
+                                  (item) => item['id'] == _sectionId,
+                                )
+                              ? _sectionId
+                              : null,
+                          isExpanded: true,
+                          decoration: const InputDecoration(
+                            labelText: 'Class / section',
+                          ),
+                          hint: Text(
+                            populated.isEmpty
+                                ? 'No classes with active students'
+                                : 'Select class',
+                          ),
+                          items: [
+                            for (final item in populated)
+                              DropdownMenuItem(
+                                value: item['id'] as String,
+                                child: Text(item['name'] as String),
+                              ),
+                          ],
+                          onChanged: populated.isEmpty
+                              ? null
+                              : (value) => setState(() => _sectionId = value),
+                        );
+                      },
                     ),
                   ),
                   SizedBox(
@@ -146,7 +178,9 @@ class _ClassPerformancePageState extends ConsumerState<ClassPerformancePage> {
               error: (error, _) => EmptyState(
                 icon: Icons.error_outline_rounded,
                 title: 'Could not create class table',
-                message: '$error\n\nRun Supabase migration 0013 before using this report.',
+                message:
+                    'The class-performance report service is not available yet. '
+                    'Apply the pending Supabase migrations, then try again.',
               ),
               data: (data) => _ReportTable(
                 records: data,
