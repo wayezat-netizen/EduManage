@@ -66,6 +66,11 @@ class SyllabusDocument with _$SyllabusDocument {
     required String title,
     String? subjectName,
     String? description,
+
+    /// The uploaded PDF: its original name, and the path it holds in the
+    /// documents storage bucket. Null for entries created before uploads.
+    String? fileName,
+    String? filePath,
     required DateTime uploadDate,
   }) = _SyllabusDocument;
 }

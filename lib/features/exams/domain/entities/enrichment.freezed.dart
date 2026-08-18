@@ -904,6 +904,11 @@ mixin _$SyllabusDocument {
   String get title => throw _privateConstructorUsedError;
   String? get subjectName => throw _privateConstructorUsedError;
   String? get description => throw _privateConstructorUsedError;
+
+  /// The uploaded PDF: its original name, and the path it holds in the
+  /// documents storage bucket. Null for entries created before uploads.
+  String? get fileName => throw _privateConstructorUsedError;
+  String? get filePath => throw _privateConstructorUsedError;
   DateTime get uploadDate => throw _privateConstructorUsedError;
 
   /// Create a copy of SyllabusDocument
@@ -927,6 +932,8 @@ abstract class $SyllabusDocumentCopyWith<$Res> {
     String title,
     String? subjectName,
     String? description,
+    String? fileName,
+    String? filePath,
     DateTime uploadDate,
   });
 }
@@ -952,6 +959,8 @@ class _$SyllabusDocumentCopyWithImpl<$Res, $Val extends SyllabusDocument>
     Object? title = null,
     Object? subjectName = freezed,
     Object? description = freezed,
+    Object? fileName = freezed,
+    Object? filePath = freezed,
     Object? uploadDate = null,
   }) {
     return _then(
@@ -980,6 +989,14 @@ class _$SyllabusDocumentCopyWithImpl<$Res, $Val extends SyllabusDocument>
                 ? _value.description
                 : description // ignore: cast_nullable_to_non_nullable
                       as String?,
+            fileName: freezed == fileName
+                ? _value.fileName
+                : fileName // ignore: cast_nullable_to_non_nullable
+                      as String?,
+            filePath: freezed == filePath
+                ? _value.filePath
+                : filePath // ignore: cast_nullable_to_non_nullable
+                      as String?,
             uploadDate: null == uploadDate
                 ? _value.uploadDate
                 : uploadDate // ignore: cast_nullable_to_non_nullable
@@ -1006,6 +1023,8 @@ abstract class _$$SyllabusDocumentImplCopyWith<$Res>
     String title,
     String? subjectName,
     String? description,
+    String? fileName,
+    String? filePath,
     DateTime uploadDate,
   });
 }
@@ -1030,6 +1049,8 @@ class __$$SyllabusDocumentImplCopyWithImpl<$Res>
     Object? title = null,
     Object? subjectName = freezed,
     Object? description = freezed,
+    Object? fileName = freezed,
+    Object? filePath = freezed,
     Object? uploadDate = null,
   }) {
     return _then(
@@ -1058,6 +1079,14 @@ class __$$SyllabusDocumentImplCopyWithImpl<$Res>
             ? _value.description
             : description // ignore: cast_nullable_to_non_nullable
                   as String?,
+        fileName: freezed == fileName
+            ? _value.fileName
+            : fileName // ignore: cast_nullable_to_non_nullable
+                  as String?,
+        filePath: freezed == filePath
+            ? _value.filePath
+            : filePath // ignore: cast_nullable_to_non_nullable
+                  as String?,
         uploadDate: null == uploadDate
             ? _value.uploadDate
             : uploadDate // ignore: cast_nullable_to_non_nullable
@@ -1077,6 +1106,8 @@ class _$SyllabusDocumentImpl implements _SyllabusDocument {
     required this.title,
     this.subjectName,
     this.description,
+    this.fileName,
+    this.filePath,
     required this.uploadDate,
   });
 
@@ -1092,12 +1123,19 @@ class _$SyllabusDocumentImpl implements _SyllabusDocument {
   final String? subjectName;
   @override
   final String? description;
+
+  /// The uploaded PDF: its original name, and the path it holds in the
+  /// documents storage bucket. Null for entries created before uploads.
+  @override
+  final String? fileName;
+  @override
+  final String? filePath;
   @override
   final DateTime uploadDate;
 
   @override
   String toString() {
-    return 'SyllabusDocument(id: $id, classId: $classId, className: $className, title: $title, subjectName: $subjectName, description: $description, uploadDate: $uploadDate)';
+    return 'SyllabusDocument(id: $id, classId: $classId, className: $className, title: $title, subjectName: $subjectName, description: $description, fileName: $fileName, filePath: $filePath, uploadDate: $uploadDate)';
   }
 
   @override
@@ -1114,6 +1152,10 @@ class _$SyllabusDocumentImpl implements _SyllabusDocument {
                 other.subjectName == subjectName) &&
             (identical(other.description, description) ||
                 other.description == description) &&
+            (identical(other.fileName, fileName) ||
+                other.fileName == fileName) &&
+            (identical(other.filePath, filePath) ||
+                other.filePath == filePath) &&
             (identical(other.uploadDate, uploadDate) ||
                 other.uploadDate == uploadDate));
   }
@@ -1127,6 +1169,8 @@ class _$SyllabusDocumentImpl implements _SyllabusDocument {
     title,
     subjectName,
     description,
+    fileName,
+    filePath,
     uploadDate,
   );
 
@@ -1150,6 +1194,8 @@ abstract class _SyllabusDocument implements SyllabusDocument {
     required final String title,
     final String? subjectName,
     final String? description,
+    final String? fileName,
+    final String? filePath,
     required final DateTime uploadDate,
   }) = _$SyllabusDocumentImpl;
 
@@ -1165,6 +1211,13 @@ abstract class _SyllabusDocument implements SyllabusDocument {
   String? get subjectName;
   @override
   String? get description;
+
+  /// The uploaded PDF: its original name, and the path it holds in the
+  /// documents storage bucket. Null for entries created before uploads.
+  @override
+  String? get fileName;
+  @override
+  String? get filePath;
   @override
   DateTime get uploadDate;
 

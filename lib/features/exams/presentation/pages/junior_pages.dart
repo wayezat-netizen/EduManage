@@ -2,13 +2,13 @@
 /// My Performance Duration (per-student point totals), Extra Classes, Syllabus.
 library;
 
+import 'dart:typed_data';
+
+import 'package:file_picker/file_picker.dart' show FileType;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:pdf/pdf.dart';
-import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
-import '../../../../core/config/school_identity.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/widgets.dart';
@@ -336,7 +336,7 @@ class SyllabusPage extends ConsumerWidget {
                 RowAction(
                   icon: Icons.download_rounded,
                   tooltip: 'Download PDF',
-                  onPressed: () => _downloadSyllabusPdf(context, d),
+                  onPressed: () => _downloadSyllabusPdf(context, ref, d),
                 ),
               ]),
             ),
@@ -346,151 +346,74 @@ class SyllabusPage extends ConsumerWidget {
     );
   }
 
+  /// Opens the uploaded PDF. The bytes come from wherever the repository put
+  /// them (Supabase Storage live, memory offline), so the sheet the guardian
+  /// gets is the file that was uploaded — not a generated stand-in.
   Future<void> _downloadSyllabusPdf(
     BuildContext context,
+    WidgetRef ref,
     SyllabusDocument doc,
   ) async {
-    final pdf = pw.Document();
-
-    pdf.addPage(
-      pw.Page(
-        pageFormat: PdfPageFormat.a4,
-        build: (pw.Context ctx) {
-          return pw.Padding(
-            padding: const pw.EdgeInsets.all(32),
-            child: pw.Column(
-              crossAxisAlignment: pw.CrossAxisAlignment.start,
-              children: [
-                pw.Header(
-                  level: 0,
-                  child: pw.Row(
-                    mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-                    children: [
-                      pw.Text(
-                        SchoolIdentity.name,
-                        style: pw.TextStyle(
-                          fontSize: 24,
-                          fontWeight: pw.FontWeight.bold,
-                        ),
-                      ),
-                      pw.Text(
-                        'Syllabus Document',
-                        style: const pw.TextStyle(
-                          fontSize: 12,
-                          color: PdfColors.grey700,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                pw.SizedBox(height: 20),
-                pw.Text(
-                  'Title: ${doc.title}',
-                  style: pw.TextStyle(
-                    fontSize: 18,
-                    fontWeight: pw.FontWeight.bold,
-                  ),
-                ),
-                pw.SizedBox(height: 10),
-                pw.Divider(),
-                pw.SizedBox(height: 10),
-                pw.Text(
-                  'Class: ${doc.className}',
-                  style: const pw.TextStyle(fontSize: 14),
-                ),
-                pw.Text(
-                  'Subject: ${doc.subjectName ?? 'General'}',
-                  style: const pw.TextStyle(fontSize: 14),
-                ),
-                pw.Text(
-                  'Uploaded Date: ${doc.uploadDate.day}/${doc.uploadDate.month}/${doc.uploadDate.year}',
-                  style: const pw.TextStyle(fontSize: 14),
-                ),
-                pw.SizedBox(height: 30),
-                pw.Text(
-                  'Course Outline & Details:',
-                  style: pw.TextStyle(
-                    fontSize: 16,
-                    fontWeight: pw.FontWeight.bold,
-                  ),
-                ),
-                pw.SizedBox(height: 10),
-                pw.Text(
-                  doc.description ??
-                      'This syllabus contains the official curriculum and topic breakdown for the semester. '
-                          'Students are expected to review this outline and prepare accordingly for assessments. '
-                          'Reference books and materials should be obtained as suggested by the subject teacher.',
-                  style: const pw.TextStyle(fontSize: 12),
-                ),
-                pw.SizedBox(height: 40),
-                pw.Align(
-                  alignment: pw.Alignment.centerRight,
-                  child: pw.Column(
-                    crossAxisAlignment: pw.CrossAxisAlignment.center,
-                    children: [
-                      pw.Container(
-                        width: 120,
-                        height: 1,
-                        color: PdfColors.black,
-                      ),
-                      pw.SizedBox(height: 4),
-                      pw.Text(
-                        'Authorized Signature',
-                        style: const pw.TextStyle(fontSize: 10),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          );
-        },
-      ),
-    );
-
-    final bytes = await pdf.save();
-    await Printing.sharePdf(
-      bytes: bytes,
-      filename: 'syllabus_${doc.className}_${doc.subjectName ?? doc.title}.pdf',
-    );
+    try {
+      final bytes = await ref
+          .read(juniorEnrichmentRepositoryProvider)
+          .readSyllabus(doc);
+      await Printing.sharePdf(
+        bytes: bytes,
+        filename: doc.fileName ?? '${doc.className}_syllabus.pdf',
+      );
+    } catch (e) {
+      if (context.mounted) {
+        AppSnackbar.error(context, 'Could not open the syllabus. $e');
+      }
+    }
   }
 
+  /// A syllabus entry IS its PDF: pick a class, pick the file, upload. No
+  /// title or subject is asked for — the file's own name titles the entry.
   Future<void> _add(BuildContext context, WidgetRef ref) async {
-    final juniorClasses = roster.seedClasses
+    final classes = roster.seedClasses
         .where((c) => c.curriculumType == curriculumType)
         .toList();
-    if (juniorClasses.isEmpty) return;
+    if (classes.isEmpty) return;
     await AppFormPage.push(
       context,
       title: 'Add Syllabus',
+      subtitle: 'Upload the syllabus PDF for a class.',
       fields: [
-        const TextSpec('title', 'Title', required: true),
         DropdownSpec(
           'classId',
           'Class',
           required: true,
-          items: [for (final c in juniorClasses) (c.id, c.name)],
+          items: [for (final c in classes) (c.id, c.name)],
         ),
-        const TextSpec('subject', 'Subject'),
+        const FileSpec(
+          'file',
+          'Syllabus PDF',
+          required: true,
+          type: FileType.custom,
+          allowedExtensions: ['pdf'],
+          emptyText: 'No PDF selected',
+        ),
       ],
-      initialValues: {
-        'title': '',
-        'classId': juniorClasses.first.id,
-        'subject': '',
-      },
-      submitLabel: 'Add',
-      successMessage: 'Syllabus added.',
+      initialValues: {'classId': classes.first.id},
+      submitLabel: 'Upload',
+      successMessage: 'Syllabus uploaded.',
       onSubmit: (values) async {
+        final name = (values['file'] as String? ?? '').trim();
+        final bytes = values['fileBytes'] as Uint8List?;
+        if (name.isEmpty || bytes == null || bytes.isEmpty) {
+          throw StateError('Choose a PDF file to upload.');
+        }
         final classId = values['classId'] as String;
-        final cls = juniorClasses.firstWhere((c) => c.id == classId);
-        final subject = (values['subject'] as String).trim();
+        final cls = classes.firstWhere((c) => c.id == classId);
         await ref
             .read(juniorEnrichmentRepositoryProvider)
             .addSyllabus(
               classId: classId,
               className: cls.name,
-              title: (values['title'] as String).trim(),
-              subjectName: subject.isEmpty ? null : subject,
+              fileName: name,
+              fileBytes: bytes,
             );
         ref.invalidate(syllabusProvider);
       },

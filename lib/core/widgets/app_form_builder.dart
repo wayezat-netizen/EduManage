@@ -1,3 +1,5 @@
+import 'package:file_picker/file_picker.dart' show FileType;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -102,17 +104,23 @@ class CheckboxSpec extends AppFormFieldSpec {
   final String requiredMessage;
 }
 
-/// A file chooser. The stored value is the picked file's name — actual upload
-/// happens when the backing API exists.
+/// A file chooser. `values[id]` holds the picked file's name and
+/// `values[id + 'Bytes']` its bytes, so a form can upload what was chosen.
 class FileSpec extends AppFormFieldSpec {
   const FileSpec(
     super.id,
     super.label, {
     super.required,
     this.emptyText = 'No file selected',
+    this.type = FileType.image,
+    this.allowedExtensions,
   });
 
   final String emptyText;
+
+  /// What the picker offers, and for FileType.custom which extensions.
+  final FileType type;
+  final List<String>? allowedExtensions;
 }
 
 class DateSpec extends AppFormFieldSpec {
@@ -386,7 +394,12 @@ class AppFormBuilderState extends State<AppFormBuilder> {
         value: _pickerValues[s.id] as String?,
         required: s.required,
         emptyText: s.emptyText,
+        type: s.type,
+        allowedExtensions: s.allowedExtensions,
         onChanged: (v) => _setPicker(s.id, v),
+        // The bytes travel alongside the name so a form that uploads its file
+        // needs no bespoke field.
+        onPicked: (name, bytes) => _setPicker('${s.id}Bytes', bytes),
       ),
       DateSpec s => AppDateField(
         label: s.label,

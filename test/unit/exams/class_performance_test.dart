@@ -4,6 +4,7 @@
 // from.
 
 import 'package:edumanage/features/exams/domain/entities/academic_calendar.dart';
+import 'package:edumanage/features/exams/data/repositories/mock/mock_exam_data.dart';
 import 'package:edumanage/features/exams/domain/entities/exam_result.dart';
 import 'package:edumanage/features/exams/domain/entities/grade_scale.dart';
 import 'package:edumanage/features/exams/domain/entities/report_period.dart';
@@ -73,6 +74,7 @@ int _weekdaysSoFar(ClassPerformance data) {
 
 void main() {
   useHiveTestBoxes();
+  _subjectsByName();
 
   // Drives the real provider over the in-memory exam, mark and attendance
   // repositories — the part the pure-arithmetic tests above cannot reach is
@@ -285,6 +287,31 @@ void main() {
       expect(row, isNotNull);
       expect(row!.absentDaysInPeriod, 2);
       expect(row.absentDaysInTerm, 9);
+    });
+  });
+}
+
+/// The subject list a class sits, keyed by whatever names it. Against the
+/// school database the exam calendar only has the section's NAME to go on —
+/// its id is a uuid — so name keys have to resolve as well as seeded ids do.
+void _subjectsByName() {
+  group('seedSubjectsForClass', () {
+    List<String> namesFor(String key) =>
+        [for (final s in seedSubjectsForClass(key)) s.subjectName];
+
+    test('reads the grade out of a seeded id or a live class name', () {
+      expect(namesFor('g-class-10b'), namesFor('10-B'));
+      expect(namesFor('g-class-6'), namesFor('Grade 6'));
+      expect(namesFor('g-ece-1'), namesFor('ECE 1-A'));
+      expect(namesFor('Grade 9'), contains('Physics'));
+      expect(namesFor('12-A'), contains('P.S'));
+    });
+
+    test('a uuid gets the generic list, never a grade guessed from its hex', () {
+      expect(
+        namesFor('3f2b9c14-5d8e-4a71-9b02-7c6e5a1d4f88'),
+        ['English', 'Math', 'Science'],
+      );
     });
   });
 }

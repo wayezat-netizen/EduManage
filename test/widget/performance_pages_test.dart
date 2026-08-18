@@ -22,6 +22,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:edumanage/core/error/failure.dart';
+import 'package:edumanage/features/attendance/domain/entities/class_info.dart';
+import 'package:edumanage/features/attendance/domain/entities/student_attendance.dart';
+import 'package:edumanage/features/attendance/domain/repositories/attendance_repository.dart';
+import 'package:edumanage/features/attendance/presentation/controllers/attendance_providers.dart';
+import 'package:fpdart/fpdart.dart';
 import '../support/hive_test_env.dart';
 
 final _term = Term(
@@ -116,6 +122,34 @@ void main() {
 
   const phone = Size(420, 900);
   const desktop = Size(1400, 1000);
+
+  // The report reads the register ONCE for the whole term. It used to walk the
+  // term a day at a time — two remote queries per school day, ~220 round trips
+  // for a five-month term, which hung the app against the live database when
+  // "Get Result" was pressed.
+  test('the aggregation reads the register once, not once per school day',
+      () async {
+    final register = _CountingAttendance();
+    final container = ProviderContainer(
+      overrides: [
+        attendanceRepositoryProvider.overrideWithValue(register),
+        termsProvider.overrideWith((ref) async => [_term]),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    await container.read(
+      classPerformanceProvider((
+        curriculumType: CurriculumType.junior,
+        classId: 'g-ece-1',
+        termId: _term.id,
+        month: null,
+      )).future,
+    );
+
+    expect(register.rangeCalls, 1);
+    expect(register.dayCalls, 0, reason: 'the day-by-day walk is back');
+  });
 
   // The dashboard's Easy My Performance card: nothing is computed until Get
   // Result is pressed, and what it then shows is this same aggregate — the
@@ -315,4 +349,41 @@ void main() {
       expect(bytes.lengthInBytes, greaterThan(0));
     });
   });
+}
+
+/// Counts what the aggregation asks the register for.
+class _CountingAttendance implements AttendanceRepository {
+  int dayCalls = 0;
+  int rangeCalls = 0;
+
+  @override
+  Future<Either<Failure, List<ClassInfo>>> teacherClasses() async =>
+      const Right(<ClassInfo>[]);
+
+  @override
+  Future<Either<Failure, List<StudentAttendance>>> rosterForClass({
+    required String classId,
+    required DateTime date,
+  }) async {
+    dayCalls++;
+    return const Right(<StudentAttendance>[]);
+  }
+
+  @override
+  Future<Either<Failure, Map<DateTime, List<StudentAttendance>>>>
+  rosterForRange({
+    required String classId,
+    required DateTime from,
+    required DateTime to,
+  }) async {
+    rangeCalls++;
+    return const Right(<DateTime, List<StudentAttendance>>{});
+  }
+
+  @override
+  Future<Either<Failure, Unit>> saveAttendance({
+    required String classId,
+    required DateTime date,
+    required List<StudentAttendance> entries,
+  }) async => const Right(unit);
 }

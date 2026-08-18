@@ -47,6 +47,15 @@ class RemoteFirstAttendanceRepository implements AttendanceRepository {
       (await _source()).rosterForClass(classId: classId, date: date);
 
   @override
+  Future<Either<Failure, Map<DateTime, List<StudentAttendance>>>>
+  rosterForRange({
+    required String classId,
+    required DateTime from,
+    required DateTime to,
+  }) async =>
+      (await _source()).rosterForRange(classId: classId, from: from, to: to);
+
+  @override
   Future<Either<Failure, Unit>> saveAttendance({
     required String classId,
     required DateTime date,

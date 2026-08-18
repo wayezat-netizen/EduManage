@@ -63,10 +63,17 @@ class _MarksEntryPageState extends ConsumerState<MarksEntryPage> {
           ),
           const SizedBox(height: 20),
           if (_exam == null || _subjectId == null)
-            const EmptyState(
+            // Same reason as Results: with no exams created yet, "pick an
+            // exam" is advice the operator cannot act on.
+            EmptyState(
               icon: Icons.edit_note_rounded,
-              title: 'Pick an exam and subject',
-              message: 'Choose a class exam and a subject to load the roster.',
+              title: (exams.valueOrNull ?? const []).isEmpty
+                  ? 'No ${curriculumLabel(_curriculum)} exams yet'
+                  : 'Pick an exam and subject',
+              message: (exams.valueOrNull ?? const []).isEmpty
+                  ? 'Open Examination and press "Start Term Examination" to '
+                        'create this term\'s exams for every class.'
+                  : 'Choose a class exam and a subject to load the roster.',
             )
           else
             _MarksGrid(

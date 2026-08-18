@@ -10,10 +10,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/widgets/widgets.dart';
-import '../../../attendance/data/repositories/mock/mock_attendance_data.dart'
-    as roster;
 import '../../domain/entities/exam.dart';
 import '../../domain/entities/exam_result.dart';
+import '../../../students/presentation/controllers/student_providers.dart';
 import '../controllers/exam_providers.dart';
 import '../exam_format.dart';
 import '../widgets/exam_cells.dart';
@@ -87,24 +86,46 @@ class SubjectCatalogPage extends ConsumerWidget {
   }
 }
 
-/// Cached per curriculum: this runs on every rebuild of the Annual Results
-/// page — including each keystroke-free `setState` from the year dropdown and
-/// the tab strip — and the roster it reads never changes while the page is up.
-final Map<String, List<({String id, String name})>> _curriculumStudentsCache =
-    {};
-
-List<({String id, String name})> _curriculumStudents(String curriculum) =>
-    _curriculumStudentsCache.putIfAbsent(curriculum, () {
-      final ids = roster.seedClasses
-          .where((c) => c.curriculumType == curriculum)
-          .map((c) => c.id)
-          .toSet();
-      final rosters = roster.seedRosters();
+/// The students a report card can be drawn for: everyone on the roster sitting
+/// in a class this year's exams were held for. Reading the roster rather than
+/// the offline seed is what makes the picker list the school's real students
+/// when the roster comes from the database.
+final reportCardStudentsProvider =
+    FutureProvider.family<
+      List<({String id, String name})>,
+      ({String curriculum, String academicYearId})
+    >((ref, arg) async {
+      final exams = await ref.watch(
+        _yearExamsProvider((
+          curriculum: arg.curriculum,
+          academicYearId: arg.academicYearId,
+        )).future,
+      );
+      final classIds = {for (final e in exams) e.classId};
+      final students = await ref.watch(studentsProvider.future);
       return [
-        for (final entry in rosters.entries)
-          if (ids.contains(entry.key))
-            for (final s in entry.value) (id: s.studentId, name: s.studentName),
-      ];
+        for (final s in students)
+          if (s.classId != null && classIds.contains(s.classId))
+            (id: s.id, name: s.fullName),
+      ]..sort((a, b) => a.name.compareTo(b.name));
+    });
+
+/// The exams of one curriculum held in one academic year — the shared filter
+/// all three tabs were each doing for themselves.
+final _yearExamsProvider =
+    FutureProvider.family<
+      List<Exam>,
+      ({String curriculum, String academicYearId})
+    >((ref, arg) async {
+      final examsRes = await ref
+          .watch(examRepositoryProvider)
+          .fetchExams(arg.curriculum);
+      final exams = examsRes.getOrElse((f) => throw f);
+      final yearTerms = (await ref.watch(termsProvider.future))
+          .where((t) => t.academicYearId == arg.academicYearId)
+          .map((t) => t.name)
+          .toSet();
+      return exams.where((e) => yearTerms.contains(e.termName)).toList();
     });
 
 class _AnnualRow {
@@ -166,20 +187,7 @@ final annualResultsForYearProvider =
       List<_AnnualRow>,
       ({String curriculum, String academicYearId})
     >((ref, arg) async {
-      final examsRes = await ref
-          .watch(examRepositoryProvider)
-          .fetchExams(arg.curriculum);
-      final exams = examsRes.getOrElse((f) => throw f);
-
-      final termsList = await ref.watch(termsProvider.future);
-      final yearTerms = termsList
-          .where((t) => t.academicYearId == arg.academicYearId)
-          .map((t) => t.name)
-          .toSet();
-
-      final filteredExams = exams
-          .where((e) => yearTerms.contains(e.termName))
-          .toList();
+      final filteredExams = await ref.watch(_yearExamsProvider(arg).future);
 
       final byStudent = <String, ({String name, double sum, int n})>{};
       for (final exam in filteredExams) {
@@ -210,20 +218,7 @@ final classResultsForYearProvider =
       List<ClassResultSummary>,
       ({String curriculum, String academicYearId})
     >((ref, arg) async {
-      final examsRes = await ref
-          .watch(examRepositoryProvider)
-          .fetchExams(arg.curriculum);
-      final exams = examsRes.getOrElse((f) => throw f);
-
-      final termsList = await ref.watch(termsProvider.future);
-      final yearTerms = termsList
-          .where((t) => t.academicYearId == arg.academicYearId)
-          .map((t) => t.name)
-          .toSet();
-
-      final filteredExams = exams
-          .where((e) => yearTerms.contains(e.termName))
-          .toList();
+      final filteredExams = await ref.watch(_yearExamsProvider(arg).future);
 
       final classGroups = <String, List<Exam>>{};
       for (final e in filteredExams) {
@@ -279,20 +274,10 @@ final examsForYearAndStudentProvider =
       List<StudentExamResultDetail>,
       ({String curriculum, String academicYearId, String studentId})
     >((ref, arg) async {
-      final examsRes = await ref
-          .watch(examRepositoryProvider)
-          .fetchExams(arg.curriculum);
-      final exams = examsRes.getOrElse((f) => throw f);
-
-      final termsList = await ref.watch(termsProvider.future);
-      final yearTerms = termsList
-          .where((t) => t.academicYearId == arg.academicYearId)
-          .map((t) => t.name)
-          .toSet();
-
-      final filteredExams = exams
-          .where((e) => yearTerms.contains(e.termName))
-          .toList();
+      final filteredExams = await ref.watch(_yearExamsProvider((
+        curriculum: arg.curriculum,
+        academicYearId: arg.academicYearId,
+      )).future);
 
       final details = <StudentExamResultDetail>[];
       for (final exam in filteredExams) {
@@ -397,7 +382,6 @@ class _AnnualResultsPageState extends ConsumerState<AnnualResultsPage> {
             )),
           );
 
-          final students = _curriculumStudents(widget.curriculumType);
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -528,7 +512,7 @@ class _AnnualResultsPageState extends ConsumerState<AnnualResultsPage> {
                   ),
                 )
               else
-                _buildStudentReportCardTab(students, selectedYearId),
+                _buildStudentReportCardTab(selectedYearId),
             ],
           );
         },
@@ -536,14 +520,23 @@ class _AnnualResultsPageState extends ConsumerState<AnnualResultsPage> {
     );
   }
 
-  Widget _buildStudentReportCardTab(
-    List<({String id, String name})> students,
-    String yearId,
-  ) {
+  Widget _buildStudentReportCardTab(String yearId) {
+    final studentsAsync = ref.watch(
+      reportCardStudentsProvider((
+        curriculum: widget.curriculumType,
+        academicYearId: yearId,
+      )),
+    );
+    final students = studentsAsync.valueOrNull ?? const [];
+    if (studentsAsync.isLoading) {
+      return const Center(child: CircularProgressIndicator());
+    }
     if (students.isEmpty) {
       return const EmptyState(
         icon: Icons.person_off_rounded,
-        title: 'No students found in this curriculum',
+        title: 'No students found for this year',
+        message: 'Report cards list the students of the classes these exams '
+            'were held for.',
       );
     }
 

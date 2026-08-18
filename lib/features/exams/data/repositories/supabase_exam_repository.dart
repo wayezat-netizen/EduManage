@@ -1,6 +1,7 @@
 import 'package:fpdart/fpdart.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../../core/constants/app_constants.dart';
 import '../../../../core/error/failure.dart';
 import '../../../../core/network/guard.dart';
 import '../../domain/entities/exam.dart';
@@ -21,6 +22,21 @@ class SupabaseExamRepository implements ExamRepository {
         .limit(1);
     if (rows.isEmpty) throw StateError('User profile not found.');
     return rows.first['school_id'] as String;
+  }
+
+  /// The curriculum a section belongs to: its own column when the deployment
+  /// sets one, otherwise read from its name (ECE and 1–5 junior, 6–8 middle,
+  /// 9–12 board) so the exam calendar works on the school's real sections.
+  static String _curriculumOf(String? stored, String name) {
+    if (stored != null && stored.isNotEmpty) return stored;
+    final key = name.toLowerCase();
+    if (key.contains('ece')) return CurriculumType.junior;
+    final grade = int.tryParse(
+      RegExp(r'\d{1,2}').firstMatch(key)?.group(0) ?? '',
+    );
+    if (grade == null || grade <= 5) return CurriculumType.junior;
+    if (grade <= 8) return CurriculumType.middle;
+    return CurriculumType.board;
   }
 
   Exam _mapExam(Map<String, dynamic> r) {
@@ -71,18 +87,24 @@ class SupabaseExamRepository implements ExamRepository {
   }) async {
     final result = await guard(() async {
       final schoolId = await _getSchoolId();
-
-      // In live schema, sections is the unit unit. Find sections for curriculumType.
+      // `sections` is the roster unit live. It is read UNFILTERED and each
+      // section's curriculum is derived below: `curriculum_type` is not
+      // populated on the deployed rows, so filtering on it matched nothing and
+      // Start Term silently created no exams — which is why Marks Entry and
+      // Results showed an empty Exam picker with no way to fill it.
       final sections = await _client
           .from('sections')
-          .select('id, name')
-          .eq('curriculum_type', curriculumType)
+          .select('id, name, curriculum_type')
           .isFilter('deleted_at', null);
 
       final created = <Exam>[];
       for (final sec in sections) {
         final classId = sec['id'] as String;
         final className = sec['name'] as String? ?? '—';
+        if (_curriculumOf(sec['curriculum_type'] as String?, className) !=
+            curriculumType) {
+          continue;
+        }
 
         final existing = await _client
             .from('exams')
@@ -94,7 +116,8 @@ class SupabaseExamRepository implements ExamRepository {
 
         if (existing.isNotEmpty) continue;
 
-        final subjectsJson = seedSubjectsForClass(classId).map((s) => {
+        // Keyed by the class NAME: live ids are uuids, which carry no grade.
+        final subjectsJson = seedSubjectsForClass(className).map((s) => {
           'subjectId': s.subjectId,
           'subjectName': s.subjectName,
           'maxMarks': s.maxMarks,

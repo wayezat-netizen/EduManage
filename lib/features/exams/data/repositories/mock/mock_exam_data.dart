@@ -15,26 +15,32 @@ import '../../../domain/entities/mark.dart';
 
 const _schoolId = 'demo-school';
 
-List<ExamSubject> seedSubjectsForClass(String classId) {
-  List<String> subjectNames;
-  if (classId.contains('ece')) {
+/// The school's subject list for a class, keyed by whatever identifies it —
+/// a seeded class id (`g-class-9a`) or the class/section's own name (`9-A`,
+/// `Grade 9`, `ECE 1`). Matching on the name matters against the school
+/// database, where the id is a uuid and carries no grade at all.
+List<ExamSubject> seedSubjectsForClass(String classKey) {
+  final key = classKey.toLowerCase();
+  // A uuid has no grade in it; guessing one out of its hex would hand the
+  // class somebody else's subjects.
+  final grade = key.length > 24
+      ? null
+      : int.tryParse(RegExp(r'\d{1,2}').firstMatch(key)?.group(0) ?? '');
+
+  final List<String> subjectNames;
+  if (key.contains('ece')) {
     subjectNames = ['English', 'Sindhi', 'Math', 'General Knowledge', 'Art'];
-  } else if (classId.contains('class-1') || classId.contains('class-2')) {
-    subjectNames = ['English', 'Math', 'Sindhi', 'Science', 'S.St', 'Urdu', 'Islamiyat', 'Art'];
-  } else if (classId.contains('class-3') || classId.contains('class-4') || classId.contains('class-5')) {
-    subjectNames = ['English', 'Math', 'Sindhi', 'Science', 'S.St', 'Urdu', 'Islamiyat', 'Art', 'Computer'];
-  } else if (classId.contains('class-6') || classId.contains('class-7') || classId.contains('class-8')) {
-    subjectNames = ['English', 'Math', 'Science', 'S.St', 'Computer', 'Islamiat', 'H.Q', 'Urdu', 'Sindhi'];
-  } else if (classId.contains('class-9')) {
-    subjectNames = ['English', 'Math', 'Biology', 'Computer Science', 'Chemistry', 'Physics', 'Islamiat', 'Sindhi'];
-  } else if (classId.contains('class-10')) {
-    subjectNames = ['English', 'Math', 'Biology', 'Computer Science', 'Chemistry', 'Physics', 'Pakistan Study', 'Urdu'];
-  } else if (classId.contains('class-11')) {
-    subjectNames = ['English', 'Physics', 'Urdu', 'Islamiat', 'Math', 'Biology', 'Chemistry', 'Computer Science'];
-  } else if (classId.contains('class-12')) {
-    subjectNames = ['English', 'Physics', 'P.S', 'Sindhi', 'Math', 'Biology', 'Chemistry', 'Computer Science'];
   } else {
-    subjectNames = ['English', 'Math', 'Science'];
+    subjectNames = switch (grade) {
+      1 || 2 => ['English', 'Math', 'Sindhi', 'Science', 'S.St', 'Urdu', 'Islamiyat', 'Art'],
+      3 || 4 || 5 => ['English', 'Math', 'Sindhi', 'Science', 'S.St', 'Urdu', 'Islamiyat', 'Art', 'Computer'],
+      6 || 7 || 8 => ['English', 'Math', 'Science', 'S.St', 'Computer', 'Islamiat', 'H.Q', 'Urdu', 'Sindhi'],
+      9 => ['English', 'Math', 'Biology', 'Computer Science', 'Chemistry', 'Physics', 'Islamiat', 'Sindhi'],
+      10 => ['English', 'Math', 'Biology', 'Computer Science', 'Chemistry', 'Physics', 'Pakistan Study', 'Urdu'],
+      11 => ['English', 'Physics', 'Urdu', 'Islamiat', 'Math', 'Biology', 'Chemistry', 'Computer Science'],
+      12 => ['English', 'Physics', 'P.S', 'Sindhi', 'Math', 'Biology', 'Chemistry', 'Computer Science'],
+      _ => ['English', 'Math', 'Science'],
+    };
   }
 
   return [
@@ -43,7 +49,7 @@ List<ExamSubject> seedSubjectsForClass(String classId) {
         subjectId: name.toLowerCase().replaceAll(' ', '_'),
         subjectName: name,
         maxMarks: 100,
-      )
+      ),
   ];
 }
 

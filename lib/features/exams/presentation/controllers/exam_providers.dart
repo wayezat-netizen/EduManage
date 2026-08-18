@@ -14,6 +14,7 @@ import '../../data/repositories/mock/in_memory_exam_repository.dart';
 import '../../data/repositories/mock/in_memory_mark_repository.dart';
 import '../../data/repositories/supabase_exam_repository.dart';
 import '../../data/repositories/supabase_mark_repository.dart';
+import '../../data/repositories/supabase_syllabus_repository.dart';
 import '../../domain/entities/academic_calendar.dart';
 import '../../domain/entities/board.dart';
 import '../../domain/entities/enrichment.dart';
@@ -55,7 +56,16 @@ final cambridgeRepositoryProvider = Provider<CambridgeRepository>(
   (ref) => InMemoryCambridgeRepository(),
 );
 final juniorEnrichmentRepositoryProvider = Provider<JuniorEnrichmentRepository>(
-  (ref) => InMemoryJuniorEnrichmentRepository(),
+  (ref) {
+    final offline = InMemoryJuniorEnrichmentRepository();
+    if (!AppConfig.isConfigured || !supabaseIsReady) return offline;
+    // Syllabus PDFs live in Supabase Storage + `syllabus_documents`; the rest
+    // of the enrichment log has no live table and stays offline.
+    return SupabaseSyllabusRepository(
+      ref.watch(supabaseClientProvider),
+      offline,
+    );
+  },
 );
 
 final academicYearsProvider = FutureProvider<List<AcademicYear>>(

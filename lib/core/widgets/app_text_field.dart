@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -273,7 +275,12 @@ class AppFileField extends FormField<String> {
     required String label,
     String? value,
     required ValueChanged<String> onChanged,
+
+    /// Receives the picked file's bytes as well as its name. Supplying it also
+    /// makes the picker read the file, which is what an upload needs.
+    void Function(String name, Uint8List? bytes)? onPicked,
     FileType type = FileType.image,
+    List<String>? allowedExtensions,
     String emptyText = 'No file selected',
     bool required = false,
   }) : super(
@@ -313,10 +320,15 @@ class AppFileField extends FormField<String> {
                      onPressed: () async {
                        final result = await FilePicker.platform.pickFiles(
                          type: type,
+                         allowedExtensions: allowedExtensions,
+                         // Web hands bytes back only when asked for them.
+                         withData: onPicked != null,
                        );
-                       if (result?.files.single.name case final name?) {
-                         state.didChange(name);
-                         onChanged(name);
+                       final file = result?.files.single;
+                       if (file != null) {
+                         state.didChange(file.name);
+                         onChanged(file.name);
+                         onPicked?.call(file.name, file.bytes);
                        }
                      },
                      child: Text(chosen ? 'Change' : 'Choose file'),

@@ -61,6 +61,31 @@ class InMemoryAttendanceRepository implements AttendanceRepository {
     return Right(List.of(base));
   }
 
+  /// In memory this is just the day-by-day read, which costs nothing here. It
+  /// answers for EVERY day in the range — saved marks where they exist, the
+  /// default roster otherwise — exactly as [rosterForClass] does.
+  @override
+  Future<Either<Failure, Map<DateTime, List<StudentAttendance>>>>
+  rosterForRange({
+    required String classId,
+    required DateTime from,
+    required DateTime to,
+  }) async {
+    final base = _rosters[classId];
+    if (base == null) {
+      return const Left(ValidationFailure('Unknown class.'));
+    }
+    final out = <DateTime, List<StudentAttendance>>{};
+    for (
+      var day = DateTime(from.year, from.month, from.day);
+      !day.isAfter(to);
+      day = day.add(const Duration(days: 1))
+    ) {
+      out[day] = List.of(_saved[_key(classId, day)] ?? base);
+    }
+    return Right(out);
+  }
+
   @override
   Future<Either<Failure, Unit>> saveAttendance({
     required String classId,

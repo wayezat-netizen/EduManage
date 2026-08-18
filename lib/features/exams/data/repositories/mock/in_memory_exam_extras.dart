@@ -4,6 +4,8 @@
 /// SAME students as everywhere else. Swapped for Supabase in Phase 2.
 library;
 
+import 'dart:typed_data';
+
 import '../../../../../core/constants/app_constants.dart';
 import '../../../../attendance/data/repositories/mock/mock_attendance_data.dart'
     as roster;
@@ -390,24 +392,39 @@ class InMemoryJuniorEnrichmentRepository implements JuniorEnrichmentRepository {
   Future<List<SyllabusDocument>> fetchSyllabus() async =>
       List.unmodifiable(_syllabus);
 
+
+  /// Offline the file has nowhere durable to live, so the bytes are held in
+  /// memory for this session and the record points at them by id.
+  final Map<String, Uint8List> _syllabusFiles = {};
+
   @override
   Future<void> addSyllabus({
     required String classId,
     required String className,
-    required String title,
-    String? subjectName,
-    String? description,
+    required String fileName,
+    required Uint8List fileBytes,
   }) async {
+    final id = 'syl-${++_seq}';
+    _syllabusFiles[id] = fileBytes;
     _syllabus.add(
       SyllabusDocument(
-        id: 'syl-${++_seq}',
+        id: id,
         classId: classId,
         className: className,
-        title: title,
-        subjectName: subjectName,
-        description: description,
+        title: fileName,
+        fileName: fileName,
+        filePath: id,
         uploadDate: DateTime.now(),
       ),
     );
+  }
+
+  @override
+  Future<Uint8List> readSyllabus(SyllabusDocument doc) async {
+    final bytes = _syllabusFiles[doc.id];
+    if (bytes == null) {
+      throw StateError('This syllabus file is not available offline.');
+    }
+    return bytes;
   }
 }

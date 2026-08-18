@@ -1149,7 +1149,7 @@ class _CalendarCardState extends State<CalendarCard> {
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 320),
       child: AppCard(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+        padding: const EdgeInsets.fromLTRB(14, 11, 14, 10),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
@@ -1169,7 +1169,7 @@ class _CalendarCardState extends State<CalendarCard> {
                         style: AppFont.display(
                           TextStyle(
                             color: t.text,
-                            fontSize: 16,
+                            fontSize: 14.5,
                             height: 1.1,
                             fontWeight: FontWeight.w800,
                             letterSpacing: -0.3,
@@ -1205,7 +1205,7 @@ class _CalendarCardState extends State<CalendarCard> {
                 ),
               ],
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 6),
             // Fixed cell size (not width-relative aspect ratio) — each day
             // cell is always ~34x22px regardless of how wide the parent slot
             // is, so there's no scenario where this grid can stretch out.
@@ -1220,7 +1220,7 @@ class _CalendarCardState extends State<CalendarCard> {
                 // The header row of weekday initials needs less height than the
                 // day cells, which now carry a tap target rather than just a
                 // glyph.
-                height: row == 0 ? 18 : 30,
+                height: row == 0 ? 14 : 23,
                 child: Row(
                   children: [
                     for (var col = 0; col < 7; col++)
@@ -1232,7 +1232,7 @@ class _CalendarCardState extends State<CalendarCard> {
                   ],
                 ),
               ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 8),
             // The selected day gets a real strip rather than one line of muted
             // prose: a tinted panel carrying the event's own category colour, so
             // the same colour that marked the dot in the grid explains itself
@@ -1361,7 +1361,7 @@ class _CalendarSelectionStrip extends StatelessWidget {
     return AnimatedContainer(
       duration: const Duration(milliseconds: 180),
       curve: Curves.easeOut,
-      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
       decoration: BoxDecoration(
         color: e == null ? t.bg2 : c.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(10),
@@ -1373,7 +1373,7 @@ class _CalendarSelectionStrip extends StatelessWidget {
         children: [
           Container(
             width: 3,
-            height: 26,
+            height: 22,
             decoration: BoxDecoration(
               color: e == null ? t.border2 : c,
               borderRadius: BorderRadius.circular(2),

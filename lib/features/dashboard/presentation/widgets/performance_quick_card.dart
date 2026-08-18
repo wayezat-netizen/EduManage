@@ -42,8 +42,9 @@ class _PerformanceQuickCardState extends ConsumerState<PerformanceQuickCard> {
   /// Selected month, or null for the whole term.
   DateTime? _month;
 
-  /// Set by Get Result — until then nothing is computed, because the
-  /// aggregation walks the attendance register day by day.
+  /// Set by Get Result — until then nothing is computed: the aggregation reads
+  /// the whole term's register and every exam's marks, which is not work to do
+  /// on every dashboard load.
   ClassPerformanceArgs? _args;
 
   List<String> get _classIds => [
@@ -70,7 +71,7 @@ class _PerformanceQuickCardState extends ConsumerState<PerformanceQuickCard> {
     final terms = ref.watch(termsProvider);
 
     return AppCard(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
       child: LayoutBuilder(
         builder: (context, c) {
           final body = Column(
@@ -87,7 +88,7 @@ class _PerformanceQuickCardState extends ConsumerState<PerformanceQuickCard> {
                   ),
                 ),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 8),
               ...terms.when(
                 loading: () => [const _RailNote('Loading the calendar…')],
                 error: (e, _) => [
@@ -169,7 +170,7 @@ class _PerformanceQuickCardState extends ConsumerState<PerformanceQuickCard> {
           ),
         ],
       ),
-      const SizedBox(height: 10),
+      const SizedBox(height: 8),
       Row(
         children: [
           Expanded(
@@ -202,7 +203,7 @@ class _PerformanceQuickCardState extends ConsumerState<PerformanceQuickCard> {
           ),
         ],
       ),
-      const SizedBox(height: 12),
+      const SizedBox(height: 10),
       SizedBox(
         width: double.infinity,
         child: FilledButton.icon(

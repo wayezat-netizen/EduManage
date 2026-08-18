@@ -22,6 +22,20 @@ abstract class AttendanceRepository {
     required DateTime date,
   });
 
+  /// Every day in [from]..[to] that attendance was actually taken for, with
+  /// that day's roster. Days nobody was marked on are absent from the map —
+  /// that is how the reports tell a school day from a holiday.
+  ///
+  /// The performance reports need a whole term at once. Walking the term a day
+  /// at a time cost two remote queries PER school day (~220 round trips for a
+  /// five-month term), which is enough to hang the app; this answers the same
+  /// question in one pass.
+  Future<Either<Failure, Map<DateTime, List<StudentAttendance>>>> rosterForRange({
+    required String classId,
+    required DateTime from,
+    required DateTime to,
+  });
+
   /// Bulk-save the whole roster's marks for a class + date (idempotent upsert).
   Future<Either<Failure, Unit>> saveAttendance({
     required String classId,

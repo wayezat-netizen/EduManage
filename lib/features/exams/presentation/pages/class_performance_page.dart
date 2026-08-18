@@ -20,8 +20,8 @@ import '../controllers/class_performance_providers.dart';
 import '../controllers/exam_providers.dart';
 import '../exam_format.dart';
 import '../performance_pdf.dart';
-import '../widgets/grade_legend.dart';
 import '../widgets/performance_grid.dart';
+import 'marks_entry_page.dart';
 import 'student_performance_page.dart';
 
 class ClassPerformancePage extends ConsumerStatefulWidget {
@@ -124,7 +124,23 @@ class _ClassPerformancePageState extends ConsumerState<ClassPerformancePage> {
             children: [
               _pickers(classes, classId, terms, term, months, month),
               const SizedBox(height: 20),
-              _report(classId, term, month),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: AppButton(
+                  label: 'Open Report',
+                  icon: Icons.description_outlined,
+                  onPressed: () => Navigator.of(context).push<void>(
+                    appPageRoute(
+                      (_) => ClassPerformanceReportPage(
+                        curriculumType: widget.curriculumType,
+                        classId: classId,
+                        termId: term.id,
+                        month: month,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
             ],
           );
         },
@@ -196,67 +212,89 @@ class _ClassPerformancePageState extends ConsumerState<ClassPerformancePage> {
     );
   }
 
-  Widget _report(String classId, Term term, DateTime? month) {
+}
+
+/// The report itself, on its own page — reached from the criteria above, the
+/// same way a student's sheet opens from a row. Keeps the sheet full-width and
+/// printable without the pickers competing for the screen.
+class ClassPerformanceReportPage extends ConsumerWidget {
+  const ClassPerformanceReportPage({
+    super.key,
+    required this.curriculumType,
+    required this.classId,
+    required this.termId,
+    this.month,
+  });
+
+  final String curriculumType;
+  final String classId;
+  final String termId;
+
+  /// Null for the whole-term sheet.
+  final DateTime? month;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
     final args = (
-      curriculumType: widget.curriculumType,
+      curriculumType: curriculumType,
       classId: classId,
-      termId: term.id,
+      termId: termId,
       month: month,
     );
     final performance = ref.watch(classPerformanceProvider(args));
 
-    return AsyncView<ClassPerformance>(
-      value: performance,
-      refresh: classPerformanceProvider(args),
-      emptyIcon: Icons.insights_rounded,
-      emptyTitle: 'Nothing to report',
-      builder: (data) {
-        if (data.rows.isEmpty) {
-          return const EmptyState(
-            icon: Icons.groups_rounded,
-            title: 'No students on the register',
-            message:
-                'Attendance has not been marked for this class in the period, '
-                'so there is nobody to report on.',
-          );
-        }
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _header(data),
-            const SizedBox(height: 12),
-            PerformanceGrid(
-              data: data,
-              onStudentTap: (row) => Navigator.of(context).push<void>(
-                MaterialPageRoute(
-                  builder: (_) => StudentPerformancePage(
-                    curriculumType: widget.curriculumType,
-                    classId: classId,
-                    termId: term.id,
-                    month: month,
-                    studentId: row.studentId,
+    return Scaffold(
+      body: SafeArea(
+        child: PageScaffold(
+          title: 'Performance Report',
+          subtitle: 'Class marks, grades and attendance for the period.',
+          icon: Icons.insights_rounded,
+          child: AsyncView<ClassPerformance>(
+            value: performance,
+            refresh: classPerformanceProvider(args),
+            emptyIcon: Icons.insights_rounded,
+            emptyTitle: 'Nothing to report',
+            builder: (data) {
+              if (data.rows.isEmpty) {
+                return const EmptyState(
+                  icon: Icons.groups_rounded,
+                  title: 'No students on the register',
+                  message:
+                      'Attendance has not been marked for this class in the '
+                      'period, so there is nobody to report on.',
+                );
+              }
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _header(context, data),
+                  const SizedBox(height: 12),
+                  PerformanceGrid(
+                    data: data,
+                    onStudentTap: (row) => Navigator.of(context).push<void>(
+                      appPageRoute(
+                        (_) => StudentPerformancePage(
+                          curriculumType: curriculumType,
+                          classId: classId,
+                          termId: termId,
+                          month: month,
+                          studentId: row.studentId,
+                        ),
+                      ),
+                    ),
                   ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
-            GradeLegend(
-              scale: data.scale,
-              trailing: [
-                if (data.period.isMonthly)
-                  'Total Attendance Days of ${data.period.label}: ${data.schoolDaysInPeriod}',
-                'Total Attendance Days of this term: ${data.schoolDaysInTerm}',
-              ],
-            ),
-          ],
-        );
-      },
+                ],
+              );
+            },
+          ),
+        ),
+      ),
     );
   }
 
-  /// Title and class line share the width with the print button; on a phone
-  /// the two lines stack rather than fighting the button for room.
-  Widget _header(ClassPerformance data) {
+  /// Title and class line share the width with the actions; on a phone the
+  /// lines stack rather than fighting the buttons for room.
+  Widget _header(BuildContext context, ClassPerformance data) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -288,11 +326,28 @@ class _ClassPerformancePageState extends ConsumerState<ClassPerformancePage> {
           ),
         ),
         const SizedBox(width: 12),
-        AppButton(
-          label: 'Print Result',
-          icon: Icons.print_outlined,
-          variant: AppButtonVariant.ghost,
-          onPressed: () => printClassPerformance(data),
+        Wrap(
+          spacing: 10,
+          children: [
+            // Marks are edited where they are entered — the same screen that
+            // owns the roster and the save, rather than a second editor.
+            AppButton(
+              label: 'Edit',
+              icon: Icons.edit_outlined,
+              variant: AppButtonVariant.ghost,
+              onPressed: () => Navigator.of(context).push<void>(
+                appPageRoute(
+                  (_) => MarksEntryPage(curriculumType: curriculumType),
+                ),
+              ),
+            ),
+            AppButton(
+              label: 'Print Result',
+              icon: Icons.print_outlined,
+              variant: AppButtonVariant.ghost,
+              onPressed: () => printClassPerformance(data),
+            ),
+          ],
         ),
       ],
     );

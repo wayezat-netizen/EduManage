@@ -4,6 +4,8 @@
 /// live in `data/repositories/mock/in_memory_exam_extras.dart`.
 library;
 
+import 'dart:typed_data';
+
 import '../entities/academic_calendar.dart';
 import '../entities/board.dart';
 import '../entities/enrichment.dart';
@@ -94,11 +96,16 @@ abstract class JuniorEnrichmentRepository {
   });
 
   Future<List<SyllabusDocument>> fetchSyllabus();
+
+  /// Stores the uploaded PDF and records it against the class. The title is
+  /// the file's own name — the screen asks for a file, not a form.
   Future<void> addSyllabus({
     required String classId,
     required String className,
-    required String title,
-    String? subjectName,
-    String? description,
+    required String fileName,
+    required Uint8List fileBytes,
   });
+
+  /// The bytes of a stored syllabus PDF, for opening or downloading it.
+  Future<Uint8List> readSyllabus(SyllabusDocument doc);
 }

@@ -185,6 +185,71 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
     ];
   });
 
+  /// One students query plus one attendance query for the WHOLE range, then
+  /// grouped by day in memory — instead of two queries per day, which is what
+  /// made a term report hundreds of sequential round trips.
+  @override
+  Future<Either<Failure, Map<DateTime, List<StudentAttendance>>>>
+  rosterForRange({
+    required String classId,
+    required DateTime from,
+    required DateTime to,
+  }) => guard(() async {
+    final students = await _remote.client
+        .from(Tables.students)
+        .select('id, full_name, roll_no')
+        .eq('section_id', classId)
+        .eq('status', 'active')
+        .isFilter('deleted_at', null)
+        .order('roll_no');
+    final attendance = await _remote.client
+        .from(Tables.attendance)
+        .select('student_id, status, remarks, attendance_date')
+        .eq('section_id', classId)
+        .gte('attendance_date', _dateOnly(from))
+        .lte('attendance_date', _dateOnly(to));
+
+    // day → studentId → row
+    final byDay = <DateTime, Map<String, Map<String, dynamic>>>{};
+    for (final row in attendance) {
+      final raw = row['attendance_date'];
+      final parsed = raw is String ? DateTime.tryParse(raw) : null;
+      if (parsed == null) continue;
+      final day = DateTime(parsed.year, parsed.month, parsed.day);
+      (byDay[day] ??= {})[row['student_id'] as String] = row;
+    }
+
+    // Every day in the range gets a roster — the same answer the single-day
+    // read gives, where an unmarked day still returns the class defaulted to
+    // present. Returning only marked days here would have quietly changed
+    // what every report counts as a school day.
+    final days = <DateTime>[
+      for (
+        var d = DateTime(from.year, from.month, from.day);
+        !d.isAfter(DateTime(to.year, to.month, to.day));
+        d = d.add(const Duration(days: 1))
+      )
+        d,
+    ];
+    return {
+      for (final day in days)
+        day: [
+          for (final student in students)
+            StudentAttendance(
+              studentId: student['id'] as String,
+              studentName: student['full_name'] as String? ?? '—',
+              rollNo: student['roll_no']?.toString() ?? '—',
+              status:
+                  (byDay[day] ?? const {})[student['id']]?['status'] as String? ??
+                  AttendanceStatus.present,
+              remarks:
+                  (byDay[day] ?? const {})[student['id']]?['remarks']
+                      as String?,
+            ),
+        ],
+    };
+  });
+
   /// Idempotent per (student, section, date): an existing row for the day is
   /// updated in place rather than duplicated. Matching is done on the primary
   /// key so this does not depend on a unique index existing on the table.

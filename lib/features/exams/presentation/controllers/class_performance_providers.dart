@@ -289,23 +289,32 @@ Future<_AttendanceTally> _tallyAttendance(
   final repository = ref.watch(attendanceRepositoryProvider);
   final tally = _AttendanceTally();
 
-  // Never walk into the future: days that have not happened are not absences.
+  // Never read into the future: days that have not happened are not absences.
   final today = dateOnly(DateTime.now());
   var end = period.termEnd;
   if (end.isAfter(today)) end = today;
+  if (end.isBefore(period.termStart)) return tally;
 
-  for (
-    var day = period.termStart;
-    !day.isAfter(end);
-    day = day.add(const Duration(days: 1))
-  ) {
+  // ONE read for the whole term. This used to be a day-by-day loop, which is
+  // two remote queries per school day — around 220 sequential round trips for
+  // a five-month term. Offline that was merely slow; against the live database
+  // it was enough to hang the app when a report was generated.
+  final result = await repository.rosterForRange(
+    classId: classId,
+    from: period.termStart,
+    to: end,
+  );
+  final byDay = result.getOrElse(
+    (_) => const <DateTime, List<StudentAttendance>>{},
+  );
+
+  for (final day in byDay.keys.toList()..sort()) {
+    final roster = byDay[day]!;
+    // A day nobody was marked on is not a school day.
+    if (roster.isEmpty) continue;
     if (day.weekday == DateTime.saturday || day.weekday == DateTime.sunday) {
       continue;
     }
-    final result = await repository.rosterForClass(classId: classId, date: day);
-    final roster = result.getOrElse((_) => const <StudentAttendance>[]);
-    // A day nobody was marked on is not a school day.
-    if (roster.isEmpty) continue;
 
     final inPeriod = !day.isBefore(period.start) && !day.isAfter(period.end);
     tally.schoolDaysInTerm++;
