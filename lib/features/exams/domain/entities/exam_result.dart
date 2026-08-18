@@ -18,7 +18,6 @@ library;
 import 'package:freezed_annotation/freezed_annotation.dart';
 import '../../../../core/constants/app_constants.dart';
 
-import 'grade_scale.dart';
 
 part 'exam_result.freezed.dart';
 
@@ -35,7 +34,7 @@ double passPercentageFor(String curriculumType) {
   }
 }
 
-String gradeFor(double percentage, String curriculumType) {
+String gradeFor(double percentage, [String curriculumType = CurriculumType.middle]) {
   switch (curriculumType) {
     case CurriculumType.cambridge:
       if (percentage >= 90) return 'A*';

@@ -33,7 +33,8 @@ import '../../features/finance/presentation/pages/student_fee_plan_page.dart';
 import '../../features/finance/presentation/pages/yearly_reports_page.dart';
 import '../../features/exams/presentation/pages/exam_list_page.dart';
 import '../../features/exams/presentation/pages/exam_assessment_page.dart';
-import '../../features/class_performance/presentation/pages/class_performance_page.dart';
+import '../../features/class_performance/presentation/pages/class_performance_page.dart'
+    as legacy_class_performance;
 import '../../features/exams/presentation/pages/marks_entry_page.dart';
 import '../../features/exams/presentation/pages/promotion_page.dart';
 import '../../features/exams/presentation/pages/report_card_page.dart';
@@ -373,7 +374,8 @@ Widget _pageFor(AppRole role, NavItem item) => switch ((role, item.path)) {
   ),
   (AppRole.admin, 'posts') => const OrganisationDirectoryPage(posts: true),
   (AppRole.admin, 'exam-assessments') => const ExamAssessmentPage(),
-  (AppRole.admin, 'class-performance') => const ClassPerformancePage(),
+  (AppRole.admin, 'class-performance') =>
+      const legacy_class_performance.ClassPerformancePage(),
   (AppRole.admin, 'assessment-weightages') => const AssessmentWeightagePage(),
   (AppRole.admin, 'subjects') => const SubjectsListScreen(),
   // Teachers/Staff management (audit §2). One entity + form, filtered views.

@@ -64,15 +64,6 @@ class FeeChallanRemoteDataSource {
       verifiedAt: r['verified_at'] == null ? null : DateTime.parse(r['verified_at']),
       rejectionReason: r['rejection_reason'],
       balanceAfter: (r['balance_after'] as num?)?.toDouble() ?? 0,
-      proofImageUrl: r['proof_image_url'],
-      // Rows written before verification existed carry no status; the entity's
-      // own default ('verified') is the right reading for those.
-      verificationStatus: r['verification_status'] ?? 'verified',
-      verifiedBy: r['verified_by'],
-      verifiedAt: r['verified_at'] == null
-          ? null
-          : DateTime.parse(r['verified_at']),
-      rejectionReason: r['rejection_reason'],
     );
   }
 

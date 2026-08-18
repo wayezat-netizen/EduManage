@@ -295,7 +295,7 @@ class _ReportTable extends StatelessWidget {
     );
   }
 
-  Widget _head(String text, {int columns = 1, int rows = 1, bool wide = false}) =>
+  Widget _head(String text, {int rows = 1, bool wide = false}) =>
       TableCell(
         verticalAlignment: TableCellVerticalAlignment.middle,
         child: SizedBox(
