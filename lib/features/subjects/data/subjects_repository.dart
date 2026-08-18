@@ -1,24 +1,125 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../../../app/di/providers.dart';
-import '../../../core/config/app_config.dart';
+import '../../../../app/di/providers.dart' show supabaseIsReady;
+import '../../../../core/config/app_config.dart';
+import '../../../../core/persistence/hive_boxes.dart';
+import '../../../../core/persistence/json_box_store.dart' show JsonBoxStore, persistInBackground;
+import '../../../features/attendance/data/repositories/mock/mock_attendance_data.dart' as roster;
+import 'subject_json.dart';
 import 'subject_model.dart';
 
 /// Supabase-backed subjects catalogue. Public API purani mock repository
 /// jaisi hi hai (fetchSubjects, fetchSubjectById, updateSubject,
 /// insertSubject) — isliye add/edit/list screens ko change nahi karna pada.
 class SubjectsRepository {
-  SubjectsRepository({SupabaseClient? client}) : _injected = client;
+  // ignore: prefer_initializing_formals
+  SubjectsRepository({SupabaseClient? client}) : _client = client;
 
-  final SupabaseClient? _injected;
+  final SupabaseClient? _client;
+  SupabaseClient get _supabaseClient => _client ?? Supabase.instance.client;
 
-  /// Resolved per call, not in the constructor: the screens build this
-  /// repository as a field initializer, so reaching for `Supabase.instance`
-  /// there took the whole screen down when Supabase had not been initialized
-  /// (tests, offline start-up). Now only an actual query fails, and the list
-  /// screen already renders that as an error state.
-  SupabaseClient get _client => _injected ?? Supabase.instance.client;
+  bool get _isOffline => !AppConfig.isConfigured || !supabaseIsReady;
+
+  static final _store = JsonBoxStore<SubjectModel>(
+    HiveBoxes.subjects,
+    encode: subjectToJson,
+    decode: subjectFromJson,
+    idOf: (s) => s.id,
+  );
+
+  static final List<SubjectModel> _offlineSubjects = _loadOffline();
+
+  static List<SubjectModel> _loadOffline() {
+    if (_store.isEmpty) {
+      final seeded = _seedSubjects();
+      _store.putAll(seeded);
+      return seeded;
+    }
+    return _store.readAll();
+  }
+
+  static List<SubjectModel> _seedSubjects() {
+    final list = <SubjectModel>[];
+
+    List<String> getSubjectsForClass(String classId) {
+      if (classId.contains('ece')) {
+        return ['English', 'Sindhi', 'Math', 'General Knowledge', 'Art'];
+      }
+      if (classId.contains('class-1') || classId.contains('class-2')) {
+        return ['English', 'Math', 'Sindhi', 'Science', 'S.St', 'Urdu', 'Islamiyat', 'Art'];
+      }
+      if (classId.contains('class-3') || classId.contains('class-4') || classId.contains('class-5')) {
+        return ['English', 'Math', 'Sindhi', 'Science', 'S.St', 'Urdu', 'Islamiyat', 'Art', 'Computer'];
+      }
+      if (classId.contains('class-6') || classId.contains('class-7') || classId.contains('class-8')) {
+        return ['English', 'Math', 'Science', 'S.St', 'Computer', 'Islamiat', 'H.Q', 'Urdu', 'Sindhi'];
+      }
+      if (classId.contains('class-9')) {
+        return ['English', 'Math', 'Biology', 'Computer Science', 'Chemistry', 'Physics', 'Islamiat', 'Sindhi'];
+      }
+      if (classId.contains('class-10')) {
+        return ['English', 'Math', 'Biology', 'Computer Science', 'Chemistry', 'Physics', 'Pakistan Study', 'Urdu'];
+      }
+      if (classId.contains('class-11')) {
+        return ['English', 'Physics', 'Urdu', 'Islamiat', 'Math', 'Biology', 'Chemistry', 'Computer Science'];
+      }
+      if (classId.contains('class-12')) {
+        return ['English', 'Physics', 'P.S', 'Sindhi', 'Math', 'Biology', 'Chemistry', 'Computer Science'];
+      }
+      return ['English', 'Math', 'Science'];
+    }
+
+    String getSectionName(String classId) {
+      if (classId.contains('ece')) return 'ECE';
+      if (classId.contains('class-1') || classId.contains('class-2') || classId.contains('class-3') || classId.contains('class-4') || classId.contains('class-5')) {
+        return 'Junior';
+      }
+      if (classId.contains('class-6') || classId.contains('class-7') || classId.contains('class-8')) {
+        return 'Middle';
+      }
+      if (classId.contains('class-9') || classId.contains('class-10')) {
+        return 'Board';
+      }
+      return 'Cambridge';
+    }
+
+    String getTeacherIdAndName(String subject, String classId) {
+      final seed = (subject + classId).codeUnits.fold<int>(0, (a, b) => a + b);
+      final staffId = (seed % 12) + 1; // staff-1 to staff-12
+      final teacherNames = [
+        'Ahmed Raza', 'Fatima Noor', 'Ayesha Khan', 'Wayez Ahmad',
+        'Hafsa Eman', 'Tariq Mahmood', 'Aisha Malik', 'Muhammad Bilal',
+        'Zainab Bibi', 'Khurram Shahzad', 'Sadia Yusuf', 'Zeeshan Ali'
+      ];
+      return 'staff-$staffId|${teacherNames[staffId - 1]}';
+    }
+
+    int idSeq = 1000;
+    for (final c in roster.seedClasses) {
+      final subjects = getSubjectsForClass(c.id);
+      for (final subName in subjects) {
+        final teacher = getTeacherIdAndName(subName, c.id);
+        final teacherParts = teacher.split('|');
+        final teacherId = teacherParts.first;
+        final teacherName = teacherParts.last;
+
+        list.add(SubjectModel(
+          id: 'subj-${idSeq++}',
+          name: subName,
+          status: 'active',
+          classId: c.id,
+          className: c.name,
+          sectionName: getSectionName(c.id),
+          teacherId: teacherId,
+          teacherName: teacherName,
+          createdAt: DateTime.now(),
+        ));
+      }
+    }
+
+    return list;
+  }
 
   // App-wide pattern: school_id RLS policies mein already `current_school_id()`
   // Postgres function se resolve hota hai (staff/admin policies dekhein).
@@ -28,7 +129,7 @@ class SubjectsRepository {
 
   Future<String> _schoolId() async {
     if (_cachedSchoolId != null) return _cachedSchoolId!;
-    final result = await _client.rpc('current_school_id');
+    final result = await _supabaseClient.rpc('current_school_id');
     if (result == null) {
       throw StateError(
         'current_school_id() returned null — user profile has no school_id, or not logged in.',
@@ -47,7 +148,20 @@ class SubjectsRepository {
       'staff!subjects_teacher_id_fkey(full_name)';
 
   Future<List<SubjectModel>> fetchSubjects({String? searchTerm}) async {
-    final rows = await _client
+    if (_isOffline) {
+      if (searchTerm == null || searchTerm.trim().isEmpty) {
+        return List.unmodifiable(_offlineSubjects);
+      }
+      final term = searchTerm.trim().toLowerCase();
+      return _offlineSubjects
+          .where((s) =>
+              s.name.toLowerCase().contains(term) ||
+              s.className.toLowerCase().contains(term) ||
+              (s.teacherName ?? '').toLowerCase().contains(term))
+          .toList();
+    }
+
+    final rows = await _supabaseClient
         .from('subjects')
         .select(_selectWithJoins)
         .order('name');
@@ -70,7 +184,10 @@ class SubjectsRepository {
   }
 
   Future<SubjectModel> fetchSubjectById(String id) async {
-    final row = await _client
+    if (_isOffline) {
+      return _offlineSubjects.firstWhere((s) => s.id == id);
+    }
+    final row = await _supabaseClient
         .from('subjects')
         .select(_selectWithJoins)
         .eq('id', id)
@@ -85,7 +202,26 @@ class SubjectsRepository {
     String? teacherName, // unused — teacher name aata hai join se
     required String status,
   }) async {
-    await _client.from('subjects').update({
+    if (_isOffline) {
+      final index = _offlineSubjects.indexWhere((s) => s.id == id);
+      if (index != -1) {
+        final existing = _offlineSubjects[index];
+        _offlineSubjects[index] = SubjectModel(
+          id: existing.id,
+          name: name,
+          status: status,
+          classId: existing.classId,
+          className: existing.className,
+          sectionName: existing.sectionName,
+          teacherId: teacherId,
+          teacherName: teacherName,
+          createdAt: existing.createdAt,
+        );
+        persistInBackground(_store.put(_offlineSubjects[index]), 'subject $id');
+      }
+      return;
+    }
+    await _supabaseClient.from('subjects').update({
       'name': name,
       'teacher_id': teacherId,
       'deleted_at':
@@ -103,8 +239,24 @@ class SubjectsRepository {
     required String status,
     String? curriculumType,
   }) async {
+    if (_isOffline) {
+      final subject = SubjectModel(
+        id: DateTime.now().millisecondsSinceEpoch.toString(),
+        name: name,
+        status: status,
+        classId: classId,
+        className: className,
+        sectionName: sectionName,
+        teacherId: teacherId,
+        teacherName: teacherName,
+        createdAt: DateTime.now(),
+      );
+      _offlineSubjects.add(subject);
+      persistInBackground(_store.put(subject), 'subject ${subject.id}');
+      return;
+    }
     final schoolId = await _schoolId();
-    await _client.from('subjects').insert({
+    await _supabaseClient.from('subjects').insert({
       'school_id': schoolId,
       'class_id': classId,
       'name': name,

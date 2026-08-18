@@ -15,6 +15,7 @@ _$AppUserDtoImpl _$$AppUserDtoImplFromJson(Map<String, dynamic> json) =>
       role: json['role'] as String,
       avatarUrl: json['avatar_url'] as String?,
       studentId: json['student_id'] as String?,
+      needsPasswordChange: json['needs_password_change'] as bool? ?? false,
     );
 
 Map<String, dynamic> _$$AppUserDtoImplToJson(_$AppUserDtoImpl instance) =>
@@ -26,4 +27,5 @@ Map<String, dynamic> _$$AppUserDtoImplToJson(_$AppUserDtoImpl instance) =>
       'role': instance.role,
       'avatar_url': instance.avatarUrl,
       'student_id': instance.studentId,
+      'needs_password_change': instance.needsPasswordChange,
     };

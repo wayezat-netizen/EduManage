@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../app/di/providers.dart';
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/widgets.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
@@ -64,18 +65,8 @@ class _PaymentVerificationPageState extends ConsumerState<PaymentVerificationPag
                   border: Border.all(color: t.border),
                 ),
                 clipBehavior: Clip.antiAlias,
-                // An uploaded proof is a URL. Anything else (the local
-                // attach-proof stand-in) has no file behind it, so it draws the
-                // summary card below rather than reaching for a bundled asset
-                // that does not exist.
-                child:
-                    (payment.proofImageUrl?.startsWith('http') ?? false)
-                    ? Image.network(
-                        payment.proofImageUrl!,
-                        fit: BoxFit.contain,
-                        errorBuilder: (_, _, _) =>
-                            _buildPlaceholderReceipt(t, payment),
-                      )
+                child: payment.proofImageUrl != null && payment.proofImageUrl!.isNotEmpty
+                    ? _AdminPrivateProofImage(path: payment.proofImageUrl!)
                     : _buildPlaceholderReceipt(t, payment),
               ),
               const SizedBox(height: 16),
@@ -224,7 +215,8 @@ class _PaymentVerificationPageState extends ConsumerState<PaymentVerificationPag
       child: AsyncView<List<FeePayment>>(
         value: paymentsAsync,
         refresh: feePaymentsProvider,
-        builder: (payments) {
+        builder: (allPayments) {
+          final payments = List<FeePayment>.from(allPayments);
           final pendingList = payments.where((p) => p.verificationStatus == 'pending').toList();
           final verifiedList = payments.where((p) => p.verificationStatus == 'verified').toList();
           final rejectedList = payments.where((p) => p.verificationStatus == 'rejected').toList();
@@ -373,6 +365,25 @@ class _PaymentVerificationPageState extends ConsumerState<PaymentVerificationPag
           );
         },
       ),
+    );
+  }
+}
+
+class _AdminPrivateProofImage extends ConsumerWidget {
+  const _AdminPrivateProofImage({required this.path});
+  final String path;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final future = path.startsWith('http')
+        ? Future<String>.value(path)
+        : ref.read(supabaseClientProvider).storage.from('payment-proofs').createSignedUrl(path, 300);
+    return FutureBuilder<String>(
+      future: future,
+      builder: (context, snapshot) {
+        if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
+        return Image.network(snapshot.data!, fit: BoxFit.contain);
+      },
     );
   }
 }

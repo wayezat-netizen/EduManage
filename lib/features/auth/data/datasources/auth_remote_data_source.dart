@@ -48,25 +48,26 @@ class AuthRemoteDataSource {
     required String oldPassword,
     required String newPassword,
   }) async {
-    final user = _client.auth.currentUser;
-    if (user?.email == null) {
-      throw const AuthException('Your session has expired. Please sign in again.');
-    }
-    // Re-authentication prevents a borrowed, unlocked session from changing
-    // credentials without knowing the existing password.
+    // The Edge Function does what a client cannot: it verifies the current
+    // password, updates it with the service role, and clears the server-owned
+    // `needs_password_change` flag in one trusted step. Doing this client-side
+    // (`auth.updateUser`) would change the password but leave that flag set,
+    // so the forced-change screen would ask again on the next sign-in.
     try {
-      await _client.auth.signInWithPassword(
-        email: user!.email!,
-        password: oldPassword,
+      await _client.functions.invoke(
+        'change-password',
+        body: {'oldPassword': oldPassword, 'newPassword': newPassword},
       );
-    } on AuthException {
-      // GoTrue answers a bad password with "Invalid login credentials", which
-      // reads as a broken session on a change-password form.
-      throw const AuthException('Your current password is incorrect.');
+    } on FunctionException catch (e) {
+      // The function answers a refusal with `{"error": "..."}` and a 4xx, which
+      // arrives here as a status code. Surface its own wording — "Current
+      // password is incorrect" is the whole point of the round trip.
+      final details = e.details;
+      final message = details is Map && details['error'] is String
+          ? details['error'] as String
+          : 'Could not change your password. Please try again.';
+      throw AuthException(message);
     }
-    // Writes the new password to the auth database; every later sign-in checks
-    // against it, and other sessions keep working until their token expires.
-    await _client.auth.updateUser(UserAttributes(password: newPassword));
   }
 
   /// Emits `true` when authenticated, `false` otherwise.

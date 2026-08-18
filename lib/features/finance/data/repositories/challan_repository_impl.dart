@@ -90,6 +90,7 @@ class ChallanRepositoryImpl implements ChallanRepository {
       amount: amount,
       method: method,
       note: note,
+      proofImageUrl: proofImageUrl,
       paidDate: paidDate,
     );
   });
@@ -150,8 +151,15 @@ class ChallanRepositoryImpl implements ChallanRepository {
     if (plan.studentId == null) {
       throw Exception('Plan has no student — only student plans bill.');
     }
-    // Idempotent: wipe this plan's previous installment challans first.
-    await _ds.deleteChallansForPlan(plan.id);
+    // Never rebuild an already-issued schedule. A parent may have paid or
+    // partially paid one installment; deleting/replacing it would rewrite the
+    // original billing history. Edits apply to an individual current challan
+    // and are audit-logged by the database trigger instead.
+    final existing = (await _ds.fetchChallans())
+        .where((c) => c.feePlanId == plan.id && c.installmentNumber != null)
+        .toList()
+      ..sort((a, b) => (a.installmentNumber ?? 0).compareTo(b.installmentNumber ?? 0));
+    if (existing.isNotEmpty) return existing;
 
     final schedule = plan.schedule(tuitionDiscountPercent: tuitionDiscountPercent);
     final created = <FeeChallan>[];

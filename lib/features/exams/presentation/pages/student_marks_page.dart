@@ -87,7 +87,7 @@ class StudentMarksPage extends ConsumerWidget {
                       AppColumn(
                         label: 'Marks',
                         numeric: true,
-                        cell: (s) => MarksCell(s.obtained, s.maxMarks),
+                        cell: (s) => MarksCell(s.obtained, s.maxMarks, curriculumType: s.curriculumType),
                       ),
                       AppColumn(
                         label: 'Result',

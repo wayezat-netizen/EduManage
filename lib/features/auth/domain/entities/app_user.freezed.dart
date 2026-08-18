@@ -24,6 +24,7 @@ mixin _$AppUser {
   AppRole get role => throw _privateConstructorUsedError;
   String? get avatarUrl => throw _privateConstructorUsedError;
   String? get studentId => throw _privateConstructorUsedError;
+  bool get needsPasswordChange => throw _privateConstructorUsedError;
 
   /// Create a copy of AppUser
   /// with the given fields replaced by the non-null parameter values.
@@ -44,6 +45,7 @@ abstract class $AppUserCopyWith<$Res> {
     AppRole role,
     String? avatarUrl,
     String? studentId,
+    bool needsPasswordChange,
   });
 }
 
@@ -69,6 +71,7 @@ class _$AppUserCopyWithImpl<$Res, $Val extends AppUser>
     Object? role = null,
     Object? avatarUrl = freezed,
     Object? studentId = freezed,
+    Object? needsPasswordChange = null,
   }) {
     return _then(
       _value.copyWith(
@@ -100,6 +103,10 @@ class _$AppUserCopyWithImpl<$Res, $Val extends AppUser>
                 ? _value.studentId
                 : studentId // ignore: cast_nullable_to_non_nullable
                       as String?,
+            needsPasswordChange: null == needsPasswordChange
+                ? _value.needsPasswordChange
+                : needsPasswordChange // ignore: cast_nullable_to_non_nullable
+                      as bool,
           )
           as $Val,
     );
@@ -122,6 +129,7 @@ abstract class _$$AppUserImplCopyWith<$Res> implements $AppUserCopyWith<$Res> {
     AppRole role,
     String? avatarUrl,
     String? studentId,
+    bool needsPasswordChange,
   });
 }
 
@@ -146,6 +154,7 @@ class __$$AppUserImplCopyWithImpl<$Res>
     Object? role = null,
     Object? avatarUrl = freezed,
     Object? studentId = freezed,
+    Object? needsPasswordChange = null,
   }) {
     return _then(
       _$AppUserImpl(
@@ -177,6 +186,10 @@ class __$$AppUserImplCopyWithImpl<$Res>
             ? _value.studentId
             : studentId // ignore: cast_nullable_to_non_nullable
                   as String?,
+        needsPasswordChange: null == needsPasswordChange
+            ? _value.needsPasswordChange
+            : needsPasswordChange // ignore: cast_nullable_to_non_nullable
+                  as bool,
       ),
     );
   }
@@ -193,6 +206,7 @@ class _$AppUserImpl implements _AppUser {
     required this.role,
     this.avatarUrl,
     this.studentId,
+    this.needsPasswordChange = false,
   });
 
   @override
@@ -209,10 +223,13 @@ class _$AppUserImpl implements _AppUser {
   final String? avatarUrl;
   @override
   final String? studentId;
+  @override
+  @JsonKey()
+  final bool needsPasswordChange;
 
   @override
   String toString() {
-    return 'AppUser(id: $id, schoolId: $schoolId, fullName: $fullName, email: $email, role: $role, avatarUrl: $avatarUrl, studentId: $studentId)';
+    return 'AppUser(id: $id, schoolId: $schoolId, fullName: $fullName, email: $email, role: $role, avatarUrl: $avatarUrl, studentId: $studentId, needsPasswordChange: $needsPasswordChange)';
   }
 
   @override
@@ -230,7 +247,9 @@ class _$AppUserImpl implements _AppUser {
             (identical(other.avatarUrl, avatarUrl) ||
                 other.avatarUrl == avatarUrl) &&
             (identical(other.studentId, studentId) ||
-                other.studentId == studentId));
+                other.studentId == studentId) &&
+            (identical(other.needsPasswordChange, needsPasswordChange) ||
+                other.needsPasswordChange == needsPasswordChange));
   }
 
   @override
@@ -243,6 +262,7 @@ class _$AppUserImpl implements _AppUser {
     role,
     avatarUrl,
     studentId,
+    needsPasswordChange,
   );
 
   /// Create a copy of AppUser
@@ -263,6 +283,7 @@ abstract class _AppUser implements AppUser {
     required final AppRole role,
     final String? avatarUrl,
     final String? studentId,
+    final bool needsPasswordChange,
   }) = _$AppUserImpl;
 
   @override
@@ -279,6 +300,8 @@ abstract class _AppUser implements AppUser {
   String? get avatarUrl;
   @override
   String? get studentId;
+  @override
+  bool get needsPasswordChange;
 
   /// Create a copy of AppUser
   /// with the given fields replaced by the non-null parameter values.

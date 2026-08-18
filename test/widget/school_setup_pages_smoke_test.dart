@@ -7,6 +7,7 @@
 // shape that renders fine on a wide monitor and throws a layout exception on a
 // narrow one. A render-only assertion would not have caught that.
 
+import 'package:edumanage/core/config/school_identity.dart';
 import 'package:edumanage/core/theme/app_themes.dart';
 import 'package:edumanage/core/widgets/widgets.dart';
 import 'package:edumanage/features/school_setup/presentation/pages/academic_years_page.dart';
@@ -111,7 +112,9 @@ void main() {
     tester,
   ) async {
     await pump(tester, const SchoolDirectoryPage(), desktop);
-    expect(find.text('EduManage Demo School'), findsWidgets);
+    // The school's real identity is a single source of truth now — asserting
+    // the literal would break every time the customer name changes.
+    expect(find.text(SchoolIdentity.name), findsWidgets);
     expect(find.text('Contact Information'), findsOneWidget);
     expect(find.text('Address'), findsOneWidget);
     expect(find.text('Academic Calendar'), findsOneWidget);

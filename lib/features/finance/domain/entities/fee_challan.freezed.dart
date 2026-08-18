@@ -29,7 +29,8 @@ mixin _$FeeChallan {
   String get status => throw _privateConstructorUsedError;
   DateTime? get paidDate => throw _privateConstructorUsedError;
   String? get challanNo => throw _privateConstructorUsedError;
-  int? get installmentNumber =>
+  int? get installmentNumber => throw _privateConstructorUsedError;
+  String? get feePlanId =>
       throw _privateConstructorUsedError; // ---- Printed challan details (used by the PDF renderer) -----------------
   String? get contactNo => throw _privateConstructorUsedError;
   String? get guardianCnic => throw _privateConstructorUsedError;
@@ -82,6 +83,7 @@ abstract class $FeeChallanCopyWith<$Res> {
     DateTime? paidDate,
     String? challanNo,
     int? installmentNumber,
+    String? feePlanId,
     String? contactNo,
     String? guardianCnic,
     String? schoolAccountNo,
@@ -121,6 +123,7 @@ class _$FeeChallanCopyWithImpl<$Res, $Val extends FeeChallan>
     Object? paidDate = freezed,
     Object? challanNo = freezed,
     Object? installmentNumber = freezed,
+    Object? feePlanId = freezed,
     Object? contactNo = freezed,
     Object? guardianCnic = freezed,
     Object? schoolAccountNo = freezed,
@@ -184,6 +187,10 @@ class _$FeeChallanCopyWithImpl<$Res, $Val extends FeeChallan>
                 ? _value.installmentNumber
                 : installmentNumber // ignore: cast_nullable_to_non_nullable
                       as int?,
+            feePlanId: freezed == feePlanId
+                ? _value.feePlanId
+                : feePlanId // ignore: cast_nullable_to_non_nullable
+                      as String?,
             contactNo: freezed == contactNo
                 ? _value.contactNo
                 : contactNo // ignore: cast_nullable_to_non_nullable
@@ -245,6 +252,7 @@ abstract class _$$FeeChallanImplCopyWith<$Res>
     DateTime? paidDate,
     String? challanNo,
     int? installmentNumber,
+    String? feePlanId,
     String? contactNo,
     String? guardianCnic,
     String? schoolAccountNo,
@@ -283,6 +291,7 @@ class __$$FeeChallanImplCopyWithImpl<$Res>
     Object? paidDate = freezed,
     Object? challanNo = freezed,
     Object? installmentNumber = freezed,
+    Object? feePlanId = freezed,
     Object? contactNo = freezed,
     Object? guardianCnic = freezed,
     Object? schoolAccountNo = freezed,
@@ -346,6 +355,10 @@ class __$$FeeChallanImplCopyWithImpl<$Res>
             ? _value.installmentNumber
             : installmentNumber // ignore: cast_nullable_to_non_nullable
                   as int?,
+        feePlanId: freezed == feePlanId
+            ? _value.feePlanId
+            : feePlanId // ignore: cast_nullable_to_non_nullable
+                  as String?,
         contactNo: freezed == contactNo
             ? _value.contactNo
             : contactNo // ignore: cast_nullable_to_non_nullable
@@ -400,6 +413,7 @@ class _$FeeChallanImpl extends _FeeChallan {
     this.paidDate,
     this.challanNo,
     this.installmentNumber,
+    this.feePlanId,
     this.contactNo,
     this.guardianCnic,
     this.schoolAccountNo,
@@ -436,6 +450,8 @@ class _$FeeChallanImpl extends _FeeChallan {
   final String? challanNo;
   @override
   final int? installmentNumber;
+  @override
+  final String? feePlanId;
   // ---- Printed challan details (used by the PDF renderer) -----------------
   @override
   final String? contactNo;
@@ -472,7 +488,7 @@ class _$FeeChallanImpl extends _FeeChallan {
 
   @override
   String toString() {
-    return 'FeeChallan(id: $id, schoolId: $schoolId, studentId: $studentId, studentName: $studentName, className: $className, title: $title, amount: $amount, issueDate: $issueDate, dueDate: $dueDate, status: $status, paidDate: $paidDate, challanNo: $challanNo, installmentNumber: $installmentNumber, contactNo: $contactNo, guardianCnic: $guardianCnic, schoolAccountNo: $schoolAccountNo, footerNote: $footerNote, amountPaid: $amountPaid, arrears: $arrears, carriedToChallanId: $carriedToChallanId, billingPeriod: $billingPeriod)';
+    return 'FeeChallan(id: $id, schoolId: $schoolId, studentId: $studentId, studentName: $studentName, className: $className, title: $title, amount: $amount, issueDate: $issueDate, dueDate: $dueDate, status: $status, paidDate: $paidDate, challanNo: $challanNo, installmentNumber: $installmentNumber, feePlanId: $feePlanId, contactNo: $contactNo, guardianCnic: $guardianCnic, schoolAccountNo: $schoolAccountNo, footerNote: $footerNote, amountPaid: $amountPaid, arrears: $arrears, carriedToChallanId: $carriedToChallanId, billingPeriod: $billingPeriod)';
   }
 
   @override
@@ -501,6 +517,8 @@ class _$FeeChallanImpl extends _FeeChallan {
                 other.challanNo == challanNo) &&
             (identical(other.installmentNumber, installmentNumber) ||
                 other.installmentNumber == installmentNumber) &&
+            (identical(other.feePlanId, feePlanId) ||
+                other.feePlanId == feePlanId) &&
             (identical(other.contactNo, contactNo) ||
                 other.contactNo == contactNo) &&
             (identical(other.guardianCnic, guardianCnic) ||
@@ -534,6 +552,7 @@ class _$FeeChallanImpl extends _FeeChallan {
     paidDate,
     challanNo,
     installmentNumber,
+    feePlanId,
     contactNo,
     guardianCnic,
     schoolAccountNo,
@@ -568,6 +587,7 @@ abstract class _FeeChallan extends FeeChallan {
     final DateTime? paidDate,
     final String? challanNo,
     final int? installmentNumber,
+    final String? feePlanId,
     final String? contactNo,
     final String? guardianCnic,
     final String? schoolAccountNo,
@@ -604,7 +624,9 @@ abstract class _FeeChallan extends FeeChallan {
   @override
   String? get challanNo;
   @override
-  int? get installmentNumber; // ---- Printed challan details (used by the PDF renderer) -----------------
+  int? get installmentNumber;
+  @override
+  String? get feePlanId; // ---- Printed challan details (used by the PDF renderer) -----------------
   @override
   String? get contactNo;
   @override

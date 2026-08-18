@@ -1,6 +1,7 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../../core/error/failure.dart';
 import '../../../../core/theme/app_tokens.dart';
@@ -168,6 +169,14 @@ class _SummaryView extends ConsumerWidget {
           value: summary.classesToday.toString(),
           icon: Icons.schedule_rounded,
           tint: t.royal,
+        ),
+        StatCard(
+          label: 'My Performance',
+          value: 'View report',
+          icon: Icons.insights_rounded,
+          tint: t.royal,
+          caption: 'Monthly and term progress',
+          onTap: () => context.go('/student/reportcard'),
         ),
       ],
       tableCard: tableCardContent,

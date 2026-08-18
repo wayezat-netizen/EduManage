@@ -17,7 +17,7 @@ List<StudentTransfer> _seed() => [
     direction: TransferDirection.inbound,
     branchName: 'City Campus',
     transferDate: DateTime(2026, 5, 10),
-    className: 'Grade 7 - B',
+    className: 'Middle 7 - B',
     finalized: false,
   ),
   StudentTransfer(
@@ -27,7 +27,7 @@ List<StudentTransfer> _seed() => [
     direction: TransferDirection.outbound,
     branchName: 'North Campus',
     transferDate: DateTime(2026, 4, 2),
-    className: 'Grade 8 - A',
+    className: 'Middle 8 - A',
   ),
 ];
 

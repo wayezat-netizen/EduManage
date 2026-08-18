@@ -20,5 +20,6 @@ class AppUser with _$AppUser {
     required AppRole role,
     String? avatarUrl,
     String? studentId,
+    @Default(false) bool needsPasswordChange,
   }) = _AppUser;
 }

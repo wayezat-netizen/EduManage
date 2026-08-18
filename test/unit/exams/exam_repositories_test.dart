@@ -18,13 +18,13 @@ void main() {
     test('maps percentages to the grade scale', () {
       // Scale per exam_result.dart: A+ ≥90, A ≥80, B+ ≥70, B ≥60, C ≥50,
       // D ≥40, R (reappear) <40.
-      expect(gradeFor(95), 'A+');
-      expect(gradeFor(85), 'A');
-      expect(gradeFor(72), 'B+');
-      expect(gradeFor(65), 'B');
-      expect(gradeFor(55), 'C');
-      expect(gradeFor(45), 'D');
-      expect(gradeFor(30), 'R');
+      expect(gradeFor(95, CurriculumType.middle), 'A+');
+      expect(gradeFor(85, CurriculumType.middle), 'A');
+      expect(gradeFor(72, CurriculumType.middle), 'B+');
+      expect(gradeFor(65, CurriculumType.middle), 'B');
+      expect(gradeFor(55, CurriculumType.middle), 'C');
+      expect(gradeFor(45, CurriculumType.middle), 'D');
+      expect(gradeFor(30, CurriculumType.middle), 'R');
     });
   });
 

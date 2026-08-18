@@ -15,7 +15,7 @@ List<ActivityLogEntry> seedActivity() {
     ActivityLogEntry(
       iconKey: 'payment',
       boldPrefix: 'Rs 12,000',
-      text: ' in fee challans cleared for Grade 6 - A.',
+      text: ' in fee challans cleared for Middle 6 - A.',
       timestamp: minutesAgo(12),
     ),
     ActivityLogEntry(

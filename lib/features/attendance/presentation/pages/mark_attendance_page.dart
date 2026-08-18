@@ -7,6 +7,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
@@ -185,6 +186,7 @@ class _MarkAttendancePageState extends ConsumerState<MarkAttendancePage> {
             classesAsync: classesAsync,
             selectedClass: selectedClass,
             selectedGroup: ref.watch(selectedGroupProvider),
+            selectedTerm: ref.watch(selectedTermProvider),
             date: date,
             saving: _saving,
             canSave: selectedClass != null &&
@@ -194,6 +196,7 @@ class _MarkAttendancePageState extends ConsumerState<MarkAttendancePage> {
             onClassChanged: (id) =>
                 ref.read(selectedClassProvider.notifier).state = id,
             onGroupChanged: (g) => ref.read(selectedGroupProvider.notifier).state = g,
+            onTermChanged: (t) => ref.read(selectedTermProvider.notifier).state = t ?? 'Term 1',
             onPickDate: _pickDate,
             onMarkAllPresent: _isWeeklyView
                 ? null
@@ -201,6 +204,12 @@ class _MarkAttendancePageState extends ConsumerState<MarkAttendancePage> {
                     .read(markAttendanceControllerProvider.notifier)
                     .markAll(AttendanceStatus.present),
             onSave: _save,
+            onExportCsv: selectedClass != null &&
+                    (_isWeeklyView
+                        ? (weeklyRoster.valueOrNull?.dailyRosters.isNotEmpty ?? false)
+                        : (roster.valueOrNull?.isNotEmpty ?? false))
+                ? _exportCsv
+                : null,
           ),
           const SizedBox(height: 20),
           if (selectedClass == null)
@@ -267,6 +276,107 @@ class _MarkAttendancePageState extends ConsumerState<MarkAttendancePage> {
       ref.read(selectedDateProvider.notifier).state = dateOnly(picked);
     }
   }
+
+  void _exportCsv() {
+    final date = ref.read(selectedDateProvider);
+    final isWeekly = _isWeeklyView;
+    final dailyRoster = ref.read(markAttendanceControllerProvider).valueOrNull;
+    final weeklyRoster = ref.read(weeklyAttendanceControllerProvider).valueOrNull;
+    final selectedTerm = ref.read(selectedTermProvider);
+
+    final buffer = StringBuffer();
+    if (isWeekly) {
+      final monday = date.subtract(Duration(days: date.weekday - 1));
+      final weekDays = List.generate(7, (index) => monday.add(Duration(days: index)));
+      buffer.write('RollNo,StudentName,Term');
+      for (final d in weekDays) {
+        buffer.write(',${DateFormat('yyyy-MM-dd').format(d)}');
+      }
+      buffer.write('\n');
+
+      if (weeklyRoster != null) {
+        final studentMap = <String, String>{};
+        final studentRollMap = <String, String>{};
+        for (final roster in weeklyRoster.dailyRosters.values) {
+          for (final s in roster) {
+            studentMap[s.studentId] = s.studentName;
+            studentRollMap[s.studentId] = s.rollNo;
+          }
+        }
+        for (final id in studentMap.keys) {
+          buffer.write('${studentRollMap[id]},${studentMap[id]},$selectedTerm');
+          for (final d in weekDays) {
+            final dayRoster = weeklyRoster.dailyRosters[dateOnly(d)] ?? [];
+            final record = dayRoster.where((r) => r.studentId == id);
+            final status = record.isEmpty ? 'present' : record.first.status;
+            buffer.write(',$status');
+          }
+          buffer.write('\n');
+        }
+      }
+    } else {
+      buffer.writeln('RollNo,StudentName,Date,Status,Remarks,Term');
+      if (dailyRoster != null) {
+        for (final r in dailyRoster) {
+          buffer.writeln('${r.rollNo},${r.studentName},${DateFormat('yyyy-MM-dd').format(date)},${r.status},${r.remarks ?? ""},$selectedTerm');
+        }
+      }
+    }
+
+    final csvText = buffer.toString();
+
+    showDialog<void>(
+      context: context,
+      builder: (ctx) {
+        final t = Theme.of(ctx).extension<AppTokens>()!;
+        return AlertDialog(
+          title: const Text('Export Attendance CSV'),
+          content: SizedBox(
+            width: 500,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text('Review and copy the generated CSV data below:'),
+                const SizedBox(height: 12),
+                Container(
+                  constraints: const BoxConstraints(maxHeight: 250),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: t.bg,
+                    borderRadius: BorderRadius.circular(t.radiusSm),
+                    border: Border.all(color: t.border),
+                  ),
+                  child: SingleChildScrollView(
+                    child: Text(
+                      csvText,
+                      style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Close'),
+            ),
+            FilledButton.icon(
+              onPressed: () async {
+                await Clipboard.setData(ClipboardData(text: csvText));
+                if (!ctx.mounted) return;
+                Navigator.pop(ctx);
+                AppSnackbar.success(ctx, 'CSV copied to clipboard!');
+              },
+              icon: const Icon(Icons.copy_rounded, size: 16),
+              label: const Text('Copy to Clipboard'),
+            ),
+          ],
+        );
+      },
+    );
+  }
 }
 
 class _ViewToggleButton extends StatelessWidget {
@@ -312,27 +422,33 @@ class _Controls extends ConsumerWidget {
     required this.classesAsync,
     required this.selectedClass,
     required this.selectedGroup,
+    required this.selectedTerm,
     required this.date,
     required this.saving,
     required this.canSave,
     required this.onClassChanged,
     required this.onGroupChanged,
+    required this.onTermChanged,
     required this.onPickDate,
     required this.onMarkAllPresent,
     required this.onSave,
+    required this.onExportCsv,
   });
 
   final AsyncValue<List<dynamic>> classesAsync;
   final String? selectedClass;
   final String? selectedGroup;
+  final String selectedTerm;
   final DateTime date;
   final bool saving;
   final bool canSave;
   final ValueChanged<String?> onClassChanged;
   final ValueChanged<String?> onGroupChanged;
+  final ValueChanged<String?> onTermChanged;
   final VoidCallback onPickDate;
   final VoidCallback? onMarkAllPresent;
   final VoidCallback onSave;
+  final VoidCallback? onExportCsv;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -357,6 +473,20 @@ class _Controls extends ConsumerWidget {
                 DropdownMenuItem(value: 'cambridge', child: Text('Cambridge')),
               ],
               onChanged: onGroupChanged,
+            ),
+          ),
+          SizedBox(
+            width: 140,
+            child: DropdownButtonFormField<String>(
+              initialValue: selectedTerm,
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'Term', isDense: true),
+              items: const [
+                DropdownMenuItem(value: 'Term 1', child: Text('Term 1')),
+                DropdownMenuItem(value: 'Term 2', child: Text('Term 2')),
+                DropdownMenuItem(value: 'Term 3', child: Text('Term 3')),
+              ],
+              onChanged: onTermChanged,
             ),
           ),
           SizedBox(
@@ -418,6 +548,11 @@ class _Controls extends ConsumerWidget {
                   },
             icon: const Icon(Icons.upload_file_rounded, size: 18),
             label: const Text('Import CSV'),
+          ),
+          OutlinedButton.icon(
+            onPressed: onExportCsv,
+            icon: const Icon(Icons.download_rounded, size: 18),
+            label: const Text('Export CSV'),
           ),
           if (onMarkAllPresent != null)
             TextButton.icon(

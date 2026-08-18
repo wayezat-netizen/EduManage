@@ -56,6 +56,9 @@ final teacherClassesProvider = FutureProvider<List<ClassInfo>>((ref) async {
 /// Junior). Null means no filtering (show all).
 final selectedGroupProvider = StateProvider<String?>((ref) => null);
 
+/// The term currently selected on report/marking screens (e.g. Term 1 / Term 2).
+final selectedTermProvider = StateProvider<String>((ref) => 'Term 1');
+
 class WeeklyAttendanceState {
   final Map<DateTime, List<StudentAttendance>> dailyRosters;
   WeeklyAttendanceState(this.dailyRosters);

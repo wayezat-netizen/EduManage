@@ -24,6 +24,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/config/school_identity.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/widgets.dart';
@@ -37,7 +38,7 @@ import '../controllers/student_providers.dart';
 import '../widgets/admission_challan.dart';
 
 const _schoolId = 'demo-school';
-const _schoolName = 'EduManage School';
+const _schoolName = SchoolIdentity.name;
 const _campus = 'Main Campus';
 
 class AdmissionFlowPage extends ConsumerStatefulWidget {

@@ -15,6 +15,7 @@ import '../../../../core/widgets/widgets.dart';
 import '../../domain/entities/staff.dart';
 import '../../domain/staff_options.dart';
 import '../controllers/staff_list_controller.dart';
+import '../controllers/staff_providers.dart';
 import 'staff_detail_page.dart';
 import 'staff_extra_pages.dart';
 import 'staff_form_page.dart';
@@ -217,6 +218,29 @@ class _StaffListPageState extends ConsumerState<StaffListPage> {
         label: 'Post',
         sortBy: (s) => s.post,
         cell: (s) => ValueCell(s.post),
+      ),
+      AppColumn(
+        label: 'Assigned Subjects',
+        cell: (s) => Consumer(
+          builder: (context, ref, child) {
+            final assignmentsAsync = ref.watch(teacherAssignmentsProvider(s.id));
+            return assignmentsAsync.when(
+              loading: () => const SizedBox(
+                width: 14,
+                height: 14,
+                child: Center(child: CircularProgressIndicator(strokeWidth: 1.5)),
+              ),
+              error: (err, stack) => Text('—', style: TextStyle(color: t.grayLt)),
+              data: (list) {
+                if (list.isEmpty) {
+                  return Text('—', style: TextStyle(color: t.grayLt, fontSize: 13));
+                }
+                final formatted = list.map((a) => '${a.subjectName} (${a.className})').join(', ');
+                return ValueCell(formatted, maxWidth: 220);
+              },
+            );
+          },
+        ),
       ),
       AppColumn(
         label: 'Contact',

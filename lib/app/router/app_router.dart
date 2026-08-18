@@ -16,6 +16,7 @@ import '../../features/attendance/presentation/pages/mark_attendance_page.dart';
 import '../../features/attendance/presentation/pages/student_attendance_page.dart';
 import '../../features/attendance/presentation/pages/attendance_admin_pages.dart';
 import '../../features/auth/presentation/controllers/auth_controller.dart';
+import '../../features/auth/presentation/pages/force_change_password_screen.dart';
 import '../../features/auth/presentation/pages/login_screen.dart';
 import '../../features/auth/presentation/pages/welcome_screen.dart';
 import '../../features/dashboard/presentation/pages/dashboard_page.dart';
@@ -32,6 +33,8 @@ import '../../features/finance/presentation/pages/student_fee_plan_page.dart';
 import '../../features/finance/presentation/pages/yearly_reports_page.dart';
 import '../../features/exams/presentation/pages/exam_list_page.dart';
 import '../../features/exams/presentation/pages/exam_assessment_page.dart';
+import '../../features/class_performance/presentation/pages/class_performance_page.dart'
+    as legacy_class_performance;
 import '../../features/exams/presentation/pages/marks_entry_page.dart';
 import '../../features/exams/presentation/pages/promotion_page.dart';
 import '../../features/exams/presentation/pages/report_card_page.dart';
@@ -49,6 +52,7 @@ import '../../features/homework/presentation/pages/student_homework_page.dart';
 import '../../features/teacher/presentation/pages/teacher_remarks_page.dart';
 import '../../features/finance/presentation/pages/payment_verification_page.dart';
 import '../../features/students/presentation/pages/class_section_student_directory_page.dart';
+import '../../features/students/presentation/pages/family_directory_page.dart';
 import '../../features/assessments/presentation/pages/teacher_assessments_page.dart';
 import '../../features/assessments/presentation/pages/assessment_weightage_page.dart';
 import '../../features/notices/presentation/pages/notices_page.dart';
@@ -117,6 +121,20 @@ final appRouterProvider = Provider<GoRouter>((ref) {
 
       if (user == null) return isPublic ? null : '/welcome';
 
+      // FORCE PASSWORD CHANGE CHECK:
+      if (user.needsPasswordChange) {
+        if (loc != '/force-change-password') {
+          return '/force-change-password';
+        }
+        return null;
+      }
+
+      // If user doesn't need password change but tries to access the force screen, redirect them back.
+      if (loc == '/force-change-password') {
+        final base = AppNav.shellBase(user.role);
+        return '$base/dashboard';
+      }
+
       final base = AppNav.shellBase(user.role);
       // Signed in but on a public page or root → send to their dashboard.
       if (isPublic || loc == '/') return '$base/dashboard';
@@ -143,6 +161,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           state,
           LoginScreen(role: state.uri.queryParameters['role'] ?? ''),
         ),
+      ),
+      GoRoute(
+        path: '/force-change-password',
+        builder: (context, state) => const ForceChangePasswordScreen(),
       ),
       for (final role in _shellRoles) _shellRouteFor(ref, role),
     ],
@@ -377,6 +399,8 @@ Widget _pageFor(AppRole role, NavItem item, GoRouterState state) =>
   ),
   (AppRole.admin, 'posts') => const OrganisationDirectoryPage(posts: true),
   (AppRole.admin, 'exam-assessments') => const ExamAssessmentPage(),
+  (AppRole.admin, 'class-performance') =>
+      const legacy_class_performance.ClassPerformancePage(),
   (AppRole.admin, 'assessment-weightages') => const AssessmentWeightagePage(),
   (AppRole.admin, 'subjects') => const SubjectsListScreen(),
   // Teachers/Staff management (audit §2). One entity + form, filtered views.
@@ -431,6 +455,7 @@ Widget _pageFor(AppRole role, NavItem item, GoRouterState state) =>
   (AppRole.finance || AppRole.admin, 'fee-verification') =>
     const PaymentVerificationPage(),
   (AppRole.admin, 'student-directory') => const ClassSectionStudentDirectoryPage(),
+  (AppRole.admin, 'family-directory') => const FamilyDirectoryPage(),
   (AppRole.admin, 'teacher-remarks') => const TeacherRemarksPage(),
   // Teacher (Saba).
   (AppRole.teacher, 'dashboard') => const TeacherDashboardPage(),

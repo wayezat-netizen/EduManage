@@ -1,0 +1,811 @@
+===== FILE: C:\internship\EduManage-1\lib\features\teacher\presentation\pages\teacher_classes_page.dart =====
+/// Teacher's own Classes page — lists every class the logged-in teacher is
+/// assigned to, read live from Supabase via [teacherAssignmentsProvider].
+/// Also serves the "My Students" nav entry, since a teacher's students are
+/// just their classes' rosters grouped by class — one page, two nav paths.
+library;
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../../core/theme/app_tokens.dart';
+import '../../../../core/widgets/widgets.dart';
+import '../../../school_setup/domain/entities/school_class.dart';
+import '../../../school_setup/presentation/controllers/class_providers.dart';
+import '../../../school_setup/presentation/controllers/section_providers.dart';
+import '../../../students/presentation/pages/class_roster_page.dart';
+import '../../../teachers/domain/entities/teacher_assignment.dart';
+import '../../../teachers/presentation/controllers/current_staff_provider.dart';
+import '../../../teachers/presentation/controllers/staff_providers.dart';
+
+class TeacherClassesPage extends ConsumerWidget {
+  const TeacherClassesPage({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = Theme.of(context).extension<AppTokens>()!;
+    final staffId = ref.watch(currentStaffIdProvider);
+
+    // Heading + subtitle stay identical across loading / error / data states,
+    // so every branch renders through this one shell.
+    Widget shell(Widget body) => Padding(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'My Classes',
+            style: TextStyle(
+              color: t.text,
+              fontSize: 20,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Classes and subjects you currently teach.',
+            style: TextStyle(color: t.gray, fontSize: 13),
+          ),
+          const SizedBox(height: 20),
+          Expanded(child: body),
+        ],
+      ),
+    );
+
+    if (staffId == null) {
+      return shell(
+        const EmptyState(
+          icon: Icons.class_outlined,
+          title: 'No classes assigned',
+        ),
+      );
+    }
+
+    final assignmentsAsync = ref.watch(teacherAssignmentsProvider(staffId));
+
+    return assignmentsAsync.when(
+      loading: () => shell(const Center(child: CircularProgressIndicator())),
+      error: (e, _) => shell(
+        Center(
+          child: Text(
+            'Could not load your classes\n$e',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: t.gray, fontSize: 13),
+          ),
+        ),
+      ),
+      data: (myAssignments) => shell(
+        myAssignments.isEmpty
+            ? const EmptyState(
+                icon: Icons.class_outlined,
+                title: 'No classes assigned',
+              )
+            : ListView(
+                children: [
+                  for (final a in myAssignments) _AssignmentRow(assignment: a),
+                ],
+              ),
+      ),
+    );
+  }
+}
+
+class _AssignmentRow extends ConsumerWidget {
+  const _AssignmentRow({required this.assignment});
+
+  final TeacherAssignment assignment;
+
+  void _viewRoster(BuildContext context, String classId, String className) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ClassRosterPage(classId: classId, className: className),
+      ),
+    );
+  }
+
+  Future<void> _editClass(
+    BuildContext context,
+    WidgetRef ref,
+    String classId,
+  ) async {
+    final repo = ref.read(classRepositoryProvider);
+    final classes = await repo.getClasses();
+    final existing = classes.firstWhere(
+      (c) => c.id == classId,
+      orElse: () => SchoolClass(
+        id: classId,
+        sectionId: 'sec-junior',
+        name: assignment.className,
+        studentCount: 0,
+        createdAt: DateTime.now(),
+        updatedAt: DateTime.now(),
+      ),
+    );
+
+    final sections = ref.read(sectionsProvider).valueOrNull ?? const [];
+    final teachers = ref.read(classTeachersProvider).valueOrNull ?? const [];
+
+    const classTypeOptions = <String>[
+      'Nursery',
+      'Prep',
+      'Class 1',
+      'Class 2',
+      'Class 3',
+      'Class 4',
+      'Class 5',
+      'Class 6',
+      'Class 7',
+      'Class 8',
+      'Class 9',
+      'Class 10',
+    ];
+    const departmentOptions = <String>[
+      'Junior',
+      'Middle',
+      'Board',
+      'Cambridge',
+    ];
+
+    if (!context.mounted) return;
+
+    await AppFormPage.push(
+      context,
+      title: 'Edit Class',
+      subtitle: 'Update ${existing.name} details.',
+      icon: Icons.class_rounded,
+      breadcrumbs: const ['Teacher', 'Edit Class'],
+      submitLabel: 'Save Changes',
+      successMessage: 'Class updated.',
+      fields: [
+        const SectionHeader(
+          'Class identity',
+          subtitle: 'How this class appears across the school.',
+        ),
+        const TextSpec(
+          'name',
+          'Class Name',
+          required: true,
+          hintText: 'e.g. Class 5 — Blue',
+        ),
+        FieldRow([
+          DropdownSpec(
+            'sectionId',
+            'Section',
+            required: true,
+            items: [for (final s in sections) (s.id, s.name)],
+          ),
+          DropdownSpec(
+            'department',
+            'Department',
+            required: true,
+            items: [for (final d in departmentOptions) (d, d)],
+          ),
+        ]),
+        const SectionHeader(
+          'Academic setup',
+          subtitle: 'Who teaches it and how big it can get.',
+        ),
+        FieldRow([
+          DropdownSpec(
+            'classType',
+            'Class Type',
+            required: true,
+            items: [for (final c in classTypeOptions) (c, c)],
+          ),
+          DropdownSpec(
+            'teacherId',
+            'Class Teacher',
+            required: true,
+            items: [
+              for (final row in teachers)
+                (row['id'] as String, row['full_name'] as String),
+            ],
+          ),
+        ]),
+        FieldRow([
+          DropdownSpec(
+            'totalWeekDays',
+            'Total Week Days',
+            required: true,
+            items: [for (var d = 1; d <= 7; d++) (d, '$d')],
+          ),
+          TextSpec(
+            'capacity',
+            'Class Capacity',
+            keyboardType: TextInputType.number,
+            hintText: 'e.g. 40',
+            validator: (text) {
+              if (text.trim().isEmpty) return null;
+              final n = int.tryParse(text);
+              return (n == null || n <= 0) ? 'Enter a valid number' : null;
+            },
+          ),
+        ]),
+        const TextSpec(
+          'description',
+          'Description',
+          maxLines: 3,
+          hintText: 'Optional notes about this class.',
+        ),
+      ],
+      initialValues: {
+        'name': existing.name,
+        'sectionId': existing.sectionId,
+        'classType': existing.classType,
+        'teacherId': existing.teacherId,
+        'totalWeekDays': existing.totalWeekDays,
+        'capacity': existing.capacity?.toString() ?? '',
+        'description': existing.description ?? '',
+        'department': existing.department,
+      },
+      onSubmit: (values) async {
+        final description = (values['description'] as String? ?? '').trim();
+        final name = (values['name'] as String).trim();
+        final sectionId = values['sectionId'] as String;
+        final classType = values['classType'] as String?;
+        final teacherId = values['teacherId'] as String?;
+        final totalWeekDays = values['totalWeekDays'] as int?;
+        final capacity = int.tryParse(values['capacity'] as String? ?? '');
+        final department = values['department'] as String?;
+
+        await repo.updateClass(
+          id: existing.id,
+          name: name,
+          sectionId: sectionId,
+          classType: classType,
+          teacherId: teacherId,
+          totalWeekDays: totalWeekDays,
+          capacity: capacity,
+          description: description.isEmpty ? null : description,
+          department: department,
+        );
+
+        ref.invalidate(classesProvider);
+        ref.invalidate(teacherAssignmentsProvider);
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = Theme.of(context).extension<AppTokens>()!;
+    final baseClassId = assignment.classId.split('|').first;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: AppCard(
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: t.royal.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(t.radiusSm),
+              ),
+              child: Icon(Icons.class_rounded, color: t.royal, size: 20),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    assignment.className,
+                    style: TextStyle(
+                      color: t.text,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    assignment.subjectName,
+                    style: TextStyle(color: t.gray, fontSize: 13),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextButton.icon(
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                  ),
+                  onPressed: () =>
+                      _viewRoster(context, baseClassId, assignment.className),
+                  icon: const Icon(Icons.visibility_outlined, size: 14),
+                  label: const Text(
+                    'View Class',
+                    style: TextStyle(fontSize: 12),
+                  ),
+                ),
+                const SizedBox(width: 4),
+                TextButton.icon(
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    foregroundColor: t.amber,
+                  ),
+                  onPressed: () => _editClass(context, ref, baseClassId),
+                  icon: const Icon(Icons.edit_outlined, size: 14),
+                  label: const Text(
+                    'Edit Class',
+                    style: TextStyle(fontSize: 12),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+
+===== FILE: C:\internship\EduManage-1\lib\features\auth\domain\entities\app_user.dart =====
+/// Domain entity — the authenticated user + their tenant/role.
+///
+/// Pure Dart: no Flutter, no Supabase. This is what the rest of the app reasons
+/// about. The `school_id` and `role` come from the JWT claims / `profiles` row.
+library;
+
+import 'package:freezed_annotation/freezed_annotation.dart';
+
+import '../../../../core/constants/app_constants.dart';
+
+part 'app_user.freezed.dart';
+
+@freezed
+class AppUser with _$AppUser {
+  const factory AppUser({
+    required String id,
+    required String schoolId,
+    required String fullName,
+    required String email,
+    required AppRole role,
+    String? avatarUrl,
+    String? studentId,
+  }) = _AppUser;
+}
+
+
+===== FILE: C:\internship\EduManage-1\lib\features\auth\presentation\controllers\auth_controller.dart =====
+/// Auth providers + the global session controller the router watches.
+library;
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../core/constants/app_constants.dart';
+import '../../../../app/di/providers.dart';
+import '../../../../core/config/app_config.dart';
+import '../../../../core/error/failure.dart';
+import '../../data/datasources/auth_remote_data_source.dart';
+import '../../data/repositories/auth_repository_impl.dart';
+import '../../data/repositories/mock_auth_repository.dart';
+import '../../domain/entities/app_user.dart';
+import '../../domain/repositories/auth_repository.dart';
+import '../../../students/presentation/controllers/student_providers.dart' as std_prov;
+import '../../../teachers/presentation/controllers/staff_providers.dart' as staff_prov;
+import '../../../students/domain/repositories/student_repository.dart' show StudentInput;
+import '../../../teachers/domain/entities/staff.dart';
+import '../../../attendance/data/repositories/mock/mock_attendance_data.dart' as mock_roster;
+
+final authRemoteDataSourceProvider = Provider<AuthRemoteDataSource>(
+  (ref) => AuthRemoteDataSource(ref.watch(supabaseClientProvider)),
+);
+
+final authRepositoryProvider = Provider<AuthRepository>(
+  (ref) => (AppConfig.isConfigured && supabaseIsReady)
+      ? AuthRepositoryImpl(ref.watch(authRemoteDataSourceProvider))
+      : MockAuthRepository(),
+);
+
+class AuthController extends AsyncNotifier<AppUser?> {
+  @override
+  Future<AppUser?> build() async {
+    final repo = ref.watch(authRepositoryProvider);
+
+    // Only react to sign-out events here. Sign-in is handled directly by
+    // signIn() setting state itself — invalidating on every auth event
+    // caused an infinite refetch loop.
+    final sub = repo.authStateChanges().listen((isAuthenticated) {
+      // Never overwrite a failure that signIn() has just published. Rejecting a
+      // wrong-portal login signs the session back out, and this listener —
+      // delivered a microtask later, so `await`ing the sign-out is not enough —
+      // used to replace that AsyncError with AsyncData(null). Both mean "not
+      // signed in" to the router, but only the error carries the reason.
+      if (!isAuthenticated && state is! AsyncError) {
+        state = const AsyncData(null);
+      }
+    });
+    ref.onDispose(sub.cancel);
+
+    final result = await repo.currentUser();
+    return result.getOrElse((_) => null);
+  }
+Future<Failure?> signIn(String email, String password, {AppRole? expectedRole}) async {
+    state = const AsyncLoading();
+    final repo = ref.read(authRepositoryProvider);
+    final result = await repo.signIn(email: email, password: password);
+
+    final failure = result.getLeft().toNullable();
+    if (failure != null) {
+      state = AsyncError(failure, StackTrace.current);
+      return failure;
+    }
+
+    final user = result.getOrElse((_) => throw StateError('unreachable'));
+    // Wrong portal (e.g. student credentials on the Teacher login) — reject
+    // even though the email/password themselves were valid.
+    if (expectedRole != null && user.role != expectedRole) {
+      // Awaited, and the error state is set AFTER it lands. Fire-and-forget
+      // let the `authStateChanges` listener in build() run late and overwrite
+      // the AsyncError with AsyncData(null), so the controller's own state no
+      // longer reflected the failure.
+      await repo.signOut();
+      const rejected = AuthFailure(
+        'Invalid email or password for this portal.',
+      );
+      state = AsyncError(rejected, StackTrace.current);
+      return rejected;
+    }
+
+    state = AsyncData(user);
+    return null;
+  }
+
+  Future<Failure?> signUp({
+    required String email,
+    required String password,
+    required String fullName,
+    required AppRole role,
+  }) async {
+    state = const AsyncLoading();
+    final repo = ref.read(authRepositoryProvider);
+    final result = await repo.signUp(
+      email: email,
+      password: password,
+      fullName: fullName,
+      role: role,
+    );
+    return result.match(
+      (failure) {
+        state = AsyncError(failure, StackTrace.current);
+        return failure;
+      },
+      (user) async {
+        if (!AppConfig.isConfigured) {
+          if (role == AppRole.student) {
+            final studentRepo = ref.read(std_prov.studentRepositoryProvider);
+            final parts = fullName.split(' ');
+            final firstName = parts.first;
+            final lastName = parts.length > 1 ? parts.sublist(1).join(' ') : '';
+            final roll = 'R-${100 + (email.hashCode.abs() % 900)}';
+            final reg = 'REG-${1000 + (email.hashCode.abs() % 9000)}';
+            final classId = 'class-9a'; // Default to Class 9 - A (Board) so they have subjects
+            
+            // Add student to the mock database box
+            await studentRepo.addStudent(StudentInput(
+              fullName: fullName,
+              firstName: firstName,
+              lastName: lastName,
+              email: email,
+              gender: 'Female',
+              dateOfBirth: DateTime(2010, 5, 20),
+              rollNumber: roll,
+              registrationNumber: reg,
+              classId: classId,
+              sectionId: 'sec-board',
+              admissionDate: DateTime.now(),
+              entryTestDate: DateTime.now(),
+              entryTestResult: 'PASS',
+              marksPercent: 85.0,
+              fatherName: 'Father of $fullName',
+              guardianPhone: '0300-1234567',
+            ));
+
+            // Also inject the student to the active roster list in mock_attendance_data
+            final studentId = 'std-${email.split("@").first}';
+            mock_roster.additionalRosterStudents.add(mock_roster.ExtraRosterStudent(
+              studentId: studentId,
+              studentName: fullName,
+              rollNo: roll,
+              classId: classId,
+            ));
+          } else if (role == AppRole.teacher) {
+            final staffRepo = ref.read(staff_prov.staffRepositoryProvider);
+            final parts = fullName.split(' ');
+            final firstName = parts.first;
+            final lastName = parts.length > 1 ? parts.sublist(1).join(' ') : '';
+            
+            // Add teacher to the mock database
+            await staffRepo.addStaff(Staff(
+              id: '', // Auto-assigned by repo
+              schoolId: 'demo-school',
+              fullName: fullName,
+              firstName: firstName,
+              lastName: lastName,
+              post: 'TEACHER',
+              privilege: StaffPrivilege.none,
+              status: StaffStatus.active,
+              email: email,
+              phone: '0300-7654321',
+              gender: 'Female',
+              joiningDate: DateTime.now(),
+              username: email.split('@').first,
+              password: password,
+            ));
+          }
+        }
+        state = AsyncData(user);
+        return null;
+      },
+    );
+  }
+
+  /// Updates the signed-in user's display name / email and immediately
+  /// reflects it everywhere the state is watched (header greeting, avatar
+  /// initials, profile menu). This updates local session state so the UI is
+  /// interactive right now.
+  ///
+  /// TODO (Supabase): once `AppConfig.isConfigured` is true, also persist
+  /// this to your `profiles` table / Supabase auth user, e.g.:
+  ///   await ref.read(authRepositoryProvider).updateProfile(
+  ///     fullName: fullName,
+  ///     email: email,
+  ///   );
+  /// Call that BEFORE updating local `state` below, and surface any Failure
+  /// to the caller so the dialog can show an error instead of "Profile
+  /// updated".
+  Future<void> updateProfile({
+    required String fullName,
+    required String email,
+  }) async {
+    final current = state.valueOrNull;
+    if (current == null) return;
+    state = AsyncData(current.copyWith(fullName: fullName, email: email));
+  }
+
+  Future<void> signOut() async {
+    await ref.read(authRepositoryProvider).signOut();
+    state = const AsyncData(null);
+  }
+
+  Future<Failure?> changePassword({
+    required String oldPassword,
+    required String newPassword,
+  }) async {
+    final result = await ref.read(authRepositoryProvider).changePassword(
+      oldPassword: oldPassword,
+      newPassword: newPassword,
+    );
+    return result.match((failure) => failure, (_) => null);
+  }
+}
+
+final authControllerProvider = AsyncNotifierProvider<AuthController, AppUser?>(
+  AuthController.new,
+);
+
+
+===== FILE: C:\internship\EduManage-1\lib\features\auth\domain\repositories\auth_repository.dart =====
+/// Repository interface (domain layer). The implementation lives in `data/`.
+/// Presentation depends on this abstraction, never on Supabase directly.
+library;
+
+import 'package:fpdart/fpdart.dart';
+
+import '../../../../core/constants/app_constants.dart';
+import '../../../../core/error/failure.dart';
+import '../entities/app_user.dart';
+
+abstract class AuthRepository {
+  /// The current signed-in user, or null if signed out.
+  Future<Either<Failure, AppUser?>> currentUser();
+
+  Future<Either<Failure, AppUser>> signIn({
+    required String email,
+    required String password,
+  });
+
+  Future<Either<Failure, AppUser>> signUp({
+    required String email,
+    required String password,
+    required String fullName,
+    required AppRole role,
+  });
+
+  Future<Either<Failure, Unit>> signOut();
+
+  /// Re-authenticates with [oldPassword] before changing the current user's
+  /// password. Implementations must never retain plaintext credentials.
+  Future<Either<Failure, Unit>> changePassword({
+    required String oldPassword,
+    required String newPassword,
+  });
+
+  /// Emits on every auth state change (sign-in / sign-out / token refresh).
+  Stream<bool> authStateChanges();
+}
+
+
+===== FILE: C:\internship\EduManage-1\lib\features\auth\data\repositories\auth_repository_impl.dart =====
+/// Concrete [AuthRepository] — wraps the data source in [guard] and maps DTOs
+/// to domain entities.
+library;
+
+import 'package:fpdart/fpdart.dart';
+
+import '../../../../core/constants/app_constants.dart';
+import '../../../../core/error/failure.dart';
+import '../../../../core/network/guard.dart';
+import '../../domain/entities/app_user.dart';
+import '../../domain/repositories/auth_repository.dart';
+import '../datasources/auth_remote_data_source.dart';
+
+class AuthRepositoryImpl implements AuthRepository {
+  AuthRepositoryImpl(this._remote);
+
+  final AuthRemoteDataSource _remote;
+
+  @override
+  Future<Either<Failure, AppUser?>> currentUser() =>
+      guard(() async => (await _remote.currentProfile())?.toEntity());
+
+  @override
+  Future<Either<Failure, AppUser>> signIn({
+    required String email,
+    required String password,
+  }) => guard(() async => (await _remote.signIn(email, password)).toEntity());
+
+  @override
+  Future<Either<Failure, AppUser>> signUp({
+    required String email,
+    required String password,
+    required String fullName,
+    required AppRole role,
+  }) => guard(() async => (await _remote.signUp(
+        email: email,
+        password: password,
+        fullName: fullName,
+        role: role,
+      )).toEntity());
+
+  @override
+  Future<Either<Failure, Unit>> signOut() =>
+      guard(() => _remote.signOut().then((_) => unit));
+
+  @override
+  Future<Either<Failure, Unit>> changePassword({
+    required String oldPassword,
+    required String newPassword,
+  }) => guard(
+    () => _remote
+        .changePassword(oldPassword: oldPassword, newPassword: newPassword)
+        .then((_) => unit),
+  );
+
+  @override
+  Stream<bool> authStateChanges() => _remote.authStateChanges();
+}
+
+
+===== FILE: C:\internship\EduManage-1\lib\features\students\presentation\pages\change_password_page.dart =====
+/// Change Password (audit §B.2) — resets a student's login by Roll Number, no
+/// old password required. MOCK ONLY: no password is ever stored or displayed
+/// (audit Part E #2 — never plaintext). Submitting marks the student's
+/// credentials as (re)set; real hashing lands with Supabase Auth in Phase 2.
+library;
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../../core/widgets/widgets.dart';
+import '../controllers/student_providers.dart';
+
+class ChangePasswordPage extends ConsumerStatefulWidget {
+  const ChangePasswordPage({super.key});
+
+  @override
+  ConsumerState<ChangePasswordPage> createState() => _ChangePasswordPageState();
+}
+
+class _ChangePasswordPageState extends ConsumerState<ChangePasswordPage> {
+  final _formKey = GlobalKey<FormState>();
+  final _roll = TextEditingController();
+  final _pass = TextEditingController();
+  final _confirm = TextEditingController();
+
+  @override
+  void dispose() {
+    _roll.dispose();
+    _pass.dispose();
+    _confirm.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (!_formKey.currentState!.validate()) return;
+    final students = await ref.read(studentsProvider.future);
+    if (!mounted) return;
+    final roll = _roll.text.trim();
+    final match = students.where((s) => s.rollNumber == roll).toList();
+    if (match.isEmpty) {
+      AppSnackbar.error(context, 'No student found with roll number "$roll".');
+      return;
+    }
+    // Never store the password itself — just flag credentials as set.
+    await ref
+        .read(studentRepositoryProvider)
+        .setCredentials(id: match.first.id, username: match.first.username);
+    ref.invalidate(studentsProvider);
+    if (!mounted) return;
+    final name = match.first.fullName;
+    _formKey.currentState!.reset();
+    _roll.clear();
+    _pass.clear();
+    _confirm.clear();
+    AppSnackbar.success(context, 'Password reset for $name.');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return PageScaffold(
+      title: 'Change Password',
+      subtitle:
+          'Reset a student login by roll number (no old password needed).',
+      child: AppCard(
+        child: SizedBox(
+          width: 380,
+          child: Form(
+            key: _formKey,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                TextFormField(
+                  controller: _roll,
+                  decoration: const InputDecoration(labelText: 'Roll Number'),
+                  validator: (v) =>
+                      (v == null || v.trim().isEmpty) ? 'Required' : null,
+                ),
+                const SizedBox(height: 8),
+                TextFormField(
+                  controller: _pass,
+                  obscureText: true,
+                  decoration: const InputDecoration(labelText: 'New Password'),
+                  validator: (v) =>
+                      (v == null || v.length < 6) ? 'Min 6 characters' : null,
+                ),
+                const SizedBox(height: 8),
+                TextFormField(
+                  controller: _confirm,
+                  obscureText: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Confirm Password',
+                  ),
+                  validator: (v) =>
+                      v != _pass.text ? 'Passwords do not match' : null,
+                ),
+                const SizedBox(height: 16),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: AppButton(
+                    label: 'Reset Password',
+                    icon: Icons.lock_reset_rounded,
+                    onPressed: _submit,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+

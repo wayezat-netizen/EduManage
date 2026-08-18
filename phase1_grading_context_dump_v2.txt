@@ -1,0 +1,3166 @@
+===== FILE: C:\internship\EduManage-1\lib\features\exams\presentation\pages\exam_list_page.dart =====
+/// Examination screen for one curriculum (Junior / Middle / Board / Cambridge).
+/// Lists the term exams generated for that curriculum's classes, and hosts the
+/// "Start Term Examination" action that creates per-class exam records.
+library;
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../../core/widgets/widgets.dart';
+import '../../domain/entities/exam.dart';
+import '../controllers/exam_list_controller.dart';
+import '../controllers/exam_providers.dart';
+import '../exam_format.dart';
+
+class ExamListPage extends ConsumerWidget {
+  const ExamListPage({super.key, required this.curriculumType});
+
+  final String curriculumType;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final exams = ref.watch(examListControllerProvider(curriculumType));
+    final label = curriculumLabel(curriculumType);
+    return PageScaffold(
+      title: '$label Examination',
+      subtitle: 'Term exams for every $label class.',
+      action: FilledButton.icon(
+        onPressed: () => _startTerm(context, ref),
+        icon: const Icon(Icons.play_circle_outline_rounded),
+        label: const Text('Start Term Examination'),
+      ),
+      child: AsyncView<List<Exam>>(
+        value: exams,
+        refresh: examListControllerProvider(curriculumType),
+        emptyIcon: Icons.assignment_rounded,
+        emptyTitle: 'No exams yet',
+        emptyMessage: 'Start a term examination to generate class exams.',
+        builder: (list) => AppDataTable<Exam>(
+          rows: list,
+          initialSortColumn: 0,
+          columns: [
+            AppColumn(
+              label: 'Class',
+              cell: (e) => NameCell(
+                e.className,
+                subtitle: e.name,
+                icon: Icons.class_rounded,
+              ),
+              sortBy: (e) => e.className,
+            ),
+            AppColumn(
+              label: 'Term',
+              cell: (e) => TagCell(e.termName),
+              sortBy: (e) => e.termName,
+            ),
+            AppColumn(
+              label: 'Subjects',
+              numeric: true,
+              cell: (e) => CountCell(e.subjects.length),
+            ),
+            AppColumn(
+              label: 'Status',
+              cell: (e) => StatusBadge(
+                e.locked ? 'Locked' : 'Open',
+                tone: e.locked ? BadgeTone.neutral : BadgeTone.info,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _startTerm(BuildContext context, WidgetRef ref) async {
+    final termName = await showDialog<String>(
+      context: context,
+      builder: (_) => const _StartTermDialog(),
+    );
+    if (termName == null || termName.isEmpty) return;
+    final result = await ref
+        .read(examListControllerProvider(curriculumType).notifier)
+        .startTerm(termName);
+    if (!context.mounted) return;
+    result.match(
+      (failure) => AppSnackbar.error(context, failure.message),
+      (created) => AppSnackbar.success(
+        context,
+        'Started $termName for ${created.length} class(es).',
+      ),
+    );
+  }
+}
+
+class _StartTermDialog extends ConsumerStatefulWidget {
+  const _StartTermDialog();
+
+  @override
+  ConsumerState<_StartTermDialog> createState() => _StartTermDialogState();
+}
+
+class _StartTermDialogState extends ConsumerState<_StartTermDialog> {
+  String? _term;
+
+  @override
+  Widget build(BuildContext context) {
+    // The term list is the real audit gate — it comes from the school-wide
+    // Terms defined under School Setup, not a hardcoded list.
+    final terms = ref.watch(termsProvider);
+    final names =
+        terms.valueOrNull?.map((t) => t.name).toList() ??
+        const [
+          'First Term (Mid Term 2026-27)',
+          'Annual term (Final Term 2026-27)',
+        ];
+    _term ??= names.isEmpty ? null : names.first;
+    return AppDialog(
+      title: 'Start Term Examination',
+      width: 360,
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Generates one exam per class in this curriculum for the term.',
+          ),
+          const SizedBox(height: 16),
+          AppDropdownField<String>(
+            label: 'Term',
+            value: _term,
+            items: [for (final n in names) (n, n)],
+            onChanged: (v) => setState(() => _term = v),
+            required: true,
+          ),
+        ],
+      ),
+      actions: [
+        AppButton(
+          label: 'Cancel',
+          variant: AppButtonVariant.text,
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+        AppButton(
+          label: 'Start',
+          onPressed: _term == null
+              ? null
+              : () => Navigator.of(context).pop(_term),
+        ),
+      ],
+    );
+  }
+}
+
+
+===== FILE: C:\internship\EduManage-1\lib\features\exams\presentation\pages\exam_assessment_page.dart =====
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../../../../core/widgets/widgets.dart';
+
+/// A single overview for class performance, homework, quizzes and final marks.
+/// It is deliberately separate from curriculum-specific exam setup pages.
+class ExamAssessmentPage extends StatefulWidget {
+  const ExamAssessmentPage({super.key});
+
+  @override
+  State<ExamAssessmentPage> createState() => _ExamAssessmentPageState();
+}
+
+class _ExamAssessmentPageState extends State<ExamAssessmentPage> {
+  String _className = 'Grade 8';
+  String _section = 'A';
+  String _term = '3rd Term 2026-2027';
+  final Map<String, List<List<String>>> _savedMarks = {};
+  final List<(String, String)> _evaluationStudents = [
+    ('101', 'Ali Khan'),
+    ('102', 'Sara Ahmed'),
+    ('103', 'Hamza Malik'),
+  ];
+
+  @override
+  Widget build(BuildContext context) => PageScaffold(
+    title: 'Exams & Assessments',
+    subtitle:
+        'Open class performance, homework, quiz, or final-mark evaluation.',
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        AppCard(
+          child: Wrap(
+            spacing: 14,
+            runSpacing: 12,
+            children: [
+              _select('Exam name', _term, const [
+                '1st Term 2026-2027',
+                '2nd Term 2026-2027',
+                '3rd Term 2026-2027',
+              ], (v) => setState(() => _term = v!)),
+              _select('Class', _className, const [
+                'Grade 7',
+                'Grade 8',
+                'Grade 9',
+              ], (v) => setState(() => _className = v!)),
+              _select('Section', _section, const [
+                'A',
+                'B',
+                'C',
+              ], (v) => setState(() => _section = v!)),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        AppDataTable<_Assessment>(
+          rows: const [
+            _Assessment(
+              'Class Performance',
+              'Continuous class participation and activities',
+              20,
+            ),
+            _Assessment('Homework', 'Homework and assignments', 10),
+            _Assessment('Quiz', 'Short subject quizzes', 20),
+            _Assessment('Final Marks', 'Final examination', 50),
+            _Assessment('Term Remarks', 'Teacher term remarks', 0),
+          ],
+          columns: [
+            AppColumn(label: 'Assessment', cell: (a) => Text(a.name)),
+            AppColumn(label: 'Description', cell: (a) => Text(a.description)),
+            AppColumn(
+              label: 'Max Marks',
+              cell: (a) => Text(a.maxMarks == 0 ? '—' : '${a.maxMarks}'),
+            ),
+            AppColumn(
+              label: 'Action',
+              cell: (a) => FilledButton.tonal(
+                onPressed: () => _openEvaluation(a),
+                child: const Text('Open'),
+              ),
+            ),
+          ],
+        ),
+      ],
+    ),
+  );
+
+  Widget _select(
+    String label,
+    String value,
+    List<String> options,
+    ValueChanged<String?> changed,
+  ) => SizedBox(
+    width: 210,
+    child: DropdownButtonFormField<String>(
+      initialValue: value,
+      decoration: InputDecoration(labelText: label),
+      items: options
+          .map((item) => DropdownMenuItem(value: item, child: Text(item)))
+          .toList(),
+      onChanged: changed,
+    ),
+  );
+
+  void _openEvaluation(_Assessment assessment) {
+    final teacher = TextEditingController(text: 'Ms. Ayesha');
+    String subject = 'Mathematics';
+    final students = List<(String, String)>.from(_evaluationStudents);
+    final initialMarks = _savedMarks[assessment.name] ??
+        List.generate(
+          students.length,
+          (_) => List.filled(5, ''),
+        );
+    final markControllers = [
+      for (final row in initialMarks)
+        [for (final mark in row) TextEditingController(text: mark)],
+    ];
+    showDialog<void>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setState) => AlertDialog(
+          title: Text('${assessment.name} evaluation'),
+          content: SizedBox(
+            width: 760,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: teacher,
+                          decoration: const InputDecoration(
+                            labelText: 'Teacher name',
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: DropdownButtonFormField<String>(
+                          initialValue: subject,
+                          decoration: const InputDecoration(
+                            labelText: 'Subject',
+                          ),
+                          items: const ['Mathematics', 'English', 'Science']
+                              .map(
+                                (s) =>
+                                    DropdownMenuItem(value: s, child: Text(s)),
+                              )
+                              .toList(),
+                          onChanged: (v) =>
+                              setState(() => subject = v ?? subject),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  DataTable(
+                    columns: const [
+                      DataColumn(label: Text('Roll No.')),
+                      DataColumn(label: Text('Picture')),
+                      DataColumn(label: Text('Student Name')),
+                      DataColumn(label: Text('Marks 1')),
+                      DataColumn(label: Text('Marks 2')),
+                      DataColumn(label: Text('Marks 3')),
+                      DataColumn(label: Text('Marks 4')),
+                      DataColumn(label: Text('Marks 5')),
+                      DataColumn(label: Text('Average\nCP + Quiz + Final')),
+                    ],
+                    rows: [
+                      for (final (studentIndex, student) in students.indexed)
+                        DataRow(
+                          cells: [
+                            DataCell(Text(student.$1)),
+                            DataCell(
+                              const CircleAvatar(
+                                radius: 14,
+                                child: Icon(Icons.person, size: 16),
+                              ),
+                            ),
+                            DataCell(Text(student.$2)),
+                            for (var i = 0; i < 5; i++)
+                              DataCell(
+                                SizedBox(
+                                  width: 54,
+                                  child: TextField(
+                                    controller: markControllers[studentIndex][i],
+                                    keyboardType: TextInputType.number,
+                                    textAlign: TextAlign.center,
+                                    inputFormatters: [
+                                      FilteringTextInputFormatter.digitsOnly,
+                                    ],
+                                    onChanged: (_) => setState(() {}),
+                                    decoration: const InputDecoration(
+                                      isDense: true,
+                                      contentPadding: EdgeInsets.symmetric(
+                                        horizontal: 6,
+                                        vertical: 9,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            DataCell(
+                              Text(
+                                _averageForStudent(
+                                  studentIndex,
+                                  assessment.name,
+                                  markControllers[studentIndex],
+                                ),
+                                style: const TextStyle(fontWeight: FontWeight.w700),
+                              ),
+                            ),
+                          ],
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            OutlinedButton.icon(
+              onPressed: () async {
+                final student = await _showAddStudentDialog(context);
+                if (student == null) return;
+                setState(() {
+                  students.add(student);
+                  _evaluationStudents.add(student);
+                  markControllers.add([
+                    for (var i = 0; i < 5; i++) TextEditingController(),
+                  ]);
+                });
+              },
+              icon: const Icon(Icons.person_add_alt_1_outlined),
+              label: const Text('Add Student'),
+            ),
+            FilledButton.icon(
+              onPressed: () {
+                _savedMarks[assessment.name] = [
+                  for (final row in markControllers)
+                    [for (final controller in row) controller.text],
+                ];
+                Navigator.pop(context);
+                ScaffoldMessenger.of(this.context).showSnackBar(
+                  SnackBar(content: Text('${assessment.name} marks saved.')),
+                );
+              },
+              icon: const Icon(Icons.save_outlined),
+              label: const Text('Save Marks'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Close'),
+            ),
+          ],
+        ),
+      ),
+    ).whenComplete(() {
+      // The heaviest leak in the app: this dialog builds one controller per
+      // student per mark column (5 × roster size), plus the teacher field, and
+      // none of them were disposed — every open added another full grid.
+      teacher.dispose();
+      for (final row in markControllers) {
+        for (final controller in row) {
+          controller.dispose();
+        }
+      }
+    });
+  }
+
+  /// Computes one student's mean from all entered Class Performance, Quiz,
+  /// and Final Marks values. Homework and term remarks are intentionally not
+  /// part of the academic result average.
+  String _averageForStudent(
+    int studentIndex,
+    String activeAssessment,
+    List<TextEditingController> activeMarks,
+  ) {
+    const assessmentNames = ['Class Performance', 'Quiz', 'Final Marks'];
+    final scores = <int>[];
+    for (final name in assessmentNames) {
+      final values = name == activeAssessment
+          ? activeMarks.map((controller) => controller.text).toList()
+          : studentIndex < (_savedMarks[name]?.length ?? 0)
+              ? _savedMarks[name]![studentIndex]
+              : const <String>[];
+      scores.addAll(values.map(int.tryParse).whereType<int>());
+    }
+    if (scores.isEmpty) return '—';
+    final average = scores.reduce((total, score) => total + score) / scores.length;
+    return average.toStringAsFixed(1);
+  }
+
+  Future<(String, String)?> _showAddStudentDialog(BuildContext context) async {
+    final rollNumber = TextEditingController();
+    final name = TextEditingController();
+    final student = await showDialog<(String, String)>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Add Student to Evaluation'),
+        content: SizedBox(
+          width: 360,
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            TextField(
+              controller: rollNumber,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(labelText: 'Roll Number'),
+            ),
+            TextField(
+              controller: name,
+              decoration: const InputDecoration(labelText: 'Student Name'),
+            ),
+          ]),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+          FilledButton(
+            onPressed: () {
+              if (rollNumber.text.trim().isNotEmpty && name.text.trim().isNotEmpty) {
+                Navigator.pop(context, (rollNumber.text.trim(), name.text.trim()));
+              }
+            },
+            child: const Text('Add Student'),
+          ),
+        ],
+      ),
+    );
+    rollNumber.dispose();
+    name.dispose();
+    return student;
+  }
+}
+
+class _Assessment {
+  const _Assessment(this.name, this.description, this.maxMarks);
+  final String name, description;
+  final int maxMarks;
+}
+
+
+===== FILE: C:\internship\EduManage-1\lib\features\exams\presentation\pages\promotion_page.dart =====
+/// Promotion — pick a curriculum + (final-term) exam and promote the class. A
+/// bulk, whole-class action gated by a confirmation (audit Part E decision 3:
+/// never a bare unconfirmed promote). Passing students are promoted.
+library;
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../../core/widgets/widgets.dart';
+import '../../domain/entities/exam.dart';
+import '../../domain/entities/exam_result.dart';
+import '../controllers/exam_list_controller.dart';
+import '../controllers/exam_providers.dart';
+import '../exam_format.dart';
+import '../widgets/exam_cells.dart';
+
+class PromotionPage extends ConsumerStatefulWidget {
+  const PromotionPage({super.key});
+
+  @override
+  ConsumerState<PromotionPage> createState() => _PromotionPageState();
+}
+
+class _PromotionPageState extends ConsumerState<PromotionPage> {
+  String _curriculum = examCurricula.first;
+  Exam? _exam;
+
+  @override
+  Widget build(BuildContext context) {
+    final exams = ref.watch(examListControllerProvider(_curriculum));
+    return PageScaffold(
+      title: 'Promotion',
+      subtitle: 'Promote a class to the next grade after its final exam.',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          AppCard(
+            child: Wrap(
+              spacing: 16,
+              runSpacing: 12,
+              children: [
+                SizedBox(
+                  width: 180,
+                  child: AppDropdownField<String>(
+                    label: 'Curriculum',
+                    value: _curriculum,
+                    items: [
+                      for (final c in examCurricula) (c, curriculumLabel(c)),
+                    ],
+                    onChanged: (c) => setState(() {
+                      _curriculum = c ?? _curriculum;
+                      _exam = null;
+                    }),
+                  ),
+                ),
+                SizedBox(
+                  width: 240,
+                  // Same picker as Results — AppDropdownField renders the
+                  // AsyncValue's loading/error states itself.
+                  child: AppDropdownField<Exam>(
+                    label: 'Exam',
+                    value: _exam,
+                    itemsAsync: exams.whenData(
+                      (list) => [
+                        for (final e in list)
+                          (e, '${e.className} · ${e.termName}'),
+                      ],
+                    ),
+                    onChanged: (e) => setState(() => _exam = e),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 20),
+          if (_exam == null)
+            const EmptyState(
+              icon: Icons.trending_up_rounded,
+              title: 'Select an exam',
+              message: 'Choose a class exam to review promotion eligibility.',
+            )
+          else
+            _PromotionPanel(exam: _exam!),
+        ],
+      ),
+    );
+  }
+}
+
+class _PromotionPanel extends ConsumerWidget {
+  const _PromotionPanel({required this.exam});
+
+  final Exam exam;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final results = ref.watch(examResultsProvider(exam));
+    return AsyncView<List<StudentExamResult>>(
+      value: results,
+      refresh: examResultsProvider(exam),
+      emptyIcon: Icons.trending_up_rounded,
+      emptyTitle: 'No results to promote',
+      emptyMessage: 'Enter marks for this exam first.',
+      builder: (rows) {
+        final passing = rows.where((r) => r.passed).length;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Align(
+              alignment: Alignment.centerRight,
+              child: FilledButton.icon(
+                onPressed: () => _promote(context, ref, exam, passing),
+                icon: const Icon(Icons.trending_up_rounded, size: 18),
+                label: Text('Promote ${exam.className}'),
+              ),
+            ),
+            const SizedBox(height: 12),
+            AppDataTable<StudentExamResult>(
+              rows: rows,
+              initialSortColumn: 0,
+              columns: [
+                AppColumn(
+                  label: 'Student',
+                  cell: (r) =>
+                      NameCell(r.studentName, icon: Icons.person_rounded),
+                  sortBy: (r) => r.studentName,
+                ),
+                AppColumn(
+                  label: '%',
+                  numeric: true,
+                  cell: (r) => RateCell.percent(r.percentage),
+                  sortBy: (r) => r.percentage,
+                ),
+                AppColumn(label: 'Grade', cell: (r) => GradeCell(r.grade)),
+                AppColumn(
+                  label: 'Eligibility',
+                  cell: (r) => StatusBadge(
+                    r.passed ? 'Promote' : 'Detained',
+                    tone: r.passed ? BadgeTone.success : BadgeTone.warning,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Future<void> _promote(
+    BuildContext context,
+    WidgetRef ref,
+    Exam exam,
+    int passing,
+  ) async {
+    final ok = await ConfirmDialog.show(
+      context,
+      title: 'Promote ${exam.className}?',
+      message:
+          '$passing passing student(s) will be promoted to the next grade. '
+          'This bulk action cannot be undone.',
+      confirmLabel: 'Promote',
+    );
+    if (!ok || !context.mounted) return;
+    AppSnackbar.success(
+      context,
+      '${exam.className}: $passing student(s) promoted.',
+    );
+  }
+}
+
+
+===== FILE: C:\internship\EduManage-1\lib\features\exams\presentation\pages\shared_exam_pages.dart =====
+/// Shared curriculum-parameterised exam pages:
+///  • [SubjectCatalogPage] — list + add subjects for a curriculum (serves
+///    Board's "Board Subjects"/"Add Board Subject" and Cambridge's "Subjects"/
+///    "Add Subjects"), one implementation.
+///  • [AnnualResultsPage] — a student's aggregate result across all of a
+///    curriculum's exams (serves every curriculum's "Annual Result(s)" leaf).
+library;
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../../core/widgets/widgets.dart';
+import '../../../attendance/data/repositories/mock/mock_attendance_data.dart'
+    as roster;
+import '../../domain/entities/exam.dart';
+import '../../domain/entities/exam_result.dart';
+import '../controllers/exam_providers.dart';
+import '../exam_format.dart';
+import '../widgets/exam_cells.dart';
+
+class SubjectCatalogPage extends ConsumerWidget {
+  const SubjectCatalogPage({super.key, required this.curriculumType});
+
+  final String curriculumType;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final subjects = ref.watch(subjectCatalogProvider(curriculumType));
+    return PageScaffold(
+      title: '${curriculumLabel(curriculumType)} Subjects',
+      subtitle: 'The graded subjects for this curriculum.',
+      action: FilledButton.icon(
+        onPressed: () => _add(context, ref),
+        icon: const Icon(Icons.add_rounded),
+        label: const Text('Add Subject'),
+      ),
+      child: AsyncView<List<ExamSubject>>(
+        value: subjects,
+        refresh: subjectCatalogProvider(curriculumType),
+        emptyIcon: Icons.menu_book_rounded,
+        emptyTitle: 'No subjects',
+        builder: (list) => AppDataTable<ExamSubject>(
+          rows: list,
+          columns: [
+            AppColumn(
+              label: 'Subject',
+              cell: (s) =>
+                  NameCell(s.subjectName, icon: Icons.menu_book_rounded),
+            ),
+            AppColumn(
+              label: 'Max Marks',
+              numeric: true,
+              // formatMarks already renders maxima with no decimals, so the
+              // shared count cell shows the same figure in the same tabular
+              // weight as every other numeric column in the app.
+              cell: (s) => CountCell(s.maxMarks.round()),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _add(BuildContext context, WidgetRef ref) async {
+    await AppFormPage.push(
+      context,
+      title: 'Add Subject',
+      fields: const [
+        TextSpec('name', 'Subject Name', required: true),
+        TextSpec('maxMarks', 'Max Marks', keyboardType: TextInputType.number),
+      ],
+      initialValues: const {'name': '', 'maxMarks': '100'},
+      submitLabel: 'Add',
+      successMessage: 'Subject added.',
+      onSubmit: (values) async {
+        await ref
+            .read(subjectCatalogRepositoryProvider)
+            .addSubject(
+              curriculumType: curriculumType,
+              name: (values['name'] as String).trim(),
+              maxMarks:
+                  double.tryParse(values['maxMarks'] as String? ?? '') ?? 100,
+            );
+        ref.invalidate(subjectCatalogProvider(curriculumType));
+      },
+    );
+  }
+}
+
+/// Cached per curriculum: this runs on every rebuild of the Annual Results
+/// page — including each keystroke-free `setState` from the year dropdown and
+/// the tab strip — and the roster it reads never changes while the page is up.
+final Map<String, List<({String id, String name})>> _curriculumStudentsCache =
+    {};
+
+List<({String id, String name})> _curriculumStudents(String curriculum) =>
+    _curriculumStudentsCache.putIfAbsent(curriculum, () {
+      final ids = roster.seedClasses
+          .where((c) => c.curriculumType == curriculum)
+          .map((c) => c.id)
+          .toSet();
+      final rosters = roster.seedRosters();
+      return [
+        for (final entry in rosters.entries)
+          if (ids.contains(entry.key))
+            for (final s in entry.value) (id: s.studentId, name: s.studentName),
+      ];
+    });
+
+class _AnnualRow {
+  const _AnnualRow({
+    required this.studentName,
+    required this.examCount,
+    required this.averagePercent,
+  });
+  final String studentName;
+  final int examCount;
+  final double averagePercent;
+}
+
+class ClassResultSummary {
+  const ClassResultSummary({
+    required this.classId,
+    required this.className,
+    required this.studentCount,
+    required this.averagePercent,
+  });
+  final String classId;
+  final String className;
+  final int studentCount;
+  final double averagePercent;
+}
+
+class StudentExamResultDetail {
+  const StudentExamResultDetail({
+    required this.examId,
+    required this.examName,
+    required this.termName,
+    this.obtainedMarks,
+    required this.totalMaxMarks,
+    required this.percentage,
+    required this.subjectScores,
+  });
+  final String examId;
+  final String examName;
+  final String termName;
+  final double? obtainedMarks;
+  final double totalMaxMarks;
+  final double percentage;
+  final List<SubjectScoreDetail> subjectScores;
+}
+
+class SubjectScoreDetail {
+  const SubjectScoreDetail({
+    required this.subjectName,
+    required this.maxMarks,
+    this.obtained,
+  });
+  final String subjectName;
+  final double maxMarks;
+  final double? obtained;
+}
+
+final annualResultsForYearProvider =
+    FutureProvider.family<
+      List<_AnnualRow>,
+      ({String curriculum, String academicYearId})
+    >((ref, arg) async {
+      final examsRes = await ref
+          .watch(examRepositoryProvider)
+          .fetchExams(arg.curriculum);
+      final exams = examsRes.getOrElse((f) => throw f);
+
+      final termsList = await ref.watch(termsProvider.future);
+      final yearTerms = termsList
+          .where((t) => t.academicYearId == arg.academicYearId)
+          .map((t) => t.name)
+          .toSet();
+
+      final filteredExams = exams
+          .where((e) => yearTerms.contains(e.termName))
+          .toList();
+
+      final byStudent = <String, ({String name, double sum, int n})>{};
+      for (final exam in filteredExams) {
+        final results = await ref.watch(examResultsProvider(exam).future);
+        for (final r in results) {
+          final prev = byStudent[r.studentId];
+          byStudent[r.studentId] = (
+            name: r.studentName,
+            sum: (prev?.sum ?? 0) + r.percentage,
+            n: (prev?.n ?? 0) + 1,
+          );
+        }
+      }
+
+      final rows = [
+        for (final e in byStudent.entries)
+          _AnnualRow(
+            studentName: e.value.name,
+            examCount: e.value.n,
+            averagePercent: e.value.n == 0 ? 0 : e.value.sum / e.value.n,
+          ),
+      ]..sort((a, b) => b.averagePercent.compareTo(a.averagePercent));
+      return rows;
+    });
+
+final classResultsForYearProvider =
+    FutureProvider.family<
+      List<ClassResultSummary>,
+      ({String curriculum, String academicYearId})
+    >((ref, arg) async {
+      final examsRes = await ref
+          .watch(examRepositoryProvider)
+          .fetchExams(arg.curriculum);
+      final exams = examsRes.getOrElse((f) => throw f);
+
+      final termsList = await ref.watch(termsProvider.future);
+      final yearTerms = termsList
+          .where((t) => t.academicYearId == arg.academicYearId)
+          .map((t) => t.name)
+          .toSet();
+
+      final filteredExams = exams
+          .where((e) => yearTerms.contains(e.termName))
+          .toList();
+
+      final classGroups = <String, List<Exam>>{};
+      for (final e in filteredExams) {
+        (classGroups[e.classId] ??= []).add(e);
+      }
+
+      final summaries = <ClassResultSummary>[];
+      for (final entry in classGroups.entries) {
+        final classId = entry.key;
+        final classExams = entry.value;
+        if (classExams.isEmpty) continue;
+
+        final className = classExams.first.className;
+        final studentSums = <String, double>{};
+        final studentCounts = <String, int>{};
+
+        for (final exam in classExams) {
+          final results = await ref.watch(examResultsProvider(exam).future);
+          for (final r in results) {
+            studentSums[r.studentId] =
+                (studentSums[r.studentId] ?? 0) + r.percentage;
+            studentCounts[r.studentId] = (studentCounts[r.studentId] ?? 0) + 1;
+          }
+        }
+
+        if (studentCounts.isEmpty) continue;
+
+        double classSum = 0;
+        int totalStudents = studentCounts.length;
+
+        for (final studentId in studentCounts.keys) {
+          final avg = studentSums[studentId]! / studentCounts[studentId]!;
+          classSum += avg;
+        }
+
+        final classAverage = classSum / totalStudents;
+
+        summaries.add(
+          ClassResultSummary(
+            classId: classId,
+            className: className,
+            studentCount: totalStudents,
+            averagePercent: classAverage,
+          ),
+        );
+      }
+
+      return summaries;
+    });
+
+final examsForYearAndStudentProvider =
+    FutureProvider.family<
+      List<StudentExamResultDetail>,
+      ({String curriculum, String academicYearId, String studentId})
+    >((ref, arg) async {
+      final examsRes = await ref
+          .watch(examRepositoryProvider)
+          .fetchExams(arg.curriculum);
+      final exams = examsRes.getOrElse((f) => throw f);
+
+      final termsList = await ref.watch(termsProvider.future);
+      final yearTerms = termsList
+          .where((t) => t.academicYearId == arg.academicYearId)
+          .map((t) => t.name)
+          .toSet();
+
+      final filteredExams = exams
+          .where((e) => yearTerms.contains(e.termName))
+          .toList();
+
+      final details = <StudentExamResultDetail>[];
+      for (final exam in filteredExams) {
+        final results = await ref.watch(examResultsProvider(exam).future);
+        final studentResultList = results
+            .where((r) => r.studentId == arg.studentId)
+            .toList();
+        if (studentResultList.isNotEmpty) {
+          final studentResult = studentResultList.first;
+          final scores = <SubjectScoreDetail>[];
+          double obtainedSum = 0;
+          double maxSum = 0;
+          bool hasMarks = false;
+
+          for (final score in studentResult.scores) {
+            scores.add(
+              SubjectScoreDetail(
+                subjectName: score.subjectName,
+                maxMarks: score.maxMarks,
+                obtained: score.obtained,
+              ),
+            );
+            if (score.obtained != null) {
+              obtainedSum += score.obtained!;
+              maxSum += score.maxMarks;
+              hasMarks = true;
+            }
+          }
+
+          details.add(
+            StudentExamResultDetail(
+              examId: exam.id,
+              examName: exam.name,
+              termName: exam.termName,
+              obtainedMarks: hasMarks ? obtainedSum : null,
+              totalMaxMarks: maxSum,
+              percentage: hasMarks && maxSum > 0
+                  ? (obtainedSum / maxSum) * 100
+                  : 0.0,
+              subjectScores: scores,
+            ),
+          );
+        }
+      }
+      return details;
+    });
+
+class AnnualResultsPage extends ConsumerStatefulWidget {
+  const AnnualResultsPage({super.key, required this.curriculumType});
+
+  final String curriculumType;
+
+  @override
+  ConsumerState<AnnualResultsPage> createState() => _AnnualResultsPageState();
+}
+
+class _AnnualResultsPageState extends ConsumerState<AnnualResultsPage> {
+  String? _selectedYearId;
+  String? _selectedStudentId;
+  int _activeTab = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final yearsAsync = ref.watch(academicYearsProvider);
+
+    return PageScaffold(
+      title: '${curriculumLabel(widget.curriculumType)} Annual Result',
+      subtitle:
+          'Aggregated results, class summaries, and individual report cards.',
+      child: yearsAsync.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (err, _) =>
+            Center(child: Text('Error loading academic years: $err')),
+        data: (years) {
+          if (years.isEmpty) {
+            return const EmptyState(
+              icon: Icons.calendar_today_rounded,
+              title: 'No academic years defined',
+            );
+          }
+
+          final selectedYearId = _selectedYearId ?? years.first.id;
+          final yearObj = years.firstWhere((y) => y.id == selectedYearId);
+          final yearLabel = yearObj.label;
+
+          final rowsAsync = ref.watch(
+            annualResultsForYearProvider((
+              curriculum: widget.curriculumType,
+              academicYearId: selectedYearId,
+            )),
+          );
+
+          final classSummariesAsync = ref.watch(
+            classResultsForYearProvider((
+              curriculum: widget.curriculumType,
+              academicYearId: selectedYearId,
+            )),
+          );
+
+          final students = _curriculumStudents(widget.curriculumType);
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: AppDropdownField<String>(
+                      label: 'Select Academic Year',
+                      value: selectedYearId,
+                      items: [for (final y in years) (y.id, y.label)],
+                      onChanged: (val) {
+                        setState(() {
+                          _selectedYearId = val;
+                        });
+                      },
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 24),
+
+              // The same segmented picker the Finance reports page uses, in
+              // place of three outlined buttons that repainted their own
+              // selected state. Long labels scroll sideways rather than
+              // overflowing the row on a phone.
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: SegmentedButton<int>(
+                  showSelectedIcon: false,
+                  segments: const [
+                    ButtonSegment(
+                      value: 0,
+                      label: Text('Annual Results'),
+                      icon: Icon(Icons.table_chart_rounded, size: 18),
+                    ),
+                    ButtonSegment(
+                      value: 1,
+                      label: Text('Class Results'),
+                      icon: Icon(Icons.group_work_rounded, size: 18),
+                    ),
+                    ButtonSegment(
+                      value: 2,
+                      label: Text('Student Report Card'),
+                      icon: Icon(Icons.assignment_ind_rounded, size: 18),
+                    ),
+                  ],
+                  selected: {_activeTab},
+                  onSelectionChanged: (s) =>
+                      setState(() => _activeTab = s.first),
+                ),
+              ),
+              const SizedBox(height: 20),
+
+              // PageScaffold scrolls its child, so this content must size to
+              // its children. Expanded/IndexedStack here previously received
+              // unbounded height and left the Annual Result page blank.
+              if (_activeTab == 0)
+                AsyncView<List<_AnnualRow>>(
+                  value: rowsAsync,
+                  refresh: annualResultsForYearProvider((
+                    curriculum: widget.curriculumType,
+                    academicYearId: selectedYearId,
+                  )),
+                  emptyIcon: Icons.emoji_events_rounded,
+                  emptyTitle: 'No annual results recorded for $yearLabel',
+                  builder: (rows) => AppDataTable<_AnnualRow>(
+                    rows: rows,
+                    columns: [
+                      AppColumn(
+                        label: 'Student',
+                        cell: (r) =>
+                            NameCell(r.studentName, icon: Icons.person_rounded),
+                      ),
+                      AppColumn(
+                        label: 'Exams Taken',
+                        numeric: true,
+                        cell: (r) => CountCell(r.examCount),
+                      ),
+                      AppColumn(
+                        label: 'Average %',
+                        numeric: true,
+                        cell: (r) => RateCell.percent(r.averagePercent),
+                        sortBy: (r) => r.averagePercent,
+                      ),
+                      AppColumn(
+                        label: 'Annual Grade',
+                        // GradeCell, not StatusBadge.forStatus: the badge's
+                        // status vocabulary has no entry for 'A+'/'B', so every
+                        // grade came out as the same neutral grey pill.
+                        cell: (r) => GradeCell(gradeFor(r.averagePercent)),
+                      ),
+                    ],
+                  ),
+                )
+              else if (_activeTab == 1)
+                AsyncView<List<ClassResultSummary>>(
+                  value: classSummariesAsync,
+                  refresh: classResultsForYearProvider((
+                    curriculum: widget.curriculumType,
+                    academicYearId: selectedYearId,
+                  )),
+                  emptyIcon: Icons.analytics_rounded,
+                  emptyTitle: 'No class metrics available for $yearLabel',
+                  builder: (summaries) => AppDataTable<ClassResultSummary>(
+                    rows: summaries,
+                    columns: [
+                      AppColumn(
+                        label: 'Class Name',
+                        cell: (c) =>
+                            NameCell(c.className, icon: Icons.class_rounded),
+                      ),
+                      AppColumn(
+                        label: 'Student Count',
+                        numeric: true,
+                        cell: (c) => CountCell(c.studentCount),
+                      ),
+                      AppColumn(
+                        label: 'Class Average',
+                        numeric: true,
+                        cell: (c) => RateCell.percent(c.averagePercent),
+                        sortBy: (c) => c.averagePercent,
+                      ),
+                      AppColumn(
+                        label: 'Performance Status',
+                        cell: (c) => GradeCell(gradeFor(c.averagePercent)),
+                      ),
+                    ],
+                  ),
+                )
+              else
+                _buildStudentReportCardTab(students, selectedYearId),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildStudentReportCardTab(
+    List<({String id, String name})> students,
+    String yearId,
+  ) {
+    if (students.isEmpty) {
+      return const EmptyState(
+        icon: Icons.person_off_rounded,
+        title: 'No students found in this curriculum',
+      );
+    }
+
+    final selectedStudent = students.firstWhere(
+      (s) => s.id == _selectedStudentId,
+      orElse: () => students.first,
+    );
+
+    final examsFuture = ref.watch(
+      examsForYearAndStudentProvider((
+        curriculum: widget.curriculumType,
+        academicYearId: yearId,
+        studentId: selectedStudent.id,
+      )),
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: AppDropdownField<String>(
+                label: 'Select Student to View Report Card',
+                value: selectedStudent.id,
+                items: [for (final s in students) (s.id, s.name)],
+                onChanged: (val) {
+                  setState(() {
+                    _selectedStudentId = val;
+                  });
+                },
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 20),
+        AsyncView<List<StudentExamResultDetail>>(
+          value: examsFuture,
+          refresh: examsForYearAndStudentProvider((
+            curriculum: widget.curriculumType,
+            academicYearId: yearId,
+            studentId: selectedStudent.id,
+          )),
+          emptyIcon: Icons.assignment_rounded,
+          emptyTitle: 'No exam marks recorded for this student',
+          builder: (examResults) {
+            double totalSum = 0;
+            int totalCount = 0;
+            for (final res in examResults) {
+              if (res.obtainedMarks != null && res.totalMaxMarks > 0) {
+                totalSum += (res.obtainedMarks! / res.totalMaxMarks) * 100;
+                totalCount++;
+              }
+            }
+            final cumulativeAvg = totalCount == 0 ? 0.0 : totalSum / totalCount;
+
+            return SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // The dashboards' own stat tiles instead of three bare
+                  // label/value columns — same figures, the layout the rest of
+                  // the portal already uses for a headline summary.
+                  PageSection(
+                    title: 'Academic Summary',
+                    subtitle: selectedStudent.name,
+                    child: StatCardGrid(
+                      maxColumns: 3,
+                      children: [
+                        StatCard(
+                          label: 'Exams Logged',
+                          value: '$totalCount',
+                          icon: Icons.assignment_turned_in_rounded,
+                          showChevron: false,
+                        ),
+                        StatCard(
+                          label: 'Cumulative Average',
+                          value: formatPercent(cumulativeAvg),
+                          icon: Icons.insights_rounded,
+                          showChevron: false,
+                        ),
+                        StatCard(
+                          label: 'Annual Grade',
+                          value: gradeFor(cumulativeAvg),
+                          icon: Icons.workspace_premium_rounded,
+                          showChevron: false,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  for (final r in examResults) ...[
+                    AppCard(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          // The exam's identity and its headline figures, in
+                          // the same NameCell/badge vocabulary the tables use,
+                          // rather than one long grey sentence of run-together
+                          // values.
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              Expanded(
+                                child: NameCell(
+                                  r.examName,
+                                  subtitle: r.termName,
+                                  icon: Icons.assignment_rounded,
+                                ),
+                              ),
+                              MarksCell(
+                                r.obtainedMarks,
+                                r.totalMaxMarks,
+                                strong: true,
+                              ),
+                              const SizedBox(width: 14),
+                              GradeCell(gradeFor(r.percentage)),
+                            ],
+                          ),
+                          const SizedBox(height: 16),
+                          AppDataTable<SubjectScoreDetail>(
+                            rows: r.subjectScores,
+                            columns: [
+                              AppColumn(
+                                label: 'Subject',
+                                cell: (s) => NameCell(s.subjectName),
+                              ),
+                              AppColumn(
+                                label: 'Marks',
+                                numeric: true,
+                                cell: (s) => MarksCell(s.obtained, s.maxMarks),
+                              ),
+                              AppColumn(
+                                label: 'Subject Grade',
+                                cell: (s) => GradeCell(
+                                  s.obtained == null
+                                      ? '—'
+                                      : gradeFor(
+                                          (s.obtained! / s.maxMarks) * 100,
+                                        ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
+                ],
+              ),
+            );
+          },
+        ),
+      ],
+    );
+  }
+}
+
+
+===== FILE: C:\internship\EduManage-1\lib\features\exams\presentation\pages\board_pages.dart =====
+/// Board (SSC/HSSC) management pages (audit §B.3): Board Groups (list + add +
+/// lock), Add Board Exam (creates an Exam tagged with group/exam-type), and
+/// Student Registry (assign students to a board group for a year, with the
+/// mark-deletion warning on group change). Result Entry/Results reuse the shared
+/// MarksEntry/Results pages, filtered by curriculum.
+library;
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../../core/constants/app_constants.dart';
+import '../../../../core/widgets/widgets.dart';
+import '../../../attendance/data/repositories/mock/mock_attendance_data.dart'
+    as roster;
+import '../../domain/entities/board.dart';
+import '../controllers/exam_providers.dart';
+
+class BoardGroupsPage extends ConsumerWidget {
+  const BoardGroupsPage({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final groups = ref.watch(boardGroupsProvider);
+    return PageScaffold(
+      title: 'Board Groups',
+      subtitle: 'Curriculum streams (Pre-Medical, ICS, …) per class type.',
+      action: FilledButton.icon(
+        onPressed: () => _add(context, ref),
+        icon: const Icon(Icons.add_rounded),
+        label: const Text('Add Board Group'),
+      ),
+      child: AsyncView<List<BoardGroup>>(
+        value: groups,
+        refresh: boardGroupsProvider,
+        emptyIcon: Icons.workspace_premium_rounded,
+        emptyTitle: 'No board groups',
+        builder: (list) => AppDataTable<BoardGroup>(
+          rows: list,
+          columns: [
+            AppColumn(
+              label: 'Name',
+              cell: (g) => NameCell(
+                g.name,
+                subtitle: g.groupType,
+                icon: Icons.workspace_premium_rounded,
+              ),
+            ),
+            AppColumn(label: 'Class Type', cell: (g) => TagCell(g.classType)),
+            AppColumn(
+              label: 'Status',
+              // A locked group is a state, not a yes/no field — the same badge
+              // the exam list uses for exactly the same idea.
+              cell: (g) => StatusBadge(
+                g.locked ? 'Locked' : 'Open',
+                tone: g.locked ? BadgeTone.neutral : BadgeTone.info,
+              ),
+            ),
+            AppColumn(
+              label: '',
+              cell: (g) => RowActions([
+                RowAction(
+                  icon: g.locked
+                      ? Icons.lock_open_rounded
+                      : Icons.lock_outline_rounded,
+                  tooltip: g.locked ? 'Unlock group' : 'Lock group',
+                  onPressed: () async {
+                    await ref.read(boardRepositoryProvider).toggleLock(g.id);
+                    ref.invalidate(boardGroupsProvider);
+                  },
+                ),
+              ]),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _add(BuildContext context, WidgetRef ref) async {
+    await AppFormPage.push(
+      context,
+      title: 'Add Board Group',
+      fields: [
+        const TextSpec('name', 'Group Name', required: true),
+        DropdownSpec(
+          'groupType',
+          'Group Type',
+          required: true,
+          items: [for (final v in BoardGroupType.values) (v, v)],
+        ),
+        DropdownSpec(
+          'classType',
+          'Class Type',
+          required: true,
+          items: [for (final v in BoardClassType.values) (v, v)],
+        ),
+      ],
+      initialValues: {
+        'name': '',
+        'groupType': BoardGroupType.values.first,
+        'classType': BoardClassType.values.first,
+      },
+      submitLabel: 'Add',
+      successMessage: 'Board group added.',
+      onSubmit: (values) async {
+        await ref
+            .read(boardRepositoryProvider)
+            .addGroup(
+              name: (values['name'] as String).trim(),
+              groupType: values['groupType'] as String,
+              classType: values['classType'] as String,
+            );
+        ref.invalidate(boardGroupsProvider);
+      },
+    );
+  }
+}
+
+class AddBoardExamPage extends ConsumerStatefulWidget {
+  const AddBoardExamPage({super.key});
+
+  @override
+  ConsumerState<AddBoardExamPage> createState() => _AddBoardExamPageState();
+}
+
+class _AddBoardExamPageState extends ConsumerState<AddBoardExamPage> {
+  final _name = TextEditingController();
+  final _desc = TextEditingController();
+  String _examType = BoardExamType.values.first;
+  String? _groupId;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _desc.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final groups = ref.watch(boardGroupsProvider);
+    return PageScaffold(
+      title: 'Add Board Exam',
+      subtitle:
+          'Create a board exam for a group (Assessment, Grand, Pre Board…).',
+      child: AppCard(
+        // The app's own field widgets, not bare Material ones: these carry the
+        // shared label/'*'/spacing treatment every other form in the app uses,
+        // so this page stopped being the one that looked unstyled.
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            AppDropdownField<String>(
+              label: 'Exam Type',
+              value: _examType,
+              items: [for (final v in BoardExamType.values) (v, v)],
+              onChanged: (v) => setState(() => _examType = v ?? _examType),
+              required: true,
+            ),
+            const SizedBox(height: 16),
+            AppDropdownField<String>(
+              label: 'Board Group',
+              value: _groupId,
+              itemsAsync: groups.whenData(
+                (list) => [
+                  for (final g in list) (g.id, '${g.name} (${g.classType})'),
+                ],
+              ),
+              onChanged: (v) => setState(() => _groupId = v),
+              required: true,
+            ),
+            const SizedBox(height: 16),
+            AppTextField(
+              label: 'Exam Name',
+              controller: _name,
+              required: true,
+              // Rebuild so the Create button enables the moment a name is
+              // typed — before, it stayed greyed out until some other input
+              // happened to rebuild the page.
+              onChanged: (_) => setState(() {}),
+            ),
+            const SizedBox(height: 16),
+            AppTextField(label: 'Description', controller: _desc, maxLines: 2),
+            const SizedBox(height: 24),
+            Align(
+              alignment: Alignment.centerRight,
+              child: FilledButton.icon(
+                onPressed:
+                    (_groupId == null ||
+                        _name.text.trim().isEmpty ||
+                        groups.valueOrNull == null)
+                    ? null
+                    : () => _create(groups.value!),
+                icon: const Icon(Icons.add_rounded),
+                label: const Text('Create Board Exam'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _create(List<BoardGroup> groups) async {
+    final group = groups.firstWhere((g) => g.id == _groupId);
+    final subjects = await ref
+        .read(subjectCatalogRepositoryProvider)
+        .fetchSubjects(CurriculumType.board);
+    await ref
+        .read(examRepositoryProvider)
+        .createExam(
+          curriculumType: CurriculumType.board,
+          classId: group.classType,
+          className: '${group.name} — ${group.classType}',
+          termName: 'Board',
+          name: _name.text.trim(),
+          subjects: subjects,
+          boardGroupId: group.id,
+          examType: _examType,
+        );
+    if (!mounted) return;
+    _name.clear();
+    _desc.clear();
+    AppSnackbar.success(context, 'Board exam created.');
+  }
+}
+
+class StudentRegistryPage extends ConsumerWidget {
+  const StudentRegistryPage({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final registry = ref.watch(boardRegistryProvider);
+    return PageScaffold(
+      title: 'Student Registry',
+      subtitle: 'Assign board students into a group for the academic year.',
+      action: FilledButton.icon(
+        onPressed: () => _assign(context, ref),
+        icon: const Icon(Icons.person_add_rounded),
+        label: const Text('Register Student'),
+      ),
+      child: AsyncView<List<BoardRegistryEntry>>(
+        value: registry,
+        refresh: boardRegistryProvider,
+        emptyIcon: Icons.app_registration_rounded,
+        emptyTitle: 'No students registered',
+        builder: (list) {
+          final groupNames = {
+            for (final g
+                in ref.watch(boardGroupsProvider).valueOrNull ?? const [])
+              g.id: g.name,
+          };
+          return AppDataTable<BoardRegistryEntry>(
+            rows: list,
+            columns: [
+              AppColumn(
+                label: 'Student',
+                cell: (e) =>
+                    NameCell(e.studentName, icon: Icons.person_rounded),
+              ),
+              AppColumn(
+                label: 'Board Group',
+                cell: (e) =>
+                    TagCell(groupNames[e.boardGroupId] ?? e.boardGroupId),
+              ),
+              AppColumn(
+                label: 'Year',
+                cell: (e) => ValueCell(e.academicYearId),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Future<void> _assign(BuildContext context, WidgetRef ref) async {
+    final groups = ref.read(boardGroupsProvider).valueOrNull ?? const [];
+    final years = ref.read(academicYearsProvider).valueOrNull ?? const [];
+    if (groups.isEmpty || years.isEmpty) return;
+    // Board students come from the shared roster's board classes.
+    final boardClassIds = roster.seedClasses
+        .where((c) => c.curriculumType == CurriculumType.board)
+        .map((c) => c.id)
+        .toSet();
+    final students = [
+      for (final entry in roster.seedRosters().entries)
+        if (boardClassIds.contains(entry.key)) ...entry.value,
+    ];
+    if (students.isEmpty) return;
+
+    String studentId = students.first.studentId;
+    String groupId = groups.first.id;
+    final yearId = years
+        .firstWhere((y) => y.current, orElse: () => years.first)
+        .id;
+
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => AppDialog(
+          title: 'Register Student',
+          width: 360,
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              AppDropdownField<String>(
+                label: 'Student',
+                value: studentId,
+                items: [for (final s in students) (s.studentId, s.studentName)],
+                onChanged: (v) => setLocal(() => studentId = v ?? studentId),
+                required: true,
+              ),
+              const SizedBox(height: 16),
+              AppDropdownField<String>(
+                label: 'Board Group',
+                value: groupId,
+                items: [for (final g in groups) (g.id, g.name)],
+                onChanged: (v) => setLocal(() => groupId = v ?? groupId),
+                required: true,
+              ),
+              const SizedBox(height: 16),
+              // A destructive side effect deserves the app's warning banner,
+              // not 12px grey prose that reads as a footnote.
+              const AlertBanner(
+                icon: Icons.warning_amber_rounded,
+                title: 'Changing the group clears marks',
+                message:
+                    'Marks already entered for this student in the selected '
+                    'academic year will be deleted.',
+              ),
+            ],
+          ),
+          actions: [
+            AppButton(
+              label: 'Cancel',
+              variant: AppButtonVariant.text,
+              onPressed: () => Navigator.pop(ctx, false),
+            ),
+            AppButton(
+              label: 'Register',
+              onPressed: () => Navigator.pop(ctx, true),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (ok != true) return;
+    final student = students.firstWhere((s) => s.studentId == studentId);
+    if (!context.mounted) return;
+    await ref
+        .read(boardRepositoryProvider)
+        .registerStudent(
+          studentId: studentId,
+          studentName: student.studentName,
+          boardGroupId: groupId,
+          academicYearId: yearId,
+          onGroupChanged: () => AppSnackbar.warning(
+            context,
+            'Group changed — previously entered marks for this year were deleted.',
+          ),
+        );
+    ref.invalidate(boardRegistryProvider);
+  }
+}
+
+
+===== FILE: C:\internship\EduManage-1\lib\features\exams\presentation\pages\cambridge_pages.dart =====
+/// Cambridge (O/A Level) pages (audit §B.3): Start Cambridge Exam (create an
+/// exam tagged with Cambridge's own exam-type vocabulary) and Add Students (the
+/// genuine Student × Subject enrollment mapping). Subjects reuse the shared
+/// SubjectCatalogPage; Annual Results reuse the shared AnnualResultsPage.
+library;
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../../core/constants/app_constants.dart';
+import '../../../../core/widgets/widgets.dart';
+import '../../../attendance/data/repositories/mock/mock_attendance_data.dart'
+    as roster;
+import '../../domain/entities/enrichment.dart';
+import '../controllers/exam_providers.dart';
+
+/// Cambridge exam-type vocabulary (audit §B.3 — differs from Board/Middle).
+const _cambridgeExamTypes = <String>[
+  'Quiz',
+  'Week',
+  'Mock',
+  'Final Term Result',
+  'Monthly',
+];
+
+class StartCambridgeExamPage extends ConsumerStatefulWidget {
+  const StartCambridgeExamPage({super.key});
+
+  @override
+  ConsumerState<StartCambridgeExamPage> createState() =>
+      _StartCambridgeExamPageState();
+}
+
+class _StartCambridgeExamPageState
+    extends ConsumerState<StartCambridgeExamPage> {
+  final _name = TextEditingController();
+  String _examType = _cambridgeExamTypes.first;
+  String? _classId;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cambridgeClasses = roster.seedClasses
+        .where((c) => c.curriculumType == CurriculumType.cambridge)
+        .toList();
+    return PageScaffold(
+      title: 'Start Cambridge Exam',
+      subtitle:
+          'Create a Cambridge exam (Quiz / Week / Mock / Final Term / Monthly).',
+      child: AppCard(
+        // The app's own field widgets, matching Add Board Exam and every
+        // other form in the portal.
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            AppDropdownField<String>(
+              label: 'Exam Type',
+              value: _examType,
+              items: [for (final t in _cambridgeExamTypes) (t, t)],
+              onChanged: (v) => setState(() => _examType = v ?? _examType),
+              required: true,
+            ),
+            const SizedBox(height: 16),
+            AppDropdownField<String>(
+              label: 'Class',
+              value: _classId,
+              items: [for (final c in cambridgeClasses) (c.id, c.name)],
+              onChanged: (v) => setState(() => _classId = v),
+              required: true,
+            ),
+            const SizedBox(height: 16),
+            AppTextField(
+              label: 'Exam Name',
+              controller: _name,
+              hintText: 'Defaults to the exam type when left blank',
+            ),
+            const SizedBox(height: 24),
+            Align(
+              alignment: Alignment.centerRight,
+              child: FilledButton.icon(
+                onPressed: _classId == null ? null : _create,
+                icon: const Icon(Icons.add_rounded),
+                label: const Text('Create Cambridge Exam'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _create() async {
+    final cls = roster.seedClasses.firstWhere((c) => c.id == _classId);
+    final subjects = await ref
+        .read(subjectCatalogRepositoryProvider)
+        .fetchSubjects(CurriculumType.cambridge);
+    await ref
+        .read(examRepositoryProvider)
+        .createExam(
+          curriculumType: CurriculumType.cambridge,
+          classId: cls.id,
+          className: cls.name,
+          termName: 'Cambridge',
+          name: _name.text.trim().isEmpty ? _examType : _name.text.trim(),
+          subjects: subjects,
+          examType: _examType,
+        );
+    if (!mounted) return;
+    _name.clear();
+    AppSnackbar.success(context, 'Cambridge exam created.');
+  }
+}
+
+class CambridgeAddStudentsPage extends ConsumerWidget {
+  const CambridgeAddStudentsPage({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final enrollments = ref.watch(cambridgeEnrollmentsProvider);
+    return PageScaffold(
+      title: 'Cambridge — Add Students',
+      subtitle: 'Enrol students into Cambridge subjects (student × subject).',
+      action: FilledButton.icon(
+        onPressed: () => _enroll(context, ref),
+        icon: const Icon(Icons.person_add_rounded),
+        label: const Text('Enrol Student'),
+      ),
+      child: AsyncView<List<CambridgeEnrollment>>(
+        value: enrollments,
+        refresh: cambridgeEnrollmentsProvider,
+        emptyIcon: Icons.school_rounded,
+        emptyTitle: 'No enrollments yet',
+        builder: (list) => AppDataTable<CambridgeEnrollment>(
+          rows: list,
+          columns: [
+            AppColumn(
+              label: 'Student',
+              cell: (e) => NameCell(e.studentName, icon: Icons.person_rounded),
+            ),
+            AppColumn(label: 'Subject', cell: (e) => TagCell(e.subjectName)),
+            AppColumn(label: 'Class Type', cell: (e) => ValueCell(e.classType)),
+            AppColumn(
+              label: '',
+              cell: (e) => RowActions([
+                RowAction(
+                  icon: Icons.delete_outline_rounded,
+                  tooltip: 'Remove enrollment',
+                  danger: true,
+                  onPressed: () async {
+                    await ref.read(cambridgeRepositoryProvider).unenroll(e.id);
+                    ref.invalidate(cambridgeEnrollmentsProvider);
+                  },
+                ),
+              ]),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _enroll(BuildContext context, WidgetRef ref) async {
+    final subjects = await ref
+        .read(subjectCatalogRepositoryProvider)
+        .fetchSubjects(CurriculumType.cambridge);
+    final years = ref.read(academicYearsProvider).valueOrNull ?? const [];
+    if (subjects.isEmpty || years.isEmpty || !context.mounted) return;
+
+    final cambridgeClassIds = roster.seedClasses
+        .where((c) => c.curriculumType == CurriculumType.cambridge)
+        .map((c) => c.id)
+        .toSet();
+    final students = [
+      for (final entry in roster.seedRosters().entries)
+        if (cambridgeClassIds.contains(entry.key)) ...entry.value,
+    ];
+    if (students.isEmpty) return;
+
+    final yearId = years
+        .firstWhere((y) => y.current, orElse: () => years.first)
+        .id;
+
+    if (!context.mounted) return;
+    await AppFormPage.push(
+      context,
+      title: 'Enrol Student',
+      fields: [
+        DropdownSpec(
+          'studentId',
+          'Student',
+          required: true,
+          items: [for (final s in students) (s.studentId, s.studentName)],
+        ),
+        DropdownSpec(
+          'subjectId',
+          'Subject',
+          required: true,
+          items: [for (final s in subjects) (s.subjectId, s.subjectName)],
+        ),
+      ],
+      initialValues: {
+        'studentId': students.first.studentId,
+        'subjectId': subjects.first.subjectId,
+      },
+      submitLabel: 'Enrol',
+      successMessage: 'Student enrolled.',
+      onSubmit: (values) async {
+        final studentId = values['studentId'] as String;
+        final subjectId = values['subjectId'] as String;
+        final student = students.firstWhere((s) => s.studentId == studentId);
+        final subject = subjects.firstWhere((s) => s.subjectId == subjectId);
+        await ref
+            .read(cambridgeRepositoryProvider)
+            .enroll(
+              studentId: studentId,
+              studentName: student.studentName,
+              subjectId: subjectId,
+              subjectName: subject.subjectName,
+              classType: 'O/A Level',
+              academicYearId: yearId,
+            );
+        ref.invalidate(cambridgeEnrollmentsProvider);
+      },
+    );
+  }
+}
+
+
+===== FILE: C:\internship\EduManage-1\lib\features\exams\presentation\pages\junior_pages.dart =====
+/// Junior enrichment pages (audit §B.8): Point System (catalog), Add Point,
+/// My Performance Duration (per-student point totals), Extra Classes, Syllabus.
+library;
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
+import 'package:printing/printing.dart';
+
+import '../../../../core/constants/app_constants.dart';
+import '../../../../core/theme/app_tokens.dart';
+import '../../../../core/widgets/widgets.dart';
+import '../../../attendance/data/repositories/mock/mock_attendance_data.dart'
+    as roster;
+import '../../../../features/teachers/data/repositories/mock/mock_staff_data.dart'
+    as staff_data;
+import '../../data/repositories/mock/mock_exam_data.dart' show seedSubjects;
+import '../../domain/entities/enrichment.dart';
+import '../controllers/exam_providers.dart';
+
+String _curriculumLabel(String curriculum) => switch (curriculum) {
+  CurriculumType.junior => 'Junior',
+  CurriculumType.middle => 'Middle',
+  CurriculumType.board => 'Board',
+  CurriculumType.cambridge => 'Cambridge',
+  _ => curriculum,
+};
+
+bool _classHasCurriculum(String classId, String curriculum) => roster
+    .seedClasses
+    .any((c) => c.id == classId && c.curriculumType == curriculum);
+
+/// Student ids belonging to a curriculum, built once per curriculum instead of
+/// once per table row.
+///
+/// This replaces a `_studentHasCurriculum(studentId, curriculum)` predicate
+/// that was called from inside `list.where(...)`: for every row it re-scanned
+/// every class in the curriculum and, for each, rebuilt the entire roster map.
+/// A 50-row points table cost ~200 full roster rebuilds per frame. Now it is
+/// one `Set` build per curriculum and an O(1) `contains` per row.
+final Map<String, Set<String>> _curriculumStudentIds = {};
+
+Set<String> _studentIdsFor(String curriculum) =>
+    _curriculumStudentIds.putIfAbsent(curriculum, () {
+      final rosters = roster.seedRosters();
+      return {
+        for (final c in roster.seedClasses)
+          if (c.curriculumType == curriculum)
+            for (final s in rosters[c.id] ?? const []) s.studentId,
+      };
+    });
+
+class PointSystemPage extends ConsumerWidget {
+  const PointSystemPage({
+    super.key,
+    this.curriculumType = CurriculumType.junior,
+  });
+
+  final String curriculumType;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return PageScaffold(
+      title: 'Point System',
+      subtitle:
+          'The merit/behaviour point catalog for ${_curriculumLabel(curriculumType)} (separate from marks).',
+      child: Builder(
+        builder: (context) {
+          final t = Theme.of(context).extension<AppTokens>()!;
+          return AppDataTable<({String category, int points})>(
+            rows: PointCatalog.entries,
+            columns: [
+              AppColumn(
+                label: 'Category',
+                cell: (e) => NameCell(e.category, icon: Icons.stars_rounded),
+              ),
+              AppColumn(
+                label: 'Points',
+                numeric: true,
+                // A merit catalog is half rewards and half penalties, and the
+                // sign was the only thing distinguishing them. Green/red pills
+                // make that split readable at a glance.
+                cell: (e) => TagCell(
+                  e.points > 0 ? '+${e.points}' : '${e.points}',
+                  tone: e.points > 0 ? t.green : t.red,
+                ),
+                sortBy: (e) => e.points.toDouble(),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class AddPointPage extends ConsumerWidget {
+  const AddPointPage({super.key, this.curriculumType = CurriculumType.junior});
+
+  final String curriculumType;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = Theme.of(context).extension<AppTokens>()!;
+    final points = ref.watch(meritPointsProvider);
+    return PageScaffold(
+      title: 'Add Point',
+      subtitle:
+          'Award merit/behaviour points to a ${_curriculumLabel(curriculumType)} student.',
+      action: FilledButton.icon(
+        onPressed: () => _add(context, ref),
+        icon: const Icon(Icons.add_rounded),
+        label: const Text('Award Point'),
+      ),
+      child: AsyncView<List<MeritPoint>>(
+        value: points,
+        refresh: meritPointsProvider,
+        emptyIcon: Icons.stars_rounded,
+        emptyTitle: 'No points awarded yet',
+        builder: (list) => AppDataTable<MeritPoint>(
+          rows: list
+              .where(
+                (p) => _studentIdsFor(curriculumType).contains(p.studentId),
+              )
+              .toList(),
+          columns: [
+            AppColumn(
+              label: 'Student',
+              cell: (p) => NameCell(p.studentName, icon: Icons.person_rounded),
+            ),
+            AppColumn(label: 'Category', cell: (p) => ValueCell(p.category)),
+            AppColumn(
+              label: 'Points',
+              numeric: true,
+              cell: (p) => TagCell(
+                p.points > 0 ? '+${p.points}' : '${p.points}',
+                tone: p.points > 0 ? t.green : t.red,
+              ),
+            ),
+            AppColumn(label: 'Date', cell: (p) => DateCell(p.date)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _add(BuildContext context, WidgetRef ref) async {
+    final success = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => AwardPointFormPage(curriculumType: curriculumType),
+      ),
+    );
+    if (!context.mounted) return;
+    if (success == true) {
+      ref.invalidate(meritPointsProvider);
+      AppSnackbar.success(context, 'Point awarded.');
+    }
+  }
+}
+
+class MyPerformanceDurationPage extends ConsumerWidget {
+  const MyPerformanceDurationPage({
+    super.key,
+    this.curriculumType = CurriculumType.junior,
+  });
+
+  final String curriculumType;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = Theme.of(context).extension<AppTokens>()!;
+    final points = ref.watch(meritPointsProvider);
+    return PageScaffold(
+      title: 'My Performance Duration',
+      subtitle:
+          'Running merit-point totals for ${_curriculumLabel(curriculumType)} students.',
+      child: AsyncView<List<MeritPoint>>(
+        value: points,
+        refresh: meritPointsProvider,
+        emptyIcon: Icons.insights_rounded,
+        emptyTitle: 'No points recorded',
+        builder: (list) {
+          final totals = <String, ({String name, int total})>{};
+          final ids = _studentIdsFor(curriculumType);
+          for (final p in list.where((p) => ids.contains(p.studentId))) {
+            final prev = totals[p.studentId];
+            totals[p.studentId] = (
+              name: p.studentName,
+              total: (prev?.total ?? 0) + p.points,
+            );
+          }
+          final rows = totals.values.toList()
+            ..sort((a, b) => b.total.compareTo(a.total));
+          return AppDataTable<({String name, int total})>(
+            rows: rows,
+            columns: [
+              AppColumn(
+                label: 'Student',
+                cell: (r) => NameCell(r.name, icon: Icons.person_rounded),
+              ),
+              AppColumn(
+                label: 'Total Points',
+                numeric: true,
+                cell: (r) => TagCell(
+                  r.total > 0 ? '+${r.total}' : '${r.total}',
+                  tone: r.total >= 0 ? t.green : t.red,
+                ),
+                sortBy: (r) => r.total.toDouble(),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class ExtraClassesPage extends ConsumerWidget {
+  const ExtraClassesPage({
+    super.key,
+    this.curriculumType = CurriculumType.junior,
+  });
+
+  final String curriculumType;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final sessions = ref.watch(extraClassesProvider);
+    return PageScaffold(
+      title: 'Extra Classes',
+      subtitle:
+          'Remedial / tutoring sessions for ${_curriculumLabel(curriculumType)}.',
+      action: FilledButton.icon(
+        onPressed: () => _add(context, ref),
+        icon: const Icon(Icons.add_rounded),
+        label: const Text('Add Extra Class'),
+      ),
+      child: AsyncView<List<ExtraClassSession>>(
+        value: sessions,
+        refresh: extraClassesProvider,
+        emptyIcon: Icons.co_present_rounded,
+        emptyTitle: 'No extra classes logged',
+        builder: (list) => AppDataTable<ExtraClassSession>(
+          rows: list
+              .where((s) => _classHasCurriculum(s.classId, curriculumType))
+              .toList(),
+          columns: [
+            AppColumn(
+              label: 'Teacher',
+              cell: (s) => NameCell(
+                s.teacherName,
+                subtitle: s.subject,
+                icon: Icons.co_present_rounded,
+              ),
+            ),
+            AppColumn(label: 'Class', cell: (s) => TagCell(s.className)),
+            AppColumn(
+              label: 'Student',
+              cell: (s) => ValueCell(s.studentName ?? 'All Students'),
+            ),
+            AppColumn(
+              label: 'Extra Hours',
+              numeric: true,
+              cell: (s) => ValueCell(
+                s.extraHours != null ? '${s.extraHours} hrs' : null,
+              ),
+              sortBy: (s) => s.extraHours ?? 0.0,
+            ),
+            AppColumn(
+              label: 'Topic',
+              cell: (s) => ValueCell(s.topic, maxWidth: 240),
+            ),
+            AppColumn(label: 'Date', cell: (s) => DateCell(s.date)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _add(BuildContext context, WidgetRef ref) async {
+    final success = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => AddExtraClassFormPage(curriculumType: curriculumType),
+      ),
+    );
+    if (!context.mounted) return;
+    if (success == true) {
+      ref.invalidate(extraClassesProvider);
+      AppSnackbar.success(context, 'Extra class added.');
+    }
+  }
+}
+
+class SyllabusPage extends ConsumerWidget {
+  const SyllabusPage({super.key, this.curriculumType = CurriculumType.junior});
+
+  final String curriculumType;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final docs = ref.watch(syllabusProvider);
+    return PageScaffold(
+      title: 'Syllabus',
+      subtitle:
+          'Downloadable syllabus entries for ${_curriculumLabel(curriculumType)} classes.',
+      action: FilledButton.icon(
+        onPressed: () => _add(context, ref),
+        icon: const Icon(Icons.add_rounded),
+        label: const Text('Add Syllabus'),
+      ),
+      child: AsyncView<List<SyllabusDocument>>(
+        value: docs,
+        refresh: syllabusProvider,
+        emptyIcon: Icons.menu_book_rounded,
+        emptyTitle: 'No syllabus entries',
+        builder: (list) => AppDataTable<SyllabusDocument>(
+          rows: list
+              .where((d) => _classHasCurriculum(d.classId, curriculumType))
+              .toList(),
+          columns: [
+            AppColumn(
+              label: 'Title',
+              cell: (d) => NameCell(
+                d.title,
+                subtitle: d.subjectName,
+                icon: Icons.menu_book_rounded,
+              ),
+            ),
+            AppColumn(label: 'Class', cell: (d) => TagCell(d.className)),
+            AppColumn(label: 'Uploaded', cell: (d) => DateCell(d.uploadDate)),
+            AppColumn(
+              label: '',
+              cell: (d) => RowActions([
+                RowAction(
+                  icon: Icons.download_rounded,
+                  tooltip: 'Download PDF',
+                  onPressed: () => _downloadSyllabusPdf(context, d),
+                ),
+              ]),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _downloadSyllabusPdf(
+    BuildContext context,
+    SyllabusDocument doc,
+  ) async {
+    final pdf = pw.Document();
+
+    pdf.addPage(
+      pw.Page(
+        pageFormat: PdfPageFormat.a4,
+        build: (pw.Context ctx) {
+          return pw.Padding(
+            padding: const pw.EdgeInsets.all(32),
+            child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              children: [
+                pw.Header(
+                  level: 0,
+                  child: pw.Row(
+                    mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                    children: [
+                      pw.Text(
+                        'EduManage School System',
+                        style: pw.TextStyle(
+                          fontSize: 24,
+                          fontWeight: pw.FontWeight.bold,
+                        ),
+                      ),
+                      pw.Text(
+                        'Syllabus Document',
+                        style: const pw.TextStyle(
+                          fontSize: 12,
+                          color: PdfColors.grey700,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                pw.SizedBox(height: 20),
+                pw.Text(
+                  'Title: ${doc.title}',
+                  style: pw.TextStyle(
+                    fontSize: 18,
+                    fontWeight: pw.FontWeight.bold,
+                  ),
+                ),
+                pw.SizedBox(height: 10),
+                pw.Divider(),
+                pw.SizedBox(height: 10),
+                pw.Text(
+                  'Class: ${doc.className}',
+                  style: const pw.TextStyle(fontSize: 14),
+                ),
+                pw.Text(
+                  'Subject: ${doc.subjectName ?? 'General'}',
+                  style: const pw.TextStyle(fontSize: 14),
+                ),
+                pw.Text(
+                  'Uploaded Date: ${doc.uploadDate.day}/${doc.uploadDate.month}/${doc.uploadDate.year}',
+                  style: const pw.TextStyle(fontSize: 14),
+                ),
+                pw.SizedBox(height: 30),
+                pw.Text(
+                  'Course Outline & Details:',
+                  style: pw.TextStyle(
+                    fontSize: 16,
+                    fontWeight: pw.FontWeight.bold,
+                  ),
+                ),
+                pw.SizedBox(height: 10),
+                pw.Text(
+                  doc.description ??
+                      'This syllabus contains the official curriculum and topic breakdown for the semester. '
+                          'Students are expected to review this outline and prepare accordingly for assessments. '
+                          'Reference books and materials should be obtained as suggested by the subject teacher.',
+                  style: const pw.TextStyle(fontSize: 12),
+                ),
+                pw.SizedBox(height: 40),
+                pw.Align(
+                  alignment: pw.Alignment.centerRight,
+                  child: pw.Column(
+                    crossAxisAlignment: pw.CrossAxisAlignment.center,
+                    children: [
+                      pw.Container(
+                        width: 120,
+                        height: 1,
+                        color: PdfColors.black,
+                      ),
+                      pw.SizedBox(height: 4),
+                      pw.Text(
+                        'Authorized Signature',
+                        style: const pw.TextStyle(fontSize: 10),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+
+    final bytes = await pdf.save();
+    await Printing.sharePdf(
+      bytes: bytes,
+      filename: 'syllabus_${doc.className}_${doc.subjectName ?? doc.title}.pdf',
+    );
+  }
+
+  Future<void> _add(BuildContext context, WidgetRef ref) async {
+    final juniorClasses = roster.seedClasses
+        .where((c) => c.curriculumType == curriculumType)
+        .toList();
+    if (juniorClasses.isEmpty) return;
+    await AppFormPage.push(
+      context,
+      title: 'Add Syllabus',
+      fields: [
+        const TextSpec('title', 'Title', required: true),
+        DropdownSpec(
+          'classId',
+          'Class',
+          required: true,
+          items: [for (final c in juniorClasses) (c.id, c.name)],
+        ),
+        const TextSpec('subject', 'Subject'),
+      ],
+      initialValues: {
+        'title': '',
+        'classId': juniorClasses.first.id,
+        'subject': '',
+      },
+      submitLabel: 'Add',
+      successMessage: 'Syllabus added.',
+      onSubmit: (values) async {
+        final classId = values['classId'] as String;
+        final cls = juniorClasses.firstWhere((c) => c.id == classId);
+        final subject = (values['subject'] as String).trim();
+        await ref
+            .read(juniorEnrichmentRepositoryProvider)
+            .addSyllabus(
+              classId: classId,
+              className: cls.name,
+              title: (values['title'] as String).trim(),
+              subjectName: subject.isEmpty ? null : subject,
+            );
+        ref.invalidate(syllabusProvider);
+      },
+    );
+  }
+}
+
+class AwardPointFormPage extends ConsumerStatefulWidget {
+  const AwardPointFormPage({super.key, required this.curriculumType});
+
+  final String curriculumType;
+
+  @override
+  ConsumerState<AwardPointFormPage> createState() => _AwardPointFormPageState();
+}
+
+class _AwardPointFormPageState extends ConsumerState<AwardPointFormPage> {
+  final _formKey = GlobalKey<FormState>();
+  DateTime _selectedDate = DateTime.now();
+  String? _selectedClassId;
+  String? _selectedStudentId;
+  String? _selectedStudentName;
+  String? _selectedCategory;
+  int _selectedPoints = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).extension<AppTokens>()!;
+    final juniorClasses = roster.seedClasses
+        .where((c) => c.curriculumType == widget.curriculumType)
+        .toList();
+
+    if (_selectedClassId == null && juniorClasses.isNotEmpty) {
+      _selectedClassId = juniorClasses.first.id;
+    }
+
+    final students = <({String id, String name})>[];
+    if (_selectedClassId != null) {
+      final classRoster = roster.seedRosters()[_selectedClassId];
+      if (classRoster != null) {
+        for (final s in classRoster) {
+          students.add((id: s.studentId, name: s.studentName));
+        }
+      }
+    }
+
+    if (_selectedStudentId == null ||
+        !students.any((s) => s.id == _selectedStudentId)) {
+      if (students.isNotEmpty) {
+        _selectedStudentId = students.first.id;
+        _selectedStudentName = students.first.name;
+      } else {
+        _selectedStudentId = null;
+        _selectedStudentName = null;
+      }
+    }
+
+    if (_selectedCategory == null && PointCatalog.entries.isNotEmpty) {
+      _selectedCategory = PointCatalog.entries.first.category;
+      _selectedPoints = PointCatalog.entries.first.points;
+    }
+
+    // The shared form chrome — masthead, breadcrumb trail and a Cancel/submit
+    // action row — instead of an AppBar and a hand-styled blue card heading
+    // that no other form in the portal has.
+    return Scaffold(
+      backgroundColor: t.bg,
+      body: SafeArea(
+        child: PageScaffold(
+          breadcrumbs: [_curriculumLabel(widget.curriculumType), 'Add Point'],
+          title: 'Award Point',
+          subtitle:
+              'Award a merit or behaviour point to a '
+              '${_curriculumLabel(widget.curriculumType)} student.',
+          icon: Icons.stars_rounded,
+          child: Form(
+            key: _formKey,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                AppCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      AppDateField(
+                        label: 'Select Date',
+                        value: _selectedDate,
+                        onChanged: (date) {
+                          setState(() {
+                            _selectedDate = date;
+                          });
+                        },
+                        required: true,
+                      ),
+                      const SizedBox(height: 16),
+                      AppDropdownField<String>(
+                        label: 'Select Class',
+                        value: _selectedClassId,
+                        items: [for (final c in juniorClasses) (c.id, c.name)],
+                        onChanged: (val) {
+                          setState(() {
+                            _selectedClassId = val;
+                            _selectedStudentId = null;
+                          });
+                        },
+                        required: true,
+                      ),
+                      const SizedBox(height: 16),
+                      AppDropdownField<String>(
+                        label: 'Select Student',
+                        value: _selectedStudentId,
+                        items: [for (final s in students) (s.id, s.name)],
+                        onChanged: (val) {
+                          setState(() {
+                            _selectedStudentId = val;
+                            if (val != null) {
+                              _selectedStudentName = students
+                                  .firstWhere((s) => s.id == val)
+                                  .name;
+                            }
+                          });
+                        },
+                        required: true,
+                      ),
+                      const SizedBox(height: 16),
+                      AppDropdownField<String>(
+                        label: 'Select Point',
+                        value: _selectedCategory,
+                        items: [
+                          for (final e in PointCatalog.entries)
+                            (
+                              e.category,
+                              '${e.category} (${e.points > 0 ? '+' : ''}${e.points})',
+                            ),
+                        ],
+                        onChanged: (val) {
+                          setState(() {
+                            _selectedCategory = val;
+                            if (val != null) {
+                              _selectedPoints = PointCatalog.entries
+                                  .firstWhere((e) => e.category == val)
+                                  .points;
+                            }
+                          });
+                        },
+                        required: true,
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 20),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    AppButton(
+                      label: 'Cancel',
+                      variant: AppButtonVariant.text,
+                      onPressed: () => Navigator.of(context).pop(false),
+                    ),
+                    const SizedBox(width: 12),
+                    AppButton(label: 'Add Point Mark', onPressed: _submit),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _submit() async {
+    if (!_formKey.currentState!.validate() ||
+        _selectedStudentId == null ||
+        _selectedStudentName == null ||
+        _selectedCategory == null) {
+      return;
+    }
+
+    try {
+      await ref
+          .read(juniorEnrichmentRepositoryProvider)
+          .addPoint(
+            studentId: _selectedStudentId!,
+            studentName: _selectedStudentName!,
+            category: _selectedCategory!,
+            points: _selectedPoints,
+            date: _selectedDate,
+          );
+      if (mounted) {
+        Navigator.of(context).pop(true);
+      }
+    } catch (e) {
+      if (mounted) {
+        AppSnackbar.error(context, 'Failed to award point: $e');
+      }
+    }
+  }
+}
+
+class AddExtraClassFormPage extends ConsumerStatefulWidget {
+  const AddExtraClassFormPage({super.key, required this.curriculumType});
+
+  final String curriculumType;
+
+  @override
+  ConsumerState<AddExtraClassFormPage> createState() =>
+      _AddExtraClassFormPageState();
+}
+
+class _AddExtraClassFormPageState extends ConsumerState<AddExtraClassFormPage> {
+  final _formKey = GlobalKey<FormState>();
+  String? _selectedTeacher;
+  String? _selectedClassId;
+  String? _selectedStudentName;
+  String? _subject;
+  DateTime _selectedDate = DateTime.now();
+  final _topicController = TextEditingController();
+  final _hoursController = TextEditingController();
+
+  @override
+  void dispose() {
+    _topicController.dispose();
+    _hoursController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).extension<AppTokens>()!;
+    final juniorClasses = roster.seedClasses
+        .where((c) => c.curriculumType == widget.curriculumType)
+        .toList();
+
+    if (_selectedClassId == null && juniorClasses.isNotEmpty) {
+      _selectedClassId = juniorClasses.first.id;
+    }
+
+    final students = <String>['All Students'];
+    if (_selectedClassId != null) {
+      final classRoster = roster.seedRosters()[_selectedClassId];
+      if (classRoster != null) {
+        for (final s in classRoster) {
+          students.add(s.studentName);
+        }
+      }
+    }
+
+    if (_selectedStudentName == null ||
+        !students.contains(_selectedStudentName)) {
+      _selectedStudentName = students.first;
+    }
+
+    // Use the school staff directory as the source of truth. Coordinators with
+    // a teaching assignment are included too, while staff who have left are not.
+    final teachers = staff_data
+        .seedStaff()
+        .where(
+          (s) => s.status.toLowerCase() == 'active' && s.teacherSubject != null,
+        )
+        .map((s) => s.fullName)
+        .toList();
+
+    final subjects = seedSubjects(
+      widget.curriculumType,
+    ).map((subject) => subject.subjectName).toSet().toList()..sort();
+    if (_subject == null && subjects.isNotEmpty) {
+      _subject = subjects.first;
+    }
+
+    if (_selectedTeacher == null && teachers.isNotEmpty) {
+      _selectedTeacher = teachers.first;
+    }
+
+    // Same shared form chrome as Award Point.
+    return Scaffold(
+      backgroundColor: t.bg,
+      body: SafeArea(
+        child: PageScaffold(
+          breadcrumbs: [
+            _curriculumLabel(widget.curriculumType),
+            'Extra Classes',
+          ],
+          title: 'Add Extra Class',
+          subtitle:
+              'Log a remedial or tutoring session for a '
+              '${_curriculumLabel(widget.curriculumType)} class.',
+          icon: Icons.co_present_rounded,
+          child: Form(
+            key: _formKey,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                AppCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      AppDropdownField<String>(
+                        label: 'Select Teacher',
+                        value: _selectedTeacher,
+                        items: [for (final name in teachers) (name, name)],
+                        onChanged: (val) {
+                          setState(() {
+                            _selectedTeacher = val;
+                          });
+                        },
+                        required: true,
+                      ),
+                      const SizedBox(height: 16),
+                      AppDropdownField<String>(
+                        label: 'Select Class',
+                        value: _selectedClassId,
+                        items: [for (final c in juniorClasses) (c.id, c.name)],
+                        onChanged: (val) {
+                          setState(() {
+                            _selectedClassId = val;
+                            _selectedStudentName = null;
+                          });
+                        },
+                        required: true,
+                      ),
+                      const SizedBox(height: 16),
+                      AppDropdownField<String>(
+                        label: 'Select Student',
+                        value: _selectedStudentName,
+                        items: [for (final name in students) (name, name)],
+                        onChanged: (val) {
+                          setState(() {
+                            _selectedStudentName = val;
+                          });
+                        },
+                        required: true,
+                      ),
+                      const SizedBox(height: 16),
+                      AppDropdownField<String>(
+                        label: 'Select Subject',
+                        value: _subject,
+                        items: [
+                          for (final subject in subjects) (subject, subject),
+                        ],
+                        onChanged: (val) => setState(() => _subject = val),
+                        required: true,
+                      ),
+                      const SizedBox(height: 16),
+                      AppDateField(
+                        label: 'Select Date',
+                        value: _selectedDate,
+                        onChanged: (date) {
+                          setState(() {
+                            _selectedDate = date;
+                          });
+                        },
+                        required: true,
+                      ),
+                      const SizedBox(height: 16),
+                      AppTextField(
+                        label: 'Topic',
+                        controller: _topicController,
+                        required: true,
+                        maxLines: 2,
+                      ),
+                      const SizedBox(height: 16),
+                      AppTextField(
+                        label: 'Extra Hours',
+                        controller: _hoursController,
+                        required: true,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 20),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    AppButton(
+                      label: 'Cancel',
+                      variant: AppButtonVariant.text,
+                      onPressed: () => Navigator.of(context).pop(false),
+                    ),
+                    const SizedBox(width: 12),
+                    AppButton(label: 'Save Extra Hours', onPressed: _submit),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _submit() async {
+    if (!_formKey.currentState!.validate() ||
+        _selectedTeacher == null ||
+        _selectedClassId == null ||
+        _subject == null ||
+        _topicController.text.trim().isEmpty ||
+        _hoursController.text.trim().isEmpty) {
+      return;
+    }
+
+    final curriculumClasses = roster.seedClasses
+        .where((c) => c.curriculumType == widget.curriculumType)
+        .toList();
+    final cls = curriculumClasses.firstWhere((c) => c.id == _selectedClassId);
+    final hours = double.tryParse(_hoursController.text.trim());
+    if (hours == null || hours <= 0) {
+      AppSnackbar.error(context, 'Enter a valid number of extra hours.');
+      return;
+    }
+
+    try {
+      await ref
+          .read(juniorEnrichmentRepositoryProvider)
+          .addExtraClass(
+            teacherName: _selectedTeacher!,
+            subject: _subject!.trim(),
+            classId: _selectedClassId!,
+            className: cls.name,
+            date: _selectedDate,
+            topic: _topicController.text.trim(),
+            studentName: _selectedStudentName == 'All Students'
+                ? null
+                : _selectedStudentName,
+            extraHours: hours,
+          );
+      if (mounted) {
+        Navigator.of(context).pop(true);
+      }
+    } catch (e) {
+      if (mounted) {
+        AppSnackbar.error(context, 'Failed to add extra class: $e');
+      }
+    }
+  }
+}
+
+
+===== FILE: C:\internship\EduManage-1\lib\features\exams\presentation\pages\middle_pages.dart =====
+/// Middle pages (audit §B.3): Classes Success Table (per-class pass/fail counts
+/// + average %) and Fail Students (students below the pass threshold), both
+/// computed from the shared grading logic — no new entity.
+library;
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../../core/constants/app_constants.dart';
+import '../../../../core/theme/app_tokens.dart';
+import '../../../../core/widgets/widgets.dart';
+import '../../domain/entities/exam_result.dart';
+import '../controllers/exam_providers.dart';
+
+/// Per-class pass/fail rollup for all Middle exams.
+final _successProvider = FutureProvider<List<_ClassSuccess>>((ref) async {
+  final examsRes = await ref
+      .watch(examRepositoryProvider)
+      .fetchExams(CurriculumType.middle);
+  final exams = examsRes.getOrElse((f) => throw f);
+  final rows = <_ClassSuccess>[];
+  for (final exam in exams) {
+    final results = await ref.watch(examResultsProvider(exam).future);
+    final entered = results.where((r) => r.scores.any((s) => s.isEntered));
+    final passed = entered.where((r) => r.passed).length;
+    final total = entered.length;
+    final avg = total == 0
+        ? 0.0
+        : entered.map((r) => r.percentage).reduce((a, b) => a + b) / total;
+    rows.add(
+      _ClassSuccess(
+        className: exam.className,
+        examName: exam.name,
+        passed: passed,
+        failed: total - passed,
+        averagePercent: avg,
+      ),
+    );
+  }
+  return rows;
+});
+
+/// Middle students below the pass threshold, across all Middle exams.
+final _failProvider = FutureProvider<List<_FailRow>>((ref) async {
+  final examsRes = await ref
+      .watch(examRepositoryProvider)
+      .fetchExams(CurriculumType.middle);
+  final exams = examsRes.getOrElse((f) => throw f);
+  final rows = <_FailRow>[];
+  for (final exam in exams) {
+    final results = await ref.watch(examResultsProvider(exam).future);
+    for (final r in results.where(
+      (r) => r.scores.any((s) => s.isEntered) && !r.passed,
+    )) {
+      rows.add(
+        _FailRow(
+          studentName: r.studentName,
+          className: exam.className,
+          percentage: r.percentage,
+        ),
+      );
+    }
+  }
+  return rows..sort((a, b) => a.percentage.compareTo(b.percentage));
+});
+
+class _ClassSuccess {
+  const _ClassSuccess({
+    required this.className,
+    required this.examName,
+    required this.passed,
+    required this.failed,
+    required this.averagePercent,
+  });
+  final String className;
+  final String examName;
+  final int passed;
+  final int failed;
+  final double averagePercent;
+}
+
+class _FailRow {
+  const _FailRow({
+    required this.studentName,
+    required this.className,
+    required this.percentage,
+  });
+  final String studentName;
+  final String className;
+  final double percentage;
+}
+
+class ClassSuccessTablePage extends ConsumerWidget {
+  const ClassSuccessTablePage({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = Theme.of(context).extension<AppTokens>()!;
+    final rows = ref.watch(_successProvider);
+    return PageScaffold(
+      title: 'Classes Success Table',
+      subtitle:
+          'Pass/fail counts and averages per Middle class exam '
+          '(pass mark $kPassPercentage%).',
+      child: AsyncView<List<_ClassSuccess>>(
+        value: rows,
+        refresh: _successProvider,
+        emptyIcon: Icons.table_chart_rounded,
+        emptyTitle: 'No Middle exams yet',
+        builder: (list) => AppDataTable<_ClassSuccess>(
+          rows: list,
+          columns: [
+            AppColumn(
+              label: 'Class',
+              cell: (r) => NameCell(r.className, subtitle: r.examName),
+            ),
+            AppColumn(
+              label: 'Passed',
+              numeric: true,
+              // Green/red pills rather than two bare integers, so a class in
+              // trouble is visible from the shape of the column instead of
+              // only from reading both numbers and comparing them.
+              cell: (r) => TagCell('${r.passed}', tone: t.green),
+            ),
+            AppColumn(
+              label: 'Failed',
+              numeric: true,
+              cell: (r) => TagCell('${r.failed}', tone: t.red),
+            ),
+            AppColumn(
+              label: 'Average %',
+              numeric: true,
+              cell: (r) => RateCell.percent(r.averagePercent),
+              sortBy: (r) => r.averagePercent,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class FailStudentsPage extends ConsumerWidget {
+  const FailStudentsPage({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final rows = ref.watch(_failProvider);
+    return PageScaffold(
+      title: 'Fail Students',
+      subtitle: 'Middle students below the $kPassPercentage% pass threshold.',
+      child: AsyncView<List<_FailRow>>(
+        value: rows,
+        refresh: _failProvider,
+        emptyIcon: Icons.check_circle_outline_rounded,
+        emptyTitle: 'No failing students',
+        builder: (list) => AppDataTable<_FailRow>(
+          rows: list,
+          columns: [
+            AppColumn(
+              label: 'Student',
+              cell: (r) => NameCell(r.studentName, icon: Icons.person_rounded),
+            ),
+            AppColumn(label: 'Class', cell: (r) => TagCell(r.className)),
+            AppColumn(
+              label: 'Percentage',
+              numeric: true,
+              cell: (r) => RateCell.percent(r.percentage),
+              sortBy: (r) => r.percentage,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+
+===== FILE: C:\internship\EduManage-1\lib\features\exams\domain\entities\exam_result.dart =====
+/// Computed view models for exam results / report cards, plus the grading
+/// scale. Derived from an [Exam]'s subjects + a student's [Mark]s so the
+/// aggregation lives in exactly one place.
+///
+/// Grade scale: A+ ≥90, A ≥80, B+ ≥70, B ≥60, C ≥50, D ≥40, R <40 (pass mark
+/// 40%). `R` is "reappear" rather than `F`.
+///
+/// NOTE: this comment previously described a different scale (A+ ≥80, A ≥70,
+/// B ≥60 … F) than the code below implements. The code is the source of truth —
+/// corroborated by `GradeCell` in the Examination UI, which independently
+/// documents and tones the same seven grades (A+, A, B+, B, C, D, R).
+/// The audit (Part D) leaves the reference site's exact formula unconfirmed, so
+/// this is a sensible standard used consistently across the module.
+///
+/// Pure Dart: no Flutter, no Supabase.
+library;
+
+import 'package:freezed_annotation/freezed_annotation.dart';
+
+part 'exam_result.freezed.dart';
+
+/// Pass mark as a percentage.
+const double kPassPercentage = 40;
+
+/// Letter grade for a 0–100 percentage.
+String gradeFor(double percentage) {
+  if (percentage >= 90) return 'A+';
+  if (percentage >= 80) return 'A';
+  if (percentage >= 70) return 'B+';
+  if (percentage >= 60) return 'B';
+  if (percentage >= 50) return 'C';
+  if (percentage >= 40) return 'D';
+  return 'R';
+}
+
+@freezed
+class SubjectScore with _$SubjectScore {
+const SubjectScore._();
+
+const factory SubjectScore({
+  required String subjectName,
+  required double maxMarks,
+
+  /// Null until the mark is entered.
+  double? obtained,
+}) = _SubjectScore;
+
+bool get isEntered => obtained != null;
+bool get passed => (obtained ?? 0) >= maxMarks * (kPassPercentage / 100);
+}
+
+@freezed
+class StudentExamResult with _$StudentExamResult {
+const StudentExamResult._();
+
+const factory StudentExamResult({
+  required String studentId,
+  required String studentName,
+  required List<SubjectScore> scores,
+}) = _StudentExamResult;
+
+double get obtainedTotal =>
+    scores.fold(0, (sum, s) => sum + (s.obtained ?? 0));
+
+double get maxTotal => scores.fold(0, (sum, s) => sum + s.maxMarks);
+
+double get percentage => maxTotal == 0 ? 0 : (obtainedTotal / maxTotal) * 100;
+
+String get grade => gradeFor(percentage);
+
+/// Passed overall = at/above the aggregate pass mark AND no failed subject.
+bool get passed =>
+    percentage >= kPassPercentage && scores.every((s) => s.passed);
+}
+
+

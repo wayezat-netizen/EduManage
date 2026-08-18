@@ -525,6 +525,11 @@ class AppNav {
           icon: Icons.people_rounded,
         ),
         NavItem(
+          path: 'family-directory',
+          label: 'Family & Sibling Search',
+          icon: Icons.account_tree_rounded,
+        ),
+        NavItem(
           path: 'registration',
           label: 'Registration',
           icon: Icons.how_to_reg_rounded,
@@ -638,6 +643,13 @@ class AppNav {
         path: 'exam-assessments',
         label: 'Exam Assessments',
         icon: Icons.assignment_rounded,
+      ),
+    ),
+    NavLeaf(
+      NavItem(
+        path: 'class-performance',
+        label: 'Monthly Class Performance',
+        icon: Icons.table_chart_rounded,
       ),
     ),
     NavLeaf(

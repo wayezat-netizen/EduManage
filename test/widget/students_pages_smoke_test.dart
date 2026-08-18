@@ -2,6 +2,7 @@
 // the shared roster (no Supabase, no assertion failures) and that the status
 // views filter correctly.
 
+import 'package:edumanage/core/config/school_identity.dart';
 import 'package:edumanage/core/theme/app_themes.dart';
 import 'package:edumanage/features/finance/data/repositories/mock/mock_finance_data.dart'
     show rosterStudentName;
@@ -87,7 +88,11 @@ void main() {
     // The admission slip opens from the detail view.
     await tester.tap(find.text('Get Admission Slip Here'));
     await tester.pumpAndSettle();
-    expect(find.text('EduManage — Admission Slip'), findsOneWidget);
+    // Titled from the school's own identity, not a hardcoded product name.
+    expect(
+      find.text('${SchoolIdentity.shortName} — Admission Slip'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('Add Student form fetches class + section options',

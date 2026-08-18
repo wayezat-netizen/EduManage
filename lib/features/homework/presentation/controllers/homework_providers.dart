@@ -94,16 +94,8 @@ final homeworkCatalogProvider =
       .order('name');
 
   final teacherProfileId = ref.watch(currentHomeworkTeacherIdProvider);
-  final filteredLiveClasses = [
-    for (final row in sectionRows)
-      if (teacherProfileId == null ||
-          row['class_teacher_id'] == null ||
-          row['class_teacher_id'] == teacherProfileId)
-        HomeworkClassOption(
-          id: row['id'] as String,
-          name: _classLabel(row),
-        ),
-  ];
+
+  // Poori school ki live list (admin view / fallback ke liye).
   final allLiveClasses = [
     for (final row in sectionRows)
       HomeworkClassOption(
@@ -111,13 +103,7 @@ final homeworkCatalogProvider =
         name: _classLabel(row),
       ),
   ];
-  final liveClasses =
-      filteredLiveClasses.isEmpty ? allLiveClasses : filteredLiveClasses;
-  final liveClassIds = liveClasses.map((c) => c.id).toSet();
-  final usableAssignedClasses = {
-    for (final entry in assignedClasses.entries)
-      if (liveClassIds.contains(entry.key)) entry.key: entry.value,
-  };
+
   final liveSubjects = [
     for (final row in subjectRows)
       if ((row['name'] as String?)?.trim().isNotEmpty ?? false)
@@ -128,10 +114,13 @@ final homeworkCatalogProvider =
       : liveSubjects.toSet().toList();
   subjects.sort();
 
+  // Agar teacher login hai -> sirf uski apni assigned classes dikhao,
+  // chahe empty hi kyun na ho (koi poori-school fallback nahi).
+  // Agar admin view hai (teacherProfileId == null) -> poori list dikhao.
   return HomeworkCatalog(
-    classes: usableAssignedClasses.isNotEmpty
-        ? usableAssignedClasses.values.toList()
-        : liveClasses,
+    classes: teacherProfileId != null
+        ? assignedClasses.values.toList()
+        : allLiveClasses,
     subjects: subjects,
   );
 });

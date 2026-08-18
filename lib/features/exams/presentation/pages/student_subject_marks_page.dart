@@ -187,7 +187,7 @@ class _SubjectMarksSection extends StatelessWidget {
               AppColumn(
                 label: 'Marks',
                 numeric: true,
-                cell: (r) => MarksCell(r.obtained, r.maxMarks),
+                cell: (r) => MarksCell(r.obtained, r.maxMarks, curriculumType: r.curriculumType),
               ),
               AppColumn(
                 label: 'Percentage',

@@ -1,0 +1,2006 @@
+====================================================
+FILE: lib\features\exams\domain\entities\exam.dart
+====================================================
+/// Domain entities for the Examination module — one shared exam engine behind
+/// the four separate curriculum systems (audit Part A.4: Junior / Middle /
+/// Board / Cambridge). An [Exam] is a term examination for ONE class in ONE
+/// curriculum, carrying the subjects (each with its own max marks) that will be
+/// graded. `curriculumType` is the discriminator (one of `CurriculumType`).
+///
+/// Pure Dart: no Flutter, no Supabase.
+library;
+
+import 'package:freezed_annotation/freezed_annotation.dart';
+
+part 'exam.freezed.dart';
+
+@freezed
+class ExamSubject with _$ExamSubject {
+  const factory ExamSubject({
+    required String subjectId,
+    required String subjectName,
+    required double maxMarks,
+  }) = _ExamSubject;
+}
+
+@freezed
+class Exam with _$Exam {
+  const factory Exam({
+    required String id,
+    required String schoolId,
+    required String curriculumType,
+    required String classId,
+    required String className,
+    required String termName,
+    required String name,
+    required List<ExamSubject> subjects,
+
+    /// Locked exams are read-only (audit: classes/exams can be "Locked").
+    @Default(false) bool locked,
+
+    /// Board only — the [BoardGroup] this exam is tied to (audit §B.3).
+    String? boardGroupId,
+
+    /// Board / Cambridge only — the exam-type vocabulary that differs per
+    /// curriculum (Assessment/Grand/Send Up… for Board; Quiz/Week/Mock/Final
+    /// Term Result/Monthly for Cambridge). Null for Junior/Middle term exams.
+    String? examType,
+  }) = _Exam;
+}
+
+
+
+====================================================
+FILE: lib\features\exams\domain\entities\mark.dart
+====================================================
+/// Domain entity — one student's mark in one subject of one exam. Null
+/// [marksObtained] means "not entered yet" (the marks-entry grid starts blank).
+///
+/// Pure Dart: no Flutter, no Supabase.
+library;
+
+import 'package:freezed_annotation/freezed_annotation.dart';
+
+part 'mark.freezed.dart';
+
+@freezed
+class Mark with _$Mark {
+  const factory Mark({
+    required String examId,
+    required String studentId,
+    required String studentName,
+    required String subjectId,
+    double? marksObtained,
+  }) = _Mark;
+}
+
+
+
+====================================================
+FILE: lib\features\exams\domain\entities\enrichment.dart
+====================================================
+/// Curriculum-specific enrichment structures (audit §B.3 / §B.8):
+///  • Cambridge [CambridgeEnrollment] — a genuine Student × Subject mapping
+///    (richer than the flat class enrollment every other curriculum uses).
+///  • Junior [MeritPoint] — merit/behaviour points, separate from marks.
+///  • Junior [ExtraClassSession] — remedial/tutoring session log.
+///  • Junior [SyllabusDocument] — a syllabus entry (metadata only in Phase 1;
+///    real file storage lands with Supabase Storage in Phase 2).
+///
+/// Pure Dart: no Flutter, no Supabase.
+library;
+
+import 'package:freezed_annotation/freezed_annotation.dart';
+
+part 'enrichment.freezed.dart';
+
+@freezed
+class CambridgeEnrollment with _$CambridgeEnrollment {
+  const factory CambridgeEnrollment({
+    required String id,
+    required String studentId,
+    required String studentName,
+    required String subjectId,
+    required String subjectName,
+    required String classType,
+    required String academicYearId,
+  }) = _CambridgeEnrollment;
+}
+
+/// A single merit/behaviour point award (audit §B.8 "Point System").
+@freezed
+class MeritPoint with _$MeritPoint {
+  const factory MeritPoint({
+    required String id,
+    required String studentId,
+    required String studentName,
+    required String category,
+    required int points,
+    required DateTime date,
+    String? awardedBy,
+  }) = _MeritPoint;
+}
+
+/// A logged remedial/extra class (audit §B.8 "Extra Classes").
+@freezed
+class ExtraClassSession with _$ExtraClassSession {
+  const factory ExtraClassSession({
+    required String id,
+    required String teacherName,
+    required String subject,
+    required String classId,
+    required String className,
+    required DateTime date,
+    required String topic,
+    String? studentName,
+    double? extraHours,
+  }) = _ExtraClassSession;
+}
+
+/// A syllabus entry for a class/subject (audit §B.8 "Syllabus").
+@freezed
+class SyllabusDocument with _$SyllabusDocument {
+  const factory SyllabusDocument({
+    required String id,
+    required String classId,
+    required String className,
+    required String title,
+    String? subjectName,
+    String? description,
+    required DateTime uploadDate,
+  }) = _SyllabusDocument;
+}
+
+/// The fixed Junior point catalog (audit §B.8 sample values).
+class PointCatalog {
+  const PointCatalog._();
+  static const entries = <({String category, int points})>[
+    (category: 'Homework Done', points: 5),
+    (category: 'Project Done', points: 10),
+    (category: 'H.W Done', points: 1),
+    (category: 'H.W Done Well', points: 5),
+    (category: 'Project Done Well', points: 5),
+    (category: 'Project Position', points: 10),
+    (category: 'GAT 3rd at School', points: 5),
+    (category: 'GAT 2nd in School', points: 7),
+    (category: 'GAT 1st in School', points: 10),
+    (category: 'GAT 3rd in Country', points: 30),
+    (category: 'GAT 2nd in Country', points: 40),
+    (category: 'GAT 1st in Country', points: 50),
+    (category: 'Math on Line (80 above)', points: 5),
+    (category: 'Math on Line 3rd in Country', points: 30),
+    (category: 'Math on Line 2nd in Country', points: 40),
+    (category: 'Math on Line 1st in Country', points: 50),
+    (category: 'My Performance 1st Position', points: 5),
+    (category: 'Monthly Reading 3rd', points: 10),
+    (category: 'Monthly Reading 2nd', points: 20),
+    (category: 'Monthly Reading 1st', points: 30),
+  ];
+}
+
+
+
+====================================================
+FILE: lib\features\exams\domain\repositories\exam_repository.dart
+====================================================
+/// Repository interface (domain layer) for exams. One engine serves all four
+/// curriculum systems — callers scope by `curriculumType`.
+library;
+
+import 'package:fpdart/fpdart.dart';
+
+import '../../../../core/error/failure.dart';
+import '../entities/exam.dart';
+
+abstract class ExamRepository {
+  /// All exams for a curriculum track (`CurriculumType` value).
+  Future<Either<Failure, List<Exam>>> fetchExams(String curriculumType);
+
+  /// "Start Term Examination" — generates one [Exam] per class in the given
+  /// curriculum for [termName] (skipping classes that already have one for that
+  /// term). Returns the exams created. Audit §B.3: this is the workflow gate
+  /// that produces per-class exam records for a term.
+  Future<Either<Failure, List<Exam>>> startTerm({
+    required String curriculumType,
+    required String termName,
+  });
+
+  /// Create a single exam directly (used by Board's "Add Board Exam" and
+  /// Cambridge's "Start Cambridge Exam", which create one exam at a time rather
+  /// than a whole term batch). Returns the created exam.
+  Future<Either<Failure, Exam>> createExam({
+    required String curriculumType,
+    required String classId,
+    required String className,
+    required String termName,
+    required String name,
+    required List<ExamSubject> subjects,
+    String? boardGroupId,
+    String? examType,
+  });
+
+  /// The exam most relevant to a student (their own class's term exam), for the
+  /// Student role's read-only Marks & Grades / Report Card. Null if none.
+  Future<Either<Failure, Exam?>> examForStudent(String studentId);
+}
+
+
+
+====================================================
+FILE: lib\features\exams\domain\repositories\mark_repository.dart
+====================================================
+/// Repository interface (domain layer) for exam marks. Teacher/Admin write
+/// marks per exam+subject; Results and Report Card read all marks for an exam.
+library;
+
+import 'package:fpdart/fpdart.dart';
+
+import '../../../../core/error/failure.dart';
+import '../entities/mark.dart';
+
+abstract class MarkRepository {
+  /// The marks-entry grid for one subject of an exam — exactly one row per
+  /// student in [classId], carrying the existing mark or a blank one.
+  Future<Either<Failure, List<Mark>>> fetchGrid({
+    required String examId,
+    required String classId,
+    required String subjectId,
+  });
+
+  /// Every mark recorded for an exam (all subjects) — used to compute results
+  /// and report cards.
+  Future<Either<Failure, List<Mark>>> fetchExamMarks(String examId);
+
+  /// Bulk upsert the marks for one exam+subject (the marks-entry grid save).
+  Future<Either<Failure, Unit>> saveMarks(List<Mark> marks);
+}
+
+
+
+====================================================
+FILE: lib\features\exams\presentation\controllers\marks_entry_controller.dart
+====================================================
+/// Loader for the Marks Entry grid — one exam + subject at a time, one row per
+/// student (blank until marked). Editing is done with local field controllers
+/// in the page; saving goes straight to [markRepositoryProvider]. autoDispose so
+/// re-opening a grid reloads the latest saved marks.
+library;
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../domain/entities/mark.dart';
+import 'exam_providers.dart';
+
+/// Identifies which grid to load (value-equal, so it works as a family arg).
+typedef MarksGridArgs = ({String examId, String classId, String subjectId});
+
+final marksGridProvider = FutureProvider.autoDispose
+    .family<List<Mark>, MarksGridArgs>((ref, args) async {
+      final result = await ref
+          .watch(markRepositoryProvider)
+          .fetchGrid(
+            examId: args.examId,
+            classId: args.classId,
+            subjectId: args.subjectId,
+          );
+      return result.getOrElse((failure) => throw failure);
+    });
+
+
+
+====================================================
+FILE: lib\features\exams\presentation\controllers\exam_providers.dart
+====================================================
+/// Examination DI + read providers.
+///
+/// ── PHASE 1: in-memory mocks (seeded from the shared roster). ── PHASE 2: swap
+/// [examRepositoryProvider] / [markRepositoryProvider] to Supabase-backed impls;
+/// nothing in presentation changes.
+library;
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../../app/di/providers.dart';
+import '../../../../core/config/app_config.dart';
+import '../../data/repositories/mock/in_memory_exam_extras.dart';
+import '../../data/repositories/mock/in_memory_exam_repository.dart';
+import '../../data/repositories/mock/in_memory_mark_repository.dart';
+import '../../data/repositories/supabase_exam_repository.dart';
+import '../../data/repositories/supabase_mark_repository.dart';
+import '../../domain/entities/academic_calendar.dart';
+import '../../domain/entities/board.dart';
+import '../../domain/entities/enrichment.dart';
+import '../../domain/entities/exam.dart';
+import '../../domain/entities/exam_result.dart';
+import '../../domain/entities/mark.dart';
+import '../../domain/repositories/exam_extras_repositories.dart';
+import '../../domain/repositories/exam_repository.dart';
+import '../../domain/repositories/mark_repository.dart';
+
+/// ⟵ PHASE-2 SWAP POINT.
+final examRepositoryProvider = Provider<ExamRepository>((ref) {
+  if (!AppConfig.isConfigured || !supabaseIsReady) {
+    return InMemoryExamRepository();
+  }
+  return SupabaseExamRepository(ref.watch(supabaseClientProvider));
+});
+
+/// ⟵ PHASE-2 SWAP POINT.
+final markRepositoryProvider = Provider<MarkRepository>((ref) {
+  if (!AppConfig.isConfigured || !supabaseIsReady) {
+    return InMemoryMarkRepository();
+  }
+  return SupabaseMarkRepository(ref.watch(supabaseClientProvider));
+});
+
+// ── Curriculum-specific extras (audit §B.3/§B.8) ─────────────────────────────
+
+final academicCalendarRepositoryProvider = Provider<AcademicCalendarRepository>(
+  (ref) => InMemoryAcademicCalendarRepository(),
+);
+final subjectCatalogRepositoryProvider = Provider<SubjectCatalogRepository>(
+  (ref) => InMemorySubjectCatalogRepository(),
+);
+final boardRepositoryProvider = Provider<BoardRepository>(
+  (ref) => InMemoryBoardRepository(),
+);
+final cambridgeRepositoryProvider = Provider<CambridgeRepository>(
+  (ref) => InMemoryCambridgeRepository(),
+);
+final juniorEnrichmentRepositoryProvider = Provider<JuniorEnrichmentRepository>(
+  (ref) => InMemoryJuniorEnrichmentRepository(),
+);
+
+final academicYearsProvider = FutureProvider<List<AcademicYear>>(
+  (ref) => ref.watch(academicCalendarRepositoryProvider).fetchYears(),
+);
+final termsProvider = FutureProvider<List<Term>>(
+  (ref) => ref.watch(academicCalendarRepositoryProvider).fetchTerms(),
+);
+final subjectCatalogProvider = FutureProvider.family<List<ExamSubject>, String>(
+  (ref, curriculum) =>
+      ref.watch(subjectCatalogRepositoryProvider).fetchSubjects(curriculum),
+);
+final boardGroupsProvider = FutureProvider<List<BoardGroup>>(
+  (ref) => ref.watch(boardRepositoryProvider).fetchGroups(),
+);
+final boardRegistryProvider = FutureProvider<List<BoardRegistryEntry>>(
+  (ref) => ref.watch(boardRepositoryProvider).fetchRegistry(),
+);
+final cambridgeEnrollmentsProvider = FutureProvider<List<CambridgeEnrollment>>(
+  (ref) => ref.watch(cambridgeRepositoryProvider).fetchEnrollments(),
+);
+final meritPointsProvider = FutureProvider<List<MeritPoint>>(
+  (ref) => ref.watch(juniorEnrichmentRepositoryProvider).fetchPoints(),
+);
+final extraClassesProvider = FutureProvider<List<ExtraClassSession>>(
+  (ref) => ref.watch(juniorEnrichmentRepositoryProvider).fetchExtraClasses(),
+);
+final syllabusProvider = FutureProvider<List<SyllabusDocument>>(
+  (ref) => ref.watch(juniorEnrichmentRepositoryProvider).fetchSyllabus(),
+);
+
+/// Computed results for an exam: one [StudentExamResult] per student, built from
+/// the exam's subjects + all recorded marks (blank subjects allowed). Aggregation
+/// lives here so Results and Report Card share it. autoDispose so it recomputes
+/// after marks are saved and the screen is revisited.
+final examResultsProvider = FutureProvider.autoDispose
+    .family<List<StudentExamResult>, Exam>((ref, exam) async {
+      final result = await ref
+          .watch(markRepositoryProvider)
+          .fetchExamMarks(exam.id);
+      final marks = result.getOrElse((failure) => throw failure);
+
+      final bySubject =
+          <String, Map<String, Mark>>{}; // studentId → subjectId → mark
+      final names = <String, String>{};
+      for (final m in marks) {
+        (bySubject[m.studentId] ??= {})[m.subjectId] = m;
+        names[m.studentId] = m.studentName;
+      }
+
+      return [
+        for (final studentId in bySubject.keys)
+          StudentExamResult(
+            studentId: studentId,
+            studentName: names[studentId]!,
+            scores: [
+              for (final subj in exam.subjects)
+                SubjectScore(
+                  subjectName: subj.subjectName,
+                  maxMarks: subj.maxMarks,
+                  obtained:
+                      bySubject[studentId]?[subj.subjectId]?.marksObtained,
+                ),
+            ],
+          ),
+      ]..sort((a, b) => a.studentName.compareTo(b.studentName));
+    });
+
+/// One student's report-card result for an exam (null if not in the exam).
+final reportCardProvider = FutureProvider.autoDispose
+    .family<StudentExamResult?, ({Exam exam, String studentId})>((
+      ref,
+      args,
+    ) async {
+      final results = await ref.watch(examResultsProvider(args.exam).future);
+      for (final r in results) {
+        if (r.studentId == args.studentId) return r;
+      }
+      return null;
+    });
+
+/// The Student role's own exam (their class's term exam). Drives the read-only
+/// Marks & Grades and Report Card screens.
+final studentExamProvider = FutureProvider.autoDispose.family<Exam?, String>((
+  ref,
+  studentId,
+) async {
+  final result = await ref
+      .watch(examRepositoryProvider)
+      .examForStudent(studentId);
+  return result.getOrElse((failure) => throw failure);
+});
+
+
+
+====================================================
+FILE: lib\features\exams\presentation\controllers\exam_list_controller.dart
+====================================================
+/// Controller for a curriculum's exam list (Examination screen). Holds the
+/// exams for one `curriculumType` and exposes "Start Term Examination".
+library;
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:fpdart/fpdart.dart';
+
+import '../../../../core/error/failure.dart';
+import '../../domain/entities/exam.dart';
+import 'exam_providers.dart';
+
+class ExamListController extends FamilyAsyncNotifier<List<Exam>, String> {
+  @override
+  Future<List<Exam>> build(String curriculumType) async {
+    final result = await ref
+        .watch(examRepositoryProvider)
+        .fetchExams(curriculumType);
+    return result.getOrElse((failure) => throw failure);
+  }
+
+  /// Generates per-class exams for [termName] in this curriculum. Returns the
+  /// result so the page can surface success/"already exists" to the user.
+  Future<Either<Failure, List<Exam>>> startTerm(String termName) async {
+    final result = await ref
+        .read(examRepositoryProvider)
+        .startTerm(curriculumType: arg, termName: termName);
+    if (result.isRight()) {
+      state = const AsyncLoading();
+      final reload = await ref.read(examRepositoryProvider).fetchExams(arg);
+      state = reload.match(
+        (failure) => AsyncError(failure, StackTrace.current),
+        AsyncData.new,
+      );
+    }
+    return result;
+  }
+}
+
+final examListControllerProvider =
+    AsyncNotifierProvider.family<ExamListController, List<Exam>, String>(
+      ExamListController.new,
+    );
+
+
+
+====================================================
+FILE: lib\features\exams\presentation\pages\exam_list_page.dart
+====================================================
+/// Examination screen for one curriculum (Junior / Middle / Board / Cambridge).
+/// Lists the term exams generated for that curriculum's classes, and hosts the
+/// "Start Term Examination" action that creates per-class exam records.
+library;
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../../core/widgets/widgets.dart';
+import '../../domain/entities/exam.dart';
+import '../controllers/exam_list_controller.dart';
+import '../controllers/exam_providers.dart';
+import '../exam_format.dart';
+
+class ExamListPage extends ConsumerWidget {
+  const ExamListPage({super.key, required this.curriculumType});
+
+  final String curriculumType;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final exams = ref.watch(examListControllerProvider(curriculumType));
+    final label = curriculumLabel(curriculumType);
+    return PageScaffold(
+      title: '$label Examination',
+      subtitle: 'Term exams for every $label class.',
+      action: FilledButton.icon(
+        onPressed: () => _startTerm(context, ref),
+        icon: const Icon(Icons.play_circle_outline_rounded),
+        label: const Text('Start Term Examination'),
+      ),
+      child: AsyncView<List<Exam>>(
+        value: exams,
+        refresh: examListControllerProvider(curriculumType),
+        emptyIcon: Icons.assignment_rounded,
+        emptyTitle: 'No exams yet',
+        emptyMessage: 'Start a term examination to generate class exams.',
+        builder: (list) => AppDataTable<Exam>(
+          rows: list,
+          initialSortColumn: 0,
+          columns: [
+            AppColumn(
+              label: 'Class',
+              cell: (e) => NameCell(
+                e.className,
+                subtitle: e.name,
+                icon: Icons.class_rounded,
+              ),
+              sortBy: (e) => e.className,
+            ),
+            AppColumn(
+              label: 'Term',
+              cell: (e) => TagCell(e.termName),
+              sortBy: (e) => e.termName,
+            ),
+            AppColumn(
+              label: 'Subjects',
+              numeric: true,
+              cell: (e) => CountCell(e.subjects.length),
+            ),
+            AppColumn(
+              label: 'Status',
+              cell: (e) => StatusBadge(
+                e.locked ? 'Locked' : 'Open',
+                tone: e.locked ? BadgeTone.neutral : BadgeTone.info,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _startTerm(BuildContext context, WidgetRef ref) async {
+    final termName = await showDialog<String>(
+      context: context,
+      builder: (_) => const _StartTermDialog(),
+    );
+    if (termName == null || termName.isEmpty) return;
+    final result = await ref
+        .read(examListControllerProvider(curriculumType).notifier)
+        .startTerm(termName);
+    if (!context.mounted) return;
+    result.match(
+      (failure) => AppSnackbar.error(context, failure.message),
+      (created) => AppSnackbar.success(
+        context,
+        'Started $termName for ${created.length} class(es).',
+      ),
+    );
+  }
+}
+
+class _StartTermDialog extends ConsumerStatefulWidget {
+  const _StartTermDialog();
+
+  @override
+  ConsumerState<_StartTermDialog> createState() => _StartTermDialogState();
+}
+
+class _StartTermDialogState extends ConsumerState<_StartTermDialog> {
+  String? _term;
+
+  @override
+  Widget build(BuildContext context) {
+    // The term list is the real audit gate — it comes from the school-wide
+    // Terms defined under School Setup, not a hardcoded list.
+    final terms = ref.watch(termsProvider);
+    final names =
+        terms.valueOrNull?.map((t) => t.name).toList() ??
+        const [
+          'First Term (Mid Term 2026-27)',
+          'Annual term (Final Term 2026-27)',
+        ];
+    _term ??= names.isEmpty ? null : names.first;
+    return AppDialog(
+      title: 'Start Term Examination',
+      width: 360,
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Generates one exam per class in this curriculum for the term.',
+          ),
+          const SizedBox(height: 16),
+          AppDropdownField<String>(
+            label: 'Term',
+            value: _term,
+            items: [for (final n in names) (n, n)],
+            onChanged: (v) => setState(() => _term = v),
+            required: true,
+          ),
+        ],
+      ),
+      actions: [
+        AppButton(
+          label: 'Cancel',
+          variant: AppButtonVariant.text,
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+        AppButton(
+          label: 'Start',
+          onPressed: _term == null
+              ? null
+              : () => Navigator.of(context).pop(_term),
+        ),
+      ],
+    );
+  }
+}
+
+
+
+====================================================
+FILE: lib\features\exams\presentation\pages\marks_entry_page.dart
+====================================================
+/// Marks Entry — pick a curriculum (fixed for Admin's per-system screens, chosen
+/// by the Teacher), then an exam, then a subject, and enter each student's mark.
+/// Mirrors the attendance marking flow. Shared by Admin and Teacher.
+library;
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../../core/theme/app_tokens.dart';
+import '../../../../core/widgets/widgets.dart';
+import '../../domain/entities/exam.dart';
+import '../../domain/entities/mark.dart';
+import '../controllers/exam_list_controller.dart';
+import '../controllers/exam_providers.dart';
+import '../controllers/marks_entry_controller.dart';
+import '../exam_format.dart';
+
+class MarksEntryPage extends ConsumerStatefulWidget {
+  const MarksEntryPage({super.key, this.curriculumType});
+
+  /// Fixed curriculum (Admin's Junior/Middle/Board/Cambridge screens). Null lets
+  /// the user choose (Teacher's cross-curriculum "Enter Marks").
+  final String? curriculumType;
+
+  @override
+  ConsumerState<MarksEntryPage> createState() => _MarksEntryPageState();
+}
+
+class _MarksEntryPageState extends ConsumerState<MarksEntryPage> {
+  late String _curriculum = widget.curriculumType ?? examCurricula.first;
+  Exam? _exam;
+  String? _subjectId;
+
+  @override
+  Widget build(BuildContext context) {
+    final fixedCurriculum = widget.curriculumType != null;
+    final exams = ref.watch(examListControllerProvider(_curriculum));
+
+    return PageScaffold(
+      title: 'Marks Entry',
+      subtitle: fixedCurriculum
+          ? 'Enter marks for ${curriculumLabel(_curriculum)} exams.'
+          : 'Select a class exam and record marks.',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _Selectors(
+            showCurriculum: !fixedCurriculum,
+            curriculum: _curriculum,
+            exams: exams,
+            exam: _exam,
+            subjectId: _subjectId,
+            onCurriculum: (c) => setState(() {
+              _curriculum = c;
+              _exam = null;
+              _subjectId = null;
+            }),
+            onExam: (e) => setState(() {
+              _exam = e;
+              _subjectId = null;
+            }),
+            onSubject: (s) => setState(() => _subjectId = s),
+          ),
+          const SizedBox(height: 20),
+          if (_exam == null || _subjectId == null)
+            const EmptyState(
+              icon: Icons.edit_note_rounded,
+              title: 'Pick an exam and subject',
+              message: 'Choose a class exam and a subject to load the roster.',
+            )
+          else
+            _MarksGrid(
+              key: ValueKey('${_exam!.id}-$_subjectId'),
+              exam: _exam!,
+              subjectId: _subjectId!,
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Selectors extends StatelessWidget {
+  const _Selectors({
+    required this.showCurriculum,
+    required this.curriculum,
+    required this.exams,
+    required this.exam,
+    required this.subjectId,
+    required this.onCurriculum,
+    required this.onExam,
+    required this.onSubject,
+  });
+
+  final bool showCurriculum;
+  final String curriculum;
+  final AsyncValue<List<Exam>> exams;
+  final Exam? exam;
+  final String? subjectId;
+  final ValueChanged<String> onCurriculum;
+  final ValueChanged<Exam?> onExam;
+  final ValueChanged<String?> onSubject;
+
+  @override
+  Widget build(BuildContext context) {
+    return AppCard(
+      child: Wrap(
+        spacing: 16,
+        runSpacing: 12,
+        children: [
+          if (showCurriculum)
+            SizedBox(
+              width: 180,
+              child: DropdownButtonFormField<String>(
+                initialValue: curriculum,
+                isExpanded: true,
+                decoration: const InputDecoration(
+                  labelText: 'Curriculum',
+                  isDense: true,
+                ),
+                items: [
+                  for (final c in examCurricula)
+                    DropdownMenuItem(value: c, child: Text(curriculumLabel(c))),
+                ],
+                onChanged: (v) => v == null ? null : onCurriculum(v),
+              ),
+            ),
+          SizedBox(
+            width: 240,
+            child: exams.when(
+              loading: () => const LinearProgressIndicator(),
+              error: (e, _) => Text('Error: $e'),
+              data: (list) => DropdownButtonFormField<Exam>(
+                initialValue: exam,
+                isExpanded: true,
+                decoration: const InputDecoration(
+                  labelText: 'Exam',
+                  isDense: true,
+                ),
+                hint: const Text('Select exam'),
+                items: [
+                  for (final e in list)
+                    DropdownMenuItem(
+                      value: e,
+                      child: Text('${e.className} · ${e.termName}'),
+                    ),
+                ],
+                onChanged: onExam,
+              ),
+            ),
+          ),
+          SizedBox(
+            width: 200,
+            child: DropdownButtonFormField<String>(
+              initialValue: subjectId,
+              isExpanded: true,
+              decoration: const InputDecoration(
+                labelText: 'Subject',
+                isDense: true,
+              ),
+              hint: const Text('Select subject'),
+              items: [
+                if (exam != null)
+                  for (final s in exam!.subjects)
+                    DropdownMenuItem(
+                      value: s.subjectId,
+                      child: Text(s.subjectName),
+                    ),
+              ],
+              onChanged: exam == null ? null : onSubject,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MarksGrid extends ConsumerStatefulWidget {
+  const _MarksGrid({super.key, required this.exam, required this.subjectId});
+
+  final Exam exam;
+  final String subjectId;
+
+  @override
+  ConsumerState<_MarksGrid> createState() => _MarksGridState();
+}
+
+class _MarksGridState extends ConsumerState<_MarksGrid> {
+  final _controllers = <String, TextEditingController>{};
+  final _names = <String, String>{};
+  bool _built = false;
+  bool _saving = false;
+
+  double get _maxMarks => widget.exam.subjects
+      .firstWhere((s) => s.subjectId == widget.subjectId)
+      .maxMarks;
+
+  void _buildControllers(List<Mark> grid) {
+    for (final c in _controllers.values) {
+      c.dispose();
+    }
+    _controllers.clear();
+    _names.clear();
+    for (final m in grid) {
+      _controllers[m.studentId] = TextEditingController(
+        text: m.marksObtained == null ? '' : formatMarks(m.marksObtained!),
+      );
+      _names[m.studentId] = m.studentName;
+    }
+    _built = true;
+  }
+
+  @override
+  void dispose() {
+    for (final c in _controllers.values) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    setState(() => _saving = true);
+    final marks = [
+      for (final entry in _controllers.entries)
+        Mark(
+          examId: widget.exam.id,
+          studentId: entry.key,
+          studentName: _names[entry.key] ?? '',
+          subjectId: widget.subjectId,
+          marksObtained: double.tryParse(entry.value.text.trim()),
+        ),
+    ];
+    final result = await ref.read(markRepositoryProvider).saveMarks(marks);
+    if (!mounted) return;
+    setState(() => _saving = false);
+    // Recompute downstream results/report cards.
+    ref.invalidate(examResultsProvider(widget.exam));
+    result.match(
+      (failure) => AppSnackbar.error(context, failure.message),
+      (_) => AppSnackbar.success(context, 'Marks saved.'),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).extension<AppTokens>()!;
+    final gridAsync = ref.watch(
+      marksGridProvider((
+        examId: widget.exam.id,
+        classId: widget.exam.classId,
+        subjectId: widget.subjectId,
+      )),
+    );
+
+    return gridAsync.when(
+      loading: () => const Padding(
+        padding: EdgeInsets.only(top: 40),
+        child: Center(child: CircularProgressIndicator()),
+      ),
+      error: (e, _) => Text('Could not load roster: $e'),
+      data: (grid) {
+        if (!_built) _buildControllers(grid);
+        return AppCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'Out of ${formatMarks(_maxMarks)}',
+                    style: TextStyle(color: t.gray, fontSize: 13),
+                  ),
+                  FilledButton.icon(
+                    onPressed: _saving ? null : _save,
+                    icon: _saving
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.save_rounded, size: 18),
+                    label: const Text('Save'),
+                  ),
+                ],
+              ),
+              const Divider(height: 24),
+              for (var i = 0; i < grid.length; i++) ...[
+                if (i > 0) const Divider(height: 20),
+                _MarkRow(
+                  name: grid[i].studentName,
+                  controller: _controllers[grid[i].studentId]!,
+                  maxMarks: _maxMarks,
+                ),
+              ],
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _MarkRow extends StatelessWidget {
+  const _MarkRow({
+    required this.name,
+    required this.controller,
+    required this.maxMarks,
+  });
+
+  final String name;
+  final TextEditingController controller;
+  final double maxMarks;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).extension<AppTokens>()!;
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            name,
+            style: TextStyle(color: t.text, fontWeight: FontWeight.w500),
+          ),
+        ),
+        SizedBox(
+          width: 110,
+          child: TextField(
+            controller: controller,
+            textAlign: TextAlign.center,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: const InputDecoration(isDense: true, hintText: '—'),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+
+
+====================================================
+FILE: lib\features\exams\presentation\pages\exam_assessment_page.dart
+====================================================
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../../../../core/widgets/widgets.dart';
+
+/// A single overview for class performance, homework, quizzes and final marks.
+/// It is deliberately separate from curriculum-specific exam setup pages.
+class ExamAssessmentPage extends StatefulWidget {
+  const ExamAssessmentPage({super.key});
+
+  @override
+  State<ExamAssessmentPage> createState() => _ExamAssessmentPageState();
+}
+
+class _ExamAssessmentPageState extends State<ExamAssessmentPage> {
+  String _className = 'Grade 8';
+  String _section = 'A';
+  String _term = '3rd Term 2026-2027';
+  final Map<String, List<List<String>>> _savedMarks = {};
+  final List<(String, String)> _evaluationStudents = [
+    ('101', 'Ali Khan'),
+    ('102', 'Sara Ahmed'),
+    ('103', 'Hamza Malik'),
+  ];
+
+  @override
+  Widget build(BuildContext context) => PageScaffold(
+    title: 'Exams & Assessments',
+    subtitle:
+        'Open class performance, homework, quiz, or final-mark evaluation.',
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        AppCard(
+          child: Wrap(
+            spacing: 14,
+            runSpacing: 12,
+            children: [
+              _select('Exam name', _term, const [
+                '1st Term 2026-2027',
+                '2nd Term 2026-2027',
+                '3rd Term 2026-2027',
+              ], (v) => setState(() => _term = v!)),
+              _select('Class', _className, const [
+                'Grade 7',
+                'Grade 8',
+                'Grade 9',
+              ], (v) => setState(() => _className = v!)),
+              _select('Section', _section, const [
+                'A',
+                'B',
+                'C',
+              ], (v) => setState(() => _section = v!)),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        AppDataTable<_Assessment>(
+          rows: const [
+            _Assessment(
+              'Class Performance',
+              'Continuous class participation and activities',
+              20,
+            ),
+            _Assessment('Homework', 'Homework and assignments', 10),
+            _Assessment('Quiz', 'Short subject quizzes', 20),
+            _Assessment('Final Marks', 'Final examination', 50),
+            _Assessment('Term Remarks', 'Teacher term remarks', 0),
+          ],
+          columns: [
+            AppColumn(label: 'Assessment', cell: (a) => Text(a.name)),
+            AppColumn(label: 'Description', cell: (a) => Text(a.description)),
+            AppColumn(
+              label: 'Max Marks',
+              cell: (a) => Text(a.maxMarks == 0 ? '—' : '${a.maxMarks}'),
+            ),
+            AppColumn(
+              label: 'Action',
+              cell: (a) => FilledButton.tonal(
+                onPressed: () => _openEvaluation(a),
+                child: const Text('Open'),
+              ),
+            ),
+          ],
+        ),
+      ],
+    ),
+  );
+
+  Widget _select(
+    String label,
+    String value,
+    List<String> options,
+    ValueChanged<String?> changed,
+  ) => SizedBox(
+    width: 210,
+    child: DropdownButtonFormField<String>(
+      initialValue: value,
+      decoration: InputDecoration(labelText: label),
+      items: options
+          .map((item) => DropdownMenuItem(value: item, child: Text(item)))
+          .toList(),
+      onChanged: changed,
+    ),
+  );
+
+  void _openEvaluation(_Assessment assessment) {
+    final teacher = TextEditingController(text: 'Ms. Ayesha');
+    String subject = 'Mathematics';
+    final students = List<(String, String)>.from(_evaluationStudents);
+    final initialMarks = _savedMarks[assessment.name] ??
+        List.generate(
+          students.length,
+          (_) => List.filled(5, ''),
+        );
+    final markControllers = [
+      for (final row in initialMarks)
+        [for (final mark in row) TextEditingController(text: mark)],
+    ];
+    showDialog<void>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setState) => AlertDialog(
+          title: Text('${assessment.name} evaluation'),
+          content: SizedBox(
+            width: 760,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: teacher,
+                          decoration: const InputDecoration(
+                            labelText: 'Teacher name',
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: DropdownButtonFormField<String>(
+                          initialValue: subject,
+                          decoration: const InputDecoration(
+                            labelText: 'Subject',
+                          ),
+                          items: const ['Mathematics', 'English', 'Science']
+                              .map(
+                                (s) =>
+                                    DropdownMenuItem(value: s, child: Text(s)),
+                              )
+                              .toList(),
+                          onChanged: (v) =>
+                              setState(() => subject = v ?? subject),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  DataTable(
+                    columns: const [
+                      DataColumn(label: Text('Roll No.')),
+                      DataColumn(label: Text('Picture')),
+                      DataColumn(label: Text('Student Name')),
+                      DataColumn(label: Text('Marks 1')),
+                      DataColumn(label: Text('Marks 2')),
+                      DataColumn(label: Text('Marks 3')),
+                      DataColumn(label: Text('Marks 4')),
+                      DataColumn(label: Text('Marks 5')),
+                      DataColumn(label: Text('Average\nCP + Quiz + Final')),
+                    ],
+                    rows: [
+                      for (final (studentIndex, student) in students.indexed)
+                        DataRow(
+                          cells: [
+                            DataCell(Text(student.$1)),
+                            DataCell(
+                              const CircleAvatar(
+                                radius: 14,
+                                child: Icon(Icons.person, size: 16),
+                              ),
+                            ),
+                            DataCell(Text(student.$2)),
+                            for (var i = 0; i < 5; i++)
+                              DataCell(
+                                SizedBox(
+                                  width: 54,
+                                  child: TextField(
+                                    controller: markControllers[studentIndex][i],
+                                    keyboardType: TextInputType.number,
+                                    textAlign: TextAlign.center,
+                                    inputFormatters: [
+                                      FilteringTextInputFormatter.digitsOnly,
+                                    ],
+                                    onChanged: (_) => setState(() {}),
+                                    decoration: const InputDecoration(
+                                      isDense: true,
+                                      contentPadding: EdgeInsets.symmetric(
+                                        horizontal: 6,
+                                        vertical: 9,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            DataCell(
+                              Text(
+                                _averageForStudent(
+                                  studentIndex,
+                                  assessment.name,
+                                  markControllers[studentIndex],
+                                ),
+                                style: const TextStyle(fontWeight: FontWeight.w700),
+                              ),
+                            ),
+                          ],
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            OutlinedButton.icon(
+              onPressed: () async {
+                final student = await _showAddStudentDialog(context);
+                if (student == null) return;
+                setState(() {
+                  students.add(student);
+                  _evaluationStudents.add(student);
+                  markControllers.add([
+                    for (var i = 0; i < 5; i++) TextEditingController(),
+                  ]);
+                });
+              },
+              icon: const Icon(Icons.person_add_alt_1_outlined),
+              label: const Text('Add Student'),
+            ),
+            FilledButton.icon(
+              onPressed: () {
+                _savedMarks[assessment.name] = [
+                  for (final row in markControllers)
+                    [for (final controller in row) controller.text],
+                ];
+                Navigator.pop(context);
+                ScaffoldMessenger.of(this.context).showSnackBar(
+                  SnackBar(content: Text('${assessment.name} marks saved.')),
+                );
+              },
+              icon: const Icon(Icons.save_outlined),
+              label: const Text('Save Marks'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Close'),
+            ),
+          ],
+        ),
+      ),
+    ).whenComplete(() {
+      // The heaviest leak in the app: this dialog builds one controller per
+      // student per mark column (5 × roster size), plus the teacher field, and
+      // none of them were disposed — every open added another full grid.
+      teacher.dispose();
+      for (final row in markControllers) {
+        for (final controller in row) {
+          controller.dispose();
+        }
+      }
+    });
+  }
+
+  /// Computes one student's mean from all entered Class Performance, Quiz,
+  /// and Final Marks values. Homework and term remarks are intentionally not
+  /// part of the academic result average.
+  String _averageForStudent(
+    int studentIndex,
+    String activeAssessment,
+    List<TextEditingController> activeMarks,
+  ) {
+    const assessmentNames = ['Class Performance', 'Quiz', 'Final Marks'];
+    final scores = <int>[];
+    for (final name in assessmentNames) {
+      final values = name == activeAssessment
+          ? activeMarks.map((controller) => controller.text).toList()
+          : studentIndex < (_savedMarks[name]?.length ?? 0)
+              ? _savedMarks[name]![studentIndex]
+              : const <String>[];
+      scores.addAll(values.map(int.tryParse).whereType<int>());
+    }
+    if (scores.isEmpty) return '—';
+    final average = scores.reduce((total, score) => total + score) / scores.length;
+    return average.toStringAsFixed(1);
+  }
+
+  Future<(String, String)?> _showAddStudentDialog(BuildContext context) async {
+    final rollNumber = TextEditingController();
+    final name = TextEditingController();
+    final student = await showDialog<(String, String)>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Add Student to Evaluation'),
+        content: SizedBox(
+          width: 360,
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            TextField(
+              controller: rollNumber,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(labelText: 'Roll Number'),
+            ),
+            TextField(
+              controller: name,
+              decoration: const InputDecoration(labelText: 'Student Name'),
+            ),
+          ]),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+          FilledButton(
+            onPressed: () {
+              if (rollNumber.text.trim().isNotEmpty && name.text.trim().isNotEmpty) {
+                Navigator.pop(context, (rollNumber.text.trim(), name.text.trim()));
+              }
+            },
+            child: const Text('Add Student'),
+          ),
+        ],
+      ),
+    );
+    rollNumber.dispose();
+    name.dispose();
+    return student;
+  }
+}
+
+class _Assessment {
+  const _Assessment(this.name, this.description, this.maxMarks);
+  final String name, description;
+  final int maxMarks;
+}
+
+
+
+====================================================
+FILE: lib\features\exams\presentation\exam_format.dart
+====================================================
+/// Small presentation helpers for the Examination module.
+library;
+
+import '../../../core/constants/app_constants.dart';
+
+/// The four curriculum systems, in display order (audit Part A.4).
+const examCurricula = <String>[
+  CurriculumType.junior,
+  CurriculumType.middle,
+  CurriculumType.board,
+  CurriculumType.cambridge,
+];
+
+/// Human label for a `CurriculumType` value.
+String curriculumLabel(String curriculumType) => switch (curriculumType) {
+  CurriculumType.junior => 'Junior',
+  CurriculumType.middle => 'Middle',
+  CurriculumType.board => 'Board',
+  CurriculumType.cambridge => 'Cambridge',
+  _ => curriculumType,
+};
+
+/// Formats a mark/total with no trailing decimals (e.g. `72`, `370`).
+String formatMarks(double value) => value.toStringAsFixed(0);
+
+/// Formats a percentage as `73%`.
+String formatPercent(double pct) => '${pct.toStringAsFixed(0)}%';
+
+
+
+====================================================
+FILE: lib\features\homework\domain\entities\homework_item.dart
+====================================================
+import 'dart:typed_data';
+
+class HomeworkItem {
+  const HomeworkItem({
+    required this.id,
+    required this.teacherId,
+    required this.classId,
+    required this.className,
+    required this.subjectName,
+    required this.title,
+    required this.description,
+    required this.dueDate,
+    required this.assignedAt,
+    this.attachmentName,
+    this.attachmentPath,
+    this.attachmentBytes,
+  });
+
+  final String id;
+  final String teacherId;
+  final String classId;
+  final String className;
+  final String subjectName;
+  final String title;
+  final String description;
+  final DateTime dueDate;
+  final DateTime assignedAt;
+  final String? attachmentName;
+  final String? attachmentPath;
+  final Uint8List? attachmentBytes;
+}
+
+
+
+====================================================
+FILE: lib\features\homework\presentation\controllers\homework_providers.dart
+====================================================
+import 'dart:typed_data';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../../app/di/providers.dart';
+import '../../../../core/config/app_config.dart';
+import '../../../auth/presentation/controllers/auth_controller.dart';
+import '../../../teachers/domain/entities/teacher_assignment.dart';
+import '../../../teachers/presentation/controllers/current_staff_provider.dart';
+import '../../../teachers/presentation/controllers/staff_providers.dart';
+import '../../data/repositories/mock/in_memory_homework_repository.dart';
+import '../../data/repositories/supabase_homework_repository.dart';
+import '../../domain/entities/homework_item.dart';
+import '../../domain/entities/homework_submission.dart';
+import '../../domain/repositories/homework_repository.dart';
+
+final homeworkRepositoryProvider = Provider<HomeworkRepository>((ref) {
+  if (!AppConfig.isConfigured || !supabaseIsReady) {
+    return InMemoryHomeworkRepository();
+  }
+  return SupabaseHomeworkRepository(ref.watch(supabaseClientProvider));
+});
+
+class HomeworkClassOption {
+  const HomeworkClassOption({required this.id, required this.name});
+
+  final String id;
+  final String name;
+}
+
+class HomeworkCatalog {
+  const HomeworkCatalog({required this.classes, required this.subjects});
+
+  final List<HomeworkClassOption> classes;
+  final List<String> subjects;
+}
+
+String _classLabel(Map<String, dynamic> row) {
+  final label = [
+    row['class_name'] as String?,
+    row['name'] as String?,
+  ].whereType<String>().where((s) => s.trim().isNotEmpty).join(' - ');
+  return label.isEmpty ? row['id'] as String : label;
+}
+
+final currentHomeworkTeacherIdProvider = Provider<String?>((ref) {
+  final staff = ref.watch(currentStaffProvider).valueOrNull;
+  if (!AppConfig.isConfigured || !supabaseIsReady) {
+    return staff?.id;
+  }
+  final user = ref.watch(authControllerProvider).valueOrNull;
+  return staff?.profileId ?? user?.id;
+});
+
+final homeworkCatalogProvider =
+    FutureProvider.autoDispose<HomeworkCatalog>((ref) async {
+  final staffId = ref.watch(currentStaffIdProvider);
+  var assignments = <TeacherAssignment>[];
+  if (staffId != null) {
+    try {
+      assignments = await ref.watch(teacherAssignmentsProvider(staffId).future);
+    } catch (_) {
+      assignments = <TeacherAssignment>[];
+    }
+  }
+
+  final assignedClasses = {
+    for (final a in assignments)
+      a.classId.split('|').first: HomeworkClassOption(
+        id: a.classId.split('|').first,
+        name: a.className,
+      ),
+  };
+  final assignedSubjects = assignments.map((a) => a.subjectName).toSet();
+
+  if (!AppConfig.isConfigured || !supabaseIsReady) {
+    return HomeworkCatalog(
+      classes: assignedClasses.values.toList(),
+      subjects: assignedSubjects.toList()..sort(),
+    );
+  }
+
+  final client = ref.watch(supabaseClientProvider);
+
+  final sectionRows = await client
+      .from('sections')
+      .select('id, name, class_name, class_teacher_id')
+      .isFilter('deleted_at', null)
+      .order('name');
+  final subjectRows = await client
+      .from('subjects')
+      .select('name')
+      .isFilter('deleted_at', null)
+      .order('name');
+
+  final teacherProfileId = ref.watch(currentHomeworkTeacherIdProvider);
+  final filteredLiveClasses = [
+    for (final row in sectionRows)
+      if (teacherProfileId == null ||
+          row['class_teacher_id'] == null ||
+          row['class_teacher_id'] == teacherProfileId)
+        HomeworkClassOption(
+          id: row['id'] as String,
+          name: _classLabel(row),
+        ),
+  ];
+  final allLiveClasses = [
+    for (final row in sectionRows)
+      HomeworkClassOption(
+        id: row['id'] as String,
+        name: _classLabel(row),
+      ),
+  ];
+  final liveClasses =
+      filteredLiveClasses.isEmpty ? allLiveClasses : filteredLiveClasses;
+  final liveClassIds = liveClasses.map((c) => c.id).toSet();
+  final usableAssignedClasses = {
+    for (final entry in assignedClasses.entries)
+      if (liveClassIds.contains(entry.key)) entry.key: entry.value,
+  };
+  final liveSubjects = [
+    for (final row in subjectRows)
+      if ((row['name'] as String?)?.trim().isNotEmpty ?? false)
+        (row['name'] as String).trim(),
+  ];
+  final subjects = assignedSubjects.isNotEmpty
+      ? assignedSubjects.toList()
+      : liveSubjects.toSet().toList();
+  subjects.sort();
+
+  return HomeworkCatalog(
+    classes: usableAssignedClasses.isNotEmpty
+        ? usableAssignedClasses.values.toList()
+        : liveClasses,
+    subjects: subjects,
+  );
+});
+
+/// Version counter — bumping it forces every dependent provider to re-read
+/// from the repository. Mirrors the same pattern used by
+/// [HomeworkSubmissionController]/[homeworkSubmissionsProvider] below.
+class HomeworkController extends Notifier<int> {
+  @override
+  int build() => 0;
+
+  Future<String?> assign({
+    required String teacherId,
+    required String classId,
+    required String className,
+    required String subjectName,
+    required String title,
+    required String description,
+    required DateTime dueDate,
+    String? attachmentName,
+    Uint8List? attachmentBytes,
+  }) async {
+    final result = await ref.read(homeworkRepositoryProvider).assign(
+          teacherId: teacherId,
+          classId: classId,
+          className: className,
+          subjectName: subjectName,
+          title: title,
+          description: description,
+          dueDate: dueDate,
+          attachmentName: attachmentName,
+          attachmentBytes: attachmentBytes,
+        );
+    return result.fold(
+      (failure) => failure.message,
+      (_) {
+        state++;
+        return null;
+      },
+    );
+  }
+}
+
+final homeworkControllerProvider = NotifierProvider<HomeworkController, int>(HomeworkController.new);
+
+/// Homework assigned by ONE specific teacher only (fixes cross-teacher leak).
+final teacherHomeworkProvider = FutureProvider.family<List<HomeworkItem>, String>((ref, teacherId) async {
+  ref.watch(homeworkControllerProvider);
+  final repo = ref.watch(homeworkRepositoryProvider);
+  final result = await repo.fetchAllAssignedByTeacher(teacherId);
+  return result.fold(
+    (failure) => throw failure,
+    (list) => list,
+  );
+});
+
+final classHomeworkProvider = FutureProvider.family<List<HomeworkItem>, String>((ref, classId) async {
+  ref.watch(homeworkControllerProvider);
+  final repo = ref.watch(homeworkRepositoryProvider);
+  final result = await repo.fetchForClass(classId);
+  return result.fold(
+    (failure) => throw failure,
+    (list) => list,
+  );
+});
+
+class HomeworkSubmissionController extends Notifier<int> {
+  @override
+  int build() => 0;
+
+  Future<void> submit({
+    required String homeworkId,
+    required String studentId,
+    required String studentName,
+    required String fileName,
+    required DateTime dueDate,
+  }) async {
+    final result = await ref.read(homeworkRepositoryProvider).submit(
+          homeworkId: homeworkId,
+          studentId: studentId,
+          studentName: studentName,
+          fileName: fileName,
+          dueDate: dueDate,
+        );
+    result.fold(
+      (failure) => null,
+      (_) => state++,
+    );
+  }
+}
+
+final homeworkSubmissionControllerProvider = NotifierProvider<HomeworkSubmissionController, int>(HomeworkSubmissionController.new);
+
+final homeworkSubmissionsProvider = FutureProvider.family<List<HomeworkSubmission>, String>((ref, homeworkId) async {
+  ref.watch(homeworkSubmissionControllerProvider);
+  final repo = ref.watch(homeworkRepositoryProvider);
+  final result = await repo.submissionsFor(homeworkId);
+  return result.fold(
+    (failure) => throw failure,
+    (list) => list,
+  );
+});
+
+final hasSubmittedProvider = FutureProvider.family<bool, ({String homeworkId, String studentId})>((ref, args) async {
+  ref.watch(homeworkSubmissionControllerProvider);
+  final repo = ref.watch(homeworkRepositoryProvider);
+  final result = await repo.hasSubmitted(args.homeworkId, args.studentId);
+  return result.fold(
+    (failure) => throw failure,
+    (val) => val,
+  );
+});
+/// Supabase 'documents' bucket private hai, is liye view karne ke liye
+/// ek time-limited signed URL banate hain (1 ghanta valid).
+final homeworkAttachmentUrlProvider =
+    FutureProvider.family<String, String>((ref, attachmentPath) async {
+  final client = ref.watch(supabaseClientProvider);
+  return client.storage.from('documents').createSignedUrl(attachmentPath, 3600);
+});
+
+
+====================================================
+FILE: lib\features\homework\presentation\pages\teacher_homework_page.dart
+====================================================
+import 'dart:typed_data';
+
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../../core/theme/app_tokens.dart';
+import '../../../../core/widgets/widgets.dart';
+import '../../../attendance/data/repositories/mock/mock_attendance_data.dart' as roster;
+import '../../domain/entities/homework_item.dart';
+import '../../domain/entities/homework_submission.dart';
+import '../controllers/homework_providers.dart';
+
+class TeacherHomeworkPage extends ConsumerStatefulWidget {
+  const TeacherHomeworkPage({super.key});
+
+  @override
+  ConsumerState<TeacherHomeworkPage> createState() => _TeacherHomeworkPageState();
+}
+
+class _TeacherHomeworkPageState extends ConsumerState<TeacherHomeworkPage> {
+  HomeworkItem? _viewing;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).extension<AppTokens>()!;
+    final teacherId = ref.watch(currentHomeworkTeacherIdProvider);
+    final catalogAsync = ref.watch(homeworkCatalogProvider);
+    final homeworkAsync = teacherId == null
+        ? const AsyncValue<List<HomeworkItem>>.data([])
+        : ref.watch(teacherHomeworkProvider(teacherId));
+
+    if (_viewing != null) {
+      return _SubmissionsView(item: _viewing!, onBack: () => setState(() => _viewing = null));
+    }
+
+    return PageScaffold(
+      title: 'Homework',
+      subtitle: 'Assign homework to your classes and review submissions.',
+      action: FilledButton.icon(
+        onPressed: catalogAsync.hasValue && teacherId != null
+            ? () => _openAssignDialog(context, ref, catalogAsync.requireValue)
+            : null,
+        icon: const Icon(Icons.add_task_rounded, size: 18),
+        label: const Text('Assign Homework'),
+      ),
+      child: homeworkAsync.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (e, _) => Padding(
+          padding: const EdgeInsets.all(24),
+          child: EmptyState(
+            icon: Icons.error_outline_rounded,
+            title: 'Could not load homework',
+            message: '$e',
+          ),
+        ),
+        data: (rows) => rows.isEmpty
+          ? const EmptyState(
+              icon: Icons.menu_book_outlined,
+              title: 'No homework assigned yet',
+              message: 'Use Assign Homework to post work for a class.',
+            )
+          : AppDataTable<HomeworkItem>(
+              rows: rows,
+              columns: [
+                AppColumn(label: 'Class', cell: (h) => Text(h.className)),
+                AppColumn(label: 'Subject', cell: (h) => Text(h.subjectName)),
+                AppColumn(label: 'Title', cell: (h) => Text(h.title)),
+                AppColumn(label: 'Due', cell: (h) => Text('${h.dueDate.day}/${h.dueDate.month}/${h.dueDate.year}')),
+                AppColumn(
+                  label: 'Attachment',
+                  cell: (h) => h.attachmentName == null
+                      ? Text('—', style: TextStyle(color: t.grayLt))
+                      : Row(mainAxisSize: MainAxisSize.min, children: [
+                          Icon(Icons.attach_file_rounded, size: 14, color: t.royal),
+                          const SizedBox(width: 4),
+                          Flexible(child: Text(h.attachmentName!, overflow: TextOverflow.ellipsis)),
+                        ]),
+                ),
+                AppColumn(
+                  label: '',
+                  cell: (h) => TextButton.icon(
+                    onPressed: () => setState(() => _viewing = h),
+                    icon: const Icon(Icons.visibility_rounded, size: 16),
+                    label: const Text('View Homework'),
+                  ),
+                ),
+              ],
+            ),
+      ),
+    );
+  }
+
+  Future<void> _openAssignDialog(
+    BuildContext context,
+    WidgetRef ref,
+    HomeworkCatalog catalog,
+  ) async {
+    final classes = {for (final c in catalog.classes) c.id: c.name};
+    final subjects = catalog.subjects;
+    String? classId = classes.keys.isEmpty ? null : classes.keys.first;
+    String? subject = subjects.isEmpty ? null : subjects.first;
+    final titleCtrl = TextEditingController();
+    final descCtrl = TextEditingController();
+    DateTime dueDate = DateTime.now().add(const Duration(days: 3));
+    String? attachmentName;
+    Uint8List? attachmentBytes;
+
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setLocal) => AlertDialog(
+          title: const Text('Assign Homework'),
+          content: SizedBox(
+            width: 420,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  DropdownButtonFormField<String>(
+                    initialValue: classId,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Class',
+                      helperText: 'Uses live sections from Supabase',
+                    ),
+                    items: [for (final e in classes.entries) DropdownMenuItem(value: e.key, child: Text(e.value))],
+                    onChanged: (v) => setLocal(() => classId = v),
+                  ),
+                  const SizedBox(height: 10),
+                  DropdownButtonFormField<String>(
+                    initialValue: subject,
+                    isExpanded: true,
+                    decoration: const InputDecoration(labelText: 'Subject'),
+                    items: [for (final s in subjects) DropdownMenuItem(value: s, child: Text(s))],
+                    onChanged: (v) => setLocal(() => subject = v),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(controller: titleCtrl, decoration: const InputDecoration(labelText: 'Title')),
+                  const SizedBox(height: 10),
+                  TextField(controller: descCtrl, maxLines: 3, decoration: const InputDecoration(labelText: 'Instructions')),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(child: Text('Due: ${dueDate.day}/${dueDate.month}/${dueDate.year}')),
+                      TextButton(
+                        onPressed: () async {
+                          final picked = await showDatePicker(
+                            context: dialogContext,
+                            initialDate: dueDate,
+                            firstDate: DateTime.now(),
+                            lastDate: DateTime.now().add(const Duration(days: 180)),
+                          );
+                          if (picked != null) setLocal(() => dueDate = picked);
+                        },
+                        child: const Text('Change'),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      final result = await FilePicker.platform.pickFiles(
+                        type: FileType.custom,
+                        allowedExtensions: const ['pdf'],
+                        withData: true,
+                      );
+                      if (result != null && result.files.isNotEmpty) {
+                        setLocal(() {
+                          attachmentName = result.files.first.name;
+                          attachmentBytes = result.files.first.bytes;
+                        });
+                      }
+                    },
+                    icon: const Icon(Icons.picture_as_pdf_rounded, size: 18),
+                    label: Text(attachmentName ?? 'Attach PDF'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
+            FilledButton(
+              onPressed: () async {
+                if (classId == null) {
+                  AppSnackbar.warning(context, 'No class found. Add sections/classes first.');
+                  return;
+                }
+                if (subject == null) {
+                  AppSnackbar.warning(context, 'No subject found. Add subjects first.');
+                  return;
+                }
+                if (titleCtrl.text.trim().isEmpty) {
+                  AppSnackbar.warning(context, 'Title is required.');
+                  return;
+                }
+                final teacherId = ref.read(currentHomeworkTeacherIdProvider);
+                if (teacherId == null) {
+                  AppSnackbar.warning(context, 'Teacher profile is still loading.');
+                  return;
+                }
+                final error = await ref.read(homeworkControllerProvider.notifier).assign(
+                  teacherId: teacherId,
+                  classId: classId!,
+                  className: classes[classId] ?? classId!,
+                  subjectName: subject!,
+                  title: titleCtrl.text.trim(),
+                  description: descCtrl.text.trim(),
+                  dueDate: dueDate,
+                  attachmentName: attachmentName,
+                  attachmentBytes: attachmentBytes,
+                );
+                if (!context.mounted) return;
+                if (error == null) {
+                  Navigator.pop(dialogContext);
+                  AppSnackbar.success(context, 'Homework assigned.');
+                } else {
+                  AppSnackbar.error(
+                    context,
+                    'Homework was not saved: $error',
+                  );
+                }
+              },
+              child: const Text('Assign'),
+            ),
+          ],
+        ),
+      ),
+    );
+    // Dialog-scoped controllers: owned here, so disposed here once the route is
+    // gone. Without this every "Assign Homework" opened leaked two of them.
+    titleCtrl.dispose();
+    descCtrl.dispose();
+  }
+}
+
+class _SubmissionsView extends ConsumerWidget {
+  const _SubmissionsView({required this.item, required this.onBack});
+  final HomeworkItem item;
+  final VoidCallback onBack;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = Theme.of(context).extension<AppTokens>()!;
+    final submissionsAsync = ref.watch(homeworkSubmissionsProvider(item.id));
+
+    return submissionsAsync.when(
+      loading: () => PageScaffold(
+        title: 'Submissions — ${item.title}',
+        subtitle: '${item.className} · ${item.subjectName} · Due ${item.dueDate.day}/${item.dueDate.month}/${item.dueDate.year}',
+        action: OutlinedButton.icon(onPressed: onBack, icon: const Icon(Icons.arrow_back_rounded, size: 18), label: const Text('Back')),
+        child: const Center(child: CircularProgressIndicator()),
+      ),
+      error: (e, _) => PageScaffold(
+        title: 'Submissions — ${item.title}',
+        subtitle: '${item.className} · ${item.subjectName} · Due ${item.dueDate.day}/${item.dueDate.month}/${item.dueDate.year}',
+        action: OutlinedButton.icon(onPressed: onBack, icon: const Icon(Icons.arrow_back_rounded, size: 18), label: const Text('Back')),
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: EmptyState(
+            icon: Icons.error_outline_rounded,
+            title: 'Could not load submissions',
+            message: '$e',
+          ),
+        ),
+      ),
+      data: (submissions) {
+        final classRoster = roster.seedRosters()[item.classId] ?? const [];
+        final submittedIds = submissions.map((s) => s.studentId).toSet();
+        final pending = classRoster.where((s) => !submittedIds.contains(s.studentId)).toList();
+
+        return PageScaffold(
+          title: 'Submissions — ${item.title}',
+          subtitle: '${item.className} · ${item.subjectName} · Due ${item.dueDate.day}/${item.dueDate.month}/${item.dueDate.year}',
+          action: OutlinedButton.icon(onPressed: onBack, icon: const Icon(Icons.arrow_back_rounded, size: 18), label: const Text('Back')),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (submissions.any((s) => s.isLate))
+                Container(
+                  margin: const EdgeInsets.only(bottom: 16),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(color: t.amberLt, borderRadius: BorderRadius.circular(t.radiusSm)),
+                  child: Row(
+                    children: [
+                      Icon(Icons.notifications_active_rounded, color: t.goldDark, size: 18),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          '${submissions.where((s) => s.isLate).length} student(s) submitted this late.',
+                          style: TextStyle(color: t.text, fontWeight: FontWeight.w600, fontSize: 12.5),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              submissions.isEmpty
+                  ? const EmptyState(icon: Icons.upload_file_outlined, title: 'No submissions yet')
+                  : AppDataTable<HomeworkSubmission>(
+                      rows: submissions,
+                      columns: [
+                        AppColumn(label: 'Student', cell: (s) => Text(s.studentName)),
+                        AppColumn(label: 'File', cell: (s) => Text(s.fileName)),
+                        AppColumn(
+                          label: 'Submitted',
+                          cell: (s) => Text('${s.submittedAt.day}/${s.submittedAt.month} ${s.submittedAt.hour}:${s.submittedAt.minute.toString().padLeft(2, '0')}'),
+                        ),
+                        AppColumn(
+                          label: 'Status',
+                          cell: (s) => StatusBadge(s.isLate ? 'Late' : 'On time', tone: s.isLate ? BadgeTone.danger : BadgeTone.success),
+                        ),
+                      ],
+                    ),
+              if (pending.isNotEmpty) ...[
+                const SizedBox(height: 20),
+                Text('Not Submitted (${pending.length})', style: TextStyle(color: t.text, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 8),
+                Wrap(spacing: 8, runSpacing: 8, children: [for (final s in pending) StatusBadge(s.studentName, tone: BadgeTone.warning)]),
+              ],
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+
+

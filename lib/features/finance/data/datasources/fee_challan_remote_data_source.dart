@@ -31,6 +31,7 @@ class FeeChallanRemoteDataSource {
       paidDate: r['paid_date'] == null ? null : DateTime.parse(r['paid_date']),
       challanNo: r['challan_no'],
       installmentNumber: r['installment_number'],
+      feePlanId: r['fee_plan_id'],
       contactNo: r['contact_no'],
       guardianCnic: r['guardian_cnic'],
       schoolAccountNo: r['school_account_no'],
@@ -55,18 +56,14 @@ class FeeChallanRemoteDataSource {
       amount: (r['amount'] as num).toDouble(),
       paidDate: DateTime.parse(r['paid_date']),
       method: r['method'],
-      receiptNo: r['receipt_no'],
+      receiptNo: r['receipt_no'] ?? r['id'].toString().substring(0, 8),
       note: r['note'],
-      balanceAfter: (r['balance_after'] as num?)?.toDouble() ?? 0,
       proofImageUrl: r['proof_image_url'],
-      // Rows written before verification existed carry no status; the entity's
-      // own default ('verified') is the right reading for those.
       verificationStatus: r['verification_status'] ?? 'verified',
       verifiedBy: r['verified_by'],
-      verifiedAt: r['verified_at'] == null
-          ? null
-          : DateTime.parse(r['verified_at']),
+      verifiedAt: r['verified_at'] == null ? null : DateTime.parse(r['verified_at']),
       rejectionReason: r['rejection_reason'],
+      balanceAfter: (r['balance_after'] as num?)?.toDouble() ?? 0,
     );
   }
 
@@ -81,7 +78,7 @@ class FeeChallanRemoteDataSource {
 
   Future<List<FeePayment>> fetchPayments() async {
     final rows = await _client
-        .from('fee_payments')
+        .from('payments')
         .select('*, students(full_name, class_id, classes(name))')
         .order('paid_date', ascending: false);
     return rows.map<FeePayment>(_mapPayment).toList();
@@ -156,6 +153,7 @@ class FeeChallanRemoteDataSource {
     required double amount,
     required String method,
     String? note,
+    String? proofImageUrl,
     DateTime? paidDate,
   }) async {
     final result = await _client.rpc(
@@ -168,9 +166,26 @@ class FeeChallanRemoteDataSource {
         'p_method': method,
         'p_note': note,
         'p_paid_date': (paidDate ?? DateTime.now()).toIso8601String(),
+        'p_proof_image_url': proofImageUrl,
       },
     );
     // The RPC returns the new fee_payments row as jsonb.
+    return _mapPayment(Map<String, dynamic>.from(result as Map));
+  }
+
+  Future<FeePayment> verifyPayment({
+    required String paymentId,
+    required bool approve,
+    String? rejectionReason,
+  }) async {
+    final result = await _client.rpc(
+      'verify_fee_payment',
+      params: {
+        'p_payment_id': paymentId,
+        'p_approve': approve,
+        'p_rejection_reason': rejectionReason,
+      },
+    );
     return _mapPayment(Map<String, dynamic>.from(result as Map));
   }
 

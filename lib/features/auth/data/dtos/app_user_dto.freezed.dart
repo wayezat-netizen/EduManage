@@ -31,7 +31,9 @@ mixin _$AppUserDto {
   @JsonKey(name: 'avatar_url')
   String? get avatarUrl => throw _privateConstructorUsedError;
   @JsonKey(name: 'student_id')
-  String? get studentId => throw _privateConstructorUsedError;
+  String? get studentId => throw _privateConstructorUsedError; // <-- naya
+  @JsonKey(name: 'needs_password_change')
+  bool get needsPasswordChange => throw _privateConstructorUsedError;
 
   /// Serializes this AppUserDto to a JSON map.
   Map<String, dynamic> toJson() => throw _privateConstructorUsedError;
@@ -58,6 +60,7 @@ abstract class $AppUserDtoCopyWith<$Res> {
     String role,
     @JsonKey(name: 'avatar_url') String? avatarUrl,
     @JsonKey(name: 'student_id') String? studentId,
+    @JsonKey(name: 'needs_password_change') bool needsPasswordChange,
   });
 }
 
@@ -83,6 +86,7 @@ class _$AppUserDtoCopyWithImpl<$Res, $Val extends AppUserDto>
     Object? role = null,
     Object? avatarUrl = freezed,
     Object? studentId = freezed,
+    Object? needsPasswordChange = null,
   }) {
     return _then(
       _value.copyWith(
@@ -114,6 +118,10 @@ class _$AppUserDtoCopyWithImpl<$Res, $Val extends AppUserDto>
                 ? _value.studentId
                 : studentId // ignore: cast_nullable_to_non_nullable
                       as String?,
+            needsPasswordChange: null == needsPasswordChange
+                ? _value.needsPasswordChange
+                : needsPasswordChange // ignore: cast_nullable_to_non_nullable
+                      as bool,
           )
           as $Val,
     );
@@ -137,6 +145,7 @@ abstract class _$$AppUserDtoImplCopyWith<$Res>
     String role,
     @JsonKey(name: 'avatar_url') String? avatarUrl,
     @JsonKey(name: 'student_id') String? studentId,
+    @JsonKey(name: 'needs_password_change') bool needsPasswordChange,
   });
 }
 
@@ -161,6 +170,7 @@ class __$$AppUserDtoImplCopyWithImpl<$Res>
     Object? role = null,
     Object? avatarUrl = freezed,
     Object? studentId = freezed,
+    Object? needsPasswordChange = null,
   }) {
     return _then(
       _$AppUserDtoImpl(
@@ -192,6 +202,10 @@ class __$$AppUserDtoImplCopyWithImpl<$Res>
             ? _value.studentId
             : studentId // ignore: cast_nullable_to_non_nullable
                   as String?,
+        needsPasswordChange: null == needsPasswordChange
+            ? _value.needsPasswordChange
+            : needsPasswordChange // ignore: cast_nullable_to_non_nullable
+                  as bool,
       ),
     );
   }
@@ -208,6 +222,7 @@ class _$AppUserDtoImpl extends _AppUserDto {
     required this.role,
     @JsonKey(name: 'avatar_url') this.avatarUrl,
     @JsonKey(name: 'student_id') this.studentId,
+    @JsonKey(name: 'needs_password_change') this.needsPasswordChange = false,
   }) : super._();
 
   factory _$AppUserDtoImpl.fromJson(Map<String, dynamic> json) =>
@@ -231,10 +246,14 @@ class _$AppUserDtoImpl extends _AppUserDto {
   @override
   @JsonKey(name: 'student_id')
   final String? studentId;
+  // <-- naya
+  @override
+  @JsonKey(name: 'needs_password_change')
+  final bool needsPasswordChange;
 
   @override
   String toString() {
-    return 'AppUserDto(id: $id, schoolId: $schoolId, fullName: $fullName, email: $email, role: $role, avatarUrl: $avatarUrl, studentId: $studentId)';
+    return 'AppUserDto(id: $id, schoolId: $schoolId, fullName: $fullName, email: $email, role: $role, avatarUrl: $avatarUrl, studentId: $studentId, needsPasswordChange: $needsPasswordChange)';
   }
 
   @override
@@ -252,7 +271,9 @@ class _$AppUserDtoImpl extends _AppUserDto {
             (identical(other.avatarUrl, avatarUrl) ||
                 other.avatarUrl == avatarUrl) &&
             (identical(other.studentId, studentId) ||
-                other.studentId == studentId));
+                other.studentId == studentId) &&
+            (identical(other.needsPasswordChange, needsPasswordChange) ||
+                other.needsPasswordChange == needsPasswordChange));
   }
 
   @JsonKey(includeFromJson: false, includeToJson: false)
@@ -266,6 +287,7 @@ class _$AppUserDtoImpl extends _AppUserDto {
     role,
     avatarUrl,
     studentId,
+    needsPasswordChange,
   );
 
   /// Create a copy of AppUserDto
@@ -291,6 +313,7 @@ abstract class _AppUserDto extends AppUserDto {
     required final String role,
     @JsonKey(name: 'avatar_url') final String? avatarUrl,
     @JsonKey(name: 'student_id') final String? studentId,
+    @JsonKey(name: 'needs_password_change') final bool needsPasswordChange,
   }) = _$AppUserDtoImpl;
   const _AppUserDto._() : super._();
 
@@ -314,7 +337,10 @@ abstract class _AppUserDto extends AppUserDto {
   String? get avatarUrl;
   @override
   @JsonKey(name: 'student_id')
-  String? get studentId;
+  String? get studentId; // <-- naya
+  @override
+  @JsonKey(name: 'needs_password_change')
+  bool get needsPasswordChange;
 
   /// Create a copy of AppUserDto
   /// with the given fields replaced by the non-null parameter values.

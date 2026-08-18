@@ -30,6 +30,7 @@ class ReportCardPage extends ConsumerStatefulWidget {
 
 class _ReportCardPageState extends ConsumerState<ReportCardPage> {
   String _curriculum = examCurricula.first;
+  String _reportPeriod = 'Term report';
   Exam? _exam;
   StudentExamResult? _pickedStudent;
 
@@ -140,14 +141,38 @@ class _ReportCardPageState extends ConsumerState<ReportCardPage> {
                           ],
                           onChanged: (r) => setState(() => _pickedStudent = r),
                         )
-                      : const SizedBox(),
+                  : const SizedBox(),
+                ),
+                SizedBox(
+                  width: 180,
+                  child: DropdownButtonFormField<String>(
+                    initialValue: _reportPeriod,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Report period',
+                      isDense: true,
+                    ),
+                    items: const [
+                      DropdownMenuItem(value: 'Term report', child: Text('Term report')),
+                      DropdownMenuItem(value: 'August 2026', child: Text('August 2026')),
+                      DropdownMenuItem(value: 'September 2026', child: Text('September 2026')),
+                      DropdownMenuItem(value: 'October 2026', child: Text('October 2026')),
+                    ],
+                    onChanged: (value) => setState(() => _reportPeriod = value!),
+                  ),
                 ),
               ],
             ),
           ),
           const SizedBox(height: 20),
           if (_exam != null && _pickedStudent != null)
-            ReportCardView(exam: _exam!, result: _pickedStudent!)
+            ReportCardView(
+              exam: _exam!,
+              result: _pickedStudent!,
+              reportPeriod: _reportPeriod == 'Term report'
+                  ? _exam!.termName
+                  : _reportPeriod,
+            )
           else
             const EmptyState(
               icon: Icons.description_rounded,

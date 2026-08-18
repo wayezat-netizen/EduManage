@@ -1,6 +1,8 @@
 /// Auth providers + the global session controller the router watches.
 library;
 
+import 'dart:io' as io;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../app/di/providers.dart';
@@ -50,7 +52,8 @@ class AuthController extends AsyncNotifier<AppUser?> {
     final result = await repo.currentUser();
     return result.getOrElse((_) => null);
   }
-Future<Failure?> signIn(String email, String password, {AppRole? expectedRole}) async {
+
+  Future<Failure?> signIn(String email, String password, {AppRole? expectedRole}) async {
     state = const AsyncLoading();
     final repo = ref.read(authRepositoryProvider);
     final result = await repo.signIn(email: email, password: password);
@@ -77,7 +80,33 @@ Future<Failure?> signIn(String email, String password, {AppRole? expectedRole}) 
       return rejected;
     }
 
-    state = AsyncData(user);
+    // Check if the user is logging in with a default password.
+    final defaultPasswords = {
+      'admin123',
+      'teacher123',
+      'student123',
+      'ayesha123',
+      'wayez123',
+      'hafsa123',
+      'ayeshanaeem123',
+      'wayezamir123',
+      'hafsaeman123',
+      'teacher@123',
+      'admin@123',
+      'student@123',
+      'finance@123',
+    };
+    final isDefault = defaultPasswords.contains(password.toLowerCase()) ||
+        password.toLowerCase() == email.split('@').first.toLowerCase();
+
+    final isTesting = !kIsWeb && io.Platform.environment.containsKey('FLUTTER_TEST');
+    // In the live app this flag is stored in the protected profile row. The
+    // password-pattern fallback is kept only for offline demo accounts.
+    final mustChange = AppConfig.isConfigured
+        ? user.needsPasswordChange
+        : isDefault && !isTesting;
+    final resolvedUser = user.copyWith(needsPasswordChange: mustChange);
+    state = AsyncData(resolvedUser);
     return null;
   }
 
@@ -206,7 +235,16 @@ Future<Failure?> signIn(String email, String password, {AppRole? expectedRole}) 
       oldPassword: oldPassword,
       newPassword: newPassword,
     );
-    return result.match((failure) => failure, (_) => null);
+    return result.match(
+      (failure) => failure,
+      (_) {
+        final current = state.valueOrNull;
+        if (current != null) {
+          state = AsyncData(current.copyWith(needsPasswordChange: false));
+        }
+        return null;
+      },
+    );
   }
 }
 

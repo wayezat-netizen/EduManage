@@ -10,6 +10,7 @@ import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/widgets.dart';
 import '../../domain/entities/timetable_slot.dart';
 import '../controllers/timetable_providers.dart';
+import '../../../attendance/data/repositories/mock/mock_attendance_data.dart' show seedClasses;
 
 const _weekdayNames = {
   1: 'Mon',
@@ -380,23 +381,40 @@ class _SlotCard extends StatelessWidget {
     return (t.royalLight, t.royalLight.withValues(alpha: 0.05));
   }
 
+
+
+  String _getClassDisplayName(String classId) {
+    try {
+      final cleanId = classId.toLowerCase();
+      // Import/fetch classes dynamically
+      final classes = seedClasses;
+      final match = classes.where((c) => c.id == cleanId || c.id == classId);
+      if (match.isNotEmpty) {
+        return match.first.name;
+      }
+    } catch (_) {}
+    return classId.toUpperCase().replaceAll('CLS-', 'Class ');
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).extension<AppTokens>()!;
     if (slot == null) {
       return Container(
         height: 72,
-        alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: t.bg2,
+          color: t.bg,
           borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: t.border),
         ),
-        child: Text(
-          'Free',
-          style: TextStyle(
-            color: t.grayLt,
-            fontWeight: FontWeight.w600,
-            fontSize: 12.5,
+        child: Center(
+          child: Text(
+            'Free Period',
+            style: TextStyle(
+              color: t.grayLt,
+              fontSize: 12.5,
+              fontWeight: FontWeight.w500,
+            ),
           ),
         ),
       );
@@ -430,7 +448,7 @@ class _SlotCard extends StatelessWidget {
           ),
           const SizedBox(height: 3),
           Text(
-            slot!.classId.toUpperCase().replaceAll('CLS-', 'Grade '),
+            _getClassDisplayName(slot!.classId),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(

@@ -1,0 +1,574 @@
+====================================================
+FILE: lib\features\assessments\presentation\pages\teacher_assessments_page.dart
+====================================================
+library;
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../../core/theme/app_tokens.dart';
+import '../../../../core/widgets/widgets.dart';
+import '../../../homework/presentation/controllers/homework_providers.dart';
+import '../../../school_setup/domain/entities/term.dart';
+import '../../domain/entities/assessment_item.dart';
+import '../controllers/assessment_providers.dart';
+
+class TeacherAssessmentsPage extends ConsumerWidget {
+  const TeacherAssessmentsPage({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final teacherId = ref.watch(currentHomeworkTeacherIdProvider);
+    final catalog = ref.watch(assessmentCatalogProvider);
+    final terms = ref.watch(assessmentTermsProvider);
+    final items = teacherId == null
+        ? const AsyncValue<List<AssessmentItem>>.data([])
+        : ref.watch(teacherAssessmentsProvider(teacherId));
+
+    return PageScaffold(
+      title: 'Quizzes & Assignments',
+      subtitle: 'Create as many quizzes and assignments as each class needs.',
+      icon: Icons.assignment_rounded,
+      action: FilledButton.icon(
+        onPressed: teacherId != null && catalog.hasValue && terms.hasValue
+            ? () => _openCreate(
+                context,
+                ref,
+                teacherId,
+                catalog.requireValue,
+                terms.requireValue,
+              )
+            : null,
+        icon: const Icon(Icons.add_rounded, size: 18),
+        label: const Text('Add assessment'),
+      ),
+      child: items.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (error, _) => EmptyState(
+          icon: Icons.error_outline_rounded,
+          title: 'Could not load assessments',
+          message: '$error',
+        ),
+        data: (rows) => rows.isEmpty
+            ? const EmptyState(
+                icon: Icons.assignment_outlined,
+                title: 'No quizzes or assignments yet',
+                message:
+                    'Use Add assessment whenever you need another quiz or assignment.',
+              )
+            : AppDataTable<AssessmentItem>(
+                rows: rows,
+                columns: [
+                  AppColumn(
+                    label: 'Type',
+                    cell: (item) => StatusBadge(
+                      item.kind.label,
+                      tone: item.kind == AssessmentKind.quiz
+                          ? BadgeTone.info
+                          : BadgeTone.neutral,
+                    ),
+                  ),
+                  AppColumn(
+                    label: 'Title',
+                    cell: (item) => NameCell(
+                      item.title,
+                      icon: item.kind == AssessmentKind.quiz
+                          ? Icons.quiz_outlined
+                          : Icons.assignment_outlined,
+                    ),
+                  ),
+                  AppColumn(
+                    label: 'Class',
+                    cell: (item) => ValueCell(item.className),
+                  ),
+                  AppColumn(
+                    label: 'Subject',
+                    cell: (item) => ValueCell(item.subjectName),
+                  ),
+                  AppColumn(
+                    label: 'Term',
+                    cell: (item) => ValueCell(item.termName),
+                  ),
+                  AppColumn(
+                    label: 'Marks',
+                    cell: (item) => ValueCell(
+                      item.maxMarks.toStringAsFixed(
+                        item.maxMarks.truncateToDouble() == item.maxMarks
+                            ? 0
+                            : 1,
+                      ),
+                    ),
+                  ),
+                  AppColumn(
+                    label: 'Actions',
+                    cell: (item) => RowActions([
+                      RowAction(
+                        icon: Icons.delete_outline_rounded,
+                        tooltip: 'Delete assessment',
+                        danger: true,
+                        onPressed: () => _delete(context, ref, item),
+                      ),
+                    ]),
+                  ),
+                ],
+              ),
+      ),
+    );
+  }
+
+  Future<void> _delete(
+    BuildContext context,
+    WidgetRef ref,
+    AssessmentItem item,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: const Text('Delete assessment?'),
+        content: Text('Delete “${item.title}”? This cannot be undone.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialog, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+    final error = await ref
+        .read(assessmentItemsControllerProvider.notifier)
+        .delete(item.id);
+    if (!context.mounted) return;
+    error == null
+        ? AppSnackbar.success(context, 'Assessment deleted.')
+        : AppSnackbar.error(context, error);
+  }
+
+  Future<void> _openCreate(
+    BuildContext context,
+    WidgetRef ref,
+    String teacherId,
+    HomeworkCatalog catalog,
+    List<Term> terms,
+  ) async {
+    if (catalog.classes.isEmpty || catalog.subjects.isEmpty || terms.isEmpty) {
+      AppSnackbar.warning(
+        context,
+        'Add a class, subject, and term before creating an assessment.',
+      );
+      return;
+    }
+    final t = Theme.of(context).extension<AppTokens>()!;
+    final classes = {for (final item in catalog.classes) item.id: item.name};
+    String classId = classes.keys.first;
+    String subject = catalog.subjects.first;
+    Term term = terms.first;
+    AssessmentKind kind = AssessmentKind.quiz;
+    final title = TextEditingController();
+    final description = TextEditingController();
+    final marks = TextEditingController(text: '10');
+    DateTime? dueDate;
+    await showDialog<void>(
+      context: context,
+      builder: (dialog) => StatefulBuilder(
+        builder: (dialog, setLocal) => AlertDialog(
+          title: const Text('Add assessment'),
+          content: SizedBox(
+            width: 460,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  DropdownButtonFormField<AssessmentKind>(
+                    initialValue: kind,
+                    decoration: const InputDecoration(labelText: 'Type'),
+                    items: [
+                      for (final value in AssessmentKind.values)
+                        DropdownMenuItem(
+                          value: value,
+                          child: Text(value.label),
+                        ),
+                    ],
+                    onChanged: (value) => setLocal(() => kind = value ?? kind),
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    initialValue: classId,
+                    decoration: const InputDecoration(labelText: 'Class'),
+                    items: [
+                      for (final entry in classes.entries)
+                        DropdownMenuItem(
+                          value: entry.key,
+                          child: Text(entry.value),
+                        ),
+                    ],
+                    onChanged: (value) =>
+                        setLocal(() => classId = value ?? classId),
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    initialValue: subject,
+                    decoration: const InputDecoration(labelText: 'Subject'),
+                    items: [
+                      for (final value in catalog.subjects)
+                        DropdownMenuItem(value: value, child: Text(value)),
+                    ],
+                    onChanged: (value) =>
+                        setLocal(() => subject = value ?? subject),
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<Term>(
+                    initialValue: term,
+                    decoration: const InputDecoration(labelText: 'Term'),
+                    items: [
+                      for (final value in terms)
+                        DropdownMenuItem(value: value, child: Text(value.name)),
+                    ],
+                    onChanged: (value) => setLocal(() => term = value ?? term),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: title,
+                    decoration: const InputDecoration(labelText: 'Title *'),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: description,
+                    maxLines: 3,
+                    decoration: const InputDecoration(
+                      labelText: 'Instructions (optional)',
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: marks,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    decoration: const InputDecoration(
+                      labelText: 'Maximum marks *',
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          dueDate == null
+                              ? 'No due date'
+                              : 'Due: ${dueDate!.day}/${dueDate!.month}/${dueDate!.year}',
+                          style: TextStyle(color: t.gray),
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: () async {
+                          final selected = await showDatePicker(
+                            context: dialog,
+                            initialDate: dueDate ?? DateTime.now(),
+                            firstDate: DateTime.now().subtract(
+                              const Duration(days: 1),
+                            ),
+                            lastDate: DateTime.now().add(
+                              const Duration(days: 365),
+                            ),
+                          );
+                          if (selected != null) {
+                            setLocal(() => dueDate = selected);
+                          }
+                        },
+                        child: const Text('Set due date'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialog),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () async {
+                final maxMarks = double.tryParse(marks.text.trim());
+                if (title.text.trim().isEmpty ||
+                    maxMarks == null ||
+                    maxMarks <= 0) {
+                  AppSnackbar.warning(
+                    context,
+                    'Enter a title and valid maximum marks.',
+                  );
+                  return;
+                }
+                final error = await ref
+                    .read(assessmentItemsControllerProvider.notifier)
+                    .create(
+                      teacherId: teacherId,
+                      classId: classId,
+                      className: classes[classId]!,
+                      subjectName: subject,
+                      termId: term.id,
+                      termName: term.name,
+                      kind: kind,
+                      title: title.text,
+                      description: description.text,
+                      maxMarks: maxMarks,
+                      dueDate: dueDate,
+                    );
+                if (!context.mounted) return;
+                if (error == null) {
+                  Navigator.pop(dialog);
+                  AppSnackbar.success(
+                    context,
+                    '${kind.label} added. You can add another whenever needed.',
+                  );
+                } else {
+                  AppSnackbar.error(context, error);
+                }
+              },
+              child: const Text('Add'),
+            ),
+          ],
+        ),
+      ),
+    );
+    title.dispose();
+    description.dispose();
+    marks.dispose();
+  }
+}
+
+====================================================
+FILE: lib\features\assessments\presentation\pages\assessment_weightage_page.dart
+====================================================
+library;
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../../core/theme/app_tokens.dart';
+import '../../../../core/widgets/widgets.dart';
+import '../../domain/entities/assessment_weightage.dart';
+import '../controllers/assessment_providers.dart';
+
+class AssessmentWeightagePage extends ConsumerStatefulWidget {
+  const AssessmentWeightagePage({super.key});
+
+  @override
+  ConsumerState<AssessmentWeightagePage> createState() =>
+      _AssessmentWeightagePageState();
+}
+
+class _AssessmentWeightagePageState
+    extends ConsumerState<AssessmentWeightagePage> {
+  final _formKey = GlobalKey<FormState>();
+  final _quiz = TextEditingController();
+  final _assignment = TextEditingController();
+  final _term = TextEditingController();
+  bool _seeded = false;
+  bool _saving = false;
+
+  @override
+  void dispose() {
+    _quiz.dispose();
+    _assignment.dispose();
+    _term.dispose();
+    super.dispose();
+  }
+
+  void _seed(AssessmentWeightage value) {
+    if (_seeded) return;
+    _seeded = true;
+    _quiz.text = _format(value.quizzes);
+    _assignment.text = _format(value.assignments);
+    _term.text = _format(value.terms);
+  }
+
+  String _format(double value) => value.truncateToDouble() == value
+      ? value.toStringAsFixed(0)
+      : value.toString();
+  double _number(TextEditingController controller) =>
+      double.tryParse(controller.text.trim()) ?? 0;
+  double get _total => _number(_quiz) + _number(_assignment) + _number(_term);
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).extension<AppTokens>()!;
+    final state = ref.watch(assessmentWeightageControllerProvider);
+    return PageScaffold(
+      title: 'Assessment Weightages',
+      subtitle:
+          'Set how quizzes, assignments, and term exams contribute to final results.',
+      icon: Icons.percent_rounded,
+      child: state.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (error, _) => EmptyState(
+          icon: Icons.error_outline_rounded,
+          title: 'Could not load weightages',
+          message: '$error',
+        ),
+        data: (value) {
+          _seed(value);
+          final valid = (_total - 100).abs() < 0.001;
+          return Form(
+            key: _formKey,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                AppCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Final-result formula',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 16,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      const Text(
+                        'These percentages apply school-wide. Teachers can add any number of quizzes and assignments; this only controls their combined contribution.',
+                      ),
+                      const SizedBox(height: 20),
+                      LayoutBuilder(
+                        builder: (context, constraints) {
+                          final fields = [
+                            _field(
+                              _quiz,
+                              'Quizzes',
+                              'Combined contribution of all quizzes',
+                            ),
+                            _field(
+                              _assignment,
+                              'Assignments',
+                              'Combined contribution of all assignments',
+                            ),
+                            _field(
+                              _term,
+                              'Terms',
+                              'Term examinations contribution',
+                            ),
+                          ];
+                          return constraints.maxWidth >= 720
+                              ? Row(
+                                  children: [
+                                    for (final field in fields)
+                                      Expanded(
+                                        child: Padding(
+                                          padding: const EdgeInsets.only(
+                                            right: 12,
+                                          ),
+                                          child: field,
+                                        ),
+                                      ),
+                                  ],
+                                )
+                              : Column(
+                                  children: [
+                                    for (final field in fields)
+                                      Padding(
+                                        padding: const EdgeInsets.only(
+                                          bottom: 12,
+                                        ),
+                                        child: field,
+                                      ),
+                                  ],
+                                );
+                        },
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Icon(
+                            valid
+                                ? Icons.check_circle_rounded
+                                : Icons.error_outline_rounded,
+                            color: valid ? t.green : t.red,
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            'Total: ${_format(_total)}% ${valid ? '— ready to save' : '— must equal 100%'}',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w700,
+                              color: valid ? t.green : t.red,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+                FilledButton.icon(
+                  onPressed: _saving ? null : _save,
+                  icon: _saving
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.save_rounded),
+                  label: const Text('Save weightages'),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _field(
+    TextEditingController controller,
+    String label,
+    String helper,
+  ) => TextFormField(
+    controller: controller,
+    onChanged: (_) => setState(() {}),
+    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+    decoration: InputDecoration(
+      labelText: '$label (%)',
+      helperText: helper,
+      suffixText: '%',
+    ),
+    validator: (value) {
+      final parsed = double.tryParse(value?.trim() ?? '');
+      if (parsed == null || parsed < 0 || parsed > 100) return 'Enter 0–100';
+      return null;
+    },
+  );
+
+  Future<void> _save() async {
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+    if ((_total - 100).abs() >= 0.001) {
+      AppSnackbar.warning(
+        context,
+        'The three weightages must total exactly 100%.',
+      );
+      return;
+    }
+    setState(() => _saving = true);
+    final error = await ref
+        .read(assessmentWeightageControllerProvider.notifier)
+        .save(
+          AssessmentWeightage(
+            quizzes: _number(_quiz),
+            assignments: _number(_assignment),
+            terms: _number(_term),
+            updatedAt: DateTime.now(),
+          ),
+        );
+    if (!mounted) return;
+    setState(() => _saving = false);
+    error == null
+        ? AppSnackbar.success(context, 'Assessment weightages saved.')
+        : AppSnackbar.error(context, error);
+  }
+}
+

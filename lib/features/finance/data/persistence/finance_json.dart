@@ -29,6 +29,7 @@ Map<String, dynamic> challanToJson(FeeChallan c) => {
   'paidDate': _iso(c.paidDate),
   'challanNo': c.challanNo,
   'installmentNumber': c.installmentNumber,
+  'feePlanId': c.feePlanId,
   'amountPaid': c.amountPaid,
   'arrears': c.arrears,
   'carriedToChallanId': c.carriedToChallanId,
@@ -49,6 +50,7 @@ FeeChallan challanFromJson(Map<String, dynamic> j) => FeeChallan(
   paidDate: _date(j['paidDate']),
   challanNo: j['challanNo'] as String?,
   installmentNumber: j['installmentNumber'] as int?,
+  feePlanId: j['feePlanId'] as String?,
   // Defaulted, so challans persisted before settlement tracking existed still
   // decode — they simply read as nothing-paid, nothing-carried.
   amountPaid: (j['amountPaid'] as num?)?.toDouble() ?? 0,

@@ -6,6 +6,7 @@ library;
 
 import 'package:flutter/material.dart';
 
+import '../../../../core/config/school_identity.dart';
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/widgets.dart';
 import '../../domain/entities/student.dart';
@@ -110,7 +111,7 @@ class _StudentDetailDialog extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              'EduManage — Admission Slip',
+              '${SchoolIdentity.shortName} — Admission Slip',
               style: TextStyle(fontWeight: FontWeight.w700, color: t.text),
             ),
             const Divider(height: 20),
