@@ -86,7 +86,6 @@ class StaffSubjectAssignmentPage extends ConsumerWidget {
           subtitle:
               'Assign a class, subject, day, and teaching period to ${staff.fullName}.',
           icon: Icons.menu_book_rounded,
-          breadcrumbs: const ['Staff', 'Staff Detail', 'Subject Assignment'],
           sectionLabel: '${staff.fullName} · ${staff.post}',
           submitLabel: _isEdit ? 'Save Assignment' : 'Add Assignment',
           successMessage: 'Subject assignment saved.',

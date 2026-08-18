@@ -134,7 +134,6 @@ class _AwardScholarshipPageState extends ConsumerState<_AwardScholarshipPage> {
               ? 'Check the calculation before the award is recorded.'
               : 'New awards start as pending and are approved on the '
                     'Scholarships Given queue.',
-          breadcrumbs: const ['Finance', 'Scholarships', 'Award'],
           icon: Icons.school_rounded,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,

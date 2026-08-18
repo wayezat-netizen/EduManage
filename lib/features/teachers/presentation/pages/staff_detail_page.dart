@@ -88,7 +88,6 @@ class StaffDetailPage extends ConsumerWidget {
       error: (error, _) => PageScaffold(
         title: 'Staff Detail',
         subtitle: 'Staff record',
-        breadcrumbs: const ['Staff', 'Detail'],
         icon: Icons.badge_rounded,
         child: EmptyState(
           icon: Icons.error_outline_rounded,
@@ -102,7 +101,6 @@ class StaffDetailPage extends ConsumerWidget {
           return PageScaffold(
             title: 'Staff Detail',
             subtitle: 'Staff record',
-            breadcrumbs: const ['Staff', 'Detail'],
             icon: Icons.badge_rounded,
             child: EmptyState(
               icon: Icons.person_off_rounded,
@@ -138,7 +136,6 @@ class _Detail extends ConsumerWidget {
       title: s.fullName,
       subtitle:
           '${s.post}${s.teacherSubject != null ? ' · ${s.teacherSubject}' : ''}',
-      breadcrumbs: const ['Staff', 'Staff Detail'],
       icon: Icons.badge_rounded,
       actions: [
         if (onBack != null)

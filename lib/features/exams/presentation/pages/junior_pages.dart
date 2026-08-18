@@ -559,7 +559,6 @@ class _AwardPointFormPageState extends ConsumerState<AwardPointFormPage> {
       backgroundColor: t.bg,
       body: SafeArea(
         child: PageScaffold(
-          breadcrumbs: [_curriculumLabel(widget.curriculumType), 'Add Point'],
           title: 'Award Point',
           subtitle:
               'Award a merit or behaviour point to a '
@@ -769,10 +768,6 @@ class _AddExtraClassFormPageState extends ConsumerState<AddExtraClassFormPage> {
       backgroundColor: t.bg,
       body: SafeArea(
         child: PageScaffold(
-          breadcrumbs: [
-            _curriculumLabel(widget.curriculumType),
-            'Extra Classes',
-          ],
           title: 'Add Extra Class',
           subtitle:
               'Log a remedial or tutoring session for a '

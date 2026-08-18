@@ -137,7 +137,13 @@ class _StaffFormViewState extends ConsumerState<StaffFormView> {
     _post = _resolveInitialPost(e?.post ?? widget.defaultPost);
     _teacherSubject = e?.teacherSubject;
     _gender = e?.gender;
-    _privilege = e?.privilege ?? StaffPrivilege.none;
+    // Anything that isn't one of the administrator grants means no admin
+    // access — which is how `StaffPrivilege.labelOf` already reads an
+    // unrecognised value, and what a record holding a role ('teacher') means.
+    final privilege = e?.privilege ?? StaffPrivilege.none;
+    _privilege = StaffPrivilege.administratorValues.contains(privilege)
+        ? privilege
+        : StaffPrivilege.none;
     _dateOfBirth = e?.dateOfBirth;
     _joiningDate = e?.joiningDate ?? DateTime.now();
 
@@ -311,7 +317,6 @@ class _StaffFormViewState extends ConsumerState<StaffFormView> {
       children: [
         _TopBar(
           title: _isEdit ? 'Edit Staff' : 'Add Staff',
-          crumbs: ['Staff', _isEdit ? 'Edit Staff' : 'Add Staff'],
           onClose: _saving ? null : widget.onCancel,
         ),
         Expanded(
@@ -709,11 +714,19 @@ class _StaffFormViewState extends ConsumerState<StaffFormView> {
     String? hint,
     IconData? icon,
   }) {
+    // A stored value the option list doesn't offer would assert inside
+    // DropdownButton ("there should be exactly one item with value: …") and
+    // take the whole form down. Real records carry values this UI never wrote
+    // — a staff row whose privilege column holds a role, say — so an
+    // unrecognised value shows as unselected instead of crashing the page. It
+    // is left untouched in state, so saving an unrelated edit does not quietly
+    // rewrite it.
+    final known = items.any((it) => it.$1 == value);
     return _Labeled(
       label: label,
       required: required,
       child: DropdownButtonFormField<T>(
-        initialValue: value,
+        initialValue: known ? value : null,
         isExpanded: true,
         icon: const Icon(Icons.expand_more_rounded, color: _P.muted),
         style: const TextStyle(
@@ -985,16 +998,14 @@ class _Labeled extends StatelessWidget {
   }
 }
 
-/// Page header with breadcrumbs and a close button.
+/// Page header with the form title and a close button.
 class _TopBar extends StatelessWidget {
   const _TopBar({
     required this.title,
-    required this.crumbs,
     required this.onClose,
   });
 
   final String title;
-  final List<String> crumbs;
   final VoidCallback? onClose;
 
   @override
@@ -1028,11 +1039,6 @@ class _TopBar extends StatelessWidget {
                     fontWeight: FontWeight.w700,
                     color: _P.ink,
                   ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  crumbs.join('  ›  '),
-                  style: const TextStyle(fontSize: 12, color: _P.muted),
                 ),
               ],
             ),

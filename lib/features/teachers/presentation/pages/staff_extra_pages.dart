@@ -8,6 +8,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../app/di/providers.dart';
+import '../../../../core/config/app_config.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/utils/password_strength.dart';
@@ -38,7 +40,6 @@ class _StaffDashboardPageState extends ConsumerState<StaffDashboardPage> {
     return PageScaffold(
       title: 'Staff Dashboard',
       subtitle: 'Headcount by status, and the full active roster.',
-      breadcrumbs: const ['Staff', 'Staff Dashboard'],
       icon: Icons.dashboard_rounded,
       action: FilledButton.icon(
         onPressed: () => showStaffForm(context),
@@ -245,7 +246,6 @@ class AdministratorPage extends ConsumerWidget {
     return PageScaffold(
       title: 'Administrator',
       subtitle: 'Administrator accounts and the privileges assigned to them.',
-      breadcrumbs: const ['Administrator'],
       icon: Icons.admin_panel_settings_rounded,
       child: AsyncView<List<Staff>>(
         value: staff,
@@ -575,7 +575,17 @@ class _ChangeAdministratorPasswordDialogState
       return;
     }
     Navigator.pop(context);
-    AppSnackbar.success(context, 'Your password has been changed.');
+    // Online the new password is written to the auth database and is what you
+    // sign in with from now on. Offline there is no database to write to — the
+    // demo login only remembers it for this run, and saying otherwise would be
+    // a lie about where the credential lives.
+    AppSnackbar.success(
+      context,
+      AppConfig.isConfigured && supabaseIsReady
+          ? 'Your password has been changed. Use it the next time you sign in.'
+          : 'Password changed for this offline session only — no database is '
+                'connected.',
+    );
   }
 
   @override
@@ -730,7 +740,6 @@ class _StaffTransfersPageState extends ConsumerState<StaffTransfersPage> {
       subtitle: _inbound
           ? 'Staff arriving from other branches — finalise each one by adding them to Staff.'
           : 'Staff transferred out to other branches.',
-      breadcrumbs: ['Staff', title],
       icon: _inbound ? Icons.login_rounded : Icons.logout_rounded,
       action: FilledButton.icon(
         onPressed: () => _openForm(),
@@ -863,10 +872,6 @@ class _StaffTransfersPageState extends ConsumerState<StaffTransfersPage> {
           ? 'Record a staff member arriving from another branch.'
           : 'Record a staff member moving to another branch.',
       icon: _inbound ? Icons.login_rounded : Icons.logout_rounded,
-      breadcrumbs: [
-        'Staff',
-        _inbound ? 'Transferred (In)' : 'Transferred (Out)',
-      ],
       submitLabel: editing ? 'Save Changes' : 'Record Transfer',
       successMessage: editing ? 'Transfer updated.' : 'Transfer recorded.',
       fields: [
@@ -935,7 +940,6 @@ class AddAdministratorPage extends ConsumerWidget {
           return const PageScaffold(
             title: 'Add Administrator',
             subtitle: 'Grant admin-panel access to an existing staff member.',
-            breadcrumbs: ['Administrator', 'Add Administrator'],
             icon: Icons.add_moderator_rounded,
             child: EmptyState(
               icon: Icons.how_to_reg_rounded,
@@ -953,7 +957,6 @@ class AddAdministratorPage extends ConsumerWidget {
               'Admins are derived from Staff records (audit §2) — pick a staff '
               'member and grant them a privilege.',
           icon: Icons.add_moderator_rounded,
-          breadcrumbs: const ['Administrator', 'Add Administrator'],
           sectionLabel: 'Administrator access',
           submitLabel: 'Grant Access',
           successMessage: 'Administrator added.',

@@ -459,7 +459,6 @@ class _FormPage extends StatelessWidget {
         child: PageScaffold(
           title: title,
           subtitle: subtitle,
-          breadcrumbs: const ['Finance', 'Challans'],
           icon: Icons.receipt_long_rounded,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,

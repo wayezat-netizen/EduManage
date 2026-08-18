@@ -54,10 +54,18 @@ class AuthRemoteDataSource {
     }
     // Re-authentication prevents a borrowed, unlocked session from changing
     // credentials without knowing the existing password.
-    await _client.auth.signInWithPassword(
-      email: user!.email!,
-      password: oldPassword,
-    );
+    try {
+      await _client.auth.signInWithPassword(
+        email: user!.email!,
+        password: oldPassword,
+      );
+    } on AuthException {
+      // GoTrue answers a bad password with "Invalid login credentials", which
+      // reads as a broken session on a change-password form.
+      throw const AuthException('Your current password is incorrect.');
+    }
+    // Writes the new password to the auth database; every later sign-in checks
+    // against it, and other sessions keep working until their token expires.
     await _client.auth.updateUser(UserAttributes(password: newPassword));
   }
 

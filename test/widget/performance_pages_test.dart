@@ -10,7 +10,9 @@ import 'package:edumanage/core/constants/app_constants.dart';
 import 'package:edumanage/features/exams/domain/entities/academic_calendar.dart';
 import 'package:edumanage/features/exams/domain/entities/grade_scale.dart';
 import 'package:edumanage/features/exams/domain/entities/report_period.dart';
+import 'package:edumanage/features/dashboard/presentation/widgets/performance_quick_card.dart';
 import 'package:edumanage/features/exams/presentation/controllers/class_performance_providers.dart';
+import 'package:edumanage/features/exams/presentation/controllers/exam_providers.dart';
 import 'package:edumanage/features/exams/presentation/pages/class_performance_page.dart';
 import 'package:edumanage/features/exams/presentation/pages/student_performance_page.dart';
 import 'package:edumanage/features/exams/presentation/performance_pdf.dart';
@@ -114,6 +116,50 @@ void main() {
 
   const phone = Size(420, 900);
   const desktop = Size(1400, 1000);
+
+  // The dashboard's Easy My Performance card: nothing is computed until Get
+  // Result is pressed, and what it then shows is this same aggregate — the
+  // class average, who is top of it and how many students it covers.
+  testWidgets('Easy My Performance computes the class summary', (tester) async {
+    tester.view.physicalSize = const Size(400, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          termsProvider.overrideWith((ref) async => [_term]),
+          classPerformanceProvider.overrideWith((ref, args) => _performance()),
+        ],
+        child: MaterialApp(
+          theme: AppThemes.themeFor(AppThemeId.cleanBlue),
+          home: const Scaffold(
+            body: SizedBox(width: 340, child: PerformanceQuickCard()),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    // Idle: pickers only, no aggregation run.
+    expect(find.text('Get Result'), findsOneWidget);
+    expect(find.text('Top of class'), findsNothing);
+
+    await tester.tap(find.text('Get Result'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(tester.takeException(), isNull);
+
+    expect(find.text('O Level 3B'), findsOneWidget);
+    // 88% and 61% average 74.5; the 25/50 paper is 50%. Class mean 62.25 —
+    // and the student with nothing entered is not dragged in as a zero.
+    expect(find.text('62.3%'), findsOneWidget);
+    expect(find.text('2 of 3'), findsOneWidget);
+    expect(find.textContaining('ABDUL RAUF'), findsOneWidget);
+    expect(find.text('Open full report'), findsOneWidget);
+  });
 
   for (final size in [phone, desktop]) {
     testWidgets('Performance Report page renders at $size', (tester) async {

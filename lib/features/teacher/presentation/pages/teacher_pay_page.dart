@@ -125,7 +125,6 @@ class _PayViewState extends ConsumerState<_PayView> {
     return PageScaffold(
       title: 'Salary & Career',
       subtitle: 'Your salary breakdown, payout history, and career growth.',
-      breadcrumbs: const ['Teacher', 'Salary & Career'],
       icon: Icons.payments_rounded,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

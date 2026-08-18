@@ -64,7 +64,6 @@ class _AddFeePlanPageState extends ConsumerState<AddFeePlanPage> {
               if (_department == null)
                 _pickTiles(
                   context,
-                  label: 'Departments',
                   values: _distinct(active.map((s) => s.sectionName)),
                   onTap: (v) => setState(() => _department = v),
                   icon: Icons.account_tree_rounded,
@@ -72,7 +71,6 @@ class _AddFeePlanPageState extends ConsumerState<AddFeePlanPage> {
               else if (_section == null)
                 _pickTiles(
                   context,
-                  label: 'Sections in $_department',
                   values: _distinct(
                     active
                         .where((s) => s.sectionName == _department)
@@ -104,9 +102,11 @@ class _AddFeePlanPageState extends ConsumerState<AddFeePlanPage> {
     return list;
   }
 
+  /// The picker tiles for one level. The trail above them already names the
+  /// level, so these carry no heading of their own — it repeated the crumb
+  /// word for word ("Departments" twice, one under the other).
   Widget _pickTiles(
     BuildContext context, {
-    required String label,
     required List<String> values,
     required ValueChanged<String> onTap,
     required IconData icon,
@@ -121,11 +121,6 @@ class _AddFeePlanPageState extends ConsumerState<AddFeePlanPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          label,
-          style: TextStyle(fontWeight: FontWeight.w700, color: t.text),
-        ),
-        const SizedBox(height: 12),
         Wrap(
           spacing: 12,
           runSpacing: 12,
@@ -339,7 +334,6 @@ Future<void> _showFeeDetails(
           child: PageScaffold(
             title: '${s.fullName} — Fee Details',
             subtitle: '${s.className ?? "—"} · Roll ${s.rollNumber ?? "—"}',
-            breadcrumbs: const ['Students', 'Add Student Fee', 'Fee Details'],
             icon: Icons.payments_rounded,
             action: AppButton(
               label: 'Close',

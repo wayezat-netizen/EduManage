@@ -117,6 +117,38 @@ final sectionsListProvider =
 /// Alias — students_overview_page.dart references it as `sectionsProvider`.
 final sectionsProvider = sectionsListProvider;
 
+/// The full class → sections catalogue, for the Students landing grid.
+///
+/// Deriving the grid from the roster alone hides any class or section that
+/// currently holds no students, so this reads the catalogue itself. Empty
+/// offline (the seeded groupings in the page are the catalogue there).
+typedef ClassSections = ({String name, List<({String id, String name})> sections});
+
+final classSectionsProvider = FutureProvider.autoDispose<List<ClassSections>>((
+  ref,
+) async {
+  if (!await ref.watch(studentsAreRemoteProvider.future)) return const [];
+  final rows = await ref
+      .watch(supabaseClientProvider)
+      .from('classes')
+      .select('id, name, sections(id, name, deleted_at)')
+      .isFilter('deleted_at', null)
+      .order('name');
+  return [
+    for (final r in rows)
+      (
+        name: (r['name'] ?? '') as String,
+        sections: [
+          // The nested rows can't be server-filtered alongside the parent, so
+          // soft-deleted sections are dropped here.
+          for (final s in (r['sections'] as List? ?? const []))
+            if (s['deleted_at'] == null)
+              (id: s['id'] as String, name: (s['name'] ?? '') as String),
+        ]..sort((a, b) => a.name.compareTo(b.name)),
+      ),
+  ];
+});
+
 /// Students belonging to a single class — powers the Class Roster page.
 final classRosterProvider = FutureProvider.autoDispose
     .family<List<Student>, String>((ref, classId) async {

@@ -28,9 +28,20 @@ class ClassPerformancePage extends ConsumerStatefulWidget {
   const ClassPerformancePage({
     super.key,
     this.curriculumType = CurriculumType.junior,
+    this.initialClassId,
+    this.initialTermId,
+    this.initialMonth,
   });
 
   final String curriculumType;
+
+  /// Opened with a selection already made — the dashboard's Easy My
+  /// Performance card hands its pickers over so the report lands on the
+  /// same sheet the summary described. A null [initialMonth] alongside a
+  /// non-null [initialTermId] means the whole term.
+  final String? initialClassId;
+  final String? initialTermId;
+  final DateTime? initialMonth;
 
   @override
   ConsumerState<ClassPerformancePage> createState() =>
@@ -42,6 +53,18 @@ class _ClassPerformancePageState extends ConsumerState<ClassPerformancePage> {
   String? _termId;
   DateTime? _month;
   bool _monthly = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _classId = widget.initialClassId;
+    _termId = widget.initialTermId;
+    _month = widget.initialMonth;
+    // A term was named but no month: show the term sheet, not the first month.
+    if (widget.initialTermId != null && widget.initialMonth == null) {
+      _monthly = false;
+    }
+  }
 
   List<ClassInfo> get _classes => roster.seedClasses
       .where((c) => c.curriculumType == widget.curriculumType)

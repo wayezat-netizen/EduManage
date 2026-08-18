@@ -42,9 +42,22 @@ class _ChangePasswordPageState extends ConsumerState<ChangePasswordPage> {
       return;
     }
     // Never store the password itself — just flag credentials as set.
-    await ref
-        .read(studentRepositoryProvider)
-        .setCredentials(id: match.first.id, username: match.first.username);
+    try {
+      await ref
+          .read(studentRepositoryProvider)
+          .setCredentials(id: match.first.id, username: match.first.username);
+    } on UnsupportedError {
+      // The school database holds no credential columns — say so instead of
+      // failing with a raw error the operator can do nothing about.
+      if (mounted) {
+        AppSnackbar.error(
+          context,
+          'Student logins are not stored on the school database, so this '
+          'reset cannot be recorded.',
+        );
+      }
+      return;
+    }
     ref.invalidate(studentsProvider);
     if (!mounted) return;
     final name = match.first.fullName;
@@ -61,49 +74,52 @@ class _ChangePasswordPageState extends ConsumerState<ChangePasswordPage> {
       title: 'Change Password',
       subtitle:
           'Reset a student login by roll number (no old password needed).',
-      child: AppCard(
-        child: SizedBox(
-          width: 380,
-          child: Form(
-            key: _formKey,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                TextFormField(
-                  controller: _roll,
-                  decoration: const InputDecoration(labelText: 'Roll Number'),
-                  validator: (v) =>
-                      (v == null || v.trim().isEmpty) ? 'Required' : null,
-                ),
-                const SizedBox(height: 8),
-                TextFormField(
-                  controller: _pass,
-                  obscureText: true,
-                  decoration: const InputDecoration(labelText: 'New Password'),
-                  validator: (v) =>
-                      (v == null || v.length < 6) ? 'Min 6 characters' : null,
-                ),
-                const SizedBox(height: 8),
-                TextFormField(
-                  controller: _confirm,
-                  obscureText: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Confirm Password',
+      // One short form on an otherwise empty page: centred and capped rather
+      // than a narrow box pinned to the left edge of a 1400px column. The
+      // fields fill that width, so they read as one block instead of three
+      // stubs. Same shape the other single-purpose forms use.
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 560),
+          child: AppCard(
+            padding: const EdgeInsets.all(28),
+            child: Form(
+              key: _formKey,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  AppTextField(
+                    label: 'Roll Number',
+                    controller: _roll,
+                    required: true,
                   ),
-                  validator: (v) =>
-                      v != _pass.text ? 'Passwords do not match' : null,
-                ),
-                const SizedBox(height: 16),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: AppButton(
+                  const SizedBox(height: 16),
+                  AppTextField(
+                    label: 'New Password',
+                    controller: _pass,
+                    required: true,
+                    obscureText: true,
+                    validator: (v) =>
+                        v.length < 6 ? 'Min 6 characters' : null,
+                  ),
+                  const SizedBox(height: 16),
+                  AppTextField(
+                    label: 'Confirm Password',
+                    controller: _confirm,
+                    required: true,
+                    obscureText: true,
+                    validator: (v) =>
+                        v != _pass.text ? 'Passwords do not match' : null,
+                  ),
+                  const SizedBox(height: 22),
+                  AppButton(
                     label: 'Reset Password',
                     icon: Icons.lock_reset_rounded,
                     onPressed: _submit,
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

@@ -132,7 +132,6 @@ class _TeacherRemarksPageState extends ConsumerState<TeacherRemarksPage> {
     return PageScaffold(
       title: 'Monthly Teacher Remarks',
       subtitle: 'Enter monthly progress notes and remarks for students.',
-      breadcrumbs: const ['Teacher', 'Monthly Remarks'],
       icon: Icons.rate_review_rounded,
       actions: [
         AppButton(

@@ -158,7 +158,6 @@ class _OrganisationDirectoryPageState
       subtitle: _posts
           ? 'Define the job posts staff can be appointed to and their section level.'
           : 'Organize the school into levels such as Senior, Middle and Cambridge.',
-      breadcrumbs: ['School Setup', _posts ? 'Posts' : 'Section Levels'],
       icon: _posts ? Icons.work_outline_rounded : Icons.account_tree_rounded,
       action: FilledButton.icon(
         onPressed: () => _openForm(departments),
@@ -356,7 +355,6 @@ class _OrganisationDirectoryPageState
           ? 'Posts are the job titles staff can be appointed to.'
           : 'Section levels group the classes, posts and staff beneath them.',
       icon: _posts ? Icons.work_outline_rounded : Icons.account_tree_rounded,
-      breadcrumbs: ['School Setup', _posts ? 'Posts' : 'Section Levels'],
       submitLabel: editing ? 'Save Changes' : 'Create $noun',
       successMessage: editing ? '$noun updated.' : '$noun added.',
       fields: [

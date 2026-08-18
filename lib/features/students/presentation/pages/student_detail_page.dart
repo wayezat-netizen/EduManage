@@ -57,7 +57,6 @@ class StudentDetailView extends StatelessWidget {
         if (s.className != null) s.className!,
         if (s.rollNumber != null) 'Roll #${s.rollNumber}',
       ].join(' · '),
-      breadcrumbs: const ['Students', 'Student Detail'],
       icon: Icons.person_rounded,
       actions: [
         StatusBadge.forStatus(s.status),

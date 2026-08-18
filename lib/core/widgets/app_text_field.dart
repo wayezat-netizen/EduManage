@@ -7,7 +7,7 @@ import '../theme/app_tokens.dart';
 /// The single text-input shape for the whole app. Handles the "Required"
 /// validator automatically so callers don't repeat
 /// `(v) => v == null || v.isEmpty ? 'Required' : null` per field.
-class AppTextField extends StatelessWidget {
+class AppTextField extends StatefulWidget {
   const AppTextField({
     super.key,
     required this.label,
@@ -32,31 +32,56 @@ class AppTextField extends StatelessWidget {
   final String? suffixText;
   final String? hintText;
   final int maxLines;
+
+  /// Masks the input and adds a reveal (eye) button — every password field in
+  /// the app gets the same show/hide affordance from this one place.
   final bool obscureText;
   final String? Function(String)? validator;
   final ValueChanged<String>? onChanged;
   final String? initialValue;
 
   @override
+  State<AppTextField> createState() => _AppTextFieldState();
+}
+
+class _AppTextFieldState extends State<AppTextField> {
+  bool _revealed = false;
+
+  @override
   Widget build(BuildContext context) {
+    final obscure = widget.obscureText && !_revealed;
     return TextFormField(
-      controller: controller,
-      initialValue: controller == null ? initialValue : null,
-      keyboardType: keyboardType,
-      maxLines: obscureText ? 1 : maxLines,
-      obscureText: obscureText,
-      onChanged: onChanged,
+      controller: widget.controller,
+      initialValue: widget.controller == null ? widget.initialValue : null,
+      keyboardType: widget.keyboardType,
+      maxLines: widget.obscureText ? 1 : widget.maxLines,
+      obscureText: obscure,
+      onChanged: widget.onChanged,
       decoration: InputDecoration(
-        labelText: label,
-        prefixText: prefixText,
-        suffixText: suffixText,
-        hintText: hintText,
+        labelText: widget.label,
+        prefixText: widget.prefixText,
+        suffixText: widget.suffixText,
+        hintText: widget.hintText,
         isDense: true,
+        suffixIcon: widget.obscureText
+            ? IconButton(
+                onPressed: () => setState(() => _revealed = !_revealed),
+                icon: Icon(
+                  obscure
+                      ? Icons.visibility_outlined
+                      : Icons.visibility_off_outlined,
+                  size: 19,
+                ),
+                tooltip: obscure ? 'Show password' : 'Hide password',
+                // Keeps the field the same height as every other one.
+                visualDensity: VisualDensity.compact,
+              )
+            : null,
       ),
       validator: (v) {
         final text = (v ?? '').trim();
-        if (required && text.isEmpty) return 'Required';
-        return validator?.call(text);
+        if (widget.required && text.isEmpty) return 'Required';
+        return widget.validator?.call(text);
       },
     );
   }
@@ -137,7 +162,11 @@ class AppDropdownField<T> extends StatelessWidget {
 
   Widget _buildDropdown(BuildContext context, List<(T, String)> list) {
     return DropdownButtonFormField<T>(
-      initialValue: value,
+      // A value the options don't offer asserts inside DropdownButton and
+      // takes the whole screen down with it, so stored data this list doesn't
+      // know about (a deleted class, a status written by another system)
+      // renders as unselected instead.
+      initialValue: list.any((it) => it.$1 == value) ? value : null,
       isExpanded: true,
       decoration: InputDecoration(labelText: label, isDense: true),
       items: [

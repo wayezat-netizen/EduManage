@@ -10,7 +10,11 @@
 ///             curriculum_type, class_teacher_id, capacity)
 ///   students (id, school_id, section_id, class_id, roll_no, full_name,
 ///             guardian_name, guardian_phone, gender, status, admission_date,
-///             date_of_birth, address, entry_test_result, curriculum_type)
+///             date_of_birth, address, deleted_at)
+///
+/// Probed 2026-08-18: `entry_test_result` and `curriculum_type` are NOT on the
+/// live students table (they were listed here once and are not) — writing
+/// either fails the whole insert with 42703.
 ///
 /// `sections` is the roster unit — the thing a student sits in, attendance is
 /// recorded against, and a teacher is assigned to. So it maps onto the app's
@@ -18,9 +22,10 @@
 /// class picker in the app keys on), while the coarser `classes` grouping maps
 /// onto [Student.sectionId] / [Student.sectionName].
 ///
-/// Writes are deliberately narrow: per Tasks.md §4 the client supplies the real
-/// student data later, so **creating** a student through this repository is
-/// refused. Lifecycle/placement updates that map onto real columns are allowed.
+/// Writes are narrow by necessity, not by policy: only columns the live table
+/// actually has are written. Admission (insert), lifecycle and placement
+/// updates all work; what the app captures beyond these columns lives in the
+/// offline plan/scholarship records instead.
 library;
 
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -106,15 +111,44 @@ class SupabaseStudentRepository implements StudentRepository {
       'admission_date': _dateOnly(input.admissionDate!),
   };
 
-  /// Refused on purpose (Tasks.md §4): the roster is seeded server-side and the
-  /// client's real student data arrives later. Admissions stay offline-only.
+  /// The tenant the new row belongs to. `students.school_id` is NOT NULL, and
+  /// the app has no session-level tenant, so it is taken from the section the
+  /// student is being admitted into and falls back to the school itself.
+  Future<String> _schoolIdFor(StudentInput input) async {
+    final sectionId = input.classId;
+    if (sectionId != null) {
+      final row = await _client
+          .from('sections')
+          .select('school_id')
+          .eq('id', sectionId)
+          .maybeSingle();
+      final id = row?['school_id'] as String?;
+      if (id != null) return id;
+    }
+    final school = await _client
+        .from('schools')
+        .select('id')
+        .isFilter('deleted_at', null)
+        .limit(1)
+        .maybeSingle();
+    final id = school?['id'] as String?;
+    if (id == null) {
+      throw StateError('No school row to admit this student into.');
+    }
+    return id;
+  }
+
+  /// Admits a student — the approval step of the admission flow. Only the
+  /// columns the live table actually has are written; everything the form
+  /// captures beyond them (b-form, parent CNICs, scholarship flags) has no
+  /// home here and is held by the offline plan/scholarship records instead.
   @override
   Future<void> addStudent(StudentInput input) async {
-    throw UnsupportedError(
-      'Student registration is disabled while the roster is read from the '
-      'school database. New admissions will be enabled once the client '
-      'supplies the real student data.',
-    );
+    await _client.from('students').insert({
+      ..._payload(input),
+      'school_id': await _schoolIdFor(input),
+      'status': StudentStatus.active,
+    });
   }
 
   @override

@@ -103,7 +103,6 @@ class _StaffListPageState extends ConsumerState<StaffListPage> {
     return PageScaffold(
       title: title,
       subtitle: subtitle,
-      breadcrumbs: ['Staff', title],
       icon: icon,
       action: _view == StaffView.vacated
           ? null

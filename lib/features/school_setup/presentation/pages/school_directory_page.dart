@@ -200,7 +200,6 @@ class SchoolDirectoryPage extends ConsumerWidget {
       title: 'Edit School Profile',
       subtitle: 'These details appear on challans, report cards and letters.',
       icon: Icons.business_rounded,
-      breadcrumbs: const ['School Setup', 'School Profile'],
       submitLabel: 'Save Profile',
       successMessage: 'School profile updated.',
       fields: const [

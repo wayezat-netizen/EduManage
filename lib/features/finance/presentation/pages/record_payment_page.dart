@@ -115,7 +115,6 @@ class _RecordPaymentPageState extends ConsumerState<_RecordPaymentPage> {
           subtitle:
               '${_c.studentName} · ${_c.className} · '
               '${_c.challanNo ?? _c.id}',
-          breadcrumbs: const ['Finance', 'Challans', 'Receive Payment'],
           icon: Icons.payments_rounded,
           child: Form(
             key: _formKey,
@@ -532,7 +531,6 @@ class _ChallanLedgerPage extends ConsumerWidget {
           title: 'Payment History',
           subtitle:
               '${challan.studentName} · ${challan.challanNo ?? challan.id}',
-          breadcrumbs: const ['Finance', 'Challans', 'Payment History'],
           icon: Icons.receipt_long_rounded,
           action: AppButton(
             label: 'Close',

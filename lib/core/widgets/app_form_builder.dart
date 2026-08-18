@@ -569,7 +569,6 @@ class AppFormPage extends StatefulWidget {
     this.successMessage = 'Saved.',
     this.subtitle,
     this.icon,
-    this.breadcrumbs,
   });
 
   final String title;
@@ -584,7 +583,6 @@ class AppFormPage extends StatefulWidget {
 
   /// Glyph for the form card header — usually the module's nav icon.
   final IconData? icon;
-  final List<String>? breadcrumbs;
 
   static Future<bool> push(
     BuildContext context, {
@@ -596,7 +594,6 @@ class AppFormPage extends StatefulWidget {
     String successMessage = 'Saved.',
     String? subtitle,
     IconData? icon,
-    List<String>? breadcrumbs,
   }) async {
     final result = await Navigator.of(context).push<bool>(
       appPageRoute(
@@ -609,7 +606,6 @@ class AppFormPage extends StatefulWidget {
           successMessage: successMessage,
           subtitle: subtitle,
           icon: icon,
-          breadcrumbs: breadcrumbs,
         ),
       ),
     );
@@ -631,7 +627,6 @@ class _AppFormPageState extends State<AppFormPage> {
           title: widget.title,
           subtitle: widget.subtitle,
           icon: widget.icon,
-          breadcrumbs: widget.breadcrumbs,
           fields: widget.fields,
           initialValues: widget.initialValues,
           onSubmit: widget.onSubmit,
@@ -665,7 +660,6 @@ class AppFormView extends StatefulWidget {
     this.successMessage = 'Saved.',
     this.subtitle,
     this.icon,
-    this.breadcrumbs,
     this.sectionLabel = 'Details',
     this.loading = false,
     this.dense = true,
@@ -674,7 +668,6 @@ class AppFormView extends StatefulWidget {
   final String title;
   final String? subtitle;
   final IconData? icon;
-  final List<String>? breadcrumbs;
   final List<AppFormFieldSpec> fields;
   final Map<String, dynamic> initialValues;
   final Future<void> Function(Map<String, dynamic> values) onSubmit;
@@ -793,18 +786,6 @@ class _AppFormViewState extends State<AppFormView> {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (widget.breadcrumbs case final crumbs? when crumbs.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 4),
-                  child: Text(
-                    crumbs.join('  ›  '),
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: t.gray,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ),
               Text(
                 widget.title,
                 style: TextStyle(

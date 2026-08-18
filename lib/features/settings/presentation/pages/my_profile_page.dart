@@ -472,7 +472,6 @@ class _MyProfilePageState extends ConsumerState<MyProfilePage> {
     return PageScaffold(
       title: 'My Profile',
       subtitle: 'Manage your personal information and photos.',
-      breadcrumbs: const ['Settings', 'My Profile'],
       icon: Icons.person_rounded,
       child: SingleChildScrollView(
         child: Form(

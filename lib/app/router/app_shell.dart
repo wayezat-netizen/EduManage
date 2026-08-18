@@ -47,6 +47,10 @@ class AppShell extends ConsumerWidget {
     final railTarget = collapsed ? _railWidth : _sidebarWidth;
 
     final sidebar = _SidebarContent(
+      // Anchors the nav for router-level tests: page content can legitimately
+      // repeat a nav label (the dashboard's Section picker lists the same
+      // curricula the sidebar does), so "tap Junior" has to name which one.
+      key: const Key('app-sidebar'),
       user: user,
       base: base,
       location: location,
@@ -332,6 +336,7 @@ class _AnimatedContentState extends State<_AnimatedContent>
 
 class _SidebarContent extends ConsumerWidget {
   const _SidebarContent({
+    super.key,
     required this.user,
     required this.base,
     required this.location,

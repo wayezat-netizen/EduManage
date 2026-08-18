@@ -40,7 +40,6 @@ class AddEditSectionPage extends ConsumerWidget {
           : 'Sections are the top level of the school structure — classes sit '
                 'inside them.',
       icon: Icons.category_rounded,
-      breadcrumbs: const ['School Setup', 'Sections'],
       sectionLabel: 'Section details',
       loading: teachersAsync.isLoading,
       submitLabel: isEdit ? 'Save Changes' : 'Create Section',

@@ -21,7 +21,13 @@ void _drain(WidgetTester tester) {
 }
 
 Future<void> _tap(WidgetTester tester, String label) async {
-  final finder = find.text(label);
+  // Scoped to the sidebar: the dashboard's Easy My Performance card offers the
+  // same curriculum names ('Junior', 'Middle', …) in its Section picker, so an
+  // unscoped find.text would open that dropdown instead of the nav section.
+  final finder = find.descendant(
+    of: find.byKey(const Key('app-sidebar')),
+    matching: find.text(label),
+  );
   await tester.ensureVisible(finder.first);
   await tester.pumpAndSettle();
   await tester.tap(finder.first);

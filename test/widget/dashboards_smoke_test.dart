@@ -4,6 +4,7 @@
 import 'package:edumanage/core/theme/app_themes.dart';
 import 'package:edumanage/features/dashboard/presentation/controllers/dashboard_providers.dart';
 import 'package:edumanage/features/dashboard/presentation/pages/dashboard_page.dart';
+import 'package:edumanage/features/dashboard/presentation/widgets/performance_quick_card.dart';
 import 'package:edumanage/features/finance/presentation/pages/finance_dashboard_page.dart';
 import 'package:edumanage/features/student/presentation/pages/student_dashboard_page.dart';
 import 'package:edumanage/features/students/domain/entities/registration.dart';
@@ -73,7 +74,10 @@ void main() {
     // whole leftover height — the fixed-layout tests below assert it stays out,
     // so this test must not expect it back.
     expect(find.text('Recent Admissions'), findsNothing);
-    expect(find.text("Today's Schedule"), findsOneWidget);
+    // The rail's agenda was replaced by the Easy My Performance lookup.
+    expect(find.text("Today's Schedule"), findsNothing);
+    expect(find.text('Easy My Performance'), findsOneWidget);
+    expect(find.text('Get Result'), findsOneWidget);
   });
 
   // The bold admin dashboard must fit one screen without scrolling at 100%
@@ -145,11 +149,21 @@ void main() {
         await tester.pump(const Duration(milliseconds: 1200));
 
         expect(tester.takeException(), isNull, reason: 'overflowed at $size');
-        // The rail holds just the calendar + the agenda (which stretches into
-        // the leftover height), so it fits without a scroll view of its own —
-        // and the page itself must never scroll.
-        expect(find.byType(SingleChildScrollView), findsNothing);
-        expect(find.text("Today's Schedule"), findsOneWidget);
+        // The page itself must never scroll. The only scroll view allowed
+        // anywhere on it is inside the performance lookup, which scrolls its
+        // own pickers rather than overflow the rail on a short window.
+        expect(
+          find.byType(SingleChildScrollView).evaluate().length,
+          find
+              .descendant(
+                of: find.byType(PerformanceQuickCard),
+                matching: find.byType(SingleChildScrollView),
+              )
+              .evaluate()
+              .length,
+          reason: 'something outside the performance card scrolls at $size',
+        );
+        expect(find.text('Easy My Performance'), findsOneWidget);
         // Recent Admissions was removed from the rail so the agenda could take
         // the whole leftover height; asserted absent so it doesn't drift back.
         expect(find.text('Recent Admissions'), findsNothing);

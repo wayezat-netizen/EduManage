@@ -153,7 +153,6 @@ class _AssignmentRow extends ConsumerWidget {
       title: 'Edit Class',
       subtitle: 'Update ${existing.name} details.',
       icon: Icons.class_rounded,
-      breadcrumbs: const ['Teacher', 'Edit Class'],
       submitLabel: 'Save Changes',
       successMessage: 'Class updated.',
       fields: [

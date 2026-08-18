@@ -225,7 +225,6 @@ class ReportCardDetailPage extends StatelessWidget {
       return const PageScaffold(
         title: 'Report Card Detail',
         subtitle: 'Open a report card from the Results list.',
-        breadcrumbs: ['Exams', 'Results', 'Report Card'],
         child: EmptyState(
           icon: Icons.description_rounded,
           title: 'No report card to show',
@@ -238,7 +237,6 @@ class ReportCardDetailPage extends StatelessWidget {
     return PageScaffold(
       title: 'Report Card Detail',
       subtitle: '${data.result.studentName} — ${data.exam.termName}',
-      breadcrumbs: const ['Exams', 'Results', 'Report Card'],
       action: AppButton(
         label: 'Back',
         variant: AppButtonVariant.ghost,

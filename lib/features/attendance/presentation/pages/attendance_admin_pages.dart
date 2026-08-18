@@ -11,6 +11,7 @@ import 'package:fpdart/fpdart.dart';
 
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/error/failure.dart';
+import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/widgets.dart';
 import '../../domain/entities/class_info.dart';
 import '../../domain/entities/student_attendance.dart';
@@ -75,10 +76,21 @@ class _AttendanceReportsPageState extends ConsumerState<AttendanceReportsPage>
   var _loading = false;
   var _hasRun = false;
 
+  /// Which report body is on screen. The tabs drive this rather than a
+  /// TabBarView, which needs a fixed height — and a fixed height is exactly
+  /// what left a short report padded with empty space and a long one scrolling
+  /// inside a box while the page around it stayed still.
+  var _tab = 0;
+
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 3, vsync: this);
+    _tabController = TabController(length: 3, vsync: this)
+      ..addListener(() {
+        if (_tabController.index != _tab) {
+          setState(() => _tab = _tabController.index);
+        }
+      });
   }
 
   @override
@@ -125,7 +137,6 @@ class _AttendanceReportsPageState extends ConsumerState<AttendanceReportsPage>
       title: 'Attendance Reports',
       subtitle: 'Generate an attendance breakdown by class, section, or student.',
       icon: Icons.assessment_rounded,
-      breadcrumbs: const ['Attendance', 'Reports'],
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -298,19 +309,17 @@ class _AttendanceReportsPageState extends ConsumerState<AttendanceReportsPage>
               ],
             ),
             const SizedBox(height: 16),
-            SizedBox(
-              height: 560,
-              child: _loading
-                  ? const Center(child: CircularProgressIndicator())
-                  : TabBarView(
-                      controller: _tabController,
-                      children: [
-                        _overviewTab(),
-                        _singleStudentTab(),
-                        _sectionWiseTab(filteredByType),
-                      ],
-                    ),
-            ),
+            if (_loading)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 48),
+                child: Center(child: CircularProgressIndicator()),
+              )
+            else
+              switch (_tab) {
+                1 => _singleStudentTab(),
+                2 => _sectionWiseTab(filteredByType),
+                _ => _overviewTab(),
+              },
           ],
         ],
       ),
@@ -319,55 +328,40 @@ class _AttendanceReportsPageState extends ConsumerState<AttendanceReportsPage>
 
   Widget _overviewTab() {
     final rows = _rows ?? const <StudentAttendance>[];
-    return SingleChildScrollView(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          StatCardGrid(
-            children: [
-              StatCard(
-                label: 'Present',
-                value: '${_count(AttendanceStatus.present)}',
-                icon: Icons.check_circle_outline_rounded,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // A one-line tally band rather than four tall KPI tiles: the report is
+        // a sheet, and its totals belong on a single row above it where they
+        // can be read against the rows they summarise.
+        _TallyBand(
+          total: rows.length,
+          present: _count(AttendanceStatus.present),
+          absent: _count(AttendanceStatus.absent),
+          late: _count(AttendanceStatus.late),
+          leave: _count(AttendanceStatus.leave),
+        ),
+        const SizedBox(height: 12),
+        if (rows.isEmpty)
+          const EmptyState(
+            icon: Icons.filter_alt_off_rounded,
+            title: 'No records match your filters',
+          )
+        else
+          AppDataTable<StudentAttendance>(
+            rows: rows,
+            columns: [
+              AppColumn(label: 'Roll', cell: (r) => ValueCell(r.rollNo)),
+              AppColumn(
+                label: 'Student',
+                cell: (r) => NameCell(r.studentName, icon: Icons.person_outline_rounded),
+                fill: true,
               ),
-              StatCard(
-                label: 'Absent',
-                value: '${_count(AttendanceStatus.absent)}',
-                icon: Icons.cancel_outlined,
-              ),
-              StatCard(
-                label: 'Late',
-                value: '${_count(AttendanceStatus.late)}',
-                icon: Icons.schedule_rounded,
-              ),
-              StatCard(
-                label: 'Leave',
-                value: '${_count(AttendanceStatus.leave)}',
-                icon: Icons.event_busy_rounded,
-              ),
+              AppColumn(label: 'Status', cell: (r) => StatusBadge.forStatus(r.status)),
+              AppColumn(label: 'Remarks', cell: (r) => ValueCell(r.remarks)),
             ],
           ),
-          const SizedBox(height: 16),
-          if (rows.isEmpty)
-            const EmptyState(
-              icon: Icons.filter_alt_off_rounded,
-              title: 'No records match your filters',
-            )
-          else
-            AppDataTable<StudentAttendance>(
-              rows: rows,
-              columns: [
-                AppColumn(label: 'Roll', cell: (r) => ValueCell(r.rollNo)),
-                AppColumn(
-                  label: 'Student',
-                  cell: (r) => NameCell(r.studentName, icon: Icons.person_outline_rounded),
-                ),
-                AppColumn(label: 'Status', cell: (r) => StatusBadge.forStatus(r.status)),
-                AppColumn(label: 'Remarks', cell: (r) => ValueCell(r.remarks)),
-              ],
-            ),
-        ],
-      ),
+      ],
     );
   }
 
@@ -381,34 +375,33 @@ class _AttendanceReportsPageState extends ConsumerState<AttendanceReportsPage>
     }
     final rows = _rows ?? const <StudentAttendance>[];
     final studentName = rows.isNotEmpty ? rows.first.studentName : _studentId!;
-    return SingleChildScrollView(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          AppCard(
-            child: NameCell(
-              studentName,
-              subtitle: 'Attendance on ${_date.day}/${_date.month}/${_date.year}',
-              icon: Icons.person_rounded,
-            ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        AppCard(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          child: NameCell(
+            studentName,
+            subtitle: 'Attendance on ${_date.day}/${_date.month}/${_date.year}',
+            icon: Icons.person_rounded,
           ),
-          const SizedBox(height: 16),
-          if (rows.isEmpty)
-            const EmptyState(icon: Icons.event_busy_rounded, title: 'No record for this date')
-          else
-            AppDataTable<StudentAttendance>(
-              rows: rows,
-              columns: [
-                AppColumn(
-                  label: 'Date',
-                  cell: (r) => ValueCell('${_date.day}/${_date.month}/${_date.year}'),
-                ),
-                AppColumn(label: 'Status', cell: (r) => StatusBadge.forStatus(r.status)),
-                AppColumn(label: 'Remarks', cell: (r) => ValueCell(r.remarks)),
-              ],
-            ),
-        ],
-      ),
+        ),
+        const SizedBox(height: 12),
+        if (rows.isEmpty)
+          const EmptyState(icon: Icons.event_busy_rounded, title: 'No record for this date')
+        else
+          AppDataTable<StudentAttendance>(
+            rows: rows,
+            columns: [
+              AppColumn(
+                label: 'Date',
+                cell: (r) => ValueCell('${_date.day}/${_date.month}/${_date.year}'),
+              ),
+              AppColumn(label: 'Status', cell: (r) => StatusBadge.forStatus(r.status)),
+              AppColumn(label: 'Remarks', cell: (r) => ValueCell(r.remarks), fill: true),
+            ],
+          ),
+      ],
     );
   }
 
@@ -423,7 +416,7 @@ class _AttendanceReportsPageState extends ConsumerState<AttendanceReportsPage>
         return AppDataTable<_ClassSummary>(
           rows: snap.data!,
           columns: [
-            AppColumn(label: 'Class', cell: (s) => NameCell(s.className, icon: Icons.class_rounded)),
+            AppColumn(label: 'Class', cell: (s) => NameCell(s.className, icon: Icons.class_rounded), fill: true),
             AppColumn(label: 'Students', numeric: true, cell: (s) => CountCell(s.total)),
             AppColumn(label: 'Present', numeric: true, cell: (s) => CountCell(s.present)),
             AppColumn(label: 'Absent', numeric: true, cell: (s) => CountCell(s.absent)),
@@ -451,6 +444,80 @@ class _AttendanceReportsPageState extends ConsumerState<AttendanceReportsPage>
       ));
     }
     return summaries;
+  }
+}
+
+/// The report's totals as one tight band — a spreadsheet's summary row, not a
+/// grid of KPI tiles. Each figure keeps the same colour its status badge uses
+/// in the table below, so the band and the rows read as one sheet.
+class _TallyBand extends StatelessWidget {
+  const _TallyBand({
+    required this.total,
+    required this.present,
+    required this.absent,
+    required this.late,
+    required this.leave,
+  });
+
+  final int total;
+  final int present;
+  final int absent;
+  final int late;
+  final int leave;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).extension<AppTokens>()!;
+    final cells = <(String, int, Color)>[
+      ('Total', total, t.text),
+      ('Present', present, t.green),
+      ('Absent', absent, t.red),
+      ('Late', late, t.amber),
+      ('Leave', leave, t.royal),
+    ];
+    return AppCard(
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+      child: Row(
+        children: [
+          for (var i = 0; i < cells.length; i++) ...[
+            if (i > 0) Container(width: 1, height: 30, color: t.border),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      cells[i].$1.toUpperCase(),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        height: 1.2,
+                        letterSpacing: 0.6,
+                        fontWeight: FontWeight.w700,
+                        color: t.grayLt,
+                      ),
+                    ),
+                    Text(
+                      '${cells[i].$2}',
+                      style: TextStyle(
+                        fontSize: 20,
+                        height: 1.2,
+                        fontWeight: FontWeight.w800,
+                        color: cells[i].$3,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
   }
 }
 

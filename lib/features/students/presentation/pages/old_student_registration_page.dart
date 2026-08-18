@@ -76,6 +76,9 @@ class _OldStudentRegistrationPageState
       final regNo = '$_oldPrefix${DateTime.now().millisecondsSinceEpoch}';
       final fullName = '${_firstName.text.trim()} ${_lastName.text.trim()}';
 
+      // Identify the new record by *being new*: the school database has no
+      // registration-number column, so matching on one threw there.
+      final before = {for (final s in await repo.getStudents()) s.id};
       await repo.addStudent(
         StudentInput(
           fullName: fullName,
@@ -86,14 +89,29 @@ class _OldStudentRegistrationPageState
           admissionDate: DateTime.now(),
         ),
       );
-      // Persist the academic history on the new record.
-      final created = (await repo.getStudents()).firstWhere(
-        (s) => s.registrationNumber == regNo,
+      final created = (await repo.getStudents()).cast<Student?>().firstWhere(
+        (s) => s != null && !before.contains(s.id),
+        orElse: () => null,
       );
-      await repo.setLegacyHistory(
-        id: created.id,
-        note: historyLines.join('\n'),
-      );
+      // Persist the academic history on the new record. The live table has no
+      // column for it, so the student still stands and the operator is told
+      // the history could not be kept rather than losing the whole admission.
+      if (created != null) {
+        try {
+          await repo.setLegacyHistory(
+            id: created.id,
+            note: historyLines.join('\n'),
+          );
+        } on UnsupportedError {
+          if (mounted) {
+            AppSnackbar.info(
+              context,
+              'Registered, but the academic history is not stored on the '
+              'school database.',
+            );
+          }
+        }
+      }
       ref.invalidate(studentsProvider);
       if (!mounted) return;
       _firstName.clear();

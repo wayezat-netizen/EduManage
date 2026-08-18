@@ -217,7 +217,7 @@ ShellRoute _shellRouteFor(Ref ref, AppRole role) {
       for (final item in AppNav.leavesFor(role))
         GoRoute(
           path: '$base/${item.path}',
-          builder: (context, state) => _pageFor(role, item),
+          builder: (context, state) => _pageFor(role, item, state),
         ),
       GoRoute(
         path: '$base/my-profile',
@@ -315,9 +315,34 @@ ShellRoute _shellRouteFor(Ref ref, AppRole role) {
   );
 }
 
+/// The class performance report, with any `?class=&term=&month=` selection
+/// applied. `month=term` (or a missing month) means the whole-term sheet; a
+/// month is `YYYY-MM`. Unparseable values simply fall back to the page's own
+/// defaults rather than failing the navigation.
+Widget _performanceReport(GoRouterState state, String curriculumType) {
+  final q = state.uri.queryParameters;
+  final rawMonth = q['month'];
+  DateTime? month;
+  if (rawMonth != null && rawMonth != 'term') {
+    final parts = rawMonth.split('-');
+    final year = parts.length == 2 ? int.tryParse(parts[0]) : null;
+    final m = parts.length == 2 ? int.tryParse(parts[1]) : null;
+    if (year != null && m != null && m >= 1 && m <= 12) {
+      month = DateTime(year, m);
+    }
+  }
+  return ClassPerformancePage(
+    curriculumType: curriculumType,
+    initialClassId: q['class'],
+    initialTermId: q['term'],
+    initialMonth: month,
+  );
+}
+
 /// Resolves a (role, nav leaf) to its screen. Built pages are wired here;
 /// everything else falls back to [FeaturePlaceholder] so the app is never blank.
-Widget _pageFor(AppRole role, NavItem item) => switch ((role, item.path)) {
+Widget _pageFor(AppRole role, NavItem item, GoRouterState state) =>
+    switch ((role, item.path)) {
   // Admin (unowned surface, §4D) — generic skeleton dashboard for now.
   (AppRole.admin, 'dashboard') => const DashboardPage(),
   (AppRole.admin, 'school-profile') => const SchoolDirectoryPage(),
@@ -490,17 +515,23 @@ Widget _pageFor(AppRole role, NavItem item) => switch ((role, item.path)) {
   ),
   // The monthly / term class tables. One page per curriculum; the period
   // picker inside it chooses which of the two sheets is shown.
-  (AppRole.admin, 'junior-performance-report') => const ClassPerformancePage(
-    curriculumType: CurriculumType.junior,
+  // `?class=&term=&month=` prefills the pickers — how the dashboard's Easy My
+  // Performance card opens the full sheet for the selection it summarised.
+  (AppRole.admin, 'junior-performance-report') => _performanceReport(
+    state,
+    CurriculumType.junior,
   ),
-  (AppRole.admin, 'middle-performance-report') => const ClassPerformancePage(
-    curriculumType: CurriculumType.middle,
+  (AppRole.admin, 'middle-performance-report') => _performanceReport(
+    state,
+    CurriculumType.middle,
   ),
-  (AppRole.admin, 'board-performance-report') => const ClassPerformancePage(
-    curriculumType: CurriculumType.board,
+  (AppRole.admin, 'board-performance-report') => _performanceReport(
+    state,
+    CurriculumType.board,
   ),
-  (AppRole.admin, 'cambridge-performance-report') => const ClassPerformancePage(
-    curriculumType: CurriculumType.cambridge,
+  (AppRole.admin, 'cambridge-performance-report') => _performanceReport(
+    state,
+    CurriculumType.cambridge,
   ),
   // Middle reports (audit §B.3).
   (AppRole.admin, 'middle-success-table') => const ClassSuccessTablePage(),

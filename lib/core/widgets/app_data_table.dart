@@ -13,6 +13,7 @@ class AppColumn<T> {
     required this.cell,
     this.sortBy,
     this.numeric = false,
+    this.fill = false,
   });
 
   final String label;
@@ -21,6 +22,10 @@ class AppColumn<T> {
   /// If non-null, the column is sortable; returns the comparable sort key.
   final Comparable<Object?> Function(T row)? sortBy;
   final bool numeric;
+
+  /// Takes the table's spare width instead of sharing it with every other
+  /// column. See [AppDataTable] for why one column has to.
+  final bool fill;
 }
 
 /// Shared sortable + paginated data table — the single table primitive for the
@@ -102,6 +107,17 @@ class _AppDataTableState<T> extends State<AppDataTable<T>> {
   /// Owned by the table so the [Scrollbar] and the body it scrolls share one
   /// controller (a Scrollbar without one can't attach to the inner view).
   final ScrollController _hScroll = ScrollController();
+
+  /// The column that absorbs the table's spare width: whichever one asks for
+  /// it, otherwise the first titled text column (the name/description column
+  /// every table has, and the one that most wants the room). -1 when there is
+  /// none, which leaves Material's even split — right for an all-numeric
+  /// table, where no single column deserves the slack.
+  int get _fillColumn {
+    final asked = widget.columns.indexWhere((c) => c.fill);
+    if (asked != -1) return asked;
+    return widget.columns.indexWhere((c) => !c.numeric && c.label.isNotEmpty);
+  }
 
   @override
   void initState() {
@@ -236,6 +252,15 @@ class _AppDataTableState<T> extends State<AppDataTable<T>> {
                                 widget.columns[i].label.toUpperCase(),
                               ),
                               numeric: widget.columns[i].numeric,
+                              // Spare width goes to ONE column rather than
+                              // being split evenly across all of them, which
+                              // is Material's default and is what spread four
+                              // short columns across a wide card with dead
+                              // gaps between them. With a filler the rest sit
+                              // at their content width, like a sheet.
+                              columnWidth: i == _fillColumn
+                                  ? const IntrinsicColumnWidth(flex: 1)
+                                  : null,
                               onSort: widget.columns[i].sortBy == null
                                   ? null
                                   : _resort,

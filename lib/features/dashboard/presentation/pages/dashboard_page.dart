@@ -21,9 +21,9 @@ import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../domain/entities/admin_dashboard_summary.dart';
 import '../../domain/entities/fee_status_breakdown.dart';
 import '../../domain/entities/monthly_fee_point.dart';
-import '../../domain/entities/schedule_item.dart';
 import '../controllers/admin_dashboard_controller.dart';
 import '../widgets/admin_profile_menu.dart';
+import '../widgets/performance_quick_card.dart';
 
 class DashboardPage extends ConsumerWidget {
   const DashboardPage({super.key});
@@ -157,28 +157,12 @@ class _AdminDashboardView extends ConsumerWidget {
       ),
       secondaryChart: _FeeStatusCard(breakdown: summary.feeStatusBreakdown),
       tableCard: null,
-      // Right rail: compact calendar on top, then today's schedule at the
-      // bottom absorbing the remaining height. The schedule is now bound to
-      // real app data (summary.todaysSchedule from the in-memory repo); each
-      // item's category maps to a brand-cohesive color + icon, with amber/red
-      // reserved for time-sensitive rows so color still carries meaning.
-      rail: [
-        const CalendarCard(),
-        ScheduleCard(
-          title: "Today's Schedule",
-          onViewAll: () => context.go('/admin/timetable'),
-          entries: [
-            for (final item in summary.todaysSchedule)
-              ScheduleEntry(
-                initials: item.initials,
-                title: item.title,
-                time: item.time,
-                color: _scheduleColor(item.category, t),
-                trailingIcon: _scheduleIcon(item.category),
-              ),
-          ],
-        ),
-      ],
+      // Right rail: compact calendar on top, then the Easy My Performance
+      // lookup at the bottom absorbing the remaining height. It replaced
+      // today's schedule, which restated the timetable the rail already links
+      // to; the lookup answers a question the dashboard could not otherwise
+      // answer without opening the Examination module.
+      rail: const [CalendarCard(), PerformanceQuickCard()],
       banner: summary.feeStatusBreakdown.overdueCount > 0
           ? AlertBanner(
               title:
@@ -196,29 +180,6 @@ class _AdminDashboardView extends ConsumerWidget {
     );
   }
 }
-
-/// Category → accent color. Kept inside the brand's cool family, with amber/
-/// red reserved for time-sensitive items (meetings, transport) so color still
-/// carries meaning rather than decoration.
-Color _scheduleColor(ScheduleCategory c, AppTokens t) => switch (c) {
-      ScheduleCategory.assembly => t.royal,
-      ScheduleCategory.staff => t.green,
-      ScheduleCategory.admissions => t.royalLight,
-      ScheduleCategory.meeting => t.amber,
-      ScheduleCategory.inspection => t.gold,
-      ScheduleCategory.transport => t.red,
-      ScheduleCategory.event => t.violet,
-    };
-
-IconData _scheduleIcon(ScheduleCategory c) => switch (c) {
-      ScheduleCategory.assembly => Icons.campaign_rounded,
-      ScheduleCategory.staff => Icons.event_note_rounded,
-      ScheduleCategory.admissions => Icons.how_to_reg_rounded,
-      ScheduleCategory.meeting => Icons.groups_rounded,
-      ScheduleCategory.inspection => Icons.science_rounded,
-      ScheduleCategory.transport => Icons.directions_bus_rounded,
-      ScheduleCategory.event => Icons.timer_outlined,
-    };
 
 /// Header search box. Submitting jumps to the Students directory (the widest
 /// searchable list) with the query — a real destination rather than a

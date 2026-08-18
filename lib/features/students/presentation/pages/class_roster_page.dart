@@ -41,7 +41,6 @@ class ClassRosterPage extends ConsumerWidget {
         child: PageScaffold(
           title: className,
           subtitle: 'Enrolled students, their placement and lifecycle actions.',
-          breadcrumbs: ['Classes', className],
           icon: Icons.groups_rounded,
           actions: [
             OutlinedButton.icon(

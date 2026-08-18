@@ -71,10 +71,10 @@ void main() {
 
     // Click a seeded staff member's name → the Teacher Detail route resolves.
     await _tap(tester, 'Fakhrun Nisa');
-    // The detail page is titled with the person's own name and carries a
-    // 'Staff Detail' breadcrumb (it serves teaching and non-teaching staff).
+    // The detail page is titled with the person's own name. (It used to also
+    // be asserted by its 'Staff Detail' breadcrumb — breadcrumbs are gone from
+    // the app, so the sections below are what identifies the page now.)
     expect(find.text('Fakhrun Nisa'), findsWidgets);
-    expect(find.text('Staff Detail'), findsWidgets);
     expect(find.text('Personal Information'), findsOneWidget);
     expect(find.text('Site Authentication'), findsOneWidget);
     // No GoRouter "Page Not Found" fallback.

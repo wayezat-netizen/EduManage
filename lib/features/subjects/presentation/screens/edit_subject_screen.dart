@@ -69,7 +69,6 @@ class _EditSubjectScreenState extends ConsumerState<EditSubjectScreen> {
           subtitle:
               '${subject.name} · ${subject.className} · ${subject.sectionName}',
           icon: Icons.menu_book_rounded,
-          breadcrumbs: const ['School Setup', 'Subjects', 'Edit Subject'],
           sectionLabel: 'Subject details',
           loading: teachersAsync.isLoading,
           submitLabel: 'Save Changes',

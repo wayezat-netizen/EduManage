@@ -185,7 +185,6 @@ class _ClassPlanFormPageState extends ConsumerState<_ClassPlanFormPage> {
     return _PlanFormScaffold(
       title: _isEdit ? 'Edit Class Fee Plan' : 'New Class Fee Plan',
       subtitle: 'Fee categories charged to every student in the class.',
-      breadcrumbs: const ['Finance', 'Class Fee Plan'],
       submitLabel: _isEdit ? 'Save' : 'Create',
       submitting: _submitting,
       onSubmit: _submit,
@@ -348,7 +347,6 @@ class _StudentPlanFormPageState extends ConsumerState<_StudentPlanFormPage> {
       subtitle:
           'Overrides the class plan for this student, and issues one challan '
           'per instalment on save.',
-      breadcrumbs: const ['Finance', 'Student Fee Plan'],
       submitLabel: _isEdit ? 'Save' : 'Create',
       submitting: _submitting,
       onSubmit: _submit,
@@ -380,7 +378,6 @@ class _PlanFormScaffold extends StatelessWidget {
   const _PlanFormScaffold({
     required this.title,
     required this.subtitle,
-    required this.breadcrumbs,
     required this.submitLabel,
     required this.submitting,
     required this.onSubmit,
@@ -389,7 +386,6 @@ class _PlanFormScaffold extends StatelessWidget {
 
   final String title;
   final String subtitle;
-  final List<String> breadcrumbs;
   final String submitLabel;
   final bool submitting;
   final VoidCallback onSubmit;
@@ -404,7 +400,6 @@ class _PlanFormScaffold extends StatelessWidget {
         child: PageScaffold(
           title: title,
           subtitle: subtitle,
-          breadcrumbs: breadcrumbs,
           icon: Icons.payments_rounded,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,

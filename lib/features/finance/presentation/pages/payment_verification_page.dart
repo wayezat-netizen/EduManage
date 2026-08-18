@@ -220,7 +220,6 @@ class _PaymentVerificationPageState extends ConsumerState<PaymentVerificationPag
     return PageScaffold(
       title: 'Fee Payment Verification',
       subtitle: 'Principal verification for fee payment receipts & online payment screenshots.',
-      breadcrumbs: const ['Finance', 'Payment Verification'],
       icon: Icons.fact_check_rounded,
       child: AsyncView<List<FeePayment>>(
         value: paymentsAsync,

@@ -152,6 +152,33 @@ void main() {
       expect(find.text('This field is required'), findsWidgets);
     });
 
+    // A live record can carry values this form never wrote — the school
+    // database had staff whose privilege column held the role 'teacher', which
+    // asserted inside DropdownButton and blanked the whole Edit Staff page.
+    testWidgets('edits a record whose stored values are off the option lists', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        const StaffFormView(
+          existing: Staff(
+            id: 's-odd',
+            schoolId: 'school-1',
+            fullName: 'Odd Record',
+            post: 'SOMETHING UNLISTED',
+            privilege: 'teacher',
+            gender: 'unspecified',
+            teacherSubject: 'NOT ON THE LIST',
+          ),
+        ),
+        desktop,
+      );
+      expect(tester.takeException(), isNull);
+      expect(find.text('Edit Staff'), findsWidgets);
+      // Not a privilege at all, so it reads as no administrator access.
+      expect(find.text('No administrator access'), findsWidgets);
+    });
+
     testWidgets('renders the choice fields from the schema', (tester) async {
       await pump(tester, const StaffFormView(), desktop);
       // Gender is a required pill picker (it replaced a cramped radio row).
@@ -163,6 +190,25 @@ void main() {
       expect(find.text('Admin Access'), findsOneWidget);
       expect(find.text('Post (job title)'), findsOneWidget);
     });
+  });
+
+  // Every password field in the app is an obscured AppTextField, so this one
+  // page covers the reveal button the Change Password dialog also gets.
+  testWidgets('password fields mask their input and can reveal it', (
+    tester,
+  ) async {
+    await pump(tester, const AddAdministratorPage(), desktop);
+
+    final masked = find.byWidgetPredicate(
+      (w) => w is EditableText && w.obscureText,
+    );
+    expect(masked, findsNWidgets(2)); // Password + Re-enter Password
+    // One reveal button per masked field, and it reveals only its own.
+    expect(find.byIcon(Icons.visibility_outlined), findsNWidgets(2));
+    await tester.tap(find.byIcon(Icons.visibility_outlined).first);
+    await tester.pumpAndSettle();
+    expect(masked, findsOneWidget);
+    expect(find.byIcon(Icons.visibility_off_outlined), findsOneWidget);
   });
 
   testWidgets('Add Administrator renders the grant form', (tester) async {

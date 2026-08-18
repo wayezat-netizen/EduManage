@@ -51,7 +51,6 @@ void _close() {
       title: 'Add Subject',
       subtitle: 'Add a subject to a class and assign who teaches it.',
       icon: Icons.menu_book_rounded,
-      breadcrumbs: const ['School Setup', 'Subjects', 'Add Subject'],
       sectionLabel: 'Subject details',
       loading: loading,
       submitLabel: 'Create Subject',

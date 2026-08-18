@@ -33,7 +33,6 @@ class PageScaffold extends StatelessWidget {
     required this.child,
     this.action,
     this.actions,
-    this.breadcrumbs,
     this.icon,
   }) : assert(
          action == null || actions == null,
@@ -49,10 +48,6 @@ class PageScaffold extends StatelessWidget {
 
   /// Trailing actions, laid out right-aligned and wrapping on narrow screens.
   final List<Widget>? actions;
-
-  /// Ancestor trail shown above the title, e.g. `['School Setup', 'Classes']`.
-  /// The last entry renders as the current (non-muted) crumb.
-  final List<String>? breadcrumbs;
 
   /// Optional tinted glyph beside the title — the module identity cue.
   final IconData? icon;
@@ -147,10 +142,6 @@ class PageScaffold extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (breadcrumbs != null && breadcrumbs!.isNotEmpty) ...[
-                _Breadcrumbs(crumbs: breadcrumbs!),
-                const SizedBox(height: 12),
-              ],
               // On narrow screens the actions drop below the heading so a long
               // title + button never overflow; on wide screens they share a row.
               if (trailing.isEmpty)
@@ -187,46 +178,6 @@ class PageScaffold extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-/// `School Setup › Classes` trail. Purely informational — the sidebar owns
-/// navigation, so crumbs are not tappable and never mislead about where a tap
-/// would land.
-class _Breadcrumbs extends StatelessWidget {
-  const _Breadcrumbs({required this.crumbs});
-
-  final List<String> crumbs;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = Theme.of(context).extension<AppTokens>()!;
-    return Wrap(
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        for (var i = 0; i < crumbs.length; i++) ...[
-          if (i > 0)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 6),
-              child: Icon(
-                Icons.chevron_right_rounded,
-                size: 15,
-                color: t.grayLt,
-              ),
-            ),
-          Text(
-            crumbs[i],
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: i == crumbs.length - 1
-                  ? FontWeight.w600
-                  : FontWeight.w500,
-              color: i == crumbs.length - 1 ? t.text : t.gray,
-            ),
-          ),
-        ],
-      ],
     );
   }
 }

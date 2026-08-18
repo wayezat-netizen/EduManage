@@ -50,7 +50,6 @@ class _ClassSectionStudentDirectoryPageState
     return PageScaffold(
       title: 'Student Directory',
       subtitle: 'Organized by Class and Section with fast access and minimal scrolling.',
-      breadcrumbs: const ['Students', 'Class & Section Directory'],
       icon: Icons.groups_rounded,
       child: AsyncView<List<Student>>(
         value: studentsAsync,

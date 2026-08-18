@@ -120,15 +120,13 @@ class _StudentsOverviewPageState extends ConsumerState<StudentsOverviewPage> {
                       )))
         : _titles[filter] ?? ('Students', '');
 
-    // Tasks.md §4: while the roster is read from the school database, no new
-    // admissions are taken here — the client supplies the real student data.
-    final readOnlyRoster =
-        ref.watch(studentsAreRemoteProvider).valueOrNull ?? false;
-
     return PageScaffold(
       title: title,
       subtitle: subtitle,
-      action: (filter == null && !readOnlyRoster)
+      // Adding is allowed against the school database too, now that the remote
+      // repository really inserts (it used to refuse, so the button was hidden
+      // rather than left to fail).
+      action: filter == null
           ? FilledButton.icon(
               onPressed: () => Navigator.of(
                 context,
@@ -263,14 +261,24 @@ class _StudentsOverviewPageState extends ConsumerState<StudentsOverviewPage> {
   ///
   /// Offline these are the fixed [_classGroups] over the seeded class ids.
   /// Against the school database the class ids are real `sections` uuids, so
-  /// the groups are derived from the roster itself: one card per parent class
-  /// grouping, listing the sections under it.
+  /// the groups come from the `classes` → `sections` catalogue — every class
+  /// is listed, including ones that hold no students yet. Only if that
+  /// catalogue is unavailable do we fall back to deriving the groups from the
+  /// roster (which can only show classes that already have students).
   List<_ClassGroup> _groupsFor(List<Student> students) {
     final knownIds = {for (final g in _classGroups) ...g.classIds};
     final hasSeedIds = students.any(
       (s) => s.classId != null && knownIds.contains(s.classId),
     );
     if (hasSeedIds) return _classGroups;
+
+    final catalog = ref.watch(classSectionsProvider).valueOrNull;
+    if (catalog != null && catalog.isNotEmpty) {
+      return [
+        for (final c in catalog)
+          _ClassGroup(c.name, [for (final s in c.sections) s.id]),
+      ];
+    }
 
     final byGroup = <String, List<String>>{};
     final seen = <String>{};
@@ -296,6 +304,11 @@ class _StudentsOverviewPageState extends ConsumerState<StudentsOverviewPage> {
     }
     final classNames = {
       for (final c in roster.seedClasses) c.id: c.name,
+      // Sections with no students get their name from the catalogue.
+      for (final c
+          in ref.watch(classSectionsProvider).valueOrNull ??
+              const <ClassSections>[])
+        for (final s in c.sections) s.id: s.name,
       // Real class names win — the roster may be coming from the database.
       for (final s in allStudents)
         if (s.classId != null && s.className != null) s.classId!: s.className!,
@@ -308,8 +321,11 @@ class _StudentsOverviewPageState extends ConsumerState<StudentsOverviewPage> {
     // mouse wheel on desktop and fought the page scroll on touch.
     return LayoutBuilder(
       builder: (context, c) {
-        const gap = 24.0;
-        final columns = (c.maxWidth / 400).floor().clamp(1, 3);
+        // Compact tiles: most groups hold only a handful of sections, so wide
+        // 400px columns left most of each card empty. ~240px fits 5-6 across a
+        // desktop pane and keeps the cards close to their content.
+        const gap = 16.0;
+        final columns = (c.maxWidth / 240).floor().clamp(1, 6);
         final width = (c.maxWidth - gap * (columns - 1)) / columns;
         return Wrap(
           spacing: gap,
@@ -333,6 +349,7 @@ class _StudentsOverviewPageState extends ConsumerState<StudentsOverviewPage> {
     AppTokens t,
   ) {
     return AppCard(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -340,19 +357,20 @@ class _StudentsOverviewPageState extends ConsumerState<StudentsOverviewPage> {
           Row(
             children: [
               Container(
-                width: 4,
-                height: 18,
+                width: 3,
+                height: 15,
                 decoration: BoxDecoration(
                   color: t.royal,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 7),
               Expanded(
                 child: Text(
                   group.title,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 15,
+                    fontSize: 13.5,
                     fontWeight: FontWeight.bold,
                     color: t.navy,
                   ),
@@ -360,9 +378,9 @@ class _StudentsOverviewPageState extends ConsumerState<StudentsOverviewPage> {
               ),
             ],
           ),
-          const SizedBox(height: 12),
-          Divider(color: t.border),
           const SizedBox(height: 8),
+          Divider(color: t.border, height: 1),
+          const SizedBox(height: 4),
           for (final cid in group.classIds)
             InkWell(
               onTap: () => setState(() {
@@ -372,7 +390,7 @@ class _StudentsOverviewPageState extends ConsumerState<StudentsOverviewPage> {
               hoverColor: t.royalLight.withValues(alpha: 0.1),
               borderRadius: BorderRadius.circular(t.radiusSm),
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
                 child: Row(
                   children: [
                     Expanded(
@@ -380,26 +398,26 @@ class _StudentsOverviewPageState extends ConsumerState<StudentsOverviewPage> {
                         classNames[cid] ?? cid,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: 13.5,
+                          fontSize: 12.5,
                           fontWeight: FontWeight.w600,
                           color: t.royal,
                         ),
                       ),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: 6),
                     Container(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 2,
+                        horizontal: 6,
+                        vertical: 1,
                       ),
                       decoration: BoxDecoration(
                         color: t.blueLt,
-                        borderRadius: BorderRadius.circular(10),
+                        borderRadius: BorderRadius.circular(8),
                       ),
                       child: Text(
                         '${studentCounts[cid] ?? 0}',
                         style: TextStyle(
-                          fontSize: 11,
+                          fontSize: 10.5,
                           fontWeight: FontWeight.bold,
                           color: t.royal,
                         ),

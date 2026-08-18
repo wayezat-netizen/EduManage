@@ -297,15 +297,28 @@ class _AdmissionFlowPageState extends ConsumerState<AdmissionFlowPage> {
     setState(() => _busy = true);
     try {
       final repo = ref.read(studentRepositoryProvider);
+      // Snapshot first: the created row is identified by *being new*, not by
+      // its registration number. The school database has no registration
+      // number column, so matching on one found nothing there and the whole
+      // approval stopped at "could not locate the new student record".
+      final before = {for (final s in await repo.getStudents()) s.id};
       await ref.read(registrationRepositoryProvider).approve(_reg.id, repo);
       ref.invalidate(registrationsProvider);
       ref.invalidate(studentsProvider);
-      // Find the freshly-created student by its registration number.
+
       final students = await repo.getStudents();
-      final created = students.cast<Student?>().firstWhere(
-        (s) => s?.registrationNumber == _reg.id.toUpperCase(),
-        orElse: () => null,
-      );
+      final created =
+          students.cast<Student?>().firstWhere(
+            (s) => s != null && !before.contains(s.id),
+            orElse: () => null,
+          ) ??
+          // Nothing new: the roster may already hold this applicant (a repeat
+          // approval), so fall back to the registration number the offline
+          // store does write.
+          students.cast<Student?>().firstWhere(
+            (s) => s?.registrationNumber == _reg.id.toUpperCase(),
+            orElse: () => null,
+          );
       if (created == null) {
         if (mounted) {
           AppSnackbar.error(context, 'Could not locate the new student record.');
@@ -320,6 +333,11 @@ class _AdmissionFlowPageState extends ConsumerState<AdmissionFlowPage> {
         AppSnackbar.success(context, '$_name admitted.');
         setState(() => _done = true);
       }
+    } catch (e) {
+      // Anything the write path throws — a refused insert, an RLS denial —
+      // must say so. It used to escape the try/finally and leave the button
+      // simply stopping with no explanation.
+      if (mounted) AppSnackbar.error(context, 'Approval failed: $e');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
