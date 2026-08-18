@@ -191,6 +191,199 @@ Future<Uint8List> buildChallanPdf({required FeeChallan challan, required Student
   return doc.save();
 }
 
+/*
+pw.Widget _challanSlip(FeeChallan c, {required String copyLabel}) {
+    padding: const pw.EdgeInsets.all(18),
+    decoration: pw.BoxDecoration(
+      border: pw.Border.all(color: PdfColors.grey400),
+      borderRadius: const pw.BorderRadius.all(pw.Radius.circular(6)),
+    ),
+    child: pw.Column(
+      crossAxisAlignment: pw.CrossAxisAlignment.start,
+      children: [
+        // Header
+        pw.Container(
+          padding: const pw.EdgeInsets.only(bottom: 8),
+          decoration: const pw.BoxDecoration(
+            border: pw.Border(
+              bottom: pw.BorderSide(width: 2, color: PdfColors.blue900),
+            ),
+          ),
+          child: pw.Row(
+            mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: pw.CrossAxisAlignment.end,
+            children: [
+              pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                children: [
+                  pw.Text(
+                    _schoolName,
+                    style: pw.TextStyle(
+                      fontSize: 17,
+                      fontWeight: pw.FontWeight.bold,
+                      color: PdfColors.blue900,
+                    ),
+                  ),
+                  pw.Text(
+                    'Fee Challan — ${c.title}',
+                    style: const pw.TextStyle(fontSize: 10),
+                  ),
+                ],
+              ),
+              pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.end,
+                children: [
+                  pw.Text(
+                    'Challan #: ${c.shortRef}',
+                    style: const pw.TextStyle(fontSize: 9),
+                  ),
+                  pw.Text(
+                    copyLabel,
+                    style: pw.TextStyle(
+                      fontSize: 8,
+                      color: PdfColors.grey600,
+                      fontStyle: pw.FontStyle.italic,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        pw.SizedBox(height: 10),
+
+        // Info grid
+        pw.Row(
+          crossAxisAlignment: pw.CrossAxisAlignment.start,
+          children: [
+            pw.Expanded(
+              child: pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                children: [
+                  _infoRow('Student Name', c.studentName),
+                  _infoRow('Class', c.className),
+                  if (c.installmentNumber != null)
+                    _infoRow('Installment', '#${c.installmentNumber}'),
+                ],
+              ),
+            ),
+            pw.Expanded(
+              child: pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                children: [
+                  _infoRow('Issue Date', c.issueDateFormatted),
+                  _infoRow(
+                    'Due Date',
+                    '${c.dueDate.day.toString().padLeft(2, '0')}-'
+                        '${c.dueDate.month.toString().padLeft(2, '0')}-'
+                        '${c.dueDate.year}',
+                  ),
+                  _infoRow('Status', c.settlementStatus.toUpperCase()),
+                ],
+              ),
+            ),
+          ],
+        ),
+        if (c.contactNo?.trim().isNotEmpty ?? false)
+          _infoRow('Contact No.', c.contactNo!.trim()),
+        if (c.guardianCnic?.trim().isNotEmpty ?? false)
+          _infoRow('Guardian CNIC', c.guardianCnic!.trim()),
+        if (c.schoolAccountNo?.trim().isNotEmpty ?? false)
+          _infoRow('Bank Account', c.schoolAccountNo!.trim()),
+
+        pw.SizedBox(height: 10),
+
+        // Fee table
+        pw.Table(
+          border: pw.TableBorder.all(color: PdfColors.grey400),
+          columnWidths: const {0: pw.FlexColumnWidth(3), 1: pw.FlexColumnWidth(1)},
+          children: [
+            pw.TableRow(
+              decoration: const pw.BoxDecoration(color: PdfColors.blue900),
+              children: [
+                _cell('Particulars', bold: true, color: PdfColors.white),
+                _cell('Amount', bold: true, color: PdfColors.white, align: pw.TextAlign.right),
+              ],
+            ),
+            pw.TableRow(
+              children: [
+                _cell(c.title),
+                _cell(formatPkr(c.amount), align: pw.TextAlign.right),
+              ],
+            ),
+            if (c.arrears > 0)
+              pw.TableRow(
+                children: [
+                  _cell('Arrears brought forward'),
+                  _cell(formatPkr(c.arrears), align: pw.TextAlign.right),
+                ],
+              ),
+            if (c.received > 0)
+              pw.TableRow(
+                children: [
+                  _cell('Received'),
+                  _cell('- ${formatPkr(c.received)}', align: pw.TextAlign.right),
+                ],
+              ),
+            pw.TableRow(
+              decoration: const pw.BoxDecoration(color: PdfColors.grey200),
+              children: [
+                _cell('Balance Payable', bold: true),
+                _cell(formatPkr(c.balance), bold: true, align: pw.TextAlign.right),
+              ],
+            ),
+          ],
+        ),
+        if (particulars.isNotEmpty) ...[
+          pw.SizedBox(height: 4),
+          pw.Text(
+            particulars,
+            style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey700),
+          ),
+        ],
+
+        pw.SizedBox(height: 10),
+        pw.Bullet(
+          text: 'Pay ${formatPkr(c.balance)} on or before '
+              '${c.dueDate.day.toString().padLeft(2, '0')}-'
+              '${c.dueDate.month.toString().padLeft(2, '0')}-'
+              '${c.dueDate.year}.',
+          style: const pw.TextStyle(fontSize: 8.5),
+        ),
+        pw.Bullet(
+          text: 'Fees once paid are non-refundable. Please retain this '
+              'copy for your records.',
+          style: const pw.TextStyle(fontSize: 8.5),
+        ),
+        if (c.footerNote?.trim().isNotEmpty ?? false)
+          pw.Bullet(
+            text: c.footerNote!.trim(),
+            style: const pw.TextStyle(fontSize: 8.5),
+          ),
+
+        pw.SizedBox(height: 10),
+        pw.Row(
+          mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+          children: [
+            pw.Text(
+              copyLabel,
+              style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey600),
+            ),
+            pw.Text(
+              'Accounts Office Signature: ____________',
+              style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey600),
+            ),
+          ],
+        ),
+      ],
+    ),
+  );
+}
+
+/// Builds one PDF document containing every challan in [challans] — used for
+/// "Print Challan For Class" bulk printing. Each challan gets its own page.
+}
+*/
 Future<Uint8List> buildChallansPdf(List<FeeChallan> challans) async {
   final doc = pw.Document();
   final logo = await _loadLogo();

@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../../../../app/di/providers.dart';
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/widgets.dart';
+import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../domain/entities/fee_payment.dart';
 import '../controllers/challan_controller.dart';
 import '../controllers/finance_providers.dart';
@@ -174,12 +175,19 @@ class _PaymentVerificationPageState extends ConsumerState<PaymentVerificationPag
 
     try {
       final repo = ref.read(challanRepositoryProvider);
-      await repo.verifyPayment(
+      // `payments.verified_by` is a profile reference, so it takes the signed-in
+      // user's id — not a display label.
+      final verifier = ref.read(authControllerProvider).valueOrNull;
+      if (verifier == null) {
+        throw Exception('You must be signed in to verify a payment.');
+      }
+      final result = await repo.verifyPayment(
         paymentId: payment.id,
-        verifiedBy: 'Principal / Admin',
+        verifiedBy: verifier.id,
         approve: approve,
         rejectionReason: rejectionReason,
       );
+      result.fold((failure) => throw Exception(failure.message), (_) {});
 
       ref.invalidate(feePaymentsProvider);
 
@@ -210,7 +218,6 @@ class _PaymentVerificationPageState extends ConsumerState<PaymentVerificationPag
         refresh: feePaymentsProvider,
         builder: (allPayments) {
           final payments = List<FeePayment>.from(allPayments);
-
           final pendingList = payments.where((p) => p.verificationStatus == 'pending').toList();
           final verifiedList = payments.where((p) => p.verificationStatus == 'verified').toList();
           final rejectedList = payments.where((p) => p.verificationStatus == 'rejected').toList();

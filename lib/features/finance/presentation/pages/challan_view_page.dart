@@ -119,7 +119,7 @@ class ChallanCard extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  'Challan #\n${c.challanNo ?? c.id.substring(0, 8)}',
+                  'Challan #\n${c.shortRef}',
                   textAlign: TextAlign.right,
                   style: TextStyle(fontSize: 11, color: t.gray),
                 ),

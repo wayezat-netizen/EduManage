@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/constants/app_constants.dart';
+import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/feature_placeholder.dart';
 import '../../features/attendance/presentation/pages/mark_attendance_page.dart';
 import '../../features/attendance/presentation/pages/student_attendance_page.dart';
@@ -41,7 +42,9 @@ import '../../features/exams/presentation/pages/student_subject_marks_page.dart'
 import '../../features/exams/presentation/pages/shared_exam_pages.dart';
 import '../../features/exams/presentation/pages/board_pages.dart';
 import '../../features/exams/presentation/pages/cambridge_pages.dart';
+import '../../features/exams/presentation/pages/class_performance_page.dart';
 import '../../features/exams/presentation/pages/junior_pages.dart';
+import '../../features/exams/presentation/pages/student_performance_page.dart';
 import '../../features/exams/presentation/pages/middle_pages.dart';
 import '../../features/homework/presentation/pages/teacher_homework_page.dart';
 import '../../features/homework/presentation/pages/student_homework_page.dart';
@@ -254,8 +257,10 @@ ShellRoute _shellRouteFor(Ref ref, AppRole role) {
       if (role == AppRole.admin)
         GoRoute(
           path: '$base/report-card/view',
+          // `extra` is null on a browser refresh / deep link — the page renders
+          // an empty state for that rather than the cast throwing.
           builder: (context, state) =>
-              ReportCardDetailPage(data: state.extra! as ReportCardRouteData),
+              ReportCardDetailPage(data: state.extra as ReportCardRouteData?),
         ),
       if (role == AppRole.admin || role == AppRole.finance)
         GoRoute(
@@ -296,8 +301,22 @@ ShellRoute _shellRouteFor(Ref ref, AppRole role) {
       if (role == AppRole.admin)
         GoRoute(
           path: '$base/admission/process',
-          builder: (context, state) =>
-              AdmissionFlowPage(registration: state.extra as Registration),
+          // `extra` is null on a browser refresh / deep link. The flow cannot
+          // be rebuilt from the URL alone, so point back at the queue instead
+          // of letting the cast throw.
+          builder: (context, state) {
+            final registration = state.extra as Registration?;
+            if (registration == null) {
+              return const EmptyState(
+                icon: Icons.how_to_reg_rounded,
+                title: 'No application selected',
+                message:
+                    'Open an application from the Admission queue to process '
+                    'it.',
+              );
+            }
+            return AdmissionFlowPage(registration: registration);
+          },
         ),
       if (role == AppRole.admin)
         GoRoute(
@@ -403,7 +422,11 @@ Widget _pageFor(AppRole role, NavItem item) => switch ((role, item.path)) {
   (AppRole.admin, 'edit-attendance') => const MarkAttendancePage(),
   (AppRole.admin, 'attendance-reports') => const AttendanceReportsPage(),
   (AppRole.admin, 'holidays') => const HolidaysPage(),
-  (AppRole.admin, 'fee-verification') => const PaymentVerificationPage(),
+  // Nav puts this leaf in the shared fee-plan group, so it has to resolve for
+  // the Finance role's own sidebar too — it was falling through to the
+  // placeholder there.
+  (AppRole.finance || AppRole.admin, 'fee-verification') =>
+    const PaymentVerificationPage(),
   (AppRole.admin, 'student-directory') => const ClassSectionStudentDirectoryPage(),
   (AppRole.admin, 'family-directory') => const FamilyDirectoryPage(),
   (AppRole.admin, 'teacher-remarks') => const TeacherRemarksPage(),
@@ -434,6 +457,7 @@ Widget _pageFor(AppRole role, NavItem item) => switch ((role, item.path)) {
   // Student read-only exam views (their own record).
   (AppRole.student, 'marks') => const StudentSubjectMarksPage(),
   (AppRole.student, 'reportcard') => const ReportCardPage(),
+  (AppRole.student, 'performance') => const StudentOwnPerformancePage(),
   // Examination (audit Part A.4: four separate curriculum systems over one
   // shared engine). Admin owns the management screens; each nav section's path
   // prefix selects the curriculum.
@@ -486,6 +510,20 @@ Widget _pageFor(AppRole role, NavItem item) => switch ((role, item.path)) {
   (AppRole.admin, 'junior-syllabus') => const SyllabusPage(),
   (AppRole.admin, 'junior-annual') => const AnnualResultsPage(
     curriculumType: CurriculumType.junior,
+  ),
+  // The monthly / term class tables. One page per curriculum; the period
+  // picker inside it chooses which of the two sheets is shown.
+  (AppRole.admin, 'junior-performance-report') => const ClassPerformancePage(
+    curriculumType: CurriculumType.junior,
+  ),
+  (AppRole.admin, 'middle-performance-report') => const ClassPerformancePage(
+    curriculumType: CurriculumType.middle,
+  ),
+  (AppRole.admin, 'board-performance-report') => const ClassPerformancePage(
+    curriculumType: CurriculumType.board,
+  ),
+  (AppRole.admin, 'cambridge-performance-report') => const ClassPerformancePage(
+    curriculumType: CurriculumType.cambridge,
   ),
   // Middle reports (audit §B.3).
   (AppRole.admin, 'middle-success-table') => const ClassSuccessTablePage(),

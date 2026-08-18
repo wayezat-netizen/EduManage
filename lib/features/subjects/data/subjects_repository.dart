@@ -270,6 +270,13 @@ class SubjectsRepository {
 
 final subjectsRepositoryProvider =
     Provider<SubjectsRepository>((ref) => SubjectsRepository());
-final subjectsListProvider = FutureProvider<List<SubjectModel>>((ref) {
+/// Subjects have no offline store, so with no Supabase client there is nothing
+/// to read — an empty catalogue, not an error. Screens that consume this (the
+/// student dashboard) then render around it instead of replacing themselves
+/// with a failure state. A query that fails while Supabase *is* up still
+/// surfaces its error, and the admin Subjects screens hold their own
+/// repository so they keep reporting real failures either way.
+final subjectsListProvider = FutureProvider<List<SubjectModel>>((ref) async {
+  if (!AppConfig.isConfigured || !supabaseIsReady) return const [];
   return ref.watch(subjectsRepositoryProvider).fetchSubjects();
 });

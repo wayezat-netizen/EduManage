@@ -18,6 +18,8 @@ library;
 import 'package:freezed_annotation/freezed_annotation.dart';
 import '../../../../core/constants/app_constants.dart';
 
+import 'grade_scale.dart';
+
 part 'exam_result.freezed.dart';
 
 

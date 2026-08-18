@@ -374,8 +374,13 @@ class _AnnualResultsPageState extends ConsumerState<AnnualResultsPage> {
             );
           }
 
-          final selectedYearId = _selectedYearId ?? years.first.id;
-          final yearObj = years.firstWhere((y) => y.id == selectedYearId);
+          // A year held in state can disappear when the calendar reloads, so
+          // fall back to the first available one rather than throwing here.
+          final yearObj = years.firstWhere(
+            (y) => y.id == _selectedYearId,
+            orElse: () => years.first,
+          );
+          final selectedYearId = yearObj.id;
           final yearLabel = yearObj.label;
 
           final rowsAsync = ref.watch(

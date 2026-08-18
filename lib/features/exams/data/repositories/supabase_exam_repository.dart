@@ -42,6 +42,12 @@ class SupabaseExamRepository implements ExamRepository {
           )
       ],
       locked: r['locked'] as bool? ?? false,
+      // The live `exams` table has no exam-date column, so the row's creation
+      // time is when the exam entered the calendar — enough to place it in a
+      // month for the monthly performance report, and no migration needed.
+      heldOn: r['created_at'] == null
+          ? null
+          : DateTime.tryParse(r['created_at'] as String),
       boardGroupId: r['board_group_id'] as String?,
       examType: r['exam_type'] as String?,
     );

@@ -898,7 +898,16 @@ class _AddExtraClassFormPageState extends ConsumerState<AddExtraClassFormPage> {
     final curriculumClasses = roster.seedClasses
         .where((c) => c.curriculumType == widget.curriculumType)
         .toList();
-    final cls = curriculumClasses.firstWhere((c) => c.id == _selectedClassId);
+    // The State outlives a curriculum switch (the same page type serves all
+    // four), so a class picked under the previous curriculum can no longer be
+    // in this list.
+    final cls = curriculumClasses
+        .where((c) => c.id == _selectedClassId)
+        .firstOrNull;
+    if (cls == null) {
+      AppSnackbar.error(context, 'Pick a class for this curriculum.');
+      return;
+    }
     final hours = double.tryParse(_hoursController.text.trim());
     if (hours == null || hours <= 0) {
       AppSnackbar.error(context, 'Enter a valid number of extra hours.');

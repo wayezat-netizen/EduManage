@@ -35,6 +35,12 @@ class Exam with _$Exam {
     /// Locked exams are read-only (audit: classes/exams can be "Locked").
     @Default(false) bool locked,
 
+    /// When this exam sits in the calendar. The monthly performance report
+    /// groups by it; the term report does not need it, because [termName]
+    /// already places the exam. Null on rows created before it existed, which
+    /// simply keeps them out of the monthly view.
+    DateTime? heldOn,
+
     /// Board only — the [BoardGroup] this exam is tied to (audit §B.3).
     String? boardGroupId,
 

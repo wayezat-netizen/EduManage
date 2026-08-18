@@ -42,11 +42,22 @@ class ChallanRepositoryImpl implements ChallanRepository {
         }),
       );
 
+  /// The challan a write is about, or a message naming the id that is gone.
+  /// A bare `firstWhere` threw an opaque `Bad state: No element` when the row
+  /// had been deleted (or is hidden by RLS) between listing and acting.
+  FeeChallan _require(List<FeeChallan> challans, String challanId) {
+    final match = challans.where((x) => x.id == challanId);
+    if (match.isEmpty) {
+      throw Exception('Challan $challanId no longer exists.');
+    }
+    return match.first;
+  }
+
   @override
   Future<Either<Failure, FeeChallan>> markPaid(String challanId) =>
       _guard(() async {
         final challans = await _ds.fetchChallans();
-        final c = challans.firstWhere((x) => x.id == challanId);
+        final c = _require(challans, challanId);
         await _ds.recordPayment(
           challanId: challanId,
           studentId: c.studentId,
@@ -55,7 +66,7 @@ class ChallanRepositoryImpl implements ChallanRepository {
           method: 'cash',
         );
         final updated = await _ds.fetchChallans();
-        return updated.firstWhere((x) => x.id == challanId);
+        return _require(updated, challanId);
       });
 
   @override
@@ -68,7 +79,7 @@ class ChallanRepositoryImpl implements ChallanRepository {
     DateTime? paidDate,
   }) => _guard(() async {
     final challans = await _ds.fetchChallans();
-    final c = challans.firstWhere((x) => x.id == challanId);
+    final c = _require(challans, challanId);
     if (amount > c.balance) {
       throw Exception('Payment exceeds outstanding balance');
     }
@@ -90,13 +101,16 @@ class ChallanRepositoryImpl implements ChallanRepository {
     required String verifiedBy,
     required bool approve,
     String? rejectionReason,
-  }) => _guard(
-    () => _ds.verifyPayment(
-      paymentId: paymentId,
-      approve: approve,
-      rejectionReason: rejectionReason,
-    ),
-  );
+  }) => _guard(() async {
+    // Was a bare `copyWith` that never reached the database, so a principal's
+    // decision disappeared on the next refresh.
+    return _ds.updatePayment(paymentId, {
+      'verification_status': approve ? 'verified' : 'rejected',
+      'verified_by': verifiedBy,
+      'verified_at': DateTime.now().toIso8601String(),
+      'rejection_reason': approve ? null : rejectionReason,
+    });
+  });
 
   @override
   Future<Either<Failure, List<FeeChallan>>> generateForClass({

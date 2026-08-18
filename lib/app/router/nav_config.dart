@@ -177,6 +177,11 @@ class AppNav {
           label: 'Annual Result',
           icon: Icons.emoji_events_rounded,
         ),
+        NavItem(
+          path: 'junior-performance-report',
+          label: 'Performance Report',
+          icon: Icons.table_chart_rounded,
+        ),
       ]),
     ),
     NavSection(
@@ -225,6 +230,11 @@ class AppNav {
           path: 'middle-annual',
           label: 'Annual Result',
           icon: Icons.emoji_events_rounded,
+        ),
+        NavItem(
+          path: 'middle-performance-report',
+          label: 'Performance Report',
+          icon: Icons.table_chart_rounded,
         ),
       ]),
     ),
@@ -295,6 +305,11 @@ class AppNav {
           label: 'Annual Result',
           icon: Icons.emoji_events_rounded,
         ),
+        NavItem(
+          path: 'board-performance-report',
+          label: 'Performance Report',
+          icon: Icons.table_chart_rounded,
+        ),
       ]),
     ),
     NavSection(
@@ -358,6 +373,11 @@ class AppNav {
           path: 'cambridge-annual',
           label: 'Annual Result',
           icon: Icons.emoji_events_rounded,
+        ),
+        NavItem(
+          path: 'cambridge-performance-report',
+          label: 'Performance Report',
+          icon: Icons.table_chart_rounded,
         ),
       ]),
     ),
@@ -842,6 +862,11 @@ class AppNav {
           path: 'reportcard',
           label: 'Report Card',
           icon: Icons.description_rounded,
+        ),
+        NavItem(
+          path: 'performance',
+          label: 'My Performance',
+          icon: Icons.insights_rounded,
         ),
         NavItem(
           path: 'homework',

@@ -31,6 +31,7 @@ Map<String, dynamic> examToJson(Exam e) => {
   'name': e.name,
   'subjects': [for (final s in e.subjects) examSubjectToJson(s)],
   'locked': e.locked,
+  if (e.heldOn != null) 'heldOn': e.heldOn!.toIso8601String(),
   if (e.boardGroupId != null) 'boardGroupId': e.boardGroupId,
   if (e.examType != null) 'examType': e.examType,
 };
@@ -48,6 +49,9 @@ Exam examFromJson(Map<String, dynamic> json) => Exam(
       examSubjectFromJson(Map<String, dynamic>.from(s as Map)),
   ],
   locked: json['locked'] as bool? ?? false,
+  heldOn: json['heldOn'] == null
+      ? null
+      : DateTime.tryParse(json['heldOn'] as String),
   boardGroupId: json['boardGroupId'] as String?,
   examType: json['examType'] as String?,
 );
