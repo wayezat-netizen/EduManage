@@ -123,6 +123,10 @@ class _OldStudentRegistrationPageState
         }
       });
       AppSnackbar.success(context, '$fullName registered with academic history.');
+    } catch (e) {
+      // Without this the registration failure was invisible: the exception
+      // escaped as an uncaught async error and the button just did nothing.
+      if (mounted) AppSnackbar.error(context, 'Could not register: $e');
     } finally {
       if (mounted) setState(() => _busy = false);
     }

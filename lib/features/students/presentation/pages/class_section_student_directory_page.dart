@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/widgets.dart';
@@ -82,8 +84,8 @@ class _ClassSectionStudentDirectoryPageState
                       rollNumber: r.rollNo,
                       classId: _selectedClassId,
                       className: currentClass?.name ?? 'Class',
-                      fatherName: 'Guardian of ${r.studentName}',
-                      guardianPhone: '+92 300 1234567',
+                      fatherName: null,
+                      guardianPhone: null,
                       registrationNumber: 'REG-2026-${r.rollNo.padLeft(3, '0')}',
                       status: 'approved',
                     ),
@@ -350,6 +352,25 @@ class _StudentQuickDetailSheet extends StatelessWidget {
 
   final Student student;
 
+  /// Dials the guardian. Falls back to copying the number when the platform
+  /// has no dialer (desktop/web), so the button always does something visible
+  /// instead of failing silently.
+  Future<void> _callGuardian(BuildContext context, String phone) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final uri = Uri(scheme: 'tel', path: phone.replaceAll(' ', ''));
+    var launched = false;
+    try {
+      launched = await launchUrl(uri);
+    } catch (_) {
+      launched = false;
+    }
+    if (launched) return;
+    await Clipboard.setData(ClipboardData(text: phone));
+    messenger.showSnackBar(
+      SnackBar(content: Text('No dialer available — copied $phone')),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).extension<AppTokens>()!;
@@ -442,18 +463,22 @@ class _StudentQuickDetailSheet extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Guardian: ${student.fatherName ?? "Mr. Parent"}',
+                        'Guardian: ${student.fatherName ?? "Not recorded"}',
                         style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: t.text),
                       ),
                       Text(
-                        'Contact: ${student.guardianPhone ?? "+92 300 1234567"}',
+                        'Contact: ${student.guardianPhone ?? "Not recorded"}',
                         style: TextStyle(fontSize: 12, color: t.gray),
                       ),
                     ],
                   ),
                 ),
+                // Disabled when there is no number on file, rather than
+                // rendering a live-looking button over a placeholder.
                 OutlinedButton.icon(
-                  onPressed: () {},
+                  onPressed: (student.guardianPhone ?? '').trim().isEmpty
+                      ? null
+                      : () => _callGuardian(context, student.guardianPhone!.trim()),
                   icon: const Icon(Icons.phone_rounded, size: 14),
                   label: const Text('Call'),
                 ),

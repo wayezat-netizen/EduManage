@@ -22,6 +22,7 @@ export 'dashboard_shell.dart';
 export 'detail_section.dart';
 export 'empty_state.dart';
 export 'fee_category_fields.dart';
+export 'guarded_action.dart';
 export 'loading_shimmer.dart';
 export 'page_scaffold.dart';
 export 'stat_card.dart';

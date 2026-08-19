@@ -231,10 +231,18 @@ class _StaffFormViewState extends ConsumerState<StaffFormView> {
   // ───────────────────────────── uploads ──────────────────────────────────
 
   Future<void> _pickAndUploadPhoto() async {
-    final result = await FilePicker.platform.pickFiles(
-      type: FileType.image,
-      withData: true, // required for web; harmless elsewhere
-    );
+    final FilePickerResult? result;
+    try {
+      result = await FilePicker.platform.pickFiles(
+        type: FileType.image,
+        withData: true, // required for web; harmless elsewhere
+      );
+    } catch (e) {
+      // The picker itself can fail (no platform implementation, permission
+      // denied). Outside the try it escaped uncaught and the button read dead.
+      _toast('Could not open the file picker: $e', error: true);
+      return;
+    }
     final file = result?.files.single;
     final bytes = file?.bytes;
     if (file == null || bytes == null) return;
@@ -261,10 +269,16 @@ class _StaffFormViewState extends ConsumerState<StaffFormView> {
   /// Picks and uploads a certificate/degree document for qualification [i]
   /// (0 or 1). Accepts any file type — degree scans are often PDFs.
   Future<void> _pickAndUploadQualDoc(int i) async {
-    final result = await FilePicker.platform.pickFiles(
-      type: FileType.any,
-      withData: true,
-    );
+    final FilePickerResult? result;
+    try {
+      result = await FilePicker.platform.pickFiles(
+        type: FileType.any,
+        withData: true,
+      );
+    } catch (e) {
+      _toast('Could not open the file picker: $e', error: true);
+      return;
+    }
     final file = result?.files.single;
     final bytes = file?.bytes;
     if (file == null || bytes == null) return;

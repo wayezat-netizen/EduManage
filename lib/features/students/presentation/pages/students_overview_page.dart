@@ -57,11 +57,16 @@ const _classGroups = [
 ];
 
 class StudentsOverviewPage extends ConsumerStatefulWidget {
-  const StudentsOverviewPage({super.key, this.statusFilter});
+  const StudentsOverviewPage({super.key, this.statusFilter, this.initialQuery});
 
   /// When set, the page shows only students in this [StudentStatus] and drops
   /// the Add action (status views are read/manage-only).
   final String? statusFilter;
+
+  /// Seeds the search box — this is how the dashboard's global search hands
+  /// its query over (`/admin/students?q=…`). Without it the page opened
+  /// unfiltered and the search silently did nothing.
+  final String? initialQuery;
 
   @override
   ConsumerState<StudentsOverviewPage> createState() =>
@@ -70,7 +75,26 @@ class StudentsOverviewPage extends ConsumerStatefulWidget {
 
 class _StudentsOverviewPageState extends ConsumerState<StudentsOverviewPage> {
   String? _classId;
-  String _search = '';
+  late String _search = widget.initialQuery?.trim() ?? '';
+  late final TextEditingController _searchController =
+      TextEditingController(text: _search);
+
+  @override
+  void didUpdateWidget(StudentsOverviewPage old) {
+    super.didUpdateWidget(old);
+    // go_router reuses this State when only the query string changes, so a
+    // second search from the dashboard would otherwise keep the first query.
+    if (widget.initialQuery != old.initialQuery) {
+      _search = widget.initialQuery?.trim() ?? '';
+      _searchController.text = _search;
+    }
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
 
   static const _titles = <String, (String, String)>{
     StudentStatus.rejected: (
@@ -145,6 +169,7 @@ class _StudentsOverviewPageState extends ConsumerState<StudentsOverviewPage> {
                 builder: (context, c) {
                   final searchField = AppSearchField(
                     key: ValueKey(_classId),
+                    controller: _searchController,
                     hintText: _classId != null
                         ? 'Search in this class (name, roll #, CNIC)…'
                         : 'Global search by name, roll # or father…',
@@ -156,6 +181,7 @@ class _StudentsOverviewPageState extends ConsumerState<StudentsOverviewPage> {
                     onPressed: () => setState(() {
                       _classId = null;
                       _search = '';
+                      _searchController.clear();
                     }),
                     icon: const Icon(Icons.arrow_back_rounded, size: 16),
                     label: const Text('Back to Sections'),
@@ -386,6 +412,7 @@ class _StudentsOverviewPageState extends ConsumerState<StudentsOverviewPage> {
               onTap: () => setState(() {
                 _classId = cid;
                 _search = '';
+                _searchController.clear();
               }),
               hoverColor: t.royalLight.withValues(alpha: 0.1),
               borderRadius: BorderRadius.circular(t.radiusSm),
@@ -683,9 +710,15 @@ class _RowActions extends ConsumerWidget {
       confirmLabel: 'Confirm',
     );
     if (!ok) return;
-    await ref
-        .read(studentRepositoryProvider)
-        .setStatus(id: student.id, status: status);
+    try {
+      await ref
+          .read(studentRepositoryProvider)
+          .setStatus(id: student.id, status: status);
+    } catch (e) {
+      // A refused write must never be reported as a change that happened.
+      if (context.mounted) AppSnackbar.error(context, 'Could not update: $e');
+      return;
+    }
     ref.invalidate(studentsProvider);
     if (context.mounted) {
       AppSnackbar.success(context, '${student.fullName} updated.');
@@ -701,7 +734,12 @@ class _RowActions extends ConsumerWidget {
       destructive: true,
     );
     if (!ok) return;
-    await ref.read(studentRepositoryProvider).deleteStudent(student.id);
+    try {
+      await ref.read(studentRepositoryProvider).deleteStudent(student.id);
+    } catch (e) {
+      if (context.mounted) AppSnackbar.error(context, 'Could not delete: $e');
+      return;
+    }
     ref.invalidate(studentsProvider);
     if (context.mounted) {
       AppSnackbar.success(context, '${student.fullName} deleted.');

@@ -309,8 +309,11 @@ class StudentPerformanceView extends StatelessWidget {
                 label: 'Print Result',
                 icon: Icons.print_outlined,
                 variant: AppButtonVariant.ghost,
-                onPressed: () =>
-                    printStudentPerformance(data: data, row: row),
+                onPressed: () => guardedAction(
+                      context,
+                      () => printStudentPerformance(data: data, row: row),
+                      failureMessage: 'Could not print the sheet',
+                    ),
               ),
             ],
           ),

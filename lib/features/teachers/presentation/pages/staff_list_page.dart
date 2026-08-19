@@ -398,12 +398,17 @@ class _StaffListPageState extends ConsumerState<StaffListPage> {
       destructive: markingLeft,
     );
     if (!confirmed) return;
-    await ref
-        .read(staffListControllerProvider.notifier)
-        .setStatus(
-          staffId: staff.id,
-          status: markingLeft ? StaffStatus.left : StaffStatus.active,
-        );
+    try {
+      await ref
+          .read(staffListControllerProvider.notifier)
+          .setStatus(
+            staffId: staff.id,
+            status: markingLeft ? StaffStatus.left : StaffStatus.active,
+          );
+    } catch (e) {
+      if (mounted) AppSnackbar.error(context, 'Could not update the status: $e');
+      return;
+    }
     if (!mounted) return;
     AppSnackbar.success(
       context,

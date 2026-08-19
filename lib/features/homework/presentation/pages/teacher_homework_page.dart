@@ -160,19 +160,23 @@ class _TeacherHomeworkPageState extends ConsumerState<TeacherHomeworkPage> {
                   ),
                   const SizedBox(height: 10),
                   OutlinedButton.icon(
-                    onPressed: () async {
-                      final result = await FilePicker.platform.pickFiles(
-                        type: FileType.custom,
-                        allowedExtensions: const ['pdf'],
-                        withData: true,
-                      );
-                      if (result != null && result.files.isNotEmpty) {
-                        setLocal(() {
-                          attachmentName = result.files.first.name;
-                          attachmentBytes = result.files.first.bytes;
-                        });
-                      }
-                    },
+                    onPressed: () => guardedAction(
+                      context,
+                      () async {
+                        final result = await FilePicker.platform.pickFiles(
+                          type: FileType.custom,
+                          allowedExtensions: const ['pdf'],
+                          withData: true,
+                        );
+                        if (result != null && result.files.isNotEmpty) {
+                          setLocal(() {
+                            attachmentName = result.files.first.name;
+                            attachmentBytes = result.files.first.bytes;
+                          });
+                        }
+                      },
+                      failureMessage: 'Could not open the file picker',
+                    ),
                     icon: const Icon(Icons.picture_as_pdf_rounded, size: 18),
                     label: Text(attachmentName ?? 'Attach PDF'),
                   ),

@@ -11,6 +11,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../../app/di/providers.dart';
+import '../../../../core/config/app_config.dart';
 import '../../../../core/widgets/widgets.dart';
 import '../../domain/entities/student.dart';
 import '../../domain/repositories/student_repository.dart';
@@ -180,12 +182,17 @@ class StudentFormDialog extends ConsumerWidget {
       // banane ke liye backfill function ko trigger karo. addStudent void
       // return karti hai (naya id nahi milta), is liye backfill khud un
       // students ko dhoond leti hai jinke abhi tak profile/login nahi bana.
-      try {
-        await Supabase.instance.client.functions.invoke(
-          'backfill-student-logins',
-        );
-      } catch (e) {
-        debugPrint('backfill-student-logins failed: $e');
+      // Only when there is a backend to call: reading `Supabase.instance`
+      // uninitialised throws, so offline every admission raised an exception
+      // here before the catch swallowed it.
+      if (AppConfig.isConfigured && supabaseIsReady) {
+        try {
+          await Supabase.instance.client.functions.invoke(
+            'backfill-student-logins',
+          );
+        } catch (e) {
+          debugPrint('backfill-student-logins failed: $e');
+        }
       }
     }
     ref.invalidate(studentsProvider);

@@ -121,6 +121,25 @@ class _SendSmsPageState extends ConsumerState<SendSmsPage> {
     }).join(' ');
   }
 
+  /// The display name for a class id, resolved from the SAME list the class
+  /// dropdown was built from ([classesListProvider]).
+  ///
+  /// It used to look the id up in the offline `seedClasses` with a bare
+  /// `firstWhere`. Once the roster comes from the school database the dropdown
+  /// offers Supabase `sections` ids, which are not in the seed — so choosing a
+  /// class and pressing Send threw a StateError and the button did nothing.
+  String _classNameFor(String? id) {
+    if (id == null) return '';
+    for (final c in ref.read(classesListProvider).valueOrNull ?? const []) {
+      if (c['id'] == id) return (c['name'] as String?) ?? id;
+    }
+    for (final c in roster.seedClasses) {
+      if (c.id == id) return c.name;
+    }
+    return id;
+  }
+
+
   Future<void> _send() async {
     final messageText = _messageController.text.trim();
     if (messageText.isEmpty) {
@@ -145,7 +164,7 @@ class _SendSmsPageState extends ConsumerState<SendSmsPage> {
         AppSnackbar.error(context, 'Please select a target class.');
         return;
       }
-      final className = roster.seedClasses.firstWhere((c) => c.id == _selectedClassId).name;
+      final className = _classNameFor(_selectedClassId);
       final classStudents = students.where((s) => s.classId == _selectedClassId && s.status == StudentStatus.active).toList();
 
       if (_targetMode == 'class') {
@@ -169,7 +188,7 @@ class _SendSmsPageState extends ConsumerState<SendSmsPage> {
           AppSnackbar.error(context, 'Please select a class to find the Class Teacher.');
           return;
         }
-        final className = roster.seedClasses.firstWhere((c) => c.id == _selectedClassId).name;
+        final className = _classNameFor(_selectedClassId);
         Staff? classTeacher;
         for (final s in staffList) {
           if (s.status == StaffStatus.active && s.classTeacherOf == className) {
@@ -192,7 +211,7 @@ class _SendSmsPageState extends ConsumerState<SendSmsPage> {
           AppSnackbar.error(context, 'Please select at least one normal teacher.');
           return;
         }
-        final className = roster.seedClasses.firstWhere((c) => c.id == _selectedClassId).name;
+        final className = _classNameFor(_selectedClassId);
         recipientCount = _selectedTeacherIds.length;
         final selectedNames = staffList
             .where((s) => _selectedTeacherIds.contains(s.id))
@@ -239,13 +258,22 @@ class _SendSmsPageState extends ConsumerState<SendSmsPage> {
       return;
     }
 
-    await ref.read(smsControllerProvider.notifier).send(
-          recipientGroup: widget.recipientGroup,
-          category: _category,
-          message: messageText,
-          recipientCount: recipientCount,
-          targetDescription: targetDescription,
-        );
+    // A send that throws must not fall through to the success message — the
+    // failure would otherwise be invisible (an uncaught async error in a
+    // button callback only reaches the console).
+    try {
+      await ref.read(smsControllerProvider.notifier).send(
+            recipientGroup: widget.recipientGroup,
+            category: _category,
+            message: messageText,
+            recipientCount: recipientCount,
+            targetDescription: targetDescription,
+          );
+    } catch (e) {
+      if (!mounted) return;
+      AppSnackbar.error(context, 'Could not send the SMS: $e');
+      return;
+    }
 
     if (!mounted) return;
     _messageController.clear();
@@ -519,7 +547,7 @@ class _SendSmsPageState extends ConsumerState<SendSmsPage> {
             const SizedBox(height: 12),
             Builder(
               builder: (context) {
-                final className = roster.seedClasses.firstWhere((c) => c.id == _selectedClassId).name;
+                final className = _classNameFor(_selectedClassId);
                 Staff? classTeacher;
                 for (final s in staffList) {
                   if (s.status == StaffStatus.active && s.classTeacherOf == className) {

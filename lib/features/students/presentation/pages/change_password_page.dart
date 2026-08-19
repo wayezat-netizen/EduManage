@@ -57,6 +57,9 @@ class _ChangePasswordPageState extends ConsumerState<ChangePasswordPage> {
         );
       }
       return;
+    } catch (e) {
+      if (mounted) AppSnackbar.error(context, 'Could not reset the password: $e');
+      return;
     }
     ref.invalidate(studentsProvider);
     if (!mounted) return;

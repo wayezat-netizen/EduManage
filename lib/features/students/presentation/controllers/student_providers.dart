@@ -17,7 +17,9 @@ import '../../data/repositories/mock/mock_registration_repository.dart';
 import '../../data/repositories/mock/mock_student_data.dart';
 import '../../data/repositories/mock/mock_student_repository.dart';
 import '../../data/repositories/mock/mock_transfer_repository.dart';
+import '../../data/repositories/remote_first_registration_repository.dart';
 import '../../data/repositories/remote_first_student_repository.dart';
+import '../../data/repositories/supabase/supabase_registration_repository.dart';
 import '../../data/repositories/supabase/supabase_student_repository.dart';
 import '../../domain/entities/registration.dart';
 import '../../domain/entities/student.dart';
@@ -29,9 +31,15 @@ import '../../domain/repositories/transfer_repository.dart';
 final studentRepositoryProvider = Provider<StudentRepository>((ref) {
   final offline = MockStudentRepository();
   if (!AppConfig.isConfigured || !supabaseIsReady) return offline;
+  final client = ref.watch(supabaseClientProvider);
+  // `isSignedIn` must be supplied here, not just declared: without it a school
+  // whose `students` table is still empty falls back to the offline store and
+  // every admission is written locally while the UI reports success.
   return RemoteFirstStudentRepository(
-    SupabaseStudentRepository(ref.watch(supabaseClientProvider)),
+    SupabaseStudentRepository(client),
     offline,
+    isSignedIn: () => client.auth.currentUser != null,
+    sessionKey: () => client.auth.currentUser?.id,
   );
 });
 
@@ -45,9 +53,17 @@ final studentsAreRemoteProvider = FutureProvider<bool>((ref) async {
 });
 
 /// Admission-pipeline repository (Stage-1 registrations + queue actions).
-final registrationRepositoryProvider = Provider<RegistrationRepository>(
-  (ref) => MockRegistrationRepository(),
-);
+final registrationRepositoryProvider = Provider<RegistrationRepository>((ref) {
+  final offline = MockRegistrationRepository();
+  if (!AppConfig.isConfigured || !supabaseIsReady) return offline;
+  final client = ref.watch(supabaseClientProvider);
+  return RemoteFirstRegistrationRepository(
+    SupabaseRegistrationRepository(client),
+    offline,
+    isSignedIn: () => client.auth.currentUser != null,
+    sessionKey: () => client.auth.currentUser?.id,
+  );
+});
 
 /// Every student (enrolled + exited). Non-autoDispose so an admission Approve
 /// in another screen is reflected when the Students list is next read.

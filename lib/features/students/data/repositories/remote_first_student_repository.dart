@@ -15,19 +15,49 @@ import '../../domain/entities/student.dart';
 import '../../domain/repositories/student_repository.dart';
 
 class RemoteFirstStudentRepository implements StudentRepository {
-  RemoteFirstStudentRepository(this._remote, this._offline);
+  RemoteFirstStudentRepository(
+    this._remote,
+    this._offline, {
+    this.isSignedIn,
+    this.sessionKey,
+  });
+
+  /// Whether a real school user is signed in. A signed-in session is the
+  /// authority on which backend to use — see [_resolve].
+  final bool Function()? isSignedIn;
+
+  /// Identifies the current session (the auth user id). The resolution is
+  /// re-made whenever this changes, so signing in — or switching accounts —
+  /// never leaves the app pinned to the backend that the *previous* session
+  /// resolved to. Without it a repository built before login stayed on the
+  /// offline store for the rest of the run, and every write made after login
+  /// was persisted locally while the UI reported success.
+  final String? Function()? sessionKey;
 
   final StudentRepository _remote;
   final StudentRepository _offline;
 
   Future<StudentRepository>? _resolved;
+  String? _resolvedFor;
 
-  Future<StudentRepository> _source() => _resolved ??= _resolve();
+  Future<StudentRepository> _source() {
+    final key = sessionKey?.call();
+    if (_resolved == null || key != _resolvedFor) {
+      _resolvedFor = key;
+      _resolved = _resolve();
+    }
+    return _resolved!;
+  }
 
   Future<StudentRepository> _resolve() async {
     try {
       final rows = await _remote.getStudents();
-      return rows.isEmpty ? _offline : _remote;
+      // An EMPTY roster is not a reason to fall back when a school user is
+      // signed in: a school whose roster has not been entered yet would
+      // otherwise have every admission written to the offline store instead
+      // of the database, silently. Only an unreadable database falls back.
+      if (rows.isNotEmpty) return _remote;
+      return (isSignedIn?.call() ?? false) ? _remote : _offline;
     } catch (_) {
       // Unreachable / unauthenticated / schema drift — fall back rather than
       // leaving every roster-driven screen in an error state.

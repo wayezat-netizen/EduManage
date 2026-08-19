@@ -33,7 +33,12 @@ class _SubjectsListScreenState extends ConsumerState<SubjectsListScreen> {
   // cards (Total Subjects) bhi list ke sath sync ho kar refresh hon.
   void _reload() {
     ref.invalidate(schoolCountsProvider);
-    setState(() => _future = _repo.fetchSubjects());
+    // Block body, not an arrow: `setState(() => _future = ...)` returns the
+    // Future from the assignment, which setState rejects — the Refresh button
+    // (and every post-save reload) threw instead of reloading.
+    setState(() {
+      _future = _repo.fetchSubjects();
+    });
   }
 
   @override

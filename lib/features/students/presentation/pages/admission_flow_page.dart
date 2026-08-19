@@ -637,13 +637,13 @@ class _AdmissionFlowPageState extends ConsumerState<AdmissionFlowPage> {
               label: 'Print Challan',
               icon: Icons.print_rounded,
               variant: AppButtonVariant.ghost,
-              onPressed: () => printChallan(data),
+              onPressed: () => guardedAction(context, () => printChallan(data), failureMessage: 'Could not print the challan'),
             ),
             AppButton(
               label: 'Download PDF',
               icon: Icons.download_rounded,
               variant: AppButtonVariant.ghost,
-              onPressed: () => downloadChallan(data),
+              onPressed: () => guardedAction(context, () => downloadChallan(data), failureMessage: 'Could not download the challan'),
             ),
             AppButton(
               label: 'Continue to Approval',

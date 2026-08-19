@@ -143,19 +143,28 @@ class _HomeworkCard extends ConsumerWidget {
   }
 
   Future<void> _pickAndSubmit(BuildContext context, WidgetRef ref) async {
-    final result = await FilePicker.platform.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: const ['pdf', 'doc', 'docx'],
-      withData: false,
-    );
+    final FilePickerResult? result;
+    try {
+      result = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: const ['pdf', 'doc', 'docx'],
+        withData: false,
+      );
+    } catch (e) {
+      if (context.mounted) AppSnackbar.error(context, 'Could not open the file picker: $e');
+      return;
+    }
     if (result == null || result.files.isEmpty) return;
-    await ref.read(homeworkSubmissionControllerProvider.notifier).submit(
+    final error = await ref.read(homeworkSubmissionControllerProvider.notifier).submit(
           homeworkId: item.id,
           studentId: studentId,
           studentName: studentName,
           fileName: result.files.first.name,
           dueDate: item.dueDate,
         );
-    if (context.mounted) AppSnackbar.success(context, 'Homework submitted.');
+    if (!context.mounted) return;
+    error == null
+        ? AppSnackbar.success(context, 'Homework submitted.')
+        : AppSnackbar.error(context, 'Could not submit: $error');
   }
 }

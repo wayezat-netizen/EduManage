@@ -76,7 +76,6 @@ import '../../features/messaging/presentation/pages/teacher_messages_page.dart';
 import '../../features/messaging/presentation/pages/admin_messages_page.dart';
 import '../../features/settings/presentation/pages/settings_page.dart';
 import '../../features/settings/presentation/pages/my_profile_page.dart';
-import '../../features/timetable/presentation/pages/timetable_page.dart';
 import '../../features/timetable/presentation/pages/teacher_timetable_route.dart';
 import '../../features/school_setup/presentation/pages/sections_page.dart';
 import '../../features/school_setup/presentation/pages/classes_page.dart';
@@ -372,7 +371,10 @@ Widget _pageFor(AppRole role, NavItem item, GoRouterState state) =>
   // Admin (unowned surface, §4D) — generic skeleton dashboard for now.
   (AppRole.admin, 'dashboard') => const DashboardPage(),
   (AppRole.admin, 'school-profile') => const SchoolDirectoryPage(),
-  (AppRole.admin, 'students') => const StudentsOverviewPage(),
+  // The dashboard's global search hands its query over as `?q=`.
+  (AppRole.admin, 'students') => StudentsOverviewPage(
+    initialQuery: state.uri.queryParameters['q'],
+  ),
   // Admission pipeline (audit §B.2): Registration (stage 1) → Admission queue
   // (stage 2, approve/reject/reconsider).
   (AppRole.admin, 'registration') => const RegistrationPage(),

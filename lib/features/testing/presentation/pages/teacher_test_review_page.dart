@@ -120,14 +120,21 @@ class TeacherTestReviewPage extends ConsumerWidget {
                 );
                 return;
               }
-              await ref
-                  .read(testSubmissionControllerProvider.notifier)
-                  .gradeTest(
-                    submissionId: s.id,
-                    studentId: s.studentId,
-                    marksObtained: marks,
-                    remarks: remarksCtrl.text.trim(),
-                  );
+              try {
+                await ref
+                    .read(testSubmissionControllerProvider.notifier)
+                    .gradeTest(
+                      submissionId: s.id,
+                      studentId: s.studentId,
+                      marksObtained: marks,
+                      remarks: remarksCtrl.text.trim(),
+                    );
+              } catch (e) {
+                if (context.mounted) {
+                  AppSnackbar.error(context, 'Could not save the grade: $e');
+                }
+                return;
+              }
               if (!context.mounted) return;
               Navigator.pop(dialog);
               AppSnackbar.success(context, 'Grade saved.');

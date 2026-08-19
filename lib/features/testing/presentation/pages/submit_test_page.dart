@@ -31,7 +31,7 @@ class SubmitTestPage extends ConsumerWidget {
       data: (student) {
         final classId = student?.classId;
         final className = student?.className;
-        if (classId == null || studentId == null) {
+        if (classId == null || studentId.isEmpty) {
           return const Padding(
             padding: EdgeInsets.all(24),
             child: EmptyState(
@@ -162,16 +162,20 @@ class SubmitTestPage extends ConsumerWidget {
                 ),
                 const SizedBox(height: 14),
                 OutlinedButton.icon(
-                  onPressed: () async {
-                    final result = await FilePicker.platform.pickFiles(
-                      type: FileType.custom,
-                      allowedExtensions: const ['pdf', 'doc', 'docx', 'jpg', 'png'],
-                      withData: false,
-                    );
-                    if (result != null && result.files.isNotEmpty) {
-                      setLocal(() => fileName = result.files.first.name);
-                    }
-                  },
+                  onPressed: () => guardedAction(
+                    context,
+                    () async {
+                      final result = await FilePicker.platform.pickFiles(
+                        type: FileType.custom,
+                        allowedExtensions: const ['pdf', 'doc', 'docx', 'jpg', 'png'],
+                        withData: false,
+                      );
+                      if (result != null && result.files.isNotEmpty) {
+                        setLocal(() => fileName = result.files.first.name);
+                      }
+                    },
+                    failureMessage: 'Could not open the file picker',
+                  ),
                   icon: const Icon(Icons.attach_file_rounded, size: 18),
                   label: Text(fileName ?? 'Choose file'),
                 ),
@@ -189,16 +193,23 @@ class SubmitTestPage extends ConsumerWidget {
                   AppSnackbar.warning(context, 'Choose a file first.');
                   return;
                 }
-                await ref
-                    .read(testSubmissionControllerProvider.notifier)
-                    .submitTest(
-                      studentId: studentId,
-                      studentName: studentName,
-                      classId: classId,
-                      className: className,
-                      subjectName: subject,
-                      fileName: fileName!,
-                    );
+                try {
+                  await ref
+                      .read(testSubmissionControllerProvider.notifier)
+                      .submitTest(
+                        studentId: studentId,
+                        studentName: studentName,
+                        classId: classId,
+                        className: className,
+                        subjectName: subject,
+                        fileName: fileName!,
+                      );
+                } catch (e) {
+                  if (context.mounted) {
+                    AppSnackbar.error(context, 'Could not submit: $e');
+                  }
+                  return;
+                }
                 if (!context.mounted) return;
                 Navigator.pop(dialogContext);
                 AppSnackbar.success(context, 'Test submitted for $subject.');

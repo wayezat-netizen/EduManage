@@ -366,7 +366,7 @@ class _PayViewState extends ConsumerState<_PayView> {
             label: 'Download PDF',
             icon: Icons.download_rounded,
             variant: AppButtonVariant.ghost,
-            onPressed: () => _downloadPayslip(r),
+            onPressed: () => guardedAction(context, () => _downloadPayslip(r), failureMessage: 'Could not download the payslip'),
           ),
           AppButton(label: 'Close', variant: AppButtonVariant.text, onPressed: () => Navigator.pop(context)),
         ],

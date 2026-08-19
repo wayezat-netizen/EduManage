@@ -340,9 +340,16 @@ class AdministratorPage extends ConsumerWidget {
       destructive: true,
     );
     if (!ok) return;
-    await ref
-        .read(staffListControllerProvider.notifier)
-        .updateStaff(s.copyWith(privilege: StaffPrivilege.none));
+    try {
+      await ref
+          .read(staffListControllerProvider.notifier)
+          .updateStaff(s.copyWith(privilege: StaffPrivilege.none));
+    } catch (e) {
+      if (context.mounted) {
+        AppSnackbar.error(context, 'Could not revoke access: $e');
+      }
+      return;
+    }
     if (context.mounted) {
       AppSnackbar.success(context, 'Admin access revoked for ${s.fullName}.');
     }

@@ -187,8 +187,15 @@ class _RowActions extends ConsumerWidget {
       confirmLabel: 'Approve',
     );
     if (!ok) return;
-    final students = ref.read(studentRepositoryProvider);
-    await ref.read(registrationRepositoryProvider).approve(reg.id, students);
+    try {
+      final students = ref.read(studentRepositoryProvider);
+      await ref.read(registrationRepositoryProvider).approve(reg.id, students);
+    } catch (e) {
+      // A refused write (RLS, schema drift) used to escape into the framework
+      // and leave the queue looking as though nothing had happened.
+      if (context.mounted) AppSnackbar.error(context, 'Approval failed: $e');
+      return;
+    }
     ref.invalidate(registrationsProvider);
     ref.invalidate(studentsProvider);
     if (context.mounted) AppSnackbar.success(context, '$_name admitted.');
@@ -219,7 +226,12 @@ class _RowActions extends ConsumerWidget {
       confirmLabel: 'Reconsider',
     );
     if (!ok) return;
-    await ref.read(registrationRepositoryProvider).reconsider(reg.id);
+    try {
+      await ref.read(registrationRepositoryProvider).reconsider(reg.id);
+    } catch (e) {
+      if (context.mounted) AppSnackbar.error(context, 'Could not move: $e');
+      return;
+    }
     ref.invalidate(registrationsProvider);
     if (context.mounted) {
       AppSnackbar.success(context, '$_name moved to reconsider.');
@@ -234,7 +246,12 @@ class _RowActions extends ConsumerWidget {
       confirmLabel: 'Re-Open',
     );
     if (!ok) return;
-    await ref.read(registrationRepositoryProvider).reopen(reg.id);
+    try {
+      await ref.read(registrationRepositoryProvider).reopen(reg.id);
+    } catch (e) {
+      if (context.mounted) AppSnackbar.error(context, 'Could not re-open: $e');
+      return;
+    }
     ref.invalidate(registrationsProvider);
     if (context.mounted) AppSnackbar.success(context, '$_name re-opened.');
   }

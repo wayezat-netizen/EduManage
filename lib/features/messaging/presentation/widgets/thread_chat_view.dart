@@ -71,7 +71,17 @@ class _ThreadChatViewState extends ConsumerState<ThreadChatView> {
           senderRole: widget.selfRole,
           body: text,
         );
-    if (ok) _scrollToBottom();
+    if (!mounted) return;
+    if (ok) {
+      _scrollToBottom();
+      return;
+    }
+    // The field was cleared optimistically — put the text back and say so,
+    // rather than letting a failed send look like a delivered one.
+    _controller.text = text;
+    _controller.selection = TextSelection.collapsed(offset: text.length);
+    final err = ref.read(messageComposerControllerProvider).error;
+    AppSnackbar.error(context, 'Message not sent${err == null ? '' : ': $err'}');
   }
 
   @override

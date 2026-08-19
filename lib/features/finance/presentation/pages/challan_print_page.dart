@@ -36,7 +36,7 @@ class ChallanPrintPage extends ConsumerWidget {
                     icon: const Icon(Icons.print_rounded),
                     onPressed: challans.isEmpty
                         ? null
-                        : () => printChallans(challans),
+                        : () => guardedAction(context, () => printChallans(challans), failureMessage: 'Could not print'),
                   );
                 },
               ) ??
@@ -71,7 +71,7 @@ class ChallanPrintPage extends ConsumerWidget {
                       ),
                     ),
                     FilledButton.icon(
-                      onPressed: () => printChallans(challans),
+                      onPressed: () => guardedAction(context, () => printChallans(challans), failureMessage: 'Could not print'),
                       icon: const Icon(Icons.print_rounded),
                       label: const Text('Print'),
                     ),

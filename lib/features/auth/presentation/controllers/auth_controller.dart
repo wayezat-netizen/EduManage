@@ -106,6 +106,9 @@ class AuthController extends AsyncNotifier<AppUser?> {
         ? user.needsPasswordChange
         : isDefault && !isTesting;
     final resolvedUser = user.copyWith(needsPasswordChange: mustChange);
+    // A fresh session must not inherit the previous one's roster/queue caches,
+    // nor the backend those caches resolved against.
+    _clearSessionScopedCaches();
     state = AsyncData(resolvedUser);
     return null;
   }
@@ -222,9 +225,23 @@ class AuthController extends AsyncNotifier<AppUser?> {
     state = AsyncData(current.copyWith(fullName: fullName, email: email));
   }
 
+  /// Drops every cache that is scoped to the signed-in identity.
+  ///
+  /// The roster, admission queue and transfer providers are deliberately
+  /// non-autoDispose so that a write on one screen is visible on the next, but
+  /// that also means they survive a sign-out — the next user would otherwise
+  /// open the portal on the previous user's data, and writes would still be
+  /// routed to the backend the previous session resolved to.
+  void _clearSessionScopedCaches() {
+    ref.invalidate(std_prov.studentRepositoryProvider);
+    ref.invalidate(std_prov.registrationRepositoryProvider);
+    ref.invalidate(std_prov.transferRepositoryProvider);
+  }
+
   Future<void> signOut() async {
     await ref.read(authRepositoryProvider).signOut();
     state = const AsyncData(null);
+    _clearSessionScopedCaches();
   }
 
   Future<Failure?> changePassword({

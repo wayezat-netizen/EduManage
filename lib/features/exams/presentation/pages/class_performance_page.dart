@@ -358,7 +358,11 @@ class ClassPerformanceReportPage extends ConsumerWidget {
               label: 'Print Result',
               icon: Icons.print_outlined,
               variant: AppButtonVariant.ghost,
-              onPressed: () => printClassPerformance(data),
+              onPressed: () => guardedAction(
+                context,
+                () => printClassPerformance(data),
+                failureMessage: 'Could not print the result',
+              ),
             ),
           ],
         ),

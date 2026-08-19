@@ -473,7 +473,14 @@ class _AssignmentTable extends ConsumerWidget {
       destructive: true,
     );
     if (!ok) return;
-    await ref.read(staffRepositoryProvider).removeAssignment(a.id);
+    try {
+      await ref.read(staffRepositoryProvider).removeAssignment(a.id);
+    } catch (e) {
+      if (context.mounted) {
+        AppSnackbar.error(context, 'Could not remove the assignment: $e');
+      }
+      return;
+    }
     ref.invalidate(teacherAssignmentsProvider(staff.id));
     if (context.mounted) AppSnackbar.success(context, 'Assignment removed.');
   }

@@ -584,12 +584,16 @@ class TeacherDashboardPage extends ConsumerWidget {
           FilledButton(
             onPressed: () async {
               if (titleCtrl.text.trim().isEmpty) return;
-              await ref.read(noticesControllerProvider.notifier).addNotice(
-                    title: titleCtrl.text.trim(),
-                    body: bodyCtrl.text.trim(),
-                    audience: 'students',
-                  );
-              if (dialogContext.mounted) Navigator.pop(dialogContext);
+              final ok = await guardedAction(
+                dialogContext,
+                () => ref.read(noticesControllerProvider.notifier).addNotice(
+                      title: titleCtrl.text.trim(),
+                      body: bodyCtrl.text.trim(),
+                      audience: 'students',
+                    ),
+                failureMessage: 'Could not post the notice',
+              );
+              if (ok && dialogContext.mounted) Navigator.pop(dialogContext);
             },
             child: const Text('Post'),
           ),
@@ -828,13 +832,19 @@ class TeacherDashboardPage extends ConsumerWidget {
             onPressed: () async {
               final marks = double.tryParse(marksCtrl.text.trim());
               if (marks == null) return;
-              await ref.read(testSubmissionControllerProvider.notifier).gradeTest(
-                    submissionId: s.id,
-                    studentId: s.studentId,
-                    marksObtained: marks,
-                    remarks: remarksCtrl.text.trim(),
-                  );
-              if (dialogContext.mounted) Navigator.pop(dialogContext);
+              final ok = await guardedAction(
+                dialogContext,
+                () => ref
+                    .read(testSubmissionControllerProvider.notifier)
+                    .gradeTest(
+                      submissionId: s.id,
+                      studentId: s.studentId,
+                      marksObtained: marks,
+                      remarks: remarksCtrl.text.trim(),
+                    ),
+                failureMessage: 'Could not save the grade',
+              );
+              if (ok && dialogContext.mounted) Navigator.pop(dialogContext);
             },
             child: const Text('Save Grade'),
           ),

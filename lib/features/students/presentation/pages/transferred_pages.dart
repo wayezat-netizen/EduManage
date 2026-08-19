@@ -83,8 +83,15 @@ class TransferredInPage extends ConsumerWidget {
       confirmLabel: 'Add',
     );
     if (!ok) return;
-    final students = ref.read(studentRepositoryProvider);
-    await ref.read(transferRepositoryProvider).finalizeIncoming(t.id, students);
+    try {
+      final students = ref.read(studentRepositoryProvider);
+      await ref
+          .read(transferRepositoryProvider)
+          .finalizeIncoming(t.id, students);
+    } catch (e) {
+      if (context.mounted) AppSnackbar.error(context, 'Could not enrol: $e');
+      return;
+    }
     ref.invalidate(transfersProvider);
     ref.invalidate(studentsProvider);
     if (context.mounted) {
@@ -136,7 +143,13 @@ class _TransferredOutPageState extends ConsumerState<TransferredOutPage> {
   }
 
   Future<void> _viewProfile(StudentTransfer t) async {
-    final students = await ref.read(studentRepositoryProvider).getStudents();
+    final List<Student> students;
+    try {
+      students = await ref.read(studentRepositoryProvider).getStudents();
+    } catch (e) {
+      if (mounted) AppSnackbar.error(context, 'Could not load the roster: $e');
+      return;
+    }
     final match = students.cast<Student?>().firstWhere(
       (s) => s?.id == t.studentId || s?.fullName == t.studentName,
       orElse: () => null,

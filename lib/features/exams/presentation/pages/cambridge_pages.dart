@@ -13,6 +13,7 @@ import '../../../attendance/data/repositories/mock/mock_attendance_data.dart'
     as roster;
 import '../../domain/entities/enrichment.dart';
 import '../controllers/exam_providers.dart';
+import '../controllers/exam_list_controller.dart';
 
 /// Cambridge exam-type vocabulary (audit §B.3 — differs from Board/Middle).
 const _cambridgeExamTypes = <String>[
@@ -95,11 +96,15 @@ class _StartCambridgeExamPageState
   }
 
   Future<void> _create() async {
-    final cls = roster.seedClasses.firstWhere((c) => c.id == _classId);
+    final cls = roster.seedClasses.where((c) => c.id == _classId).firstOrNull;
+    if (cls == null) {
+      AppSnackbar.error(context, 'Pick a class first.');
+      return;
+    }
     final subjects = await ref
         .read(subjectCatalogRepositoryProvider)
         .fetchSubjects(CurriculumType.cambridge);
-    await ref
+    final result = await ref
         .read(examRepositoryProvider)
         .createExam(
           curriculumType: CurriculumType.cambridge,
@@ -111,8 +116,11 @@ class _StartCambridgeExamPageState
           examType: _examType,
         );
     if (!mounted) return;
-    _name.clear();
-    AppSnackbar.success(context, 'Cambridge exam created.');
+    result.match((failure) => AppSnackbar.error(context, failure.message), (_) {
+      _name.clear();
+      ref.invalidate(examListControllerProvider(CurriculumType.cambridge));
+      AppSnackbar.success(context, 'Cambridge exam created.');
+    });
   }
 }
 
@@ -151,10 +159,14 @@ class CambridgeAddStudentsPage extends ConsumerWidget {
                   icon: Icons.delete_outline_rounded,
                   tooltip: 'Remove enrollment',
                   danger: true,
-                  onPressed: () async {
-                    await ref.read(cambridgeRepositoryProvider).unenroll(e.id);
-                    ref.invalidate(cambridgeEnrollmentsProvider);
-                  },
+                  onPressed: () => guardedAction(
+                    context,
+                    () async {
+                      await ref.read(cambridgeRepositoryProvider).unenroll(e.id);
+                      ref.invalidate(cambridgeEnrollmentsProvider);
+                    },
+                    failureMessage: 'Could not remove the enrollment',
+                  ),
                 ),
               ]),
             ),

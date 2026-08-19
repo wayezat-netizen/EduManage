@@ -15,6 +15,7 @@ import '../../support/hive_test_env.dart';
 void main() {
   // The repositories under test are Hive-backed, so the boxes must be open.
   useHiveTestBoxes();
+  _pipelineRoundTrip();
 
   group('admission pipeline', () {
     test('submitRegistration adds a pending row', () async {
@@ -110,5 +111,42 @@ void main() {
           .length;
       expect(after, before + 1);
     });
+  });
+}
+
+/// End to end on the offline path: submit → the queue holds it pending →
+/// approve → the roster holds the student and the applicant reads approved.
+void _pipelineRoundTrip() {
+  test('a submitted registration survives to an approved student', () async {
+    final regs = MockRegistrationRepository();
+    final students = MockStudentRepository();
+    final before = (await students.getStudents()).length;
+
+    await regs.submitRegistration(
+      const RegistrationInput(
+        bFormCnic: '42101-1111111-1',
+        firstName: 'Nayab',
+        lastName: 'Iqbal',
+        classId: 'g-class-1',
+        sectionId: 'sec-junior',
+      ),
+    );
+    final submitted = (await regs.fetchRegistrations()).last;
+    expect(submitted.status, RegistrationStatus.pending);
+    expect(submitted.firstName, 'Nayab');
+
+    await regs.approve(submitted.id, students);
+
+    final roster = await students.getStudents();
+    expect(roster.length, before + 1);
+    final created = roster.firstWhere((s) => s.fullName == 'Nayab Iqbal');
+    expect(created.classId, 'g-class-1');
+    expect(created.registrationNumber, submitted.id.toUpperCase());
+    expect(
+      (await regs.fetchRegistrations())
+          .firstWhere((r) => r.id == submitted.id)
+          .status,
+      RegistrationStatus.approved,
+    );
   });
 }

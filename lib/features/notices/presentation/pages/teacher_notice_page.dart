@@ -157,27 +157,36 @@ class _TeacherComposeDialogState extends ConsumerState<_TeacherComposeDialog> {
       return;
     }
     setState(() => _submitting = true);
-    await ref
-        .read(noticesControllerProvider.notifier)
-        .addNotice(
-          title: _title.text.trim(),
-          body: _body.text.trim(),
-          audience: 'students', // teachers post to students only
-          noticeType: _type,
-          category: _typeLabel(_type),
-          priority: _priority,
-          subject: _subject,
-          targetClass: _class,
-          targetSection: _section.text.trim().isEmpty
-              ? null
-              : _section.text.trim(),
-          dueDate: _due,
-          attachmentName: _attachment.text.trim().isEmpty
-              ? null
-              : _attachment.text.trim(),
-          createdBy: widget.teacherName,
-          createdByRole: 'teacher',
-        );
+    try {
+      await ref
+          .read(noticesControllerProvider.notifier)
+          .addNotice(
+            title: _title.text.trim(),
+            body: _body.text.trim(),
+            audience: 'students', // teachers post to students only
+            noticeType: _type,
+            category: _typeLabel(_type),
+            priority: _priority,
+            subject: _subject,
+            targetClass: _class,
+            targetSection: _section.text.trim().isEmpty
+                ? null
+                : _section.text.trim(),
+            dueDate: _due,
+            attachmentName: _attachment.text.trim().isEmpty
+                ? null
+                : _attachment.text.trim(),
+            createdBy: widget.teacherName,
+            createdByRole: 'teacher',
+          );
+    } catch (e) {
+      // Re-enable the button: leaving `_submitting` true stranded the teacher
+      // on a permanently disabled Post button with no explanation.
+      if (!mounted) return;
+      setState(() => _submitting = false);
+      AppSnackbar.error(context, 'Could not post the notice: $e');
+      return;
+    }
     if (!mounted) return;
     Navigator.of(context).pop();
     AppSnackbar.success(context, 'Notice posted to $_class.');

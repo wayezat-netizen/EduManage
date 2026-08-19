@@ -14,6 +14,7 @@ import '../../../attendance/data/repositories/mock/mock_attendance_data.dart'
     as roster;
 import '../../domain/entities/board.dart';
 import '../controllers/exam_providers.dart';
+import '../controllers/exam_list_controller.dart';
 
 class BoardGroupsPage extends ConsumerWidget {
   const BoardGroupsPage({super.key});
@@ -63,10 +64,14 @@ class BoardGroupsPage extends ConsumerWidget {
                       ? Icons.lock_open_rounded
                       : Icons.lock_outline_rounded,
                   tooltip: g.locked ? 'Unlock group' : 'Lock group',
-                  onPressed: () async {
-                    await ref.read(boardRepositoryProvider).toggleLock(g.id);
-                    ref.invalidate(boardGroupsProvider);
-                  },
+                  onPressed: () => guardedAction(
+                    context,
+                    () async {
+                      await ref.read(boardRepositoryProvider).toggleLock(g.id);
+                      ref.invalidate(boardGroupsProvider);
+                    },
+                    failureMessage: 'Could not change the lock',
+                  ),
                 ),
               ]),
             ),
@@ -202,11 +207,15 @@ class _AddBoardExamPageState extends ConsumerState<AddBoardExamPage> {
   }
 
   Future<void> _create(List<BoardGroup> groups) async {
-    final group = groups.firstWhere((g) => g.id == _groupId);
+    final group = groups.where((g) => g.id == _groupId).firstOrNull;
+    if (group == null) {
+      AppSnackbar.error(context, 'Pick a board group first.');
+      return;
+    }
     final subjects = await ref
         .read(subjectCatalogRepositoryProvider)
         .fetchSubjects(CurriculumType.board);
-    await ref
+    final result = await ref
         .read(examRepositoryProvider)
         .createExam(
           curriculumType: CurriculumType.board,
@@ -219,9 +228,15 @@ class _AddBoardExamPageState extends ConsumerState<AddBoardExamPage> {
           examType: _examType,
         );
     if (!mounted) return;
-    _name.clear();
-    _desc.clear();
-    AppSnackbar.success(context, 'Board exam created.');
+    // createExam reports failure as a Left — reporting success regardless would
+    // tell the operator an exam exists when none was written.
+    result.match((failure) => AppSnackbar.error(context, failure.message), (_) {
+      _name.clear();
+      _desc.clear();
+      // Refresh the Board exam list so the new exam is actually visible.
+      ref.invalidate(examListControllerProvider(CurriculumType.board));
+      AppSnackbar.success(context, 'Board exam created.');
+    });
   }
 }
 

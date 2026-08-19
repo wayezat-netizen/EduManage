@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../theme/app_tokens.dart';
+import 'guarded_action.dart';
 
 /// The single text-input shape for the whole app. Handles the "Required"
 /// validator automatically so callers don't repeat
@@ -317,20 +318,26 @@ class AppFileField extends FormField<String> {
                      ),
                    ),
                    TextButton(
-                     onPressed: () async {
-                       final result = await FilePicker.platform.pickFiles(
-                         type: type,
-                         allowedExtensions: allowedExtensions,
-                         // Web hands bytes back only when asked for them.
-                         withData: onPicked != null,
-                       );
-                       final file = result?.files.single;
-                       if (file != null) {
-                         state.didChange(file.name);
-                         onChanged(file.name);
-                         onPicked?.call(file.name, file.bytes);
-                       }
-                     },
+                     // Wrapped: a file-picker platform failure used to escape
+                     // as an uncaught async error, so the button read as dead.
+                     onPressed: () => guardedAction(
+                       context,
+                       () async {
+                         final result = await FilePicker.platform.pickFiles(
+                           type: type,
+                           allowedExtensions: allowedExtensions,
+                           // Web hands bytes back only when asked for them.
+                           withData: onPicked != null,
+                         );
+                         final file = result?.files.single;
+                         if (file != null) {
+                           state.didChange(file.name);
+                           onChanged(file.name);
+                           onPicked?.call(file.name, file.bytes);
+                         }
+                       },
+                       failureMessage: 'Could not open the file picker',
+                     ),
                      child: Text(chosen ? 'Change' : 'Choose file'),
                    ),
                  ],

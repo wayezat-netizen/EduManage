@@ -191,7 +191,10 @@ class HomeworkSubmissionController extends Notifier<int> {
   @override
   int build() => 0;
 
-  Future<void> submit({
+  /// Returns `null` on success, or the failure message. The result must reach
+  /// the caller: swallowing it showed students "Homework submitted." for a
+  /// submission the repository had rejected.
+  Future<String?> submit({
     required String homeworkId,
     required String studentId,
     required String studentName,
@@ -205,9 +208,12 @@ class HomeworkSubmissionController extends Notifier<int> {
           fileName: fileName,
           dueDate: dueDate,
         );
-    result.fold(
-      (failure) => null,
-      (_) => state++,
+    return result.fold(
+      (failure) => failure.message,
+      (_) {
+        state++;
+        return null;
+      },
     );
   }
 }

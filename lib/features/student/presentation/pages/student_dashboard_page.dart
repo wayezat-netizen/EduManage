@@ -328,20 +328,36 @@ class _TestUploadSectionState extends ConsumerState<_TestUploadSection> {
       return;
     }
 
-    final result = await FilePicker.platform.pickFiles(withData: true);
+    final FilePickerResult? result;
+    try {
+      result = await FilePicker.platform.pickFiles(withData: true);
+    } catch (e) {
+      if (mounted) AppSnackbar.error(context, 'Could not open the file picker: $e');
+      return;
+    }
     if (result == null || result.files.isEmpty) return;
     final file = result.files.first;
 
     setState(() => _uploading = true);
-    await ref.read(testSubmissionControllerProvider.notifier).submitTest(
-          studentId: student.id,
-          studentName: student.fullName,
-          classId: student.classId ?? '',
-          className: student.className ?? '',
-          subjectName: _selectedSubject!,
-          fileName: file.name,
-          fileBytes: file.bytes,
-        );
+    try {
+      await ref.read(testSubmissionControllerProvider.notifier).submitTest(
+            studentId: student.id,
+            studentName: student.fullName,
+            classId: student.classId ?? '',
+            className: student.className ?? '',
+            subjectName: _selectedSubject!,
+            fileName: file.name,
+            fileBytes: file.bytes,
+          );
+    } catch (e) {
+      // Without this the spinner never stopped and the student was told the
+      // test had uploaded when nothing had been stored.
+      if (mounted) {
+        setState(() => _uploading = false);
+        AppSnackbar.error(context, 'Upload failed: $e');
+      }
+      return;
+    }
     if (mounted) {
       setState(() => _uploading = false);
       AppSnackbar.info(context, 'Test uploaded: ${file.name}');
