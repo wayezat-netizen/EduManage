@@ -1,5 +1,5 @@
 ﻿/// Raw Supabase reads/writes for fee_challans + fee_payments.
-/// No Either/Failure wrapping here — that's the repository's job.
+/// No Either/Failure wrapping here   that's the repository's job.
 library;
 
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -67,7 +67,7 @@ class FeeChallanRemoteDataSource {
     );
   }
 
-  // ── reads ──────────────────────────────────────────────────
+  // -- reads --------------------------------------------------
   Future<List<FeeChallan>> fetchChallans() async {
     final rows = await _client
         .from('fee_challans')
@@ -78,13 +78,13 @@ class FeeChallanRemoteDataSource {
 
   Future<List<FeePayment>> fetchPayments() async {
     final rows = await _client
-        .from('payments')
+        .from('fee_payments')
         .select('*, students(full_name, class_id, classes(name))')
         .order('paid_date', ascending: false);
     return rows.map<FeePayment>(_mapPayment).toList();
   }
 
-  /// [sectionName] is a SECTION name (e.g. "10-A"), not a grade name — each
+  /// [sectionName] is a SECTION name (e.g. "10-A"), not a grade name   each
   /// grade is split into a Boys section and a Girls section, and challans
   /// must be generated per-section so the two never end up in one batch.
   ///
@@ -117,7 +117,7 @@ class FeeChallanRemoteDataSource {
         .inFilter('section_id', sectionIds);
   }
 
-  // ── writes ─────────────────────────────────────────────────
+  // -- writes -------------------------------------------------
   Future<FeeChallan> insertChallan(Map<String, dynamic> data) async {
     final row = await _client
         .from('fee_challans')

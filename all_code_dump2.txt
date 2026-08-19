@@ -1,0 +1,795 @@
+
+===== lib\features\teachers\presentation\controllers\staff_providers.dart =====
+
+/// Teachers/Staff module dependency wiring.
+///
+/// ── PHASE 1: in-memory mock (used when Supabase isn't configured).
+/// ── PHASE 2 (now): Supabase-backed, switched automatically via AppConfig.
+library;
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../../app/di/providers.dart';
+import '../../../../core/config/app_config.dart';
+import '../../../students/presentation/controllers/student_providers.dart';
+import '../../data/datasources/staff_remote_data_source.dart';
+import '../../data/repositories/mock/in_memory_staff_repository.dart';
+import '../../data/repositories/staff_repository_impl.dart';
+import '../../domain/entities/teacher_assignment.dart';
+import '../../domain/repositories/staff_repository.dart';
+
+final staffRepositoryProvider = Provider<StaffRepository>((ref) {
+  if (!AppConfig.isConfigured || !supabaseIsReady) {
+    return InMemoryStaffRepository();
+  }
+  final client = ref.watch(supabaseClientProvider);
+  final staffDs = StaffRemoteDataSource(client);
+  final assignmentDs = TeacherAssignmentRemoteDataSource(client);
+  return StaffRepositoryImpl(staffDs, assignmentDs);
+});
+
+/// Subject options `{id, name}` for the assignment form.
+///
+/// When the school database is live these must be real `subjects` rows — the
+/// assignment table stores `subject_id` as a uuid, so the offline placeholder
+/// ids (`subj-eng`…) would be rejected. Gated on the same probe the roster uses
+/// (see [studentsAreRemoteProvider]): both tables sit behind the same RLS.
+final subjectOptionsProvider =
+    FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {
+      if (await ref.watch(studentsAreRemoteProvider.future)) {
+        final rows = await ref
+            .watch(supabaseClientProvider)
+            .from('subjects')
+            .select('id, name')
+            .isFilter('deleted_at', null)
+            .order('name');
+        return [
+          for (final r in rows) {'id': r['id'], 'name': r['name']},
+        ];
+      }
+      return [
+        for (final name in offlineSubjectNames) {'id': name, 'name': name},
+      ];
+    });
+
+/// The offline subject catalogue the assignment form falls back to.
+const offlineSubjectNames = <String>[
+  'English',
+  'Mathematics',
+  'Physics',
+  'Chemistry',
+  'Biology',
+  'Computer Science',
+  'Urdu',
+];
+
+/// Subject/class assignments for a single staff member (keyed by staffId).
+final teacherAssignmentsProvider = FutureProvider.autoDispose
+    .family<List<TeacherAssignment>, String>((ref, staffId) async {
+  final repo = ref.watch(staffRepositoryProvider);
+  final result = await repo.fetchAssignments(staffId);
+  return result.fold(
+    (failure) => throw failure,
+    (assignments) => assignments,
+  );
+});
+
+===== lib\features\teachers\presentation\controllers\current_staff_provider.dart =====
+
+/// Resolves the currently logged-in AppUser to their Staff record.
+/// Works for EVERY registered teacher:
+///   1) staff.profileId == auth user id  (asli Supabase link)
+///   2) fallback: email match            (manually added / mock data)
+library;
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../auth/presentation/controllers/auth_controller.dart';
+import '../../domain/entities/staff.dart';
+import 'staff_providers.dart';
+
+final currentStaffProvider = FutureProvider<Staff?>((ref) async {
+  final user = ref.watch(authControllerProvider).valueOrNull;
+  if (user == null) return null;
+
+  final result = await ref.watch(staffRepositoryProvider).fetchStaff();
+  return result.fold(
+    (_) => null,
+    (list) {
+      final byProfile = list.where((s) => s.profileId == user.id).firstOrNull;
+      if (byProfile != null) return byProfile;
+
+      final email = user.email.toLowerCase();
+      return list
+          .where((s) => (s.email ?? '').toLowerCase() == email)
+          .firstOrNull;
+    },
+  );
+});
+
+/// staffId of the logged-in teacher (null until resolved / not a staff member).
+final currentStaffIdProvider = Provider<String?>((ref) {
+  return ref.watch(currentStaffProvider).valueOrNull?.id;
+});
+
+===== lib\features\teacher\presentation\controllers\teacher_dashboard_controller.dart =====
+
+/// Controller for the Teacher dashboard. Loads a [TeacherDashboardSummary] via
+/// the [TeacherRepository] and exposes it as async state the page watches.
+library;
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../teachers/presentation/controllers/current_staff_provider.dart';
+import '../../domain/entities/teacher_dashboard_summary.dart';
+import 'teacher_providers.dart';
+
+class TeacherDashboardController
+    extends AsyncNotifier<TeacherDashboardSummary> {
+  @override
+  Future<TeacherDashboardSummary> build() async {
+    final staffId = ref.watch(currentStaffIdProvider);
+    final result = await ref
+        .watch(teacherRepositoryProvider)
+        .dashboard(staffId: staffId);
+    return result.getOrElse((failure) => throw failure);
+  }
+}
+
+final teacherDashboardControllerProvider =
+    AsyncNotifierProvider<TeacherDashboardController, TeacherDashboardSummary>(
+      TeacherDashboardController.new,
+    );
+
+===== lib\features\homework\presentation\controllers\homework_providers.dart =====
+
+import 'dart:typed_data';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../../app/di/providers.dart';
+import '../../../../core/config/app_config.dart';
+import '../../../auth/presentation/controllers/auth_controller.dart';
+import '../../../teachers/domain/entities/teacher_assignment.dart';
+import '../../../teachers/presentation/controllers/current_staff_provider.dart';
+import '../../../teachers/presentation/controllers/staff_providers.dart';
+import '../../data/repositories/mock/in_memory_homework_repository.dart';
+import '../../data/repositories/supabase_homework_repository.dart';
+import '../../domain/entities/homework_item.dart';
+import '../../domain/entities/homework_submission.dart';
+import '../../domain/repositories/homework_repository.dart';
+
+final homeworkRepositoryProvider = Provider<HomeworkRepository>((ref) {
+  if (!AppConfig.isConfigured || !supabaseIsReady) {
+    return InMemoryHomeworkRepository();
+  }
+  return SupabaseHomeworkRepository(ref.watch(supabaseClientProvider));
+});
+
+class HomeworkClassOption {
+  const HomeworkClassOption({required this.id, required this.name});
+
+  final String id;
+  final String name;
+}
+
+class HomeworkCatalog {
+  const HomeworkCatalog({required this.classes, required this.subjects});
+
+  final List<HomeworkClassOption> classes;
+  final List<String> subjects;
+}
+
+String _classLabel(Map<String, dynamic> row) {
+  final label = [
+    row['class_name'] as String?,
+    row['name'] as String?,
+  ].whereType<String>().where((s) => s.trim().isNotEmpty).join(' - ');
+  return label.isEmpty ? row['id'] as String : label;
+}
+
+final currentHomeworkTeacherIdProvider = Provider<String?>((ref) {
+  final staff = ref.watch(currentStaffProvider).valueOrNull;
+  if (!AppConfig.isConfigured || !supabaseIsReady) {
+    return staff?.id;
+  }
+  final user = ref.watch(authControllerProvider).valueOrNull;
+  return staff?.profileId ?? user?.id;
+});
+
+final homeworkCatalogProvider =
+    FutureProvider.autoDispose<HomeworkCatalog>((ref) async {
+  final staffId = ref.watch(currentStaffIdProvider);
+  var assignments = <TeacherAssignment>[];
+  if (staffId != null) {
+    try {
+      assignments = await ref.watch(teacherAssignmentsProvider(staffId).future);
+    } catch (_) {
+      assignments = <TeacherAssignment>[];
+    }
+  }
+
+  final assignedClasses = {
+    for (final a in assignments)
+      a.classId.split('|').first: HomeworkClassOption(
+        id: a.classId.split('|').first,
+        name: a.className,
+      ),
+  };
+  final assignedSubjects = assignments.map((a) => a.subjectName).toSet();
+
+  if (!AppConfig.isConfigured || !supabaseIsReady) {
+    return HomeworkCatalog(
+      classes: assignedClasses.values.toList(),
+      subjects: assignedSubjects.toList()..sort(),
+    );
+  }
+
+  final client = ref.watch(supabaseClientProvider);
+
+  final sectionRows = await client
+      .from('sections')
+      .select('id, name, class_name, class_teacher_id')
+      .isFilter('deleted_at', null)
+      .order('name');
+  final subjectRows = await client
+      .from('subjects')
+      .select('name')
+      .isFilter('deleted_at', null)
+      .order('name');
+
+  final teacherProfileId = ref.watch(currentHomeworkTeacherIdProvider);
+
+  // Poori school ki live list (admin view / fallback ke liye).
+  final allLiveClasses = [
+    for (final row in sectionRows)
+      HomeworkClassOption(
+        id: row['id'] as String,
+        name: _classLabel(row),
+      ),
+  ];
+
+  final liveSubjects = [
+    for (final row in subjectRows)
+      if ((row['name'] as String?)?.trim().isNotEmpty ?? false)
+        (row['name'] as String).trim(),
+  ];
+  final subjects = assignedSubjects.isNotEmpty
+      ? assignedSubjects.toList()
+      : liveSubjects.toSet().toList();
+  subjects.sort();
+
+  // Agar teacher login hai -> sirf uski apni assigned classes dikhao,
+  // chahe empty hi kyun na ho (koi poori-school fallback nahi).
+  // Agar admin view hai (teacherProfileId == null) -> poori list dikhao.
+  return HomeworkCatalog(
+    classes: teacherProfileId != null
+        ? assignedClasses.values.toList()
+        : allLiveClasses,
+    subjects: subjects,
+  );
+});
+
+/// Version counter — bumping it forces every dependent provider to re-read
+/// from the repository. Mirrors the same pattern used by
+/// [HomeworkSubmissionController]/[homeworkSubmissionsProvider] below.
+class HomeworkController extends Notifier<int> {
+  @override
+  int build() => 0;
+
+  Future<String?> assign({
+    required String teacherId,
+    required String classId,
+    required String className,
+    required String subjectName,
+    required String title,
+    required String description,
+    required DateTime dueDate,
+    String? attachmentName,
+    Uint8List? attachmentBytes,
+  }) async {
+    final result = await ref.read(homeworkRepositoryProvider).assign(
+          teacherId: teacherId,
+          classId: classId,
+          className: className,
+          subjectName: subjectName,
+          title: title,
+          description: description,
+          dueDate: dueDate,
+          attachmentName: attachmentName,
+          attachmentBytes: attachmentBytes,
+        );
+    return result.fold(
+      (failure) => failure.message,
+      (_) {
+        state++;
+        return null;
+      },
+    );
+  }
+}
+
+final homeworkControllerProvider = NotifierProvider<HomeworkController, int>(HomeworkController.new);
+
+/// Homework assigned by ONE specific teacher only (fixes cross-teacher leak).
+final teacherHomeworkProvider = FutureProvider.family<List<HomeworkItem>, String>((ref, teacherId) async {
+  ref.watch(homeworkControllerProvider);
+  final repo = ref.watch(homeworkRepositoryProvider);
+  final result = await repo.fetchAllAssignedByTeacher(teacherId);
+  return result.fold(
+    (failure) => throw failure,
+    (list) => list,
+  );
+});
+
+final classHomeworkProvider = FutureProvider.family<List<HomeworkItem>, String>((ref, classId) async {
+  ref.watch(homeworkControllerProvider);
+  final repo = ref.watch(homeworkRepositoryProvider);
+  final result = await repo.fetchForClass(classId);
+  return result.fold(
+    (failure) => throw failure,
+    (list) => list,
+  );
+});
+
+class HomeworkSubmissionController extends Notifier<int> {
+  @override
+  int build() => 0;
+
+  Future<void> submit({
+    required String homeworkId,
+    required String studentId,
+    required String studentName,
+    required String fileName,
+    required DateTime dueDate,
+  }) async {
+    final result = await ref.read(homeworkRepositoryProvider).submit(
+          homeworkId: homeworkId,
+          studentId: studentId,
+          studentName: studentName,
+          fileName: fileName,
+          dueDate: dueDate,
+        );
+    result.fold(
+      (failure) => null,
+      (_) => state++,
+    );
+  }
+}
+
+final homeworkSubmissionControllerProvider = NotifierProvider<HomeworkSubmissionController, int>(HomeworkSubmissionController.new);
+
+final homeworkSubmissionsProvider = FutureProvider.family<List<HomeworkSubmission>, String>((ref, homeworkId) async {
+  ref.watch(homeworkSubmissionControllerProvider);
+  final repo = ref.watch(homeworkRepositoryProvider);
+  final result = await repo.submissionsFor(homeworkId);
+  return result.fold(
+    (failure) => throw failure,
+    (list) => list,
+  );
+});
+
+final hasSubmittedProvider = FutureProvider.family<bool, ({String homeworkId, String studentId})>((ref, args) async {
+  ref.watch(homeworkSubmissionControllerProvider);
+  final repo = ref.watch(homeworkRepositoryProvider);
+  final result = await repo.hasSubmitted(args.homeworkId, args.studentId);
+  return result.fold(
+    (failure) => throw failure,
+    (val) => val,
+  );
+});
+/// Supabase 'documents' bucket private hai, is liye view karne ke liye
+/// ek time-limited signed URL banate hain (1 ghanta valid).
+final homeworkAttachmentUrlProvider =
+    FutureProvider.family<String, String>((ref, attachmentPath) async {
+  final client = ref.watch(supabaseClientProvider);
+  return client.storage.from('documents').createSignedUrl(attachmentPath, 3600);
+});
+
+===== lib\features\assessments\presentation\controllers\assessment_providers.dart =====
+
+library;
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../../app/di/providers.dart';
+import '../../../../core/config/app_config.dart';
+import '../../../homework/presentation/controllers/homework_providers.dart';
+import '../../../school_setup/presentation/controllers/term_providers.dart';
+import '../../data/repositories/mock/in_memory_assessment_repository.dart';
+import '../../data/repositories/mock/in_memory_assessment_weightage_repository.dart';
+import '../../data/repositories/supabase_assessment_repository.dart';
+import '../../data/repositories/supabase_assessment_weightage_repository.dart';
+import '../../domain/entities/assessment_item.dart';
+import '../../domain/entities/assessment_weightage.dart';
+import '../../domain/repositories/assessment_repository.dart';
+import '../../domain/repositories/assessment_weightage_repository.dart';
+
+final assessmentRepositoryProvider = Provider<AssessmentRepository>((ref) {
+  if (!AppConfig.isConfigured || !supabaseIsReady) {
+    return InMemoryAssessmentRepository();
+  }
+  return SupabaseAssessmentRepository(ref.watch(supabaseClientProvider));
+});
+
+final assessmentWeightageRepositoryProvider =
+    Provider<AssessmentWeightageRepository>((ref) {
+      if (!AppConfig.isConfigured || !supabaseIsReady) {
+        return InMemoryAssessmentWeightageRepository();
+      }
+      return SupabaseAssessmentWeightageRepository(
+        ref.watch(supabaseClientProvider),
+      );
+    });
+
+class AssessmentItemsController extends Notifier<int> {
+  @override
+  int build() => 0;
+
+  Future<String?> create({
+    required String teacherId,
+    required String classId,
+    required String className,
+    required String subjectName,
+    required String termId,
+    required String termName,
+    required AssessmentKind kind,
+    required String title,
+    String? description,
+    required double maxMarks,
+    DateTime? dueDate,
+  }) async {
+    final result = await ref
+        .read(assessmentRepositoryProvider)
+        .create(
+          teacherId: teacherId,
+          classId: classId,
+          className: className,
+          subjectName: subjectName,
+          termId: termId,
+          termName: termName,
+          kind: kind,
+          title: title,
+          description: description,
+          maxMarks: maxMarks,
+          dueDate: dueDate,
+        );
+    return result.fold((failure) => failure.message, (_) {
+      state++;
+      return null;
+    });
+  }
+
+  Future<String?> delete(String id) async {
+    final result = await ref.read(assessmentRepositoryProvider).delete(id);
+    return result.fold((failure) => failure.message, (_) {
+      state++;
+      return null;
+    });
+  }
+}
+
+final assessmentItemsControllerProvider =
+    NotifierProvider<AssessmentItemsController, int>(
+      AssessmentItemsController.new,
+    );
+
+final teacherAssessmentsProvider = FutureProvider.autoDispose
+    .family<List<AssessmentItem>, String>((ref, teacherId) async {
+      ref.watch(assessmentItemsControllerProvider);
+      final result = await ref
+          .watch(assessmentRepositoryProvider)
+          .fetchForTeacher(teacherId);
+      return result.getOrElse((failure) => throw failure);
+    });
+
+class AssessmentWeightageController extends AsyncNotifier<AssessmentWeightage> {
+  @override
+  Future<AssessmentWeightage> build() async {
+    final result = await ref
+        .watch(assessmentWeightageRepositoryProvider)
+        .fetch();
+    return result.getOrElse((failure) => throw failure);
+  }
+
+  Future<String?> save(AssessmentWeightage value) async {
+    final result = await ref
+        .read(assessmentWeightageRepositoryProvider)
+        .save(value);
+    return result.fold((failure) => failure.message, (saved) {
+      state = AsyncData(saved);
+      return null;
+    });
+  }
+}
+
+final assessmentWeightageControllerProvider =
+    AsyncNotifierProvider<AssessmentWeightageController, AssessmentWeightage>(
+      AssessmentWeightageController.new,
+    );
+
+/// Reuse the existing teacher-class/subject catalog and terms so assessments
+/// always target a valid teaching assignment and reporting period.
+final assessmentCatalogProvider = homeworkCatalogProvider;
+final assessmentTermsProvider = termsProvider;
+
+
+===== lib\features\students\presentation\controllers\student_providers.dart =====
+
+/// Students module (admin) wiring.
+///
+/// The roster is read from the school database (`students` + `sections` +
+/// `classes`) when Supabase is configured AND actually returns rows; otherwise
+/// the offline seed is used, so every roster-driven module (Attendance,
+/// Finance, Examination, Dashboard) keeps working. See
+/// [RemoteFirstStudentRepository].
+library;
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../../app/di/providers.dart';
+import '../../../../core/config/app_config.dart';
+import '../../../attendance/data/repositories/mock/mock_attendance_data.dart'
+    as roster;
+import '../../data/repositories/mock/mock_registration_repository.dart';
+import '../../data/repositories/mock/mock_student_data.dart';
+import '../../data/repositories/mock/mock_student_repository.dart';
+import '../../data/repositories/mock/mock_transfer_repository.dart';
+import '../../data/repositories/remote_first_student_repository.dart';
+import '../../data/repositories/supabase/supabase_student_repository.dart';
+import '../../domain/entities/registration.dart';
+import '../../domain/entities/student.dart';
+import '../../domain/entities/student_transfer.dart';
+import '../../domain/repositories/registration_repository.dart';
+import '../../domain/repositories/student_repository.dart';
+import '../../domain/repositories/transfer_repository.dart';
+
+final studentRepositoryProvider = Provider<StudentRepository>((ref) {
+  final offline = MockStudentRepository();
+  if (!AppConfig.isConfigured || !supabaseIsReady) return offline;
+  return RemoteFirstStudentRepository(
+    SupabaseStudentRepository(ref.watch(supabaseClientProvider)),
+    offline,
+  );
+});
+
+/// Whether the roster currently comes from the school database. Drives the
+/// read-only Students behaviour required by Tasks.md §4 (no new admissions
+/// against the seeded server roster).
+final studentsAreRemoteProvider = FutureProvider<bool>((ref) async {
+  final repo = ref.watch(studentRepositoryProvider);
+  if (repo is! RemoteFirstStudentRepository) return false;
+  return repo.isRemote;
+});
+
+/// Admission-pipeline repository (Stage-1 registrations + queue actions).
+final registrationRepositoryProvider = Provider<RegistrationRepository>(
+  (ref) => MockRegistrationRepository(),
+);
+
+/// Every student (enrolled + exited). Non-autoDispose so an admission Approve
+/// in another screen is reflected when the Students list is next read.
+final studentsProvider = FutureProvider<List<Student>>((ref) async {
+  return ref.watch(studentRepositoryProvider).getStudents();
+});
+
+/// All registrations for the Admission queue.
+final registrationsProvider = FutureProvider<List<Registration>>((ref) async {
+  return ref.watch(registrationRepositoryProvider).fetchRegistrations();
+});
+
+/// Branch-transfer repository (Transferred IN / OUT).
+final transferRepositoryProvider = Provider<TransferRepository>(
+  (ref) => MockTransferRepository(),
+);
+
+/// All transfers (both directions) for the Transferred IN/OUT views.
+final transfersProvider = FutureProvider<List<StudentTransfer>>((ref) async {
+  return ref.watch(transferRepositoryProvider).fetchTransfers();
+});
+
+/// Class options `{id, name}` for the form + filters.
+///
+/// When the roster comes from the school database these must be `sections`
+/// rows — that is what [Student.classId] holds — otherwise every class picker
+/// would offer ids that match no student.
+final classesListProvider =
+    FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {
+      if (await ref.watch(studentsAreRemoteProvider.future)) {
+        final rows = await ref
+            .watch(supabaseClientProvider)
+            .from('sections')
+            .select('id, name')
+            .isFilter('deleted_at', null)
+            .order('name');
+        return [
+          for (final r in rows) {'id': r['id'], 'name': r['name']},
+        ];
+      }
+      return [
+        for (final c in roster.seedClasses) {'id': c.id, 'name': c.name},
+      ];
+    });
+
+/// Section options — the coarser `classes` grouping when remote (see the
+/// mapping note on [SupabaseStudentRepository]), the curriculum groupings
+/// offline.
+final sectionsListProvider =
+    FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {
+      if (await ref.watch(studentsAreRemoteProvider.future)) {
+        final rows = await ref
+            .watch(supabaseClientProvider)
+            .from('classes')
+            .select('id, name')
+            .isFilter('deleted_at', null)
+            .order('name');
+        return [
+          for (final r in rows) {'id': r['id'], 'name': r['name']},
+        ];
+      }
+      return [
+        for (final s in seedSections) {'id': s.id, 'name': s.name},
+      ];
+    });
+
+/// Alias — students_overview_page.dart references it as `sectionsProvider`.
+final sectionsProvider = sectionsListProvider;
+
+/// The full class → sections catalogue, for the Students landing grid.
+///
+/// Deriving the grid from the roster alone hides any class or section that
+/// currently holds no students, so this reads the catalogue itself. Empty
+/// offline (the seeded groupings in the page are the catalogue there).
+typedef ClassSections = ({String name, List<({String id, String name})> sections});
+
+final classSectionsProvider = FutureProvider.autoDispose<List<ClassSections>>((
+  ref,
+) async {
+  if (!await ref.watch(studentsAreRemoteProvider.future)) return const [];
+  final rows = await ref
+      .watch(supabaseClientProvider)
+      .from('classes')
+      .select('id, name, sections(id, name, deleted_at)')
+      .isFilter('deleted_at', null)
+      .order('name');
+  return [
+    for (final r in rows)
+      (
+        name: (r['name'] ?? '') as String,
+        sections: [
+          // The nested rows can't be server-filtered alongside the parent, so
+          // soft-deleted sections are dropped here.
+          for (final s in (r['sections'] as List? ?? const []))
+            if (s['deleted_at'] == null)
+              (id: s['id'] as String, name: (s['name'] ?? '') as String),
+        ]..sort((a, b) => a.name.compareTo(b.name)),
+      ),
+  ];
+});
+
+/// Students belonging to a single class — powers the Class Roster page.
+final classRosterProvider = FutureProvider.autoDispose
+    .family<List<Student>, String>((ref, classId) async {
+      final students = await ref.watch(studentRepositoryProvider).getStudents();
+      return students.where((s) => s.classId == classId).toList();
+    });
+
+/// Classes for a given section.
+///
+/// Against the school database this is a real filter (`sections.class_id`).
+/// Offline, [roster.ClassInfo] carries no section reference (only id, name,
+/// studentCount, curriculumType), so the full class list is returned as before.
+final classesForSectionProvider = FutureProvider.autoDispose
+    .family<List<Map<String, dynamic>>, String>((ref, sectionId) async {
+      if (await ref.watch(studentsAreRemoteProvider.future)) {
+        final rows = await ref
+            .watch(supabaseClientProvider)
+            .from('sections')
+            .select('id, name')
+            .eq('class_id', sectionId)
+            .isFilter('deleted_at', null)
+            .order('name');
+        return [
+          for (final r in rows) {'id': r['id'], 'name': r['name']},
+        ];
+      }
+      return [
+        for (final c in roster.seedClasses) {'id': c.id, 'name': c.name},
+      ];
+    });
+
+
+===== lib\features\student\presentation\controllers\student_providers.dart =====
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../../core/constants/app_constants.dart';
+import '../../../auth/presentation/controllers/auth_controller.dart';
+import '../../../finance/domain/entities/fee_challan.dart';
+import '../../../finance/presentation/controllers/finance_providers.dart';
+import '../../../students/domain/entities/student.dart';
+import '../../../students/presentation/controllers/student_providers.dart' as admin;
+import '../../../finance/domain/entities/fee_payment.dart';
+import '../../../finance/presentation/controllers/challan_controller.dart';
+import '../../data/repositories/mock/in_memory_student_repository.dart';
+import '../../domain/entities/student_dashboard_summary.dart';
+import '../../domain/repositories/student_repository.dart';
+
+/// A known seed student id (has fee dues) used by tests and demo routing.
+/// NOT a live fallback — the signed-in student's identity always comes from
+/// [currentStudentIdProvider], never this constant.
+const demoStudentId = 'std-02';
+
+final studentRepositoryProvider = Provider<StudentRepository>(
+  (ref) => InMemoryStudentRepository(),
+);
+
+/// The roster id of the currently authenticated student.
+///
+/// Real Supabase DB: the signed-in student's `profiles.student_id` points to
+/// their `students.id`. That value is carried on [AppUser.studentId] and is the
+/// primary source of truth. Falls back to the old demo id, then to `user.id`
+/// for offline/mock logins. When no student is signed in we return an empty id,
+/// which matches no roster row (empty views) rather than leaking a real student.
+final currentStudentIdProvider = Provider<String>((ref) {
+  final user = ref.watch(authControllerProvider).valueOrNull;
+  if (user != null && user.role == AppRole.student) {
+    // Real Supabase DB link: profiles.student_id => students.id
+    if (user.studentId != null && user.studentId!.isNotEmpty) {
+      return user.studentId!;
+    }
+    if (user.id == 'demo-student') {
+      return 'std-02'; // fallback for the old demo student
+    }
+    return user.id; // offline/mock fallback
+  }
+  return '';
+});
+
+final currentStudentProvider = FutureProvider<Student?>((ref) async {
+  final studentId = ref.watch(currentStudentIdProvider);
+  final studentsList = await ref.watch(admin.studentsProvider.future);
+  final user = ref.watch(authControllerProvider).valueOrNull;
+  try {
+    return studentsList.firstWhere(
+      (s) => s.id == studentId || (user != null && s.email == user.email),
+    );
+  } catch (_) {
+    return null;
+  }
+});
+
+class StudentDashboardController
+    extends AsyncNotifier<StudentDashboardSummary> {
+  @override
+  Future<StudentDashboardSummary> build() async {
+    final result = await ref.watch(studentRepositoryProvider).dashboard();
+    final summary = result.getOrElse((failure) => throw failure);
+    final challans = await ref.watch(studentFeeChallansProvider.future);
+    final due = challans
+        .where((c) => c.status != FeeStatus.paid)
+        .fold<double>(0, (sum, c) => sum + c.amount);
+    return summary.copyWith(feesDue: due);
+  }
+}
+
+final studentDashboardControllerProvider =
+    AsyncNotifierProvider<StudentDashboardController, StudentDashboardSummary>(
+      StudentDashboardController.new,
+    );
+
+final studentFeeChallansProvider = FutureProvider<List<FeeChallan>>((
+  ref,
+) async {
+  final studentId = ref.watch(currentStudentIdProvider);
+  final result = await ref.watch(challanRepositoryProvider).fetchChallans();
+  return result
+      .map((all) => all.where((c) => c.studentId == studentId).toList())
+      .getOrElse((failure) => throw failure);
+});
+
+final studentFeePaymentsProvider = FutureProvider<List<FeePayment>>((ref) async {
+  final studentId = ref.watch(currentStudentIdProvider);
+  final payments = await ref.watch(feePaymentsProvider.future);
+  return payments.where((p) => p.studentId == studentId).toList();
+});

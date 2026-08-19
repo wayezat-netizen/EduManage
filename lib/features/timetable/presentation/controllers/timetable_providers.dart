@@ -1,4 +1,4 @@
-/// Shared timetable wiring + controller.
+﻿/// Shared timetable wiring + controller.
 ///
 /// -- PHASE 1: [timetableRepositoryProvider] returns the in-memory mock.
 /// -- PHASE 2: swap to a Supabase-backed impl.
@@ -6,14 +6,20 @@ library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../app/di/providers.dart';
+import '../../../../core/config/app_config.dart';
 import '../../data/repositories/mock/in_memory_timetable_repository.dart';
+import '../../data/repositories/supabase_timetable_repository.dart';
 import '../../domain/entities/timetable_slot.dart';
 import '../../domain/repositories/timetable_repository.dart';
 
-/// <-- PHASE-2 SWAP POINT.
-final timetableRepositoryProvider = Provider<TimetableRepository>(
-  (ref) => InMemoryTimetableRepository(),
-);
+/// <-- PHASE-2 SWAP POINT (now active).
+final timetableRepositoryProvider = Provider<TimetableRepository>((ref) {
+  if (!AppConfig.isConfigured || !supabaseIsReady) {
+    return InMemoryTimetableRepository();
+  }
+  return SupabaseTimetableRepository(ref.watch(supabaseClientProvider));
+});
 
 /// Which lookup the shared timetable screen performs.
 enum TimetableScope { byClass, byTeacher }

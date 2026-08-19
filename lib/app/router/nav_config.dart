@@ -794,6 +794,14 @@ class AppNav {
         icon: Icons.quiz_rounded,
       ),
     ),
+    // NEW: teacher-side review/grade screen for student test submissions.
+    NavLeaf(
+      NavItem(
+        path: 'test-review',
+        label: 'Test Submissions',
+        icon: Icons.fact_check_rounded,
+      ),
+    ),
     // Phase 4: two-way messaging with students (per class) and the admin
     // front office — replaces the old one-way "Contact" convention entirely.
     NavLeaf(
@@ -872,6 +880,12 @@ class AppNav {
           path: 'homework',
           label: 'Homework',
           icon: Icons.assignment_turned_in_rounded,
+        ),
+        // NEW: student-side quiz/assignment file submission screen.
+        NavItem(
+          path: 'submit-test',
+          label: 'Submit a Test',
+          icon: Icons.upload_file_rounded,
         ),
       ]),
     ),

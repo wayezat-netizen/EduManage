@@ -1,4 +1,4 @@
-/// go_router configuration.
+﻿/// go_router configuration.
 ///
 /// Routes are generated from [AppNav] (data-driven), and a single [redirect]
 /// guard enforces auth + role scoping — defense in depth alongside Postgres RLS.
@@ -61,6 +61,8 @@ import '../../features/student/presentation/pages/student_fee_status_page.dart';
 import '../../features/teacher/presentation/pages/teacher_dashboard_page.dart';
 import '../../features/teacher/presentation/pages/teacher_pay_page.dart';
 import '../../features/teacher/presentation/pages/teacher_classes_page.dart';
+import '../../features/teacher/presentation/pages/teacher_students_page.dart';
+import '../../features/timetable/presentation/pages/student_timetable_route.dart';
 import '../../features/teachers/presentation/pages/staff_list_page.dart';
 import '../../features/teachers/presentation/pages/staff_extra_pages.dart';
 import '../../features/teachers/presentation/pages/staff_detail_page.dart';
@@ -98,6 +100,8 @@ import '../../features/subjects/presentation/screens/subjects_list_screen.dart';
 import '../../features/subjects/presentation/screens/edit_subject_screen.dart';
 import '../../features/subjects/presentation/screens/add_subject_screen.dart';
 import '../../features/subjects/data/subject_model.dart';
+import '../../features/testing/presentation/pages/submit_test_page.dart';
+import '../../features/testing/presentation/pages/teacher_test_review_page.dart';
 import 'app_shell.dart';
 import 'nav_config.dart';
 
@@ -463,12 +467,14 @@ Widget _pageFor(AppRole role, NavItem item, GoRouterState state) =>
   (AppRole.teacher, 'attendance') => const MarkAttendancePage(),
   (AppRole.teacher, 'timetable') => const TeacherTimetableRoute(),
   (AppRole.teacher, 'classes') => const TeacherClassesPage(),
-  (AppRole.teacher, 'students') => const ClassSectionStudentDirectoryPage(),
+  (AppRole.teacher, 'students') => const TeacherStudentsPage(),
   (AppRole.teacher, 'remarks') => const TeacherRemarksPage(),
   // Teacher enters marks across their classes (curriculum chosen in-page).
   (AppRole.teacher, 'marks') => const MarksEntryPage(),
   (AppRole.teacher, 'homework') => const TeacherHomeworkPage(),
   (AppRole.teacher, 'assessments') => const TeacherAssessmentsPage(),
+  // NEW: teacher reviews/grades student test submissions.
+  (AppRole.teacher, 'test-review') => const TeacherTestReviewPage(),
   // Teacher notices — view staff notices + post to their own classes' students.
   (AppRole.teacher, 'notices') => const TeacherNoticesPage(),
   // Phase 4: two-way messaging with students and the admin front office.
@@ -477,9 +483,11 @@ Widget _pageFor(AppRole role, NavItem item, GoRouterState state) =>
   (AppRole.student, 'dashboard') => const StudentDashboardPage(),
   (AppRole.student, 'attendance') => const StudentAttendancePage(),
   (AppRole.student, 'notices') => const NoticeBoardPage(),
-  (AppRole.student, 'timetable') => const TimetablePage(),
+  (AppRole.student, 'timetable') => const StudentTimetableRoute(),
   (AppRole.student, 'fees') => const StudentFeeStatusPage(),
   (AppRole.student, 'homework') => const StudentHomeworkPage(),
+  // NEW: student submits quiz/assignment/test files.
+  (AppRole.student, 'submit-test') => const SubmitTestPage(),
   (AppRole.student, 'contact') => const ContactTeacherPage(),
   // Student read-only exam views (their own record).
   (AppRole.student, 'marks') => const StudentSubjectMarksPage(),

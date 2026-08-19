@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theme/app_tokens.dart';
@@ -45,6 +45,8 @@ class _TeacherRemarksPageState extends ConsumerState<TeacherRemarksPage> {
     super.dispose();
   }
 
+  // Field ab KHALI shuru hoti hai — teacher khud likhe ga, koi default text
+  // nahi bharta. Agar pehle se saved remark maujood hai to sirf wohi dikhega.
   void _syncControllers(List<TeacherRemark> existingRemarks, List<String> studentNames) {
     final existingMap = {for (final r in existingRemarks) r.studentId: r};
 
@@ -54,7 +56,7 @@ class _TeacherRemarksPageState extends ConsumerState<TeacherRemarksPage> {
 
       if (!_controllers.containsKey(sId)) {
         _controllers[sId] = TextEditingController(
-          text: existing?.remarks ?? 'Good performance in class. Keeps up with work.',
+          text: existing?.remarks ?? '',
         );
       }
       if (!_progressMap.containsKey(sId)) {
@@ -64,6 +66,17 @@ class _TeacherRemarksPageState extends ConsumerState<TeacherRemarksPage> {
   }
 
   Future<void> _saveAll() async {
+    // Validation: kam az kam ek student ke liye remark likha hona chahiye —
+    // khali form save nahi hoga, teacher se pehle likhwaya jaega.
+    final allEmpty = _controllers.values.every((c) => c.text.trim().isEmpty);
+    if (allEmpty) {
+      AppSnackbar.warning(
+        context,
+        'Please write a remark for at least one student before saving.',
+      );
+      return;
+    }
+
     setState(() => _saving = true);
     try {
       final cls = roster.seedClasses.firstWhere((c) => c.id == _selectedClassId);
@@ -81,6 +94,10 @@ class _TeacherRemarksPageState extends ConsumerState<TeacherRemarksPage> {
         final text = _controllers[sId]?.text.trim() ?? '';
         final progress = _progressMap[sId] ?? 'Good';
 
+        // Khali remark wale student ko is dafa save mein skip karo — sirf
+        // jinke liye teacher ne kuch likha hai wohi save hon.
+        if (text.isEmpty) continue;
+
         remarksList.add(
           TeacherRemark(
             id: 'rem-$sId-$_selectedPeriod',
@@ -89,7 +106,7 @@ class _TeacherRemarksPageState extends ConsumerState<TeacherRemarksPage> {
             classId: _selectedClassId,
             className: cls.name,
             periodName: _selectedPeriod,
-            remarks: text.isEmpty ? 'Regular in attendance and assignments.' : text,
+            remarks: text,
             academicProgress: progress,
             teacherName: 'Class Teacher',
             updatedAt: DateTime.now(),
@@ -143,7 +160,6 @@ class _TeacherRemarksPageState extends ConsumerState<TeacherRemarksPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Filter card
           AppCard(
             child: Wrap(
               spacing: 16,
@@ -212,7 +228,6 @@ class _TeacherRemarksPageState extends ConsumerState<TeacherRemarksPage> {
           ),
           const SizedBox(height: 20),
 
-          // Remarks table
           AsyncView<List<TeacherRemark>>(
             value: remarksAsync,
             refresh: teacherRemarksForClassProvider((

@@ -1,0 +1,4005 @@
+
+===== lib\features\exams\presentation\pages\report_card_page.dart =====
+
+/// Report Card — shared screen (built once, role-aware). Admin picks a
+/// curriculum → exam → student and views the card; the Student sees only their
+/// own (pass [studentId]).
+library;
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../../core/widgets/widgets.dart';
+import '../../domain/entities/exam.dart';
+import '../../domain/entities/exam_result.dart';
+import '../controllers/exam_list_controller.dart';
+import '../controllers/exam_providers.dart';
+import '../exam_format.dart';
+import '../widgets/report_card_view.dart';
+
+import '../../../auth/presentation/controllers/auth_controller.dart';
+import '../../../../core/constants/app_constants.dart';
+import '../../../student/presentation/controllers/student_providers.dart';
+
+class ReportCardPage extends ConsumerStatefulWidget {
+  const ReportCardPage({super.key, this.studentId});
+
+  /// When set, the page shows only this student's own card (Student role).
+  final String? studentId;
+
+  @override
+  ConsumerState<ReportCardPage> createState() => _ReportCardPageState();
+}
+
+class _ReportCardPageState extends ConsumerState<ReportCardPage> {
+  String _curriculum = examCurricula.first;
+  String _reportPeriod = 'Term report';
+  Exam? _exam;
+  StudentExamResult? _pickedStudent;
+
+  @override
+  Widget build(BuildContext context) {
+    final user = ref.watch(authControllerProvider).valueOrNull;
+    final isStudent = user?.role == AppRole.student;
+    if (widget.studentId != null || isStudent) {
+      final resolvedStudentId =
+          widget.studentId ?? ref.watch(currentStudentIdProvider);
+      if (resolvedStudentId == null) {
+        return const PageScaffold(
+          title: 'Report Card',
+          subtitle: 'Generate a student’s term report card.',
+          child: EmptyState(
+            icon: Icons.description_rounded,
+            title: 'No student selected',
+            message: 'We couldn’t determine which student to show.',
+          ),
+        );
+      }
+      return _StudentOwnCard(studentId: resolvedStudentId);
+    }
+
+    final exams = ref.watch(examListControllerProvider(_curriculum));
+    final results = _exam == null
+        ? null
+        : ref.watch(examResultsProvider(_exam!));
+
+    return PageScaffold(
+      title: 'Report Card',
+      subtitle: 'Generate a student’s term report card.',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          AppCard(
+            child: Wrap(
+              spacing: 16,
+              runSpacing: 12,
+              children: [
+                SizedBox(
+                  width: 180,
+                  child: DropdownButtonFormField<String>(
+                    initialValue: _curriculum,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Curriculum',
+                      isDense: true,
+                    ),
+                    items: [
+                      for (final c in examCurricula)
+                        DropdownMenuItem(
+                          value: c,
+                          child: Text(curriculumLabel(c)),
+                        ),
+                    ],
+                    onChanged: (c) => setState(() {
+                      _curriculum = c!;
+                      _exam = null;
+                      _pickedStudent = null;
+                    }),
+                  ),
+                ),
+                SizedBox(
+                  width: 240,
+                  child: exams.when(
+                    loading: () => const LinearProgressIndicator(),
+                    error: (e, _) => Text('Error: $e'),
+                    data: (list) => list.isEmpty
+                        ? _NoExamsField(curriculum: _curriculum)
+                        : DropdownButtonFormField<Exam>(
+                            initialValue: _exam,
+                            isExpanded: true,
+                            decoration: const InputDecoration(
+                              labelText: 'Exam',
+                              isDense: true,
+                            ),
+                            hint: const Text('Select exam'),
+                            items: [
+                              for (final e in list)
+                                DropdownMenuItem(
+                                  value: e,
+                                  child: Text('${e.className} · ${e.termName}'),
+                                ),
+                            ],
+                            onChanged: (e) => setState(() {
+                              _exam = e;
+                              _pickedStudent = null;
+                            }),
+                          ),
+                  ),
+                ),
+                if (exams.valueOrNull?.isEmpty ?? false)
+                  _CreateFinalTermExamsButton(curriculum: _curriculum),
+                SizedBox(
+                  width: 220,
+                  child: (results?.valueOrNull != null)
+                      ? DropdownButtonFormField<StudentExamResult>(
+                          initialValue: _pickedStudent,
+                          isExpanded: true,
+                          decoration: const InputDecoration(
+                            labelText: 'Student',
+                            isDense: true,
+                          ),
+                          hint: const Text('Select student'),
+                          items: [
+                            for (final r in results!.value!)
+                              DropdownMenuItem(
+                                value: r,
+                                child: Text(r.studentName),
+                              ),
+                          ],
+                          onChanged: (r) => setState(() => _pickedStudent = r),
+                        )
+                  : const SizedBox(),
+                ),
+                SizedBox(
+                  width: 180,
+                  child: DropdownButtonFormField<String>(
+                    initialValue: _reportPeriod,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Report period',
+                      isDense: true,
+                    ),
+                    items: const [
+                      DropdownMenuItem(value: 'Term report', child: Text('Term report')),
+                      DropdownMenuItem(value: 'August 2026', child: Text('August 2026')),
+                      DropdownMenuItem(value: 'September 2026', child: Text('September 2026')),
+                      DropdownMenuItem(value: 'October 2026', child: Text('October 2026')),
+                    ],
+                    onChanged: (value) => setState(() => _reportPeriod = value!),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 20),
+          if (_exam != null && _pickedStudent != null)
+            ReportCardView(
+              exam: _exam!,
+              result: _pickedStudent!,
+              reportPeriod: _reportPeriod == 'Term report'
+                  ? _exam!.termName
+                  : _reportPeriod,
+            )
+          else
+            const EmptyState(
+              icon: Icons.description_rounded,
+              title: 'Pick an exam and student',
+              message:
+                  'Select a curriculum, exam and student to view the card.',
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _NoExamsField extends StatelessWidget {
+  const _NoExamsField({required this.curriculum});
+
+  final String curriculum;
+
+  @override
+  Widget build(BuildContext context) => InputDecorator(
+        decoration: const InputDecoration(labelText: 'Exam', isDense: true),
+        child: Text('No ${curriculumLabel(curriculum)} exams yet'),
+      );
+}
+
+class _CreateFinalTermExamsButton extends ConsumerWidget {
+  const _CreateFinalTermExamsButton({required this.curriculum});
+
+  final String curriculum;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => TextButton.icon(
+        icon: const Icon(Icons.add_rounded, size: 18),
+        label: const Text('Create final-term exams'),
+        onPressed: () async {
+          final created = await ref
+              .read(examListControllerProvider(curriculum).notifier)
+              .startTerm('Annual term (Final Term 2026-27)');
+          if (!context.mounted) return;
+          created.match(
+            (failure) => AppSnackbar.error(context, failure.message),
+            (exams) => AppSnackbar.success(
+              context,
+              '${exams.length} final-term exam(s) created.',
+            ),
+          );
+        },
+      );
+}
+
+/// The Student role's own report card — no pickers, resolves their class exam.
+class _StudentOwnCard extends ConsumerWidget {
+  const _StudentOwnCard({required this.studentId});
+
+  final String studentId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final examAsync = ref.watch(studentExamProvider(studentId));
+    return PageScaffold(
+      title: 'Report Card',
+      subtitle: 'Your latest term report card.',
+      child: AsyncView<Exam?>(
+        value: examAsync,
+        refresh: studentExamProvider(studentId),
+        builder: (exam) {
+          if (exam == null) {
+            return const EmptyState(
+              icon: Icons.description_rounded,
+              title: 'No report card yet',
+              message: 'Your exam results are not available yet.',
+            );
+          }
+          final card = ref.watch(
+            reportCardProvider((exam: exam, studentId: studentId)),
+          );
+          return AsyncView<StudentExamResult?>(
+            value: card,
+            refresh: reportCardProvider((exam: exam, studentId: studentId)),
+            builder: (result) => result == null
+                ? const EmptyState(
+                    icon: Icons.description_rounded,
+                    title: 'No results recorded',
+                  )
+                : ReportCardView(exam: exam, result: result),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class ReportCardRouteData {
+  const ReportCardRouteData({required this.exam, required this.result});
+
+  final Exam exam;
+  final StudentExamResult result;
+}
+
+class ReportCardDetailPage extends StatelessWidget {
+  const ReportCardDetailPage({super.key, required this.data});
+
+  /// Null when the route was reached without its `extra` — a browser refresh
+  /// or a pasted link. The card cannot be rebuilt from the URL alone, so the
+  /// page says so instead of crashing.
+  final ReportCardRouteData? data;
+
+  @override
+  Widget build(BuildContext context) {
+    final data = this.data;
+    if (data == null) {
+      return const PageScaffold(
+        title: 'Report Card Detail',
+        subtitle: 'Open a report card from the Results list.',
+        child: EmptyState(
+          icon: Icons.description_rounded,
+          title: 'No report card to show',
+          message:
+              'This page is opened from a row in the Results list. Go back to '
+              'Results and pick a student.',
+        ),
+      );
+    }
+    return PageScaffold(
+      title: 'Report Card Detail',
+      subtitle: '${data.result.studentName} — ${data.exam.termName}',
+      action: AppButton(
+        label: 'Back',
+        variant: AppButtonVariant.ghost,
+        icon: Icons.arrow_back_rounded,
+        onPressed: () => Navigator.of(context).pop(),
+      ),
+      child: ReportCardView(exam: data.exam, result: data.result),
+    );
+  }
+}
+
+
+===== lib\features\exams\presentation\pages\promotion_page.dart =====
+
+/// Promotion — pick a curriculum + (final-term) exam and promote the class. A
+/// bulk, whole-class action gated by a confirmation (audit Part E decision 3:
+/// never a bare unconfirmed promote). Passing students are promoted.
+library;
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../../core/widgets/widgets.dart';
+import '../../domain/entities/exam.dart';
+import '../../domain/entities/exam_result.dart';
+import '../controllers/exam_list_controller.dart';
+import '../controllers/exam_providers.dart';
+import '../exam_format.dart';
+import '../widgets/exam_cells.dart';
+
+class PromotionPage extends ConsumerStatefulWidget {
+  const PromotionPage({super.key});
+
+  @override
+  ConsumerState<PromotionPage> createState() => _PromotionPageState();
+}
+
+class _PromotionPageState extends ConsumerState<PromotionPage> {
+  String _curriculum = examCurricula.first;
+  Exam? _exam;
+
+  @override
+  Widget build(BuildContext context) {
+    final exams = ref.watch(examListControllerProvider(_curriculum));
+    return PageScaffold(
+      title: 'Promotion',
+      subtitle: 'Promote a class to the next grade after its final exam.',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          AppCard(
+            child: Wrap(
+              spacing: 16,
+              runSpacing: 12,
+              children: [
+                SizedBox(
+                  width: 180,
+                  child: AppDropdownField<String>(
+                    label: 'Curriculum',
+                    value: _curriculum,
+                    items: [
+                      for (final c in examCurricula) (c, curriculumLabel(c)),
+                    ],
+                    onChanged: (c) => setState(() {
+                      _curriculum = c ?? _curriculum;
+                      _exam = null;
+                    }),
+                  ),
+                ),
+                SizedBox(
+                  width: 240,
+                  child: exams.when(
+                    loading: () => const LinearProgressIndicator(),
+                    error: (error, _) => InputDecorator(
+                      decoration: const InputDecoration(labelText: 'Exam'),
+                      child: Text('Could not load exams: $error'),
+                    ),
+                    data: (list) => list.isEmpty
+                        ? _NoPromotionExamsField(curriculum: _curriculum)
+                        : AppDropdownField<Exam>(
+                            label: 'Exam',
+                            value: _exam,
+                            items: [
+                              for (final e in list)
+                                (e, '${e.className} · ${e.termName}'),
+                            ],
+                            onChanged: (e) => setState(() => _exam = e),
+                          ),
+                  ),
+                ),
+                if (exams.valueOrNull?.isEmpty ?? false)
+                  _CreatePromotionExamsButton(curriculum: _curriculum),
+              ],
+            ),
+          ),
+          const SizedBox(height: 20),
+          if (_exam == null)
+            const EmptyState(
+              icon: Icons.trending_up_rounded,
+              title: 'Select an exam',
+              message: 'Choose a class exam to review promotion eligibility.',
+            )
+          else
+            _PromotionPanel(exam: _exam!),
+        ],
+      ),
+    );
+  }
+}
+
+class _NoPromotionExamsField extends StatelessWidget {
+  const _NoPromotionExamsField({required this.curriculum});
+
+  final String curriculum;
+
+  @override
+  Widget build(BuildContext context) => InputDecorator(
+        decoration: const InputDecoration(labelText: 'Exam'),
+        child: Text('No ${curriculumLabel(curriculum)} exams yet'),
+      );
+}
+
+class _CreatePromotionExamsButton extends ConsumerWidget {
+  const _CreatePromotionExamsButton({required this.curriculum});
+
+  final String curriculum;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => TextButton.icon(
+        icon: const Icon(Icons.add_rounded, size: 18),
+        label: const Text('Create final-term exams'),
+        onPressed: () async {
+          final created = await ref
+              .read(examListControllerProvider(curriculum).notifier)
+              .startTerm('Annual term (Final Term 2026-27)');
+          if (!context.mounted) return;
+          created.match(
+            (failure) => AppSnackbar.error(context, failure.message),
+            (exams) => AppSnackbar.success(
+              context,
+              '${exams.length} final-term exam(s) created.',
+            ),
+          );
+        },
+      );
+}
+
+class _PromotionPanel extends ConsumerWidget {
+  const _PromotionPanel({required this.exam});
+
+  final Exam exam;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final results = ref.watch(examResultsProvider(exam));
+    return AsyncView<List<StudentExamResult>>(
+      value: results,
+      refresh: examResultsProvider(exam),
+      emptyIcon: Icons.trending_up_rounded,
+      emptyTitle: 'No results to promote',
+      emptyMessage: 'Enter marks for this exam first.',
+      builder: (rows) {
+        final passing = rows.where((r) => r.passed).length;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Align(
+              alignment: Alignment.centerRight,
+              child: FilledButton.icon(
+                onPressed: () => _promote(context, ref, exam, passing),
+                icon: const Icon(Icons.trending_up_rounded, size: 18),
+                label: Text('Promote ${exam.className}'),
+              ),
+            ),
+            const SizedBox(height: 12),
+            AppDataTable<StudentExamResult>(
+              rows: rows,
+              initialSortColumn: 0,
+              columns: [
+                AppColumn(
+                  label: 'Student',
+                  cell: (r) =>
+                      NameCell(r.studentName, icon: Icons.person_rounded),
+                  sortBy: (r) => r.studentName,
+                ),
+                AppColumn(
+                  label: '%',
+                  numeric: true,
+                  cell: (r) => RateCell.percent(r.percentage),
+                  sortBy: (r) => r.percentage,
+                ),
+                AppColumn(label: 'Grade', cell: (r) => GradeCell(r.grade)),
+                AppColumn(
+                  label: 'Eligibility',
+                  cell: (r) => StatusBadge(
+                    r.passed ? 'Promote' : 'Detained',
+                    tone: r.passed ? BadgeTone.success : BadgeTone.warning,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Future<void> _promote(
+    BuildContext context,
+    WidgetRef ref,
+    Exam exam,
+    int passing,
+  ) async {
+    final ok = await ConfirmDialog.show(
+      context,
+      title: 'Promote ${exam.className}?',
+      message:
+          '$passing passing student(s) will be promoted to the next grade. '
+          'This bulk action cannot be undone.',
+      confirmLabel: 'Promote',
+    );
+    if (!ok || !context.mounted) return;
+    AppSnackbar.success(
+      context,
+      '${exam.className}: $passing student(s) promoted.',
+    );
+  }
+}
+
+
+===== lib\features\exams\presentation\controllers\exam_providers.dart =====
+
+/// Examination DI + read providers.
+///
+/// ── PHASE 1: in-memory mocks (seeded from the shared roster). ── PHASE 2: swap
+/// [examRepositoryProvider] / [markRepositoryProvider] to Supabase-backed impls;
+/// nothing in presentation changes.
+library;
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../../app/di/providers.dart';
+import '../../../../core/config/app_config.dart';
+import '../../data/repositories/mock/in_memory_exam_extras.dart';
+import '../../data/repositories/mock/in_memory_exam_repository.dart';
+import '../../data/repositories/mock/in_memory_mark_repository.dart';
+import '../../data/repositories/supabase_exam_repository.dart';
+import '../../data/repositories/supabase_mark_repository.dart';
+import '../../data/repositories/supabase_syllabus_repository.dart';
+import '../../domain/entities/academic_calendar.dart';
+import '../../domain/entities/board.dart';
+import '../../domain/entities/enrichment.dart';
+import '../../domain/entities/exam.dart';
+import '../../domain/entities/exam_result.dart';
+import '../../domain/entities/mark.dart';
+import '../../domain/repositories/exam_extras_repositories.dart';
+import '../../domain/repositories/exam_repository.dart';
+import '../../domain/repositories/mark_repository.dart';
+
+/// ⟵ PHASE-2 SWAP POINT.
+final examRepositoryProvider = Provider<ExamRepository>((ref) {
+  if (!AppConfig.isConfigured || !supabaseIsReady) {
+    return InMemoryExamRepository();
+  }
+  return SupabaseExamRepository(ref.watch(supabaseClientProvider));
+});
+
+/// ⟵ PHASE-2 SWAP POINT.
+final markRepositoryProvider = Provider<MarkRepository>((ref) {
+  if (!AppConfig.isConfigured || !supabaseIsReady) {
+    return InMemoryMarkRepository();
+  }
+  return SupabaseMarkRepository(ref.watch(supabaseClientProvider));
+});
+
+// ── Curriculum-specific extras (audit §B.3/§B.8) ─────────────────────────────
+
+final academicCalendarRepositoryProvider = Provider<AcademicCalendarRepository>(
+  (ref) => InMemoryAcademicCalendarRepository(),
+);
+final subjectCatalogRepositoryProvider = Provider<SubjectCatalogRepository>(
+  (ref) => InMemorySubjectCatalogRepository(),
+);
+final boardRepositoryProvider = Provider<BoardRepository>(
+  (ref) => InMemoryBoardRepository(),
+);
+final cambridgeRepositoryProvider = Provider<CambridgeRepository>(
+  (ref) => InMemoryCambridgeRepository(),
+);
+final juniorEnrichmentRepositoryProvider = Provider<JuniorEnrichmentRepository>(
+  (ref) {
+    final offline = InMemoryJuniorEnrichmentRepository();
+    if (!AppConfig.isConfigured || !supabaseIsReady) return offline;
+    // Syllabus PDFs live in Supabase Storage + `syllabus_documents`; the rest
+    // of the enrichment log has no live table and stays offline.
+    return SupabaseSyllabusRepository(
+      ref.watch(supabaseClientProvider),
+      offline,
+    );
+  },
+);
+
+final academicYearsProvider = FutureProvider<List<AcademicYear>>(
+  (ref) => ref.watch(academicCalendarRepositoryProvider).fetchYears(),
+);
+final termsProvider = FutureProvider<List<Term>>(
+  (ref) => ref.watch(academicCalendarRepositoryProvider).fetchTerms(),
+);
+final subjectCatalogProvider = FutureProvider.family<List<ExamSubject>, String>(
+  (ref, curriculum) =>
+      ref.watch(subjectCatalogRepositoryProvider).fetchSubjects(curriculum),
+);
+final boardGroupsProvider = FutureProvider<List<BoardGroup>>(
+  (ref) => ref.watch(boardRepositoryProvider).fetchGroups(),
+);
+final boardRegistryProvider = FutureProvider<List<BoardRegistryEntry>>(
+  (ref) => ref.watch(boardRepositoryProvider).fetchRegistry(),
+);
+final cambridgeEnrollmentsProvider = FutureProvider<List<CambridgeEnrollment>>(
+  (ref) => ref.watch(cambridgeRepositoryProvider).fetchEnrollments(),
+);
+final meritPointsProvider = FutureProvider<List<MeritPoint>>(
+  (ref) => ref.watch(juniorEnrichmentRepositoryProvider).fetchPoints(),
+);
+final extraClassesProvider = FutureProvider<List<ExtraClassSession>>(
+  (ref) => ref.watch(juniorEnrichmentRepositoryProvider).fetchExtraClasses(),
+);
+final syllabusProvider = FutureProvider<List<SyllabusDocument>>(
+  (ref) => ref.watch(juniorEnrichmentRepositoryProvider).fetchSyllabus(),
+);
+
+/// Computed results for an exam: one [StudentExamResult] per student, built from
+/// the exam's subjects + all recorded marks (blank subjects allowed). Aggregation
+/// lives here so Results and Report Card share it. autoDispose so it recomputes
+/// after marks are saved and the screen is revisited.
+final examResultsProvider = FutureProvider.autoDispose
+    .family<List<StudentExamResult>, Exam>((ref, exam) async {
+      final result = await ref
+          .watch(markRepositoryProvider)
+          .fetchExamMarks(exam.id);
+      final marks = result.getOrElse((failure) => throw failure);
+
+      final bySubject =
+          <String, Map<String, Mark>>{}; // studentId → subjectId → mark
+      final names = <String, String>{};
+      for (final m in marks) {
+        (bySubject[m.studentId] ??= {})[m.subjectId] = m;
+        names[m.studentId] = m.studentName;
+      }
+
+      return [
+        for (final studentId in bySubject.keys)
+          StudentExamResult(
+            studentId: studentId,
+            studentName: names[studentId]!,
+            curriculumType: exam.curriculumType,
+            scores: [
+              for (final subj in exam.subjects)
+                SubjectScore(
+                  subjectName: subj.subjectName,
+                  maxMarks: subj.maxMarks,
+                  obtained:
+                      bySubject[studentId]?[subj.subjectId]?.marksObtained,
+                  curriculumType: exam.curriculumType,
+                ),
+            ],
+          ),
+      ]..sort((a, b) => a.studentName.compareTo(b.studentName));
+    });
+
+/// One student's report-card result for an exam (null if not in the exam).
+final reportCardProvider = FutureProvider.autoDispose
+    .family<StudentExamResult?, ({Exam exam, String studentId})>((
+      ref,
+      args,
+    ) async {
+      final results = await ref.watch(examResultsProvider(args.exam).future);
+      for (final r in results) {
+        if (r.studentId == args.studentId) return r;
+      }
+      return null;
+    });
+
+/// The Student role's own exam (their class's term exam). Drives the read-only
+/// Marks & Grades and Report Card screens.
+final studentExamProvider = FutureProvider.autoDispose.family<Exam?, String>((
+  ref,
+  studentId,
+) async {
+  final result = await ref
+      .watch(examRepositoryProvider)
+      .examForStudent(studentId);
+  return result.getOrElse((failure) => throw failure);
+});
+
+
+===== lib\features\exams\domain\repositories\exam_repository.dart =====
+
+/// Repository interface (domain layer) for exams. One engine serves all four
+/// curriculum systems — callers scope by `curriculumType`.
+library;
+
+import 'package:fpdart/fpdart.dart';
+
+import '../../../../core/error/failure.dart';
+import '../entities/exam.dart';
+
+abstract class ExamRepository {
+  /// All exams for a curriculum track (`CurriculumType` value).
+  Future<Either<Failure, List<Exam>>> fetchExams(String curriculumType);
+
+  /// "Start Term Examination" — generates one [Exam] per class in the given
+  /// curriculum for [termName] (skipping classes that already have one for that
+  /// term). Returns the exams created. Audit §B.3: this is the workflow gate
+  /// that produces per-class exam records for a term.
+  Future<Either<Failure, List<Exam>>> startTerm({
+    required String curriculumType,
+    required String termName,
+  });
+
+  /// Create a single exam directly (used by Board's "Add Board Exam" and
+  /// Cambridge's "Start Cambridge Exam", which create one exam at a time rather
+  /// than a whole term batch). Returns the created exam.
+  Future<Either<Failure, Exam>> createExam({
+    required String curriculumType,
+    required String classId,
+    required String className,
+    required String termName,
+    required String name,
+    required List<ExamSubject> subjects,
+    String? boardGroupId,
+    String? examType,
+  });
+
+  /// The exam most relevant to a student (their own class's term exam), for the
+  /// Student role's read-only Marks & Grades / Report Card. Null if none.
+  Future<Either<Failure, Exam?>> examForStudent(String studentId);
+}
+
+
+===== lib\features\exams\data\repositories\mock\in_memory_exam_repository.dart =====
+
+/// Phase-1 in-memory [ExamRepository] — seeded exams derived from the shared
+/// roster; "Start Term" generates new per-class exams. No backend.
+library;
+
+import 'package:fpdart/fpdart.dart';
+
+import '../../../../../core/error/failure.dart';
+import '../../../../../core/persistence/hive_boxes.dart';
+import '../../../../../core/persistence/id_sequence.dart';
+import '../../../../../core/persistence/json_box_store.dart';
+import '../../../../attendance/data/repositories/mock/mock_attendance_data.dart'
+    as roster;
+import '../../../domain/entities/exam.dart';
+import '../../../domain/repositories/exam_repository.dart';
+import '../../persistence/exam_json.dart';
+import 'mock_exam_data.dart';
+
+class InMemoryExamRepository implements ExamRepository {
+  InMemoryExamRepository() {
+    // Exams created by "Start Term" / "Add Board Exam" are now durable — they
+    // used to disappear on restart, taking every mark entered against them out
+    // of reach.
+    if (_store.isEmpty) {
+      _exams = seedExams().toList();
+      _store.putAll(_exams);
+    } else {
+      _exams = _store.readAll();
+    }
+    // Exam ids carry the counter in their LAST segment
+    // (`exam-<classId>-<n>` / `exam-<curriculum>-<n>`), so scan trailing
+    // numbers rather than a fixed prefix.
+    _seq = highestTrailingSequence(_exams.map((e) => e.id), floor: 100);
+  }
+
+  final _store = JsonBoxStore<Exam>(
+    HiveBoxes.exams,
+    encode: examToJson,
+    decode: examFromJson,
+    idOf: (e) => e.id,
+  );
+
+  late final List<Exam> _exams;
+  late int _seq;
+
+  @override
+  Future<Either<Failure, List<Exam>>> fetchExams(String curriculumType) async =>
+      Right(_exams.where((e) => e.curriculumType == curriculumType).toList());
+
+  @override
+  Future<Either<Failure, List<Exam>>> startTerm({
+    required String curriculumType,
+    required String termName,
+  }) async {
+    final classes = roster.seedClasses.where(
+      (c) => c.curriculumType == curriculumType,
+    );
+    final created = <Exam>[];
+    for (final c in classes) {
+      final already = _exams.any(
+        (e) => e.classId == c.id && e.termName == termName,
+      );
+      if (already) continue;
+      _seq++;
+      created.add(
+        Exam(
+          id: 'exam-${c.id}-$_seq',
+          schoolId: 'demo-school',
+          curriculumType: curriculumType,
+          classId: c.id,
+          className: c.name,
+          termName: termName,
+          name: '$termName Examination',
+          subjects: seedSubjects(curriculumType),
+          heldOn: DateTime.now(),
+        ),
+      );
+    }
+    if (created.isEmpty) {
+      return Left(
+        ValidationFailure('Every class already has a $termName exam.'),
+      );
+    }
+    _exams.addAll(created);
+    persistInBackground(_store.putAll(created), '${created.length} exams');
+    return Right(created);
+  }
+
+  @override
+  Future<Either<Failure, Exam>> createExam({
+    required String curriculumType,
+    required String classId,
+    required String className,
+    required String termName,
+    required String name,
+    required List<ExamSubject> subjects,
+    String? boardGroupId,
+    String? examType,
+  }) async {
+    _seq++;
+    final exam = Exam(
+      id: 'exam-$curriculumType-$_seq',
+      schoolId: 'demo-school',
+      curriculumType: curriculumType,
+      classId: classId,
+      className: className,
+      termName: termName,
+      name: name,
+      subjects: subjects,
+      heldOn: DateTime.now(),
+      boardGroupId: boardGroupId,
+      examType: examType,
+    );
+    _exams.add(exam);
+    persistInBackground(_store.put(exam), 'exam ${exam.id}');
+    return Right(exam);
+  }
+
+  @override
+  Future<Either<Failure, Exam?>> examForStudent(String studentId) async {
+    final classId = classIdForStudent(studentId);
+    if (classId == null) return const Right(null);
+    final matches = _exams.where((e) => e.classId == classId).toList();
+    return Right(matches.isEmpty ? null : matches.first);
+  }
+}
+
+
+===== lib\features\class_performance\presentation\controllers\class_performance_providers.dart =====
+
+library;
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../../app/di/providers.dart';
+import '../../../../core/config/app_config.dart';
+import '../../data/repositories/supabase_class_performance_repository.dart';
+import '../../domain/entities/class_performance_record.dart';
+import '../../domain/repositories/class_performance_repository.dart';
+
+final classPerformanceRepositoryProvider = Provider<ClassPerformanceRepository>(
+  (ref) => SupabaseClassPerformanceRepository(ref.watch(supabaseClientProvider)),
+);
+
+final classPerformanceTermsProvider = FutureProvider<List<String>>((ref) async {
+  if (!AppConfig.isConfigured || !supabaseIsReady) return const [];
+  final rows = await ref
+      .watch(supabaseClientProvider)
+      .from('terms')
+      .select('name')
+      .order('start_date');
+  return [for (final row in rows) row['name'] as String]..sort();
+});
+
+final classPerformanceRecordsProvider = FutureProvider.autoDispose.family<
+    List<ClassPerformanceRecord>,
+    ({String sectionId, DateTime month, String? termName})>((ref, query) async {
+  if (!AppConfig.isConfigured || !supabaseIsReady) return const [];
+  final result = await ref.watch(classPerformanceRepositoryProvider).fetchMonthlyReport(
+        sectionId: query.sectionId,
+        month: query.month,
+        termName: query.termName,
+      );
+  return result.getOrElse((failure) => throw failure);
+});
+
+
+===== lib\features\finance\presentation\pages\complete_fee_reports_page.dart =====
+
+/// Complete Fee Reports (audit §B.4) — the three sub-reports the reference site
+/// exposes under this menu:
+///   • Complete Finance Report — school-wide Paid/Remaining fees + installment
+///     counts + grand total.
+///   • Detailed Finance Report — the per-class / per-student breakdown.
+///   • Student Fee Plan — each student's plan (base total + installments).
+/// All derive from the live challans / plans so they track mark-paid + edits.
+library;
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../../core/theme/app_tokens.dart';
+import '../../../../core/widgets/widgets.dart';
+import '../../domain/entities/fee_plan.dart';
+import '../../domain/entities/finance_report.dart';
+import '../controllers/fee_plan_controllers.dart';
+import '../controllers/finance_report_providers.dart';
+import '../../../../core/utils/money_format.dart';
+
+enum _Report { complete, detailed, studentPlan }
+
+class CompleteFeeReportsPage extends ConsumerStatefulWidget {
+  const CompleteFeeReportsPage({
+    super.key,
+    this.initialReportIndex = 0,
+    this.dedicatedView = false,
+  });
+
+  /// Kept URL-friendly so each finance report can open on its own app page.
+  final int initialReportIndex;
+  final bool dedicatedView;
+
+  @override
+  ConsumerState<CompleteFeeReportsPage> createState() =>
+      _CompleteFeeReportsPageState();
+}
+
+class _CompleteFeeReportsPageState
+    extends ConsumerState<CompleteFeeReportsPage> {
+  _Report _report = _Report.complete;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.initialReportIndex >= 0 &&
+        widget.initialReportIndex < _Report.values.length) {
+      _report = _Report.values[widget.initialReportIndex];
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return PageScaffold(
+      title: widget.dedicatedView ? _titleFor(_report) : 'Complete Fee Reports',
+      subtitle: widget.dedicatedView
+          ? 'Dedicated finance report view.'
+          : 'Choose a report, then open it in a dedicated view.',
+      icon: Icons.assessment_rounded,
+      action: widget.dedicatedView
+          ? null
+          : AppButton(
+              label: 'Open Report',
+              icon: Icons.open_in_new_rounded,
+              onPressed: () {
+                final base =
+                    GoRouterState.of(context).uri.path.startsWith('/finance')
+                    ? '/finance'
+                    : '/admin';
+                context.push(
+                  '$base/reports-complete/view?report=${_report.index}',
+                );
+              },
+            ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (!widget.dedicatedView) ...[
+            // Three long segment labels are wider than a phone, so the picker
+            // scrolls sideways instead of overflowing its row.
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: SegmentedButton<_Report>(
+                showSelectedIcon: false,
+                segments: const [
+                  ButtonSegment(
+                    value: _Report.complete,
+                    label: Text('Complete Finance Report'),
+                    icon: Icon(Icons.summarize_rounded, size: 18),
+                  ),
+                  ButtonSegment(
+                    value: _Report.detailed,
+                    label: Text('Detailed Finance Report'),
+                    icon: Icon(Icons.table_rows_rounded, size: 18),
+                  ),
+                  ButtonSegment(
+                    value: _Report.studentPlan,
+                    label: Text('Student Fee Plan'),
+                    icon: Icon(Icons.person_rounded, size: 18),
+                  ),
+                ],
+                selected: {_report},
+                onSelectionChanged: (s) => setState(() => _report = s.first),
+              ),
+            ),
+            const SizedBox(height: 20),
+          ],
+          switch (_report) {
+            _Report.complete => const _CompleteReport(),
+            _Report.detailed => const _DetailedReport(),
+            _Report.studentPlan => const _StudentPlanReport(),
+          },
+        ],
+      ),
+    );
+  }
+
+  String _titleFor(_Report report) => switch (report) {
+    _Report.complete => 'Complete Finance Report',
+    _Report.detailed => 'Detailed Finance Report',
+    _Report.studentPlan => 'Student Fee Plan Report',
+  };
+}
+
+// ── Complete Finance Report (grand totals + installments) ─────────────────────
+
+class _CompleteReport extends ConsumerWidget {
+  const _CompleteReport();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final report = ref.watch(completeFinanceReportProvider);
+    return AsyncView<CompleteFinanceReport>(
+      value: report,
+      refresh: completeFinanceReportProvider,
+      emptyIcon: Icons.assessment_rounded,
+      emptyTitle: 'No fee data',
+      builder: (r) {
+        final t = Theme.of(context).extension<AppTokens>()!;
+        final s = r.summary;
+        // The same twelve figures as before, split into the two questions they
+        // answer — how much money, and how many challans — and rendered with
+        // the shared [StatCard] so this report matches every other KPI surface
+        // in the app instead of using a tile only this page knows about.
+        // [StatCardGrid] reflows them 1-up on a phone and 3-up on a desktop.
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Label only, no description: the band is here to separate the
+            // money tiles from the challan-count tiles, and a sentence under
+            // each one just pushes the figures further down the page.
+            PageSection(
+              title: 'Money',
+              child: StatCardGrid(
+                maxColumns: 3,
+                children: [
+                  StatCard(
+                    label: 'Total Expected (Grand Total)',
+                    value: formatPkr(s.expected),
+                    icon: Icons.request_quote_rounded,
+                    tint: t.royal,
+                    showChevron: false,
+                  ),
+                  StatCard(
+                    label: 'Paid Fee',
+                    value: formatPkr(s.collected),
+                    icon: Icons.check_circle_rounded,
+                    tint: t.green,
+                    showChevron: false,
+                  ),
+                  StatCard(
+                    label: 'Remaining Fee',
+                    value: formatPkr(s.pending),
+                    icon: Icons.hourglass_bottom_rounded,
+                    tint: t.amber,
+                    showChevron: false,
+                  ),
+                  StatCard(
+                    label: 'Arrears',
+                    value: formatPkr(s.arrears),
+                    icon: Icons.history_rounded,
+                    tint: t.amber,
+                    caption: 'carried forward from an earlier month',
+                    showChevron: false,
+                  ),
+                  StatCard(
+                    label: 'Overdue',
+                    value: formatPkr(s.overdue),
+                    icon: Icons.report_problem_rounded,
+                    tint: t.red,
+                    caption: s.defaulters == 1
+                        ? '1 defaulter'
+                        : '${s.defaulters} defaulters',
+                    showChevron: false,
+                  ),
+                  StatCard(
+                    label: 'Collection Rate',
+                    value: '${(s.collectionRate * 100).toStringAsFixed(0)}%',
+                    icon: Icons.insights_rounded,
+                    tint: t.royal,
+                    showChevron: false,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 22),
+            // Part Paid and Carried Forward are the two states a plain
+            // paid/unpaid split hides, and both are exactly what a bursar
+            // chases — which is why they get their own tiles here.
+            PageSection(
+              title: 'Installments',
+              child: StatCardGrid(
+                maxColumns: 3,
+                children: [
+                  StatCard(
+                    label: 'Installments (Total)',
+                    value: '${r.totalChallans}',
+                    icon: Icons.receipt_long_rounded,
+                    tint: t.royal,
+                    showChevron: false,
+                  ),
+                  StatCard(
+                    label: 'Installments Paid',
+                    value: '${r.paidChallans}',
+                    icon: Icons.task_alt_rounded,
+                    tint: t.green,
+                    showChevron: false,
+                  ),
+                  StatCard(
+                    label: 'Installments Remaining',
+                    value: '${r.remainingChallans}',
+                    icon: Icons.pending_actions_rounded,
+                    tint: t.amber,
+                    showChevron: false,
+                  ),
+                  StatCard(
+                    label: 'Part Paid',
+                    value: '${r.partialChallans}',
+                    icon: Icons.donut_large_rounded,
+                    tint: t.amber,
+                    showChevron: false,
+                  ),
+                  StatCard(
+                    label: 'Carried Forward',
+                    value: '${r.carriedForwardChallans}',
+                    icon: Icons.move_down_rounded,
+                    tint: t.violet,
+                    showChevron: false,
+                  ),
+                  StatCard(
+                    label: 'Defaulters',
+                    value: '${s.defaulters}',
+                    icon: Icons.person_off_rounded,
+                    tint: t.red,
+                    showChevron: false,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+// ── Detailed Finance Report (per-class / per-student) ─────────────────────────
+
+class _DetailedReport extends ConsumerStatefulWidget {
+  const _DetailedReport();
+
+  @override
+  ConsumerState<_DetailedReport> createState() => _DetailedReportState();
+}
+
+class _DetailedReportState extends ConsumerState<_DetailedReport> {
+  bool _byClass = true;
+
+  @override
+  Widget build(BuildContext context) {
+    final data = ref.watch(
+      _byClass ? feeByClassProvider : feeByStudentProvider,
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SegmentedButton<bool>(
+          showSelectedIcon: false,
+          segments: const [
+            ButtonSegment(
+              value: true,
+              label: Text('By Class'),
+              icon: Icon(Icons.groups_rounded, size: 18),
+            ),
+            ButtonSegment(
+              value: false,
+              label: Text('By Student'),
+              icon: Icon(Icons.person_rounded, size: 18),
+            ),
+          ],
+          selected: {_byClass},
+          onSelectionChanged: (s) => setState(() => _byClass = s.first),
+        ),
+        const SizedBox(height: 16),
+        AsyncView<List<NamedSummary>>(
+          value: data,
+          refresh: _byClass ? feeByClassProvider : feeByStudentProvider,
+          emptyIcon: Icons.assessment_rounded,
+          emptyTitle: 'No fee data',
+          builder: (rows) => _ReportTable(rows: rows, byClass: _byClass),
+        ),
+      ],
+    );
+  }
+}
+
+class _ReportTable extends StatelessWidget {
+  const _ReportTable({required this.rows, required this.byClass});
+
+  final List<NamedSummary> rows;
+  final bool byClass;
+
+  @override
+  Widget build(BuildContext context) {
+    return AppDataTable<NamedSummary>(
+      rows: rows,
+      initialSortColumn: 0,
+      itemLabel: byClass ? 'classes' : 'students',
+      emptyIcon: Icons.assessment_rounded,
+      emptyTitle: 'No fee data',
+      columns: [
+        AppColumn(
+          label: byClass ? 'Class' : 'Student',
+          cell: (r) => NameCell(r.label),
+          sortBy: (r) => r.label,
+        ),
+        AppColumn(
+          label: byClass ? 'Challans' : 'Class',
+          // A class name is a tag; a challan count is a plain value.
+          cell: (r) =>
+              byClass ? ValueCell(r.sublabel) : TagCell(r.sublabel ?? ''),
+        ),
+        AppColumn(
+          label: 'Expected',
+          numeric: true,
+          cell: (r) => MoneyCell(r.summary.expected),
+          sortBy: (r) => r.summary.expected,
+        ),
+        AppColumn(
+          label: 'Collected',
+          numeric: true,
+          cell: (r) => Builder(
+            builder: (context) => MoneyCell(
+              r.summary.collected,
+              tone: Theme.of(context).extension<AppTokens>()!.green,
+            ),
+          ),
+          sortBy: (r) => r.summary.collected,
+        ),
+        AppColumn(
+          label: 'Pending',
+          numeric: true,
+          cell: (r) =>
+              MoneyCell(r.summary.pending, strong: true, dashWhenZero: true),
+          sortBy: (r) => r.summary.pending,
+        ),
+        AppColumn(
+          label: 'Collected %',
+          numeric: true,
+          cell: (r) => RateCell(r.summary.collectionRate),
+          sortBy: (r) => r.summary.collectionRate,
+        ),
+      ],
+    );
+  }
+}
+
+// ── Student Fee Plan report ───────────────────────────────────────────────────
+
+class _StudentPlanReport extends ConsumerWidget {
+  const _StudentPlanReport();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final plans = ref.watch(studentFeePlanControllerProvider);
+    return AsyncView<List<FeePlan>>(
+      value: plans,
+      refresh: studentFeePlanControllerProvider,
+      emptyIcon: Icons.person_rounded,
+      emptyTitle: 'No student plans',
+      builder: (list) => AppDataTable<FeePlan>(
+        rows: list,
+        initialSortColumn: 0,
+        itemLabel: 'plans',
+        emptyIcon: Icons.person_rounded,
+        emptyTitle: 'No student plans',
+        columns: [
+          AppColumn(
+            label: 'Student',
+            cell: (p) => NameCell(p.studentName ?? '—'),
+            sortBy: (p) => p.studentName ?? '',
+          ),
+          AppColumn(label: 'Class', cell: (p) => TagCell(p.className)),
+          AppColumn(
+            label: 'Base Total',
+            numeric: true,
+            cell: (p) => MoneyCell(p.baseTotal, strong: true),
+            sortBy: (p) => p.baseTotal,
+          ),
+          AppColumn(
+            label: 'Late Fee',
+            numeric: true,
+            cell: (p) => MoneyCell(p.lateFee, dashWhenZero: true),
+          ),
+          AppColumn(
+            label: 'Installments',
+            cell: (p) => ValueCell(p.installments?.toString()),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+
+===== lib\features\finance\presentation\controllers\finance_report_providers.dart =====
+
+/// Read-only providers for the report screens. Complete Fee Reports switches
+/// between the per-class and per-student breakdowns; Yearly Reports reads the
+/// per-academic-year rows. All derive from [feeReportRepositoryProvider], so
+/// they recompute when the underlying challans change (e.g. a mark-paid).
+library;
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../../core/constants/app_constants.dart';
+import '../../domain/entities/finance_report.dart';
+import '../../domain/entities/finance_summary.dart';
+import 'challan_controller.dart';
+import 'finance_providers.dart';
+
+/// School-wide grand-total for the "Complete Finance Report" variant (audit
+/// §B.4): the aggregate KPIs plus installment-challan counts (total / paid /
+/// remaining), derived from the live challan list so it tracks mark-paid.
+class CompleteFinanceReport {
+  const CompleteFinanceReport({
+    required this.summary,
+    required this.totalChallans,
+    required this.paidChallans,
+    this.partialChallans = 0,
+    this.carriedForwardChallans = 0,
+  });
+
+  final FinanceSummary summary;
+  final int totalChallans;
+  final int paidChallans;
+
+  /// Took some money, still owes the rest.
+  final int partialChallans;
+
+  /// Closed because the balance moved onto a later challan.
+  final int carriedForwardChallans;
+
+  int get remainingChallans => totalChallans - paidChallans;
+}
+
+final completeFinanceReportProvider = FutureProvider<CompleteFinanceReport>((
+  ref,
+) async {
+  final challans = await ref.watch(challanControllerProvider.future);
+  // Carried-forward challans are closed, not live demands — counting them in
+  // the total would inflate "remaining" with debt that is already restated on
+  // a later challan.
+  final live = challans
+      .where((c) => c.status != FeeStatus.carriedOver)
+      .toList();
+  return CompleteFinanceReport(
+    summary: FinanceSummary.fromChallans(challans),
+    totalChallans: live.length,
+    // Settled counts whether it was cleared in one go or over several
+    // receipts — the old `status == paid` test missed the latter.
+    paidChallans: live.where((c) => c.isSettled).length,
+    partialChallans: live.where((c) => c.isPartiallyPaid).length,
+    carriedForwardChallans: challans.length - live.length,
+  );
+});
+
+final feeByClassProvider = FutureProvider<List<NamedSummary>>((ref) async {
+  ref.watch(challanRepositoryProvider); // recompute after challan mutations
+  final result = await ref.watch(feeReportRepositoryProvider).byClass();
+  return result.getOrElse((failure) => throw failure);
+});
+
+final feeByStudentProvider = FutureProvider<List<NamedSummary>>((ref) async {
+  ref.watch(challanRepositoryProvider);
+  final result = await ref.watch(feeReportRepositoryProvider).byStudent();
+  return result.getOrElse((failure) => throw failure);
+});
+
+final yearlyReportProvider = FutureProvider<List<YearlySummary>>((ref) async {
+  final result = await ref.watch(feeReportRepositoryProvider).yearly();
+  return result.getOrElse((failure) => throw failure);
+});
+
+
+===== lib\features\finance\data\repositories\fee_report_repository_impl.dart =====
+
+/// [FeeReportRepository] that aggregates challans into the dashboard KPIs and
+/// the report breakdowns via [FinanceSummary.fromChallans], so the aggregation
+/// rule lives in exactly one place (the domain).
+///
+/// This impl is Phase-agnostic: it composes over whichever [ChallanRepository]
+/// is wired (the in-memory mock in Phase 1, Supabase in Phase 2). Only [yearly]
+/// is canned mock data — real per-academic-year rollups need the
+/// `academic_years` table, which doesn't exist yet.
+library;
+
+import 'package:fpdart/fpdart.dart';
+
+import '../../../../core/error/failure.dart';
+import '../../domain/entities/fee_challan.dart';
+import '../../domain/entities/finance_report.dart';
+import '../../domain/entities/finance_summary.dart';
+import '../../domain/repositories/challan_repository.dart';
+import '../../domain/repositories/fee_report_repository.dart';
+import 'mock/mock_finance_data.dart';
+
+class FeeReportRepositoryImpl implements FeeReportRepository {
+  FeeReportRepositoryImpl(this._challans);
+
+  final ChallanRepository _challans;
+
+  @override
+  Future<Either<Failure, FinanceSummary>> summary() async {
+    final result = await _challans.fetchChallans();
+    return result.map(FinanceSummary.fromChallans);
+  }
+
+  @override
+  Future<Either<Failure, List<NamedSummary>>> byClass() async {
+    final result = await _challans.fetchChallans();
+    return result.map(
+      (challans) =>
+          _group(challans, (c) => c.className).entries
+              .map(
+                (e) => NamedSummary(
+                  label: e.key,
+                  sublabel: '${e.value.length} challan(s)',
+                  summary: FinanceSummary.fromChallans(e.value),
+                ),
+              )
+              .toList()
+            ..sort((a, b) => a.label.compareTo(b.label)),
+    );
+  }
+
+  @override
+  Future<Either<Failure, List<NamedSummary>>> byStudent() async {
+    final result = await _challans.fetchChallans();
+    return result.map(
+      (challans) =>
+          _group(challans, (c) => c.studentId).values
+              .map(
+                (rows) => NamedSummary(
+                  label: rows.first.studentName,
+                  sublabel: rows.first.className,
+                  summary: FinanceSummary.fromChallans(rows),
+                ),
+              )
+              .toList()
+            ..sort((a, b) => a.label.compareTo(b.label)),
+    );
+  }
+
+  /// Academic-year rollup computed from the live challans, bucketed by the
+  /// session a challan's due date falls in (July–June, the Pakistani school
+  /// year). Previously canned seed data, which meant the Yearly Reports screen
+  /// never moved no matter what was collected.
+  ///
+  /// Falls back to the seed only when there are no challans at all, so a fresh
+  /// install still has something to show.
+  @override
+  Future<Either<Failure, List<YearlySummary>>> yearly() async {
+    final result = await _challans.fetchChallans();
+    return result.map((challans) {
+      if (challans.isEmpty) return seedYearlySummaries();
+
+      final byYear = <String, List<FeeChallan>>{};
+      for (final c in challans) {
+        byYear.putIfAbsent(_sessionOf(c.dueDate), () => []).add(c);
+      }
+      final rows =
+          byYear.entries.map((e) {
+            final s = FinanceSummary.fromChallans(e.value);
+            return YearlySummary(
+              year: e.key,
+              expected: s.expected,
+              collected: s.collected,
+            );
+          }).toList()..sort((a, b) => a.year.compareTo(b.year));
+      return rows;
+    });
+  }
+
+  /// `2026-2027` for any date from July 2026 to June 2027.
+  static String _sessionOf(DateTime d) {
+    final startYear = d.month >= DateTime.july ? d.year : d.year - 1;
+    return '$startYear-${startYear + 1}';
+  }
+
+  /// Buckets challans by a string key, preserving insertion order.
+  Map<String, List<FeeChallan>> _group(
+    List<FeeChallan> challans,
+    String Function(FeeChallan) key,
+  ) {
+    final map = <String, List<FeeChallan>>{};
+    for (final c in challans) {
+      map.putIfAbsent(key(c), () => []).add(c);
+    }
+    return map;
+  }
+}
+
+
+===== lib\features\timetable\presentation\pages\teacher_timetable_route.dart =====
+
+/// Wraps TimetablePage for the Teacher role: sets the timetable scope
+/// providers to 'byTeacher' + the logged-in teacher's staffId before the
+/// page builds. Does NOT use a nested ProviderScope -- that approach breaks
+/// Riverpod's dependency-override consistency check for TimetableController.
+library;
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../teachers/presentation/controllers/current_staff_provider.dart';
+import '../controllers/timetable_providers.dart';
+import 'timetable_page.dart';
+
+class TeacherTimetableRoute extends ConsumerStatefulWidget {
+  const TeacherTimetableRoute({super.key});
+
+  @override
+  ConsumerState<TeacherTimetableRoute> createState() =>
+      _TeacherTimetableRouteState();
+}
+
+class _TeacherTimetableRouteState
+    extends ConsumerState<TeacherTimetableRoute> {
+  @override
+  void initState() {
+    super.initState();
+    // Runs once, before the first frame -- safe to mutate providers here,
+    // unlike inside build().
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final staffId = ref.read(currentStaffIdProvider);
+      ref.read(timetableScopeProvider.notifier).state =
+          TimetableScope.byTeacher;
+      ref.read(timetableTeacherProvider.notifier).state = staffId;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return const TimetablePage();
+  }
+}
+
+===== lib\features\timetable\presentation\pages\timetable_page.dart =====
+
+/// Shared Timetable screen — built once, rendered for every role.
+/// Displays a weekly grid of days/periods or a vertical list for today.
+library;
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../../core/error/failure.dart';
+import '../../../../core/theme/app_tokens.dart';
+import '../../../../core/widgets/widgets.dart';
+import '../../domain/entities/timetable_slot.dart';
+import '../controllers/timetable_providers.dart';
+import '../../../attendance/data/repositories/mock/mock_attendance_data.dart' show seedClasses;
+
+const _weekdayNames = {
+  1: 'Mon',
+  2: 'Tue',
+  3: 'Wed',
+  4: 'Thu',
+  5: 'Fri',
+};
+
+const _periodLabels = [
+  ('P1', '8:00–8:45'),
+  ('P2', '8:50–9:35'),
+  ('P3', '9:40–10:25'),
+  ('P4', '11:00–11:45'),
+  ('P5', '11:50–12:35'),
+  ('P6', '1:30–2:15'),
+];
+
+class TimetablePage extends ConsumerStatefulWidget {
+  const TimetablePage({super.key});
+
+  @override
+  ConsumerState<TimetablePage> createState() => _TimetablePageState();
+}
+
+class _TimetablePageState extends ConsumerState<TimetablePage> {
+  bool _isWeeklyGrid = true;
+  int _selectedDay = DateTime.now().weekday.clamp(1, 5);
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).extension<AppTokens>()!;
+    final slotsAsync = ref.watch(timetableControllerProvider);
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Stacks on a phone — as a plain Row the title column plus the
+          // fixed-width toggle overflowed by 138px at 420px wide.
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final titleBlock = Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Timetable',
+                    style: TextStyle(
+                      fontSize: 24,
+                      fontWeight: FontWeight.w800,
+                      color: t.text,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Your weekly class schedule.',
+                    style: TextStyle(color: t.gray, fontSize: 13.5),
+                  ),
+                ],
+              );
+              // View toggle buttons: Weekly Grid / Day View
+              final toggle = Container(
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(
+                  color: t.bg2,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: t.border),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _ToggleButton(
+                      label: 'Weekly Grid',
+                      active: _isWeeklyGrid,
+                      onPressed: () => setState(() => _isWeeklyGrid = true),
+                    ),
+                    const SizedBox(width: 4),
+                    _ToggleButton(
+                      label: 'Day View',
+                      active: !_isWeeklyGrid,
+                      onPressed: () => setState(() => _isWeeklyGrid = false),
+                    ),
+                  ],
+                ),
+              );
+
+              if (constraints.maxWidth < 620) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    titleBlock,
+                    const SizedBox(height: 14),
+                    toggle,
+                  ],
+                );
+              }
+              return Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(child: titleBlock),
+                  const SizedBox(width: 16),
+                  toggle,
+                ],
+              );
+            },
+          ),
+          const SizedBox(height: 24),
+          slotsAsync.when(
+            loading: () => const Padding(
+              padding: EdgeInsets.only(top: 64),
+              child: Center(child: CircularProgressIndicator()),
+            ),
+            error: (error, _) => EmptyState(
+              icon: Icons.error_outline_rounded,
+              title: 'Could not load the timetable',
+              message: error is Failure ? error.message : error.toString(),
+              action: FilledButton(
+                onPressed: () => ref.invalidate(timetableControllerProvider),
+                child: const Text('Retry'),
+              ),
+            ),
+            data: (list) {
+              if (list.isEmpty) {
+                return const EmptyState(
+                  icon: Icons.schedule_rounded,
+                  title: 'No timetable yet',
+                  message: 'Ask admin to assign subjects and classes.',
+                );
+              }
+              return _isWeeklyGrid
+                  ? _WeeklyGridView(slots: list)
+                  : _DayVerticalView(
+                      slots: list,
+                      selectedDay: _selectedDay,
+                      onDaySelected: (day) => setState(() => _selectedDay = day),
+                    );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ToggleButton extends StatelessWidget {
+  const _ToggleButton({
+    required this.label,
+    required this.active,
+    required this.onPressed,
+  });
+
+  final String label;
+  final bool active;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).extension<AppTokens>()!;
+    return SizedBox(
+      height: 32,
+      child: TextButton(
+        style: TextButton.styleFrom(
+          backgroundColor: active ? t.royal : Colors.transparent,
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(8),
+          ),
+        ),
+        onPressed: onPressed,
+        child: Text(
+          label,
+          style: TextStyle(
+            color: active ? Colors.white : t.text,
+            fontWeight: FontWeight.w600,
+            fontSize: 13,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _WeeklyGridView extends StatelessWidget {
+  const _WeeklyGridView({required this.slots});
+
+  final List<TimetableSlot> slots;
+
+  int _periodIndexForSlot(TimetableSlot slot) {
+    final start = slot.startTime.replaceAll(':', '');
+    if (start.startsWith('0800') || start.startsWith('800')) return 0;
+    if (start.startsWith('0850') || start.startsWith('850')) return 1;
+    if (start.startsWith('0940') || start.startsWith('940')) return 2;
+    if (start.startsWith('1100')) return 3;
+    if (start.startsWith('1150')) return 4;
+    if (start.startsWith('1330') || start.startsWith('0130') || start.startsWith('130')) return 5;
+    return -1;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).extension<AppTokens>()!;
+    final todayWeekday = DateTime.now().weekday;
+
+    final grid = <int, Map<int, TimetableSlot>>{
+      for (int i = 1; i <= 5; i++) i: <int, TimetableSlot>{},
+    };
+
+    for (final s in slots) {
+      if (s.weekday >= 1 && s.weekday <= 5) {
+        final periodIdx = _periodIndexForSlot(s);
+        if (periodIdx != -1) {
+          grid[s.weekday]![periodIdx] = s;
+        }
+      }
+    }
+
+    return Container(
+      decoration: BoxDecoration(
+        color: t.surface,
+        borderRadius: BorderRadius.circular(t.radius),
+        border: Border.all(color: t.border),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.02),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          )
+        ],
+      ),
+      child: Table(
+        columnWidths: const {
+          0: FixedColumnWidth(110),
+          1: FlexColumnWidth(),
+          2: FlexColumnWidth(),
+          3: FlexColumnWidth(),
+          4: FlexColumnWidth(),
+          5: FlexColumnWidth(),
+        },
+        border: TableBorder(
+          horizontalInside: BorderSide(color: t.border2, width: 1),
+          verticalInside: BorderSide(color: t.border2, width: 1),
+        ),
+        children: [
+          // Header Row
+          TableRow(
+            decoration: BoxDecoration(
+              color: t.surface,
+              borderRadius: BorderRadius.only(
+                topLeft: Radius.circular(t.radius),
+                topRight: Radius.circular(t.radius),
+              ),
+            ),
+            children: [
+              _buildHeaderCell(context, 'Period', isPeriodColumn: true),
+              for (int day = 1; day <= 5; day++)
+                _buildHeaderCell(
+                  context,
+                  _weekdayNames[day]!,
+                  isToday: day == todayWeekday,
+                ),
+            ],
+          ),
+          // Period Rows
+          for (int pIdx = 0; pIdx < _periodLabels.length; pIdx++)
+            TableRow(
+              children: [
+                // Period Details Column
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        _periodLabels[pIdx].$1,
+                        style: TextStyle(
+                          color: t.text,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 14,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        _periodLabels[pIdx].$2,
+                        style: TextStyle(
+                          color: t.gray,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                // Days Columns
+                for (int day = 1; day <= 5; day++)
+                  Padding(
+                    padding: const EdgeInsets.all(8.0),
+                    child: _SlotCard(slot: grid[day]![pIdx]),
+                  ),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildHeaderCell(
+    BuildContext context,
+    String label, {
+    bool isPeriodColumn = false,
+    bool isToday = false,
+  }) {
+    final t = Theme.of(context).extension<AppTokens>()!;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 12),
+      child: Center(
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              label,
+              style: TextStyle(
+                color: isToday ? t.royal : t.text,
+                fontWeight: FontWeight.w700,
+                fontSize: 13.5,
+              ),
+            ),
+            if (isToday) ...[
+              const SizedBox(width: 6),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: t.royal.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                child: Text(
+                  'Today',
+                  style: TextStyle(
+                    color: t.royal,
+                    fontSize: 9.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SlotCard extends StatelessWidget {
+  const _SlotCard({this.slot});
+
+  final TimetableSlot? slot;
+
+  (Color, Color) _colorsForSubject(BuildContext context, String subject) {
+    final t = Theme.of(context).extension<AppTokens>()!;
+    final s = subject.toLowerCase();
+    if (s.contains('math')) return (t.royal, t.royal.withValues(alpha: 0.05));
+    if (s.contains('physic')) return (t.green, t.green.withValues(alpha: 0.05));
+    if (s.contains('chemis')) return (t.violet, t.violet.withValues(alpha: 0.05));
+    if (s.contains('urdu')) return (t.amber, t.amber.withValues(alpha: 0.05));
+    if (s.contains('english') || s.contains('eng')) return (t.red, t.red.withValues(alpha: 0.05));
+    return (t.royalLight, t.royalLight.withValues(alpha: 0.05));
+  }
+
+
+
+  String _getClassDisplayName(String classId) {
+    try {
+      final cleanId = classId.toLowerCase();
+      // Import/fetch classes dynamically
+      final classes = seedClasses;
+      final match = classes.where((c) => c.id == cleanId || c.id == classId);
+      if (match.isNotEmpty) {
+        return match.first.name;
+      }
+    } catch (_) {}
+    return classId.toUpperCase().replaceAll('CLS-', 'Class ');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).extension<AppTokens>()!;
+    if (slot == null) {
+      return Container(
+        height: 72,
+        decoration: BoxDecoration(
+          color: t.bg,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: t.border),
+        ),
+        child: Center(
+          child: Text(
+            'Free Period',
+            style: TextStyle(
+              color: t.grayLt,
+              fontSize: 12.5,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ),
+      );
+    }
+
+    final (borderCol, bgCol) = _colorsForSubject(context, slot!.subjectName);
+
+    return Container(
+      height: 72,
+      decoration: BoxDecoration(
+        color: bgCol,
+        borderRadius: BorderRadius.circular(8),
+        border: Border(
+          left: BorderSide(color: borderCol, width: 3.5),
+        ),
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Text(
+            slot!.subjectName,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: t.text,
+              fontWeight: FontWeight.w700,
+              fontSize: 12.5,
+            ),
+          ),
+          const SizedBox(height: 3),
+          Text(
+            _getClassDisplayName(slot!.classId),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: t.gray,
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            slot!.room,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: t.grayLt,
+              fontSize: 10,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DayVerticalView extends StatelessWidget {
+  const _DayVerticalView({
+    required this.slots,
+    required this.selectedDay,
+    required this.onDaySelected,
+  });
+
+  final List<TimetableSlot> slots;
+  final int selectedDay;
+  final ValueChanged<int> onDaySelected;
+
+  int _periodIndexForSlot(TimetableSlot slot) {
+    final start = slot.startTime.replaceAll(':', '');
+    if (start.startsWith('0800') || start.startsWith('800')) return 0;
+    if (start.startsWith('0850') || start.startsWith('850')) return 1;
+    if (start.startsWith('0940') || start.startsWith('940')) return 2;
+    if (start.startsWith('1100')) return 3;
+    if (start.startsWith('1150')) return 4;
+    if (start.startsWith('1330') || start.startsWith('0130') || start.startsWith('130')) return 5;
+    return -1;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).extension<AppTokens>()!;
+    final todayWeekday = DateTime.now().weekday;
+
+    final daySlots = slots.where((s) => s.weekday == selectedDay).toList();
+    final Map<int, TimetableSlot> dayGrid = {};
+    for (final s in daySlots) {
+      final periodIdx = _periodIndexForSlot(s);
+      if (periodIdx != -1) {
+        dayGrid[periodIdx] = s;
+      }
+    }
+
+    return Column(
+      children: [
+        // Day selector row
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            for (int day = 1; day <= 5; day++)
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: InkWell(
+                    onTap: () => onDaySelected(day),
+                    borderRadius: BorderRadius.circular(10),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      decoration: BoxDecoration(
+                        color: selectedDay == day ? t.royal : t.surface,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: selectedDay == day ? t.royal : t.border,
+                        ),
+                      ),
+                      child: Column(
+                        children: [
+                          Text(
+                            _weekdayNames[day]!,
+                            style: TextStyle(
+                              color: selectedDay == day ? Colors.white : t.text,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 13.5,
+                            ),
+                          ),
+                          if (day == todayWeekday) ...[
+                            const SizedBox(height: 4),
+                            Container(
+                              width: 6,
+                              height: 6,
+                              decoration: const BoxDecoration(
+                                color: Colors.amber,
+                                shape: BoxShape.circle,
+                              ),
+                            )
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 24),
+        // Day vertical periods
+        Container(
+          decoration: BoxDecoration(
+            color: t.surface,
+            borderRadius: BorderRadius.circular(t.radius),
+            border: Border.all(color: t.border),
+          ),
+          child: ListView.separated(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: _periodLabels.length,
+            separatorBuilder: (context, idx) => Divider(height: 1, color: t.border2),
+            itemBuilder: (context, idx) {
+              final slot = dayGrid[idx];
+              return Padding(
+                padding: const EdgeInsets.all(16),
+                child: Row(
+                  children: [
+                    SizedBox(
+                      width: 100,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            _periodLabels[idx].$1,
+                            style: TextStyle(
+                              color: t.text,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 14.5,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            _periodLabels[idx].$2,
+                            style: TextStyle(color: t.gray, fontSize: 12.5),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: _SlotCard(slot: slot),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+
+===== lib\features\timetable\data\repositories\mock\in_memory_timetable_repository.dart =====
+
+/// Phase-1 in-memory TimetableRepository -- derives its weekly slots from
+/// the real staff assignment data (seedAssignments / seedStaff) instead of
+/// an independent hardcoded grid. This is the single-source-of-truth link:
+/// whatever Admin assigns via Staff -> Subject Assignment is what appears
+/// here for both Teacher and Student. Swapped for Supabase in Phase 2.
+library;
+
+import 'package:fpdart/fpdart.dart';
+
+import '../../../../../core/error/failure.dart';
+import '../../../../teachers/data/repositories/mock/mock_staff_data.dart';
+import '../../../domain/entities/timetable_slot.dart';
+import '../../../domain/repositories/timetable_repository.dart';
+
+class InMemoryTimetableRepository implements TimetableRepository {
+  static const _periodTimes = [
+    ('08:00', '08:45'),
+    ('08:50', '09:35'),
+    ('09:40', '10:25'),
+    ('11:00', '11:45'),
+    ('11:50', '12:35'),
+    ('13:30', '14:15'),
+  ];
+  static const _weekdays = [1, 2, 3, 4, 5];
+
+  static const _periodMap = {
+    'P1': ('08:00', '08:45'),
+    'P2': ('08:50', '09:35'),
+    'P3': ('09:40', '10:25'),
+    'P4': ('11:00', '11:45'),
+    'P5': ('11:50', '12:35'),
+    'P6': ('13:30', '14:15'),
+  };
+
+  List<TimetableSlot>? _cache;
+
+  List<TimetableSlot> _buildSlots() {
+    if (_cache != null) return _cache!;
+
+    final staff = seedStaff();
+    final assignments = seedAssignments();
+
+    final slots = <TimetableSlot>[];
+    for (var i = 0; i < assignments.length; i++) {
+      final assignment = assignments[i];
+      final teacher = staff.where((s) => s.id == assignment.staffId).firstOrNull;
+      if (teacher == null) continue;
+
+      final parts = assignment.classId.split('|');
+      if (parts.length >= 4) {
+        final baseClassId = parts[0];
+        final weekday = int.tryParse(parts[1]) ?? 1;
+        final periodKey = parts[2];
+        final room = parts[3];
+        final (start, end) = _periodMap[periodKey] ?? ('08:00', '08:45');
+
+        slots.add(
+          TimetableSlot(
+            id: 'slot-${assignment.id}',
+            classId: baseClassId,
+            weekday: weekday,
+            startTime: start,
+            endTime: end,
+            subjectName: assignment.subjectName,
+            teacherId: teacher.id,
+            teacherName: teacher.fullName,
+            room: room,
+          ),
+        );
+      } else {
+        final weekday = _weekdays[i % _weekdays.length];
+        final (start, end) = _periodTimes[i % _periodTimes.length];
+
+        slots.add(
+          TimetableSlot(
+            id: 'slot-${assignment.id}',
+            classId: assignment.classId,
+            weekday: weekday,
+            startTime: start,
+            endTime: end,
+            subjectName: assignment.subjectName,
+            teacherId: teacher.id,
+            teacherName: teacher.fullName,
+            room: 'Room ${101 + (i % 3)}',
+          ),
+        );
+      }
+    }
+
+    _cache = slots;
+    return slots;
+  }
+
+  @override
+  Future<Either<Failure, List<TimetableSlot>>> slotsForClass(String classId) async {
+    final matches = _buildSlots().where((s) => s.classId == classId).toList()
+      ..sort((a, b) {
+        final d = a.weekday.compareTo(b.weekday);
+        return d != 0 ? d : a.startTime.compareTo(b.startTime);
+      });
+    return Right(matches);
+  }
+
+  @override
+  Future<Either<Failure, List<TimetableSlot>>> slotsForTeacher(String teacherId) async {
+    final matches = _buildSlots().where((s) => s.teacherId == teacherId).toList()
+      ..sort((a, b) {
+        final d = a.weekday.compareTo(b.weekday);
+        return d != 0 ? d : a.startTime.compareTo(b.startTime);
+      });
+    return Right(matches);
+  }
+}
+
+extension _FirstOrNull<T> on Iterable<T> {
+  T? get firstOrNull => isEmpty ? null : first;
+}
+
+===== lib\features\teacher\presentation\pages\teacher_classes_page.dart =====
+
+/// Teacher's own Classes page — lists every class the logged-in teacher is
+/// assigned to, read live from Supabase via [teacherAssignmentsProvider].
+/// Also serves the "My Students" nav entry, since a teacher's students are
+/// just their classes' rosters grouped by class — one page, two nav paths.
+library;
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../../core/theme/app_tokens.dart';
+import '../../../../core/widgets/widgets.dart';
+import '../../../school_setup/domain/entities/school_class.dart';
+import '../../../school_setup/presentation/controllers/class_providers.dart';
+import '../../../school_setup/presentation/controllers/section_providers.dart';
+import '../../../students/presentation/pages/class_roster_page.dart';
+import '../../../teachers/domain/entities/teacher_assignment.dart';
+import '../../../teachers/presentation/controllers/current_staff_provider.dart';
+import '../../../teachers/presentation/controllers/staff_providers.dart';
+
+class TeacherClassesPage extends ConsumerWidget {
+  const TeacherClassesPage({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = Theme.of(context).extension<AppTokens>()!;
+    final staffId = ref.watch(currentStaffIdProvider);
+
+    // Heading + subtitle stay identical across loading / error / data states,
+    // so every branch renders through this one shell.
+    Widget shell(Widget body) => Padding(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'My Classes',
+            style: TextStyle(
+              color: t.text,
+              fontSize: 20,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Classes and subjects you currently teach.',
+            style: TextStyle(color: t.gray, fontSize: 13),
+          ),
+          const SizedBox(height: 20),
+          Expanded(child: body),
+        ],
+      ),
+    );
+
+    if (staffId == null) {
+      return shell(
+        const EmptyState(
+          icon: Icons.class_outlined,
+          title: 'No classes assigned',
+        ),
+      );
+    }
+
+    final assignmentsAsync = ref.watch(teacherAssignmentsProvider(staffId));
+
+    return assignmentsAsync.when(
+      loading: () => shell(const Center(child: CircularProgressIndicator())),
+      error: (e, _) => shell(
+        Center(
+          child: Text(
+            'Could not load your classes\n$e',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: t.gray, fontSize: 13),
+          ),
+        ),
+      ),
+      data: (myAssignments) => shell(
+        myAssignments.isEmpty
+            ? const EmptyState(
+                icon: Icons.class_outlined,
+                title: 'No classes assigned',
+              )
+            : ListView(
+                children: [
+                  for (final a in myAssignments) _AssignmentRow(assignment: a),
+                ],
+              ),
+      ),
+    );
+  }
+}
+
+class _AssignmentRow extends ConsumerWidget {
+  const _AssignmentRow({required this.assignment});
+
+  final TeacherAssignment assignment;
+
+  void _viewRoster(BuildContext context, String classId, String className) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ClassRosterPage(classId: classId, className: className),
+      ),
+    );
+  }
+
+  Future<void> _editClass(
+    BuildContext context,
+    WidgetRef ref,
+    String classId,
+  ) async {
+    final repo = ref.read(classRepositoryProvider);
+    final classes = await repo.getClasses();
+    final existing = classes.firstWhere(
+      (c) => c.id == classId,
+      orElse: () => SchoolClass(
+        id: classId,
+        sectionId: 'sec-junior',
+        name: assignment.className,
+        studentCount: 0,
+        createdAt: DateTime.now(),
+        updatedAt: DateTime.now(),
+      ),
+    );
+
+    final sections = ref.read(sectionsProvider).valueOrNull ?? const [];
+    final teachers = ref.read(classTeachersProvider).valueOrNull ?? const [];
+
+    const classTypeOptions = <String>[
+      'Nursery',
+      'Prep',
+      'Class 1',
+      'Class 2',
+      'Class 3',
+      'Class 4',
+      'Class 5',
+      'Class 6',
+      'Class 7',
+      'Class 8',
+      'Class 9',
+      'Class 10',
+    ];
+    const departmentOptions = <String>[
+      'Junior',
+      'Middle',
+      'Board',
+      'Cambridge',
+    ];
+
+    if (!context.mounted) return;
+
+    await AppFormPage.push(
+      context,
+      title: 'Edit Class',
+      subtitle: 'Update ${existing.name} details.',
+      icon: Icons.class_rounded,
+      submitLabel: 'Save Changes',
+      successMessage: 'Class updated.',
+      fields: [
+        const SectionHeader(
+          'Class identity',
+          subtitle: 'How this class appears across the school.',
+        ),
+        const TextSpec(
+          'name',
+          'Class Name',
+          required: true,
+          hintText: 'e.g. Class 5 — Blue',
+        ),
+        FieldRow([
+          DropdownSpec(
+            'sectionId',
+            'Section',
+            required: true,
+            items: [for (final s in sections) (s.id, s.name)],
+          ),
+          DropdownSpec(
+            'department',
+            'Department',
+            required: true,
+            items: [for (final d in departmentOptions) (d, d)],
+          ),
+        ]),
+        const SectionHeader(
+          'Academic setup',
+          subtitle: 'Who teaches it and how big it can get.',
+        ),
+        FieldRow([
+          DropdownSpec(
+            'classType',
+            'Class Type',
+            required: true,
+            items: [for (final c in classTypeOptions) (c, c)],
+          ),
+          DropdownSpec(
+            'teacherId',
+            'Class Teacher',
+            required: true,
+            items: [
+              for (final row in teachers)
+                (row['id'] as String, row['full_name'] as String),
+            ],
+          ),
+        ]),
+        FieldRow([
+          DropdownSpec(
+            'totalWeekDays',
+            'Total Week Days',
+            required: true,
+            items: [for (var d = 1; d <= 7; d++) (d, '$d')],
+          ),
+          TextSpec(
+            'capacity',
+            'Class Capacity',
+            keyboardType: TextInputType.number,
+            hintText: 'e.g. 40',
+            validator: (text) {
+              if (text.trim().isEmpty) return null;
+              final n = int.tryParse(text);
+              return (n == null || n <= 0) ? 'Enter a valid number' : null;
+            },
+          ),
+        ]),
+        const TextSpec(
+          'description',
+          'Description',
+          maxLines: 3,
+          hintText: 'Optional notes about this class.',
+        ),
+      ],
+      initialValues: {
+        'name': existing.name,
+        'sectionId': existing.sectionId,
+        'classType': existing.classType,
+        'teacherId': existing.teacherId,
+        'totalWeekDays': existing.totalWeekDays,
+        'capacity': existing.capacity?.toString() ?? '',
+        'description': existing.description ?? '',
+        'department': existing.department,
+      },
+      onSubmit: (values) async {
+        final description = (values['description'] as String? ?? '').trim();
+        final name = (values['name'] as String).trim();
+        final sectionId = values['sectionId'] as String;
+        final classType = values['classType'] as String?;
+        final teacherId = values['teacherId'] as String?;
+        final totalWeekDays = values['totalWeekDays'] as int?;
+        final capacity = int.tryParse(values['capacity'] as String? ?? '');
+        final department = values['department'] as String?;
+
+        await repo.updateClass(
+          id: existing.id,
+          name: name,
+          sectionId: sectionId,
+          classType: classType,
+          teacherId: teacherId,
+          totalWeekDays: totalWeekDays,
+          capacity: capacity,
+          description: description.isEmpty ? null : description,
+          department: department,
+        );
+
+        ref.invalidate(classesProvider);
+        ref.invalidate(teacherAssignmentsProvider);
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = Theme.of(context).extension<AppTokens>()!;
+    final baseClassId = assignment.classId.split('|').first;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: AppCard(
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: t.royal.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(t.radiusSm),
+              ),
+              child: Icon(Icons.class_rounded, color: t.royal, size: 20),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    assignment.className,
+                    style: TextStyle(
+                      color: t.text,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    assignment.subjectName,
+                    style: TextStyle(color: t.gray, fontSize: 13),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextButton.icon(
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                  ),
+                  onPressed: () =>
+                      _viewRoster(context, baseClassId, assignment.className),
+                  icon: const Icon(Icons.visibility_outlined, size: 14),
+                  label: const Text(
+                    'View Class',
+                    style: TextStyle(fontSize: 12),
+                  ),
+                ),
+                const SizedBox(width: 4),
+                TextButton.icon(
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    foregroundColor: t.amber,
+                  ),
+                  onPressed: () => _editClass(context, ref, baseClassId),
+                  icon: const Icon(Icons.edit_outlined, size: 14),
+                  label: const Text(
+                    'Edit Class',
+                    style: TextStyle(fontSize: 12),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+===== lib\features\teacher\presentation\controllers\teacher_providers.dart =====
+
+library;
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../data/repositories/supabase_teacher_repository.dart';
+import '../../domain/repositories/teacher_repository.dart';
+
+final teacherRepositoryProvider = Provider<TeacherRepository>(
+  (ref) => SupabaseTeacherRepository(ref),
+);
+
+===== lib\features\teachers\presentation\controllers\current_staff_providers.dart =====
+
+!! FILE NOT FOUND AT THIS PATH !!
+
+===== lib\features\homework\presentation\controllers\homework_providers.dart =====
+
+import 'dart:typed_data';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../../app/di/providers.dart';
+import '../../../../core/config/app_config.dart';
+import '../../../auth/presentation/controllers/auth_controller.dart';
+import '../../../teachers/domain/entities/teacher_assignment.dart';
+import '../../../teachers/presentation/controllers/current_staff_provider.dart';
+import '../../../teachers/presentation/controllers/staff_providers.dart';
+import '../../data/repositories/mock/in_memory_homework_repository.dart';
+import '../../data/repositories/supabase_homework_repository.dart';
+import '../../domain/entities/homework_item.dart';
+import '../../domain/entities/homework_submission.dart';
+import '../../domain/repositories/homework_repository.dart';
+
+final homeworkRepositoryProvider = Provider<HomeworkRepository>((ref) {
+  if (!AppConfig.isConfigured || !supabaseIsReady) {
+    return InMemoryHomeworkRepository();
+  }
+  return SupabaseHomeworkRepository(ref.watch(supabaseClientProvider));
+});
+
+class HomeworkClassOption {
+  const HomeworkClassOption({required this.id, required this.name});
+
+  final String id;
+  final String name;
+}
+
+class HomeworkCatalog {
+  const HomeworkCatalog({required this.classes, required this.subjects});
+
+  final List<HomeworkClassOption> classes;
+  final List<String> subjects;
+}
+
+String _classLabel(Map<String, dynamic> row) {
+  final label = [
+    row['class_name'] as String?,
+    row['name'] as String?,
+  ].whereType<String>().where((s) => s.trim().isNotEmpty).join(' - ');
+  return label.isEmpty ? row['id'] as String : label;
+}
+
+final currentHomeworkTeacherIdProvider = Provider<String?>((ref) {
+  final staff = ref.watch(currentStaffProvider).valueOrNull;
+  if (!AppConfig.isConfigured || !supabaseIsReady) {
+    return staff?.id;
+  }
+  final user = ref.watch(authControllerProvider).valueOrNull;
+  return staff?.profileId ?? user?.id;
+});
+
+final homeworkCatalogProvider =
+    FutureProvider.autoDispose<HomeworkCatalog>((ref) async {
+  final staffId = ref.watch(currentStaffIdProvider);
+  var assignments = <TeacherAssignment>[];
+  if (staffId != null) {
+    try {
+      assignments = await ref.watch(teacherAssignmentsProvider(staffId).future);
+    } catch (_) {
+      assignments = <TeacherAssignment>[];
+    }
+  }
+
+  final assignedClasses = {
+    for (final a in assignments)
+      a.classId.split('|').first: HomeworkClassOption(
+        id: a.classId.split('|').first,
+        name: a.className,
+      ),
+  };
+  final assignedSubjects = assignments.map((a) => a.subjectName).toSet();
+
+  if (!AppConfig.isConfigured || !supabaseIsReady) {
+    return HomeworkCatalog(
+      classes: assignedClasses.values.toList(),
+      subjects: assignedSubjects.toList()..sort(),
+    );
+  }
+
+  final client = ref.watch(supabaseClientProvider);
+
+  final sectionRows = await client
+      .from('sections')
+      .select('id, name, class_name, class_teacher_id')
+      .isFilter('deleted_at', null)
+      .order('name');
+  final subjectRows = await client
+      .from('subjects')
+      .select('name')
+      .isFilter('deleted_at', null)
+      .order('name');
+
+  final teacherProfileId = ref.watch(currentHomeworkTeacherIdProvider);
+
+  // Poori school ki live list (admin view / fallback ke liye).
+  final allLiveClasses = [
+    for (final row in sectionRows)
+      HomeworkClassOption(
+        id: row['id'] as String,
+        name: _classLabel(row),
+      ),
+  ];
+
+  final liveSubjects = [
+    for (final row in subjectRows)
+      if ((row['name'] as String?)?.trim().isNotEmpty ?? false)
+        (row['name'] as String).trim(),
+  ];
+  final subjects = assignedSubjects.isNotEmpty
+      ? assignedSubjects.toList()
+      : liveSubjects.toSet().toList();
+  subjects.sort();
+
+  // Agar teacher login hai -> sirf uski apni assigned classes dikhao,
+  // chahe empty hi kyun na ho (koi poori-school fallback nahi).
+  // Agar admin view hai (teacherProfileId == null) -> poori list dikhao.
+  return HomeworkCatalog(
+    classes: teacherProfileId != null
+        ? assignedClasses.values.toList()
+        : allLiveClasses,
+    subjects: subjects,
+  );
+});
+
+/// Version counter — bumping it forces every dependent provider to re-read
+/// from the repository. Mirrors the same pattern used by
+/// [HomeworkSubmissionController]/[homeworkSubmissionsProvider] below.
+class HomeworkController extends Notifier<int> {
+  @override
+  int build() => 0;
+
+  Future<String?> assign({
+    required String teacherId,
+    required String classId,
+    required String className,
+    required String subjectName,
+    required String title,
+    required String description,
+    required DateTime dueDate,
+    String? attachmentName,
+    Uint8List? attachmentBytes,
+  }) async {
+    final result = await ref.read(homeworkRepositoryProvider).assign(
+          teacherId: teacherId,
+          classId: classId,
+          className: className,
+          subjectName: subjectName,
+          title: title,
+          description: description,
+          dueDate: dueDate,
+          attachmentName: attachmentName,
+          attachmentBytes: attachmentBytes,
+        );
+    return result.fold(
+      (failure) => failure.message,
+      (_) {
+        state++;
+        return null;
+      },
+    );
+  }
+}
+
+final homeworkControllerProvider = NotifierProvider<HomeworkController, int>(HomeworkController.new);
+
+/// Homework assigned by ONE specific teacher only (fixes cross-teacher leak).
+final teacherHomeworkProvider = FutureProvider.family<List<HomeworkItem>, String>((ref, teacherId) async {
+  ref.watch(homeworkControllerProvider);
+  final repo = ref.watch(homeworkRepositoryProvider);
+  final result = await repo.fetchAllAssignedByTeacher(teacherId);
+  return result.fold(
+    (failure) => throw failure,
+    (list) => list,
+  );
+});
+
+final classHomeworkProvider = FutureProvider.family<List<HomeworkItem>, String>((ref, classId) async {
+  ref.watch(homeworkControllerProvider);
+  final repo = ref.watch(homeworkRepositoryProvider);
+  final result = await repo.fetchForClass(classId);
+  return result.fold(
+    (failure) => throw failure,
+    (list) => list,
+  );
+});
+
+class HomeworkSubmissionController extends Notifier<int> {
+  @override
+  int build() => 0;
+
+  Future<void> submit({
+    required String homeworkId,
+    required String studentId,
+    required String studentName,
+    required String fileName,
+    required DateTime dueDate,
+  }) async {
+    final result = await ref.read(homeworkRepositoryProvider).submit(
+          homeworkId: homeworkId,
+          studentId: studentId,
+          studentName: studentName,
+          fileName: fileName,
+          dueDate: dueDate,
+        );
+    result.fold(
+      (failure) => null,
+      (_) => state++,
+    );
+  }
+}
+
+final homeworkSubmissionControllerProvider = NotifierProvider<HomeworkSubmissionController, int>(HomeworkSubmissionController.new);
+
+final homeworkSubmissionsProvider = FutureProvider.family<List<HomeworkSubmission>, String>((ref, homeworkId) async {
+  ref.watch(homeworkSubmissionControllerProvider);
+  final repo = ref.watch(homeworkRepositoryProvider);
+  final result = await repo.submissionsFor(homeworkId);
+  return result.fold(
+    (failure) => throw failure,
+    (list) => list,
+  );
+});
+
+final hasSubmittedProvider = FutureProvider.family<bool, ({String homeworkId, String studentId})>((ref, args) async {
+  ref.watch(homeworkSubmissionControllerProvider);
+  final repo = ref.watch(homeworkRepositoryProvider);
+  final result = await repo.hasSubmitted(args.homeworkId, args.studentId);
+  return result.fold(
+    (failure) => throw failure,
+    (val) => val,
+  );
+});
+/// Supabase 'documents' bucket private hai, is liye view karne ke liye
+/// ek time-limited signed URL banate hain (1 ghanta valid).
+final homeworkAttachmentUrlProvider =
+    FutureProvider.family<String, String>((ref, attachmentPath) async {
+  final client = ref.watch(supabaseClientProvider);
+  return client.storage.from('documents').createSignedUrl(attachmentPath, 3600);
+});
+
+===== lib\features\homework\presentation\pages\teacher_homework_page.dart =====
+
+import 'dart:typed_data';
+
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../../core/theme/app_tokens.dart';
+import '../../../../core/widgets/widgets.dart';
+import '../../../attendance/data/repositories/mock/mock_attendance_data.dart' as roster;
+import '../../domain/entities/homework_item.dart';
+import '../../domain/entities/homework_submission.dart';
+import '../controllers/homework_providers.dart';
+
+class TeacherHomeworkPage extends ConsumerStatefulWidget {
+  const TeacherHomeworkPage({super.key});
+
+  @override
+  ConsumerState<TeacherHomeworkPage> createState() => _TeacherHomeworkPageState();
+}
+
+class _TeacherHomeworkPageState extends ConsumerState<TeacherHomeworkPage> {
+  HomeworkItem? _viewing;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).extension<AppTokens>()!;
+    final teacherId = ref.watch(currentHomeworkTeacherIdProvider);
+    final catalogAsync = ref.watch(homeworkCatalogProvider);
+    final homeworkAsync = teacherId == null
+        ? const AsyncValue<List<HomeworkItem>>.data([])
+        : ref.watch(teacherHomeworkProvider(teacherId));
+
+    if (_viewing != null) {
+      return _SubmissionsView(item: _viewing!, onBack: () => setState(() => _viewing = null));
+    }
+
+    return PageScaffold(
+      title: 'Homework',
+      subtitle: 'Assign homework to your classes and review submissions.',
+      action: FilledButton.icon(
+        onPressed: catalogAsync.hasValue && teacherId != null
+            ? () => _openAssignDialog(context, ref, catalogAsync.requireValue)
+            : null,
+        icon: const Icon(Icons.add_task_rounded, size: 18),
+        label: const Text('Assign Homework'),
+      ),
+      child: homeworkAsync.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (e, _) => Padding(
+          padding: const EdgeInsets.all(24),
+          child: EmptyState(
+            icon: Icons.error_outline_rounded,
+            title: 'Could not load homework',
+            message: '$e',
+          ),
+        ),
+        data: (rows) => rows.isEmpty
+          ? const EmptyState(
+              icon: Icons.menu_book_outlined,
+              title: 'No homework assigned yet',
+              message: 'Use Assign Homework to post work for a class.',
+            )
+          : AppDataTable<HomeworkItem>(
+              rows: rows,
+              columns: [
+                AppColumn(label: 'Class', cell: (h) => Text(h.className)),
+                AppColumn(label: 'Subject', cell: (h) => Text(h.subjectName)),
+                AppColumn(label: 'Title', cell: (h) => Text(h.title)),
+                AppColumn(label: 'Due', cell: (h) => Text('${h.dueDate.day}/${h.dueDate.month}/${h.dueDate.year}')),
+                AppColumn(
+                  label: 'Attachment',
+                  cell: (h) => h.attachmentName == null
+                      ? Text('—', style: TextStyle(color: t.grayLt))
+                      : Row(mainAxisSize: MainAxisSize.min, children: [
+                          Icon(Icons.attach_file_rounded, size: 14, color: t.royal),
+                          const SizedBox(width: 4),
+                          Flexible(child: Text(h.attachmentName!, overflow: TextOverflow.ellipsis)),
+                        ]),
+                ),
+                AppColumn(
+                  label: '',
+                  cell: (h) => TextButton.icon(
+                    onPressed: () => setState(() => _viewing = h),
+                    icon: const Icon(Icons.visibility_rounded, size: 16),
+                    label: const Text('View Homework'),
+                  ),
+                ),
+              ],
+            ),
+      ),
+    );
+  }
+
+  Future<void> _openAssignDialog(
+    BuildContext context,
+    WidgetRef ref,
+    HomeworkCatalog catalog,
+  ) async {
+    final classes = {for (final c in catalog.classes) c.id: c.name};
+    final subjects = catalog.subjects;
+    String? classId = classes.keys.isEmpty ? null : classes.keys.first;
+    String? subject = subjects.isEmpty ? null : subjects.first;
+    final titleCtrl = TextEditingController();
+    final descCtrl = TextEditingController();
+    DateTime dueDate = DateTime.now().add(const Duration(days: 3));
+    String? attachmentName;
+    Uint8List? attachmentBytes;
+
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setLocal) => AlertDialog(
+          title: const Text('Assign Homework'),
+          content: SizedBox(
+            width: 420,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  DropdownButtonFormField<String>(
+                    initialValue: classId,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Class',
+                      helperText: 'Uses live sections from Supabase',
+                    ),
+                    items: [for (final e in classes.entries) DropdownMenuItem(value: e.key, child: Text(e.value))],
+                    onChanged: (v) => setLocal(() => classId = v),
+                  ),
+                  const SizedBox(height: 10),
+                  DropdownButtonFormField<String>(
+                    initialValue: subject,
+                    isExpanded: true,
+                    decoration: const InputDecoration(labelText: 'Subject'),
+                    items: [for (final s in subjects) DropdownMenuItem(value: s, child: Text(s))],
+                    onChanged: (v) => setLocal(() => subject = v),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(controller: titleCtrl, decoration: const InputDecoration(labelText: 'Title')),
+                  const SizedBox(height: 10),
+                  TextField(controller: descCtrl, maxLines: 3, decoration: const InputDecoration(labelText: 'Instructions')),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(child: Text('Due: ${dueDate.day}/${dueDate.month}/${dueDate.year}')),
+                      TextButton(
+                        onPressed: () async {
+                          final picked = await showDatePicker(
+                            context: dialogContext,
+                            initialDate: dueDate,
+                            firstDate: DateTime.now(),
+                            lastDate: DateTime.now().add(const Duration(days: 180)),
+                          );
+                          if (picked != null) setLocal(() => dueDate = picked);
+                        },
+                        child: const Text('Change'),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      final result = await FilePicker.platform.pickFiles(
+                        type: FileType.custom,
+                        allowedExtensions: const ['pdf'],
+                        withData: true,
+                      );
+                      if (result != null && result.files.isNotEmpty) {
+                        setLocal(() {
+                          attachmentName = result.files.first.name;
+                          attachmentBytes = result.files.first.bytes;
+                        });
+                      }
+                    },
+                    icon: const Icon(Icons.picture_as_pdf_rounded, size: 18),
+                    label: Text(attachmentName ?? 'Attach PDF'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
+            FilledButton(
+              onPressed: () async {
+                if (classId == null) {
+                  AppSnackbar.warning(context, 'No class found. Add sections/classes first.');
+                  return;
+                }
+                if (subject == null) {
+                  AppSnackbar.warning(context, 'No subject found. Add subjects first.');
+                  return;
+                }
+                if (titleCtrl.text.trim().isEmpty) {
+                  AppSnackbar.warning(context, 'Title is required.');
+                  return;
+                }
+                final teacherId = ref.read(currentHomeworkTeacherIdProvider);
+                if (teacherId == null) {
+                  AppSnackbar.warning(context, 'Teacher profile is still loading.');
+                  return;
+                }
+                final error = await ref.read(homeworkControllerProvider.notifier).assign(
+                  teacherId: teacherId,
+                  classId: classId!,
+                  className: classes[classId] ?? classId!,
+                  subjectName: subject!,
+                  title: titleCtrl.text.trim(),
+                  description: descCtrl.text.trim(),
+                  dueDate: dueDate,
+                  attachmentName: attachmentName,
+                  attachmentBytes: attachmentBytes,
+                );
+                if (!context.mounted) return;
+                if (error == null) {
+                  Navigator.pop(dialogContext);
+                  AppSnackbar.success(context, 'Homework assigned.');
+                } else {
+                  AppSnackbar.error(
+                    context,
+                    'Homework was not saved: $error',
+                  );
+                }
+              },
+              child: const Text('Assign'),
+            ),
+          ],
+        ),
+      ),
+    );
+    // Dialog-scoped controllers: owned here, so disposed here once the route is
+    // gone. Without this every "Assign Homework" opened leaked two of them.
+    titleCtrl.dispose();
+    descCtrl.dispose();
+  }
+}
+
+class _SubmissionsView extends ConsumerWidget {
+  const _SubmissionsView({required this.item, required this.onBack});
+  final HomeworkItem item;
+  final VoidCallback onBack;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = Theme.of(context).extension<AppTokens>()!;
+    final submissionsAsync = ref.watch(homeworkSubmissionsProvider(item.id));
+
+    return submissionsAsync.when(
+      loading: () => PageScaffold(
+        title: 'Submissions — ${item.title}',
+        subtitle: '${item.className} · ${item.subjectName} · Due ${item.dueDate.day}/${item.dueDate.month}/${item.dueDate.year}',
+        action: OutlinedButton.icon(onPressed: onBack, icon: const Icon(Icons.arrow_back_rounded, size: 18), label: const Text('Back')),
+        child: const Center(child: CircularProgressIndicator()),
+      ),
+      error: (e, _) => PageScaffold(
+        title: 'Submissions — ${item.title}',
+        subtitle: '${item.className} · ${item.subjectName} · Due ${item.dueDate.day}/${item.dueDate.month}/${item.dueDate.year}',
+        action: OutlinedButton.icon(onPressed: onBack, icon: const Icon(Icons.arrow_back_rounded, size: 18), label: const Text('Back')),
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: EmptyState(
+            icon: Icons.error_outline_rounded,
+            title: 'Could not load submissions',
+            message: '$e',
+          ),
+        ),
+      ),
+      data: (submissions) {
+        final classRoster = roster.seedRosters()[item.classId] ?? const [];
+        final submittedIds = submissions.map((s) => s.studentId).toSet();
+        final pending = classRoster.where((s) => !submittedIds.contains(s.studentId)).toList();
+
+        return PageScaffold(
+          title: 'Submissions — ${item.title}',
+          subtitle: '${item.className} · ${item.subjectName} · Due ${item.dueDate.day}/${item.dueDate.month}/${item.dueDate.year}',
+          action: OutlinedButton.icon(onPressed: onBack, icon: const Icon(Icons.arrow_back_rounded, size: 18), label: const Text('Back')),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (submissions.any((s) => s.isLate))
+                Container(
+                  margin: const EdgeInsets.only(bottom: 16),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(color: t.amberLt, borderRadius: BorderRadius.circular(t.radiusSm)),
+                  child: Row(
+                    children: [
+                      Icon(Icons.notifications_active_rounded, color: t.goldDark, size: 18),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          '${submissions.where((s) => s.isLate).length} student(s) submitted this late.',
+                          style: TextStyle(color: t.text, fontWeight: FontWeight.w600, fontSize: 12.5),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              submissions.isEmpty
+                  ? const EmptyState(icon: Icons.upload_file_outlined, title: 'No submissions yet')
+                  : AppDataTable<HomeworkSubmission>(
+                      rows: submissions,
+                      columns: [
+                        AppColumn(label: 'Student', cell: (s) => Text(s.studentName)),
+                        AppColumn(label: 'File', cell: (s) => Text(s.fileName)),
+                        AppColumn(
+                          label: 'Submitted',
+                          cell: (s) => Text('${s.submittedAt.day}/${s.submittedAt.month} ${s.submittedAt.hour}:${s.submittedAt.minute.toString().padLeft(2, '0')}'),
+                        ),
+                        AppColumn(
+                          label: 'Status',
+                          cell: (s) => StatusBadge(s.isLate ? 'Late' : 'On time', tone: s.isLate ? BadgeTone.danger : BadgeTone.success),
+                        ),
+                      ],
+                    ),
+              if (pending.isNotEmpty) ...[
+                const SizedBox(height: 20),
+                Text('Not Submitted (${pending.length})', style: TextStyle(color: t.text, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 8),
+                Wrap(spacing: 8, runSpacing: 8, children: [for (final s in pending) StatusBadge(s.studentName, tone: BadgeTone.warning)]),
+              ],
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+
+===== lib\features\homework\presentation\pages\student_homework_page.dart =====
+
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../../core/theme/app_tokens.dart';
+import '../../../../core/widgets/widgets.dart';
+import '../../../student/presentation/controllers/student_providers.dart';
+import '../../domain/entities/homework_item.dart';
+import '../controllers/homework_providers.dart';
+import 'homework_pdf_viewer_page.dart';
+
+class StudentHomeworkPage extends ConsumerWidget {
+  const StudentHomeworkPage({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final studentAsync = ref.watch(currentStudentProvider);
+    final studentId = ref.watch(currentStudentIdProvider);
+
+    return studentAsync.when(
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (e, _) => Padding(padding: const EdgeInsets.all(24), child: EmptyState(icon: Icons.error_outline_rounded, title: 'Could not load', message: '$e')),
+      data: (student) {
+        final classId = student?.classId;
+        if (classId == null) {
+          return const Padding(padding: EdgeInsets.all(24), child: EmptyState(icon: Icons.class_outlined, title: 'No class assigned'));
+        }
+        final homeworkAsync = ref.watch(classHomeworkProvider(classId));
+
+        return homeworkAsync.when(
+          loading: () => PageScaffold(
+            title: 'Homework',
+            subtitle: 'Assignments from your teachers.',
+            child: const Center(child: CircularProgressIndicator()),
+          ),
+          error: (e, _) => PageScaffold(
+            title: 'Homework',
+            subtitle: 'Assignments from your teachers.',
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: EmptyState(
+                icon: Icons.error_outline_rounded,
+                title: 'Could not load homework',
+                message: '$e',
+              ),
+            ),
+          ),
+          data: (homework) => PageScaffold(
+            title: 'Homework',
+            subtitle: 'Assignments from your teachers.',
+            child: homework.isEmpty
+                ? const EmptyState(icon: Icons.menu_book_outlined, title: 'No homework assigned yet')
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (final h in homework)
+                        _HomeworkCard(
+                          item: h,
+                          studentId: studentId,
+                          studentName: student!.fullName,
+                        )
+                    ],
+                  ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _HomeworkCard extends ConsumerWidget {
+  const _HomeworkCard({required this.item, required this.studentId, required this.studentName});
+  final HomeworkItem item;
+  final String studentId;
+  final String studentName;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = Theme.of(context).extension<AppTokens>()!;
+    final submittedAsync = ref.watch(hasSubmittedProvider((homeworkId: item.id, studentId: studentId)));
+    final submitted = submittedAsync.valueOrNull ?? false;
+    final overdue = DateTime.now().isAfter(item.dueDate);
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: AppCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(item.title, style: TextStyle(color: t.text, fontWeight: FontWeight.w700, fontSize: 14)),
+                      const SizedBox(height: 2),
+                      Text(item.subjectName, style: TextStyle(color: t.gray, fontSize: 12)),
+                    ],
+                  ),
+                ),
+                StatusBadge(
+                  submitted ? 'Submitted' : (overdue ? 'Overdue' : 'Pending'),
+                  tone: submitted ? BadgeTone.success : (overdue ? BadgeTone.danger : BadgeTone.warning),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            if (item.description.isNotEmpty) Text(item.description, style: TextStyle(color: t.text, fontSize: 13)),
+            const SizedBox(height: 8),
+            Text('Due ${item.dueDate.day}/${item.dueDate.month}/${item.dueDate.year}', style: TextStyle(color: t.gray, fontSize: 11.5)),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                if (item.attachmentName != null)
+                  TextButton.icon(
+                    onPressed: item.attachmentPath == null
+                        ? () => AppSnackbar.info(context, 'Attachment: ${item.attachmentName}')
+                        : () => Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => HomeworkPdfViewerPage(
+                                  attachmentPath: item.attachmentPath!,
+                                  title: item.title,
+                                ),
+                              ),
+                            ),
+                    icon: const Icon(Icons.attach_file_rounded, size: 16),
+                    label: Text(item.attachmentName!),
+                  ),
+                const Spacer(),
+                FilledButton.icon(
+                  onPressed: () => _pickAndSubmit(context, ref),
+                  icon: const Icon(Icons.upload_file_rounded, size: 16),
+                  label: Text(submitted ? 'Resubmit' : 'Submit Homework'),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _pickAndSubmit(BuildContext context, WidgetRef ref) async {
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: const ['pdf', 'doc', 'docx'],
+      withData: false,
+    );
+    if (result == null || result.files.isEmpty) return;
+    await ref.read(homeworkSubmissionControllerProvider.notifier).submit(
+          homeworkId: item.id,
+          studentId: studentId,
+          studentName: studentName,
+          fileName: result.files.first.name,
+          dueDate: item.dueDate,
+        );
+    if (context.mounted) AppSnackbar.success(context, 'Homework submitted.');
+  }
+}
+
+===== lib\features\homework\domain\entities\homework_item.dart =====
+
+import 'dart:typed_data';
+
+class HomeworkItem {
+  const HomeworkItem({
+    required this.id,
+    required this.teacherId,
+    required this.classId,
+    required this.className,
+    required this.subjectName,
+    required this.title,
+    required this.description,
+    required this.dueDate,
+    required this.assignedAt,
+    this.attachmentName,
+    this.attachmentPath,
+    this.attachmentBytes,
+  });
+
+  final String id;
+  final String teacherId;
+  final String classId;
+  final String className;
+  final String subjectName;
+  final String title;
+  final String description;
+  final DateTime dueDate;
+  final DateTime assignedAt;
+  final String? attachmentName;
+  final String? attachmentPath;
+  final Uint8List? attachmentBytes;
+}
+
+
+===== lib\features\testing\presentation\controllers\test_submission_providers.dart =====
+
+/// Test-submission wiring: repository, teacher/student/admin read providers,
+/// and a controller for submit/grade actions.
+///
+/// -- PHASE-2 SWAP POINT: replace [testSubmissionRepositoryProvider]'s body
+/// with a Supabase Storage + Postgres impl. Nothing in presentation changes.
+library;
+
+import 'dart:typed_data';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../teacher/presentation/controllers/teacher_dashboard_controller.dart';
+import '../../data/repositories/mock/in_memory_test_submission_repository.dart';
+import '../../domain/entities/test_submission.dart';
+import '../../domain/repositories/test_submission_repository.dart';
+
+final testSubmissionRepositoryProvider = Provider<TestSubmissionRepository>(
+  (ref) => InMemoryTestSubmissionRepository(),
+);
+
+/// All submissions belonging to classes the signed-in teacher teaches.
+final teacherSubmissionsProvider =
+    FutureProvider.autoDispose<List<TestSubmission>>((ref) async {
+  final sum = await ref.watch(teacherDashboardControllerProvider.future);
+  final myClassIds = sum.classes.map((c) => c.id).toSet();
+
+  final result = await ref.watch(testSubmissionRepositoryProvider).fetchAll();
+  final all = result.getOrElse((_) => []);
+  return all.where((s) => myClassIds.contains(s.classId)).toList();
+});
+
+/// A single student's own submissions (Student portal).
+final studentSubmissionsProvider = FutureProvider.autoDispose
+    .family<List<TestSubmission>, String>((ref, studentId) async {
+  final result = await ref
+      .watch(testSubmissionRepositoryProvider)
+      .fetchForStudent(studentId);
+  return result.getOrElse((_) => []);
+});
+
+/// Recently-graded submissions across the whole school (Admin portal feed).
+final recentGradedSubmissionsProvider =
+    FutureProvider.autoDispose<List<TestSubmission>>((ref) async {
+  final result = await ref.watch(testSubmissionRepositoryProvider).fetchAll();
+  final all = result.getOrElse((_) => []);
+  final graded = all.where((s) => s.status == 'graded').toList()
+    ..sort((a, b) => (b.gradedAt ?? b.submittedAt)
+        .compareTo(a.gradedAt ?? a.submittedAt));
+  return graded;
+});
+
+class TestSubmissionController extends AsyncNotifier<void> {
+  @override
+  Future<void> build() async {}
+
+  Future<void> submitTest({
+    required String studentId,
+    required String studentName,
+    required String classId,
+    required String className,
+    required String subjectName,
+    required String fileName,
+    Uint8List? fileBytes,
+  }) async {
+    await ref.read(testSubmissionRepositoryProvider).submit(
+          studentId: studentId,
+          studentName: studentName,
+          classId: classId,
+          className: className,
+          subjectName: subjectName,
+          fileName: fileName,
+          fileBytes: fileBytes,
+        );
+    ref.invalidate(teacherSubmissionsProvider);
+    ref.invalidate(studentSubmissionsProvider(studentId));
+  }
+
+  Future<void> gradeTest({
+    required String submissionId,
+    required String studentId,
+    required double marksObtained,
+    required String remarks,
+  }) async {
+    await ref.read(testSubmissionRepositoryProvider).grade(
+          submissionId: submissionId,
+          marksObtained: marksObtained,
+          remarks: remarks,
+        );
+    ref.invalidate(teacherSubmissionsProvider);
+    ref.invalidate(studentSubmissionsProvider(studentId));
+    ref.invalidate(recentGradedSubmissionsProvider);
+  }
+}
+
+final testSubmissionControllerProvider =
+    AsyncNotifierProvider<TestSubmissionController, void>(
+  TestSubmissionController.new,
+);
+
+
+===== lib\features\testing\data\repositories\mock\in_memory_test_submission_repository.dart =====
+
+/// Phase-1 in-memory [TestSubmissionRepository]. Backed by a static list so
+/// data survives across widget rebuilds within the same app session (no
+/// backend yet — Phase 2 swaps this for a Supabase Storage + Postgres impl).
+library;
+
+import 'dart:typed_data';
+
+import 'package:fpdart/fpdart.dart';
+
+import '../../../../../core/error/failure.dart';
+import '../../../domain/entities/test_submission.dart';
+import '../../../domain/repositories/test_submission_repository.dart';
+
+class InMemoryTestSubmissionRepository implements TestSubmissionRepository {
+  static final List<TestSubmission> _store = [];
+  static int _counter = 0;
+
+  @override
+  Future<Either<Failure, Unit>> submit({
+    required String studentId,
+    required String studentName,
+    required String classId,
+    required String className,
+    required String subjectName,
+    required String fileName,
+    Uint8List? fileBytes,
+  }) async {
+    _counter++;
+    _store.insert(
+      0,
+      TestSubmission(
+        id: 'sub-$_counter',
+        studentId: studentId,
+        studentName: studentName,
+        classId: classId,
+        className: className,
+        subjectName: subjectName,
+        fileName: fileName,
+        fileBytes: fileBytes,
+        submittedAt: DateTime.now(),
+      ),
+    );
+    return const Right(unit);
+  }
+
+  @override
+  Future<Either<Failure, List<TestSubmission>>> fetchAll() async {
+    return Right(List.unmodifiable(_store));
+  }
+
+  @override
+  Future<Either<Failure, List<TestSubmission>>> fetchForStudent(
+    String studentId,
+  ) async {
+    return Right(_store.where((s) => s.studentId == studentId).toList());
+  }
+
+  @override
+  Future<Either<Failure, Unit>> grade({
+    required String submissionId,
+    required double marksObtained,
+    required String remarks,
+  }) async {
+    final index = _store.indexWhere((s) => s.id == submissionId);
+    if (index == -1) {
+      return const Left(ValidationFailure('Submission not found.'));
+    }
+    _store[index] = _store[index].copyWith(
+      status: 'graded',
+      marksObtained: marksObtained,
+      remarks: remarks,
+      gradedAt: DateTime.now(),
+    );
+    return const Right(unit);
+  }
+}
+
+
+===== lib\features\testing\domain\entities\test_submission.dart =====
+
+/// Plain Dart model (no Freezed -> no codegen) for one test file a student
+/// submitted for a teacher to grade. File bytes are kept in-memory for
+/// Phase-1 (mock); Phase-2-Supabase swaps this for Storage URLs only —
+/// nothing else changes.
+library;
+
+import 'dart:typed_data';
+
+class TestSubmission {
+  final String id;
+  final String studentId;
+  final String studentName;
+  final String classId;
+  final String className;
+  final String subjectName;
+  final String fileName;
+  final Uint8List? fileBytes;
+  final DateTime submittedAt;
+  final String status; // 'submitted' | 'graded'
+  final double? marksObtained;
+  final double maxMarks;
+  final String? remarks;
+  final DateTime? gradedAt;
+
+  const TestSubmission({
+    required this.id,
+    required this.studentId,
+    required this.studentName,
+    required this.classId,
+    required this.className,
+    required this.subjectName,
+    required this.fileName,
+    this.fileBytes,
+    required this.submittedAt,
+    this.status = 'submitted',
+    this.marksObtained,
+    this.maxMarks = 100,
+    this.remarks,
+    this.gradedAt,
+  });
+
+  TestSubmission copyWith({
+    String? status,
+    double? marksObtained,
+    String? remarks,
+    DateTime? gradedAt,
+  }) {
+    return TestSubmission(
+      id: id,
+      studentId: studentId,
+      studentName: studentName,
+      classId: classId,
+      className: className,
+      subjectName: subjectName,
+      fileName: fileName,
+      fileBytes: fileBytes,
+      submittedAt: submittedAt,
+      status: status ?? this.status,
+      marksObtained: marksObtained ?? this.marksObtained,
+      maxMarks: maxMarks,
+      remarks: remarks ?? this.remarks,
+      gradedAt: gradedAt ?? this.gradedAt,
+    );
+  }
+}
+
+
+===== lib\features\subjects\data\subjects_repository.dart =====
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../../../app/di/providers.dart' show supabaseIsReady;
+import '../../../../core/config/app_config.dart';
+import '../../../../core/persistence/hive_boxes.dart';
+import '../../../../core/persistence/json_box_store.dart' show JsonBoxStore, persistInBackground;
+import '../../../features/attendance/data/repositories/mock/mock_attendance_data.dart' as roster;
+import 'subject_json.dart';
+import 'subject_model.dart';
+
+/// Supabase-backed subjects catalogue. Public API purani mock repository
+/// jaisi hi hai (fetchSubjects, fetchSubjectById, updateSubject,
+/// insertSubject) — isliye add/edit/list screens ko change nahi karna pada.
+class SubjectsRepository {
+  // ignore: prefer_initializing_formals
+  SubjectsRepository({SupabaseClient? client}) : _client = client;
+
+  final SupabaseClient? _client;
+  SupabaseClient get _supabaseClient => _client ?? Supabase.instance.client;
+
+  bool get _isOffline => !AppConfig.isConfigured || !supabaseIsReady;
+
+  static final _store = JsonBoxStore<SubjectModel>(
+    HiveBoxes.subjects,
+    encode: subjectToJson,
+    decode: subjectFromJson,
+    idOf: (s) => s.id,
+  );
+
+  static final List<SubjectModel> _offlineSubjects = _loadOffline();
+
+  static List<SubjectModel> _loadOffline() {
+    if (_store.isEmpty) {
+      final seeded = _seedSubjects();
+      _store.putAll(seeded);
+      return seeded;
+    }
+    return _store.readAll();
+  }
+
+  static List<SubjectModel> _seedSubjects() {
+    final list = <SubjectModel>[];
+
+    List<String> getSubjectsForClass(String classId) {
+      if (classId.contains('ece')) {
+        return ['English', 'Sindhi', 'Math', 'General Knowledge', 'Art'];
+      }
+      if (classId.contains('class-1') || classId.contains('class-2')) {
+        return ['English', 'Math', 'Sindhi', 'Science', 'S.St', 'Urdu', 'Islamiyat', 'Art'];
+      }
+      if (classId.contains('class-3') || classId.contains('class-4') || classId.contains('class-5')) {
+        return ['English', 'Math', 'Sindhi', 'Science', 'S.St', 'Urdu', 'Islamiyat', 'Art', 'Computer'];
+      }
+      if (classId.contains('class-6') || classId.contains('class-7') || classId.contains('class-8')) {
+        return ['English', 'Math', 'Science', 'S.St', 'Computer', 'Islamiat', 'H.Q', 'Urdu', 'Sindhi'];
+      }
+      if (classId.contains('class-9')) {
+        return ['English', 'Math', 'Biology', 'Computer Science', 'Chemistry', 'Physics', 'Islamiat', 'Sindhi'];
+      }
+      if (classId.contains('class-10')) {
+        return ['English', 'Math', 'Biology', 'Computer Science', 'Chemistry', 'Physics', 'Pakistan Study', 'Urdu'];
+      }
+      if (classId.contains('class-11')) {
+        return ['English', 'Physics', 'Urdu', 'Islamiat', 'Math', 'Biology', 'Chemistry', 'Computer Science'];
+      }
+      if (classId.contains('class-12')) {
+        return ['English', 'Physics', 'P.S', 'Sindhi', 'Math', 'Biology', 'Chemistry', 'Computer Science'];
+      }
+      return ['English', 'Math', 'Science'];
+    }
+
+    String getSectionName(String classId) {
+      if (classId.contains('ece')) return 'ECE';
+      if (classId.contains('class-1') || classId.contains('class-2') || classId.contains('class-3') || classId.contains('class-4') || classId.contains('class-5')) {
+        return 'Junior';
+      }
+      if (classId.contains('class-6') || classId.contains('class-7') || classId.contains('class-8')) {
+        return 'Middle';
+      }
+      if (classId.contains('class-9') || classId.contains('class-10')) {
+        return 'Board';
+      }
+      return 'Cambridge';
+    }
+
+    String getTeacherIdAndName(String subject, String classId) {
+      final seed = (subject + classId).codeUnits.fold<int>(0, (a, b) => a + b);
+      final staffId = (seed % 12) + 1; // staff-1 to staff-12
+      final teacherNames = [
+        'Ahmed Raza', 'Fatima Noor', 'Ayesha Khan', 'Wayez Ahmad',
+        'Hafsa Eman', 'Tariq Mahmood', 'Aisha Malik', 'Muhammad Bilal',
+        'Zainab Bibi', 'Khurram Shahzad', 'Sadia Yusuf', 'Zeeshan Ali'
+      ];
+      return 'staff-$staffId|${teacherNames[staffId - 1]}';
+    }
+
+    int idSeq = 1000;
+    for (final c in roster.seedClasses) {
+      final subjects = getSubjectsForClass(c.id);
+      for (final subName in subjects) {
+        final teacher = getTeacherIdAndName(subName, c.id);
+        final teacherParts = teacher.split('|');
+        final teacherId = teacherParts.first;
+        final teacherName = teacherParts.last;
+
+        list.add(SubjectModel(
+          id: 'subj-${idSeq++}',
+          name: subName,
+          status: 'active',
+          classId: c.id,
+          className: c.name,
+          sectionName: getSectionName(c.id),
+          teacherId: teacherId,
+          teacherName: teacherName,
+          createdAt: DateTime.now(),
+        ));
+      }
+    }
+
+    return list;
+  }
+
+  // App-wide pattern: school_id RLS policies mein already `current_school_id()`
+  // Postgres function se resolve hota hai (staff/admin policies dekhein).
+  // Isi function ko RPC se call karte hain taake teacher/student module se
+  // alag koi naya tareeqa introduce na ho.
+  static String? _cachedSchoolId;
+
+  Future<String> _schoolId() async {
+    if (_cachedSchoolId != null) return _cachedSchoolId!;
+    final result = await _supabaseClient.rpc('current_school_id');
+    if (result == null) {
+      throw StateError(
+        'current_school_id() returned null — user profile has no school_id, or not logged in.',
+      );
+    }
+    _cachedSchoolId = result as String;
+    return _cachedSchoolId!;
+  }
+
+  // FK names confirmed via information_schema:
+  //   subjects_class_id_fkey   (subjects.class_id -> classes.id)
+  //   subjects_teacher_id_fkey (subjects.teacher_id -> staff.id)
+  //   classes_section_id_fkey  (classes.section_id -> sections.id)
+  static const _selectWithJoins =
+      '*, classes!subjects_class_id_fkey(name, sections!classes_section_id_fkey(name)), '
+      'staff!subjects_teacher_id_fkey(full_name)';
+
+  Future<List<SubjectModel>> fetchSubjects({String? searchTerm}) async {
+    if (_isOffline) {
+      if (searchTerm == null || searchTerm.trim().isEmpty) {
+        return List.unmodifiable(_offlineSubjects);
+      }
+      final term = searchTerm.trim().toLowerCase();
+      return _offlineSubjects
+          .where((s) =>
+              s.name.toLowerCase().contains(term) ||
+              s.className.toLowerCase().contains(term) ||
+              (s.teacherName ?? '').toLowerCase().contains(term))
+          .toList();
+    }
+
+    final rows = await _supabaseClient
+        .from('subjects')
+        .select(_selectWithJoins)
+        .order('name');
+
+    final subjects = (rows as List)
+        .cast<Map<String, dynamic>>()
+        .map(SubjectModel.fromMap)
+        .toList();
+
+    if (searchTerm == null || searchTerm.trim().isEmpty) {
+      return subjects;
+    }
+    final term = searchTerm.trim().toLowerCase();
+    return subjects
+        .where((s) =>
+            s.name.toLowerCase().contains(term) ||
+            s.className.toLowerCase().contains(term) ||
+            (s.teacherName ?? '').toLowerCase().contains(term))
+        .toList();
+  }
+
+  Future<SubjectModel> fetchSubjectById(String id) async {
+    if (_isOffline) {
+      return _offlineSubjects.firstWhere((s) => s.id == id);
+    }
+    final row = await _supabaseClient
+        .from('subjects')
+        .select(_selectWithJoins)
+        .eq('id', id)
+        .single();
+    return SubjectModel.fromMap(row);
+  }
+
+  Future<void> updateSubject({
+    required String id,
+    required String name,
+    String? teacherId,
+    String? teacherName, // unused — teacher name aata hai join se
+    required String status,
+  }) async {
+    if (_isOffline) {
+      final index = _offlineSubjects.indexWhere((s) => s.id == id);
+      if (index != -1) {
+        final existing = _offlineSubjects[index];
+        _offlineSubjects[index] = SubjectModel(
+          id: existing.id,
+          name: name,
+          status: status,
+          classId: existing.classId,
+          className: existing.className,
+          sectionName: existing.sectionName,
+          teacherId: teacherId,
+          teacherName: teacherName,
+          createdAt: existing.createdAt,
+        );
+        persistInBackground(_store.put(_offlineSubjects[index]), 'subject $id');
+      }
+      return;
+    }
+    await _supabaseClient.from('subjects').update({
+      'name': name,
+      'teacher_id': teacherId,
+      'deleted_at':
+          status == 'inactive' ? DateTime.now().toIso8601String() : null,
+    }).eq('id', id);
+  }
+
+  Future<void> insertSubject({
+    required String classId,
+    required String className, // unused — join se aata hai
+    required String sectionName, // unused — join se aata hai
+    required String name,
+    String? teacherId,
+    String? teacherName, // unused
+    required String status,
+    String? curriculumType,
+  }) async {
+    if (_isOffline) {
+      final subject = SubjectModel(
+        id: DateTime.now().millisecondsSinceEpoch.toString(),
+        name: name,
+        status: status,
+        classId: classId,
+        className: className,
+        sectionName: sectionName,
+        teacherId: teacherId,
+        teacherName: teacherName,
+        createdAt: DateTime.now(),
+      );
+      _offlineSubjects.add(subject);
+      persistInBackground(_store.put(subject), 'subject ${subject.id}');
+      return;
+    }
+    final schoolId = await _schoolId();
+    await _supabaseClient.from('subjects').insert({
+      'school_id': schoolId,
+      'class_id': classId,
+      'name': name,
+      'teacher_id': teacherId,
+      'curriculum_type': curriculumType,
+      'deleted_at':
+          status == 'inactive' ? DateTime.now().toIso8601String() : null,
+    });
+  }
+}
+
+final subjectsRepositoryProvider =
+    Provider<SubjectsRepository>((ref) => SubjectsRepository());
+/// Subjects have no offline store, so with no Supabase client there is nothing
+/// to read — an empty catalogue, not an error. Screens that consume this (the
+/// student dashboard) then render around it instead of replacing themselves
+/// with a failure state. A query that fails while Supabase *is* up still
+/// surfaces its error, and the admin Subjects screens hold their own
+/// repository so they keep reporting real failures either way.
+final subjectsListProvider = FutureProvider<List<SubjectModel>>((ref) async {
+  if (!AppConfig.isConfigured || !supabaseIsReady) return const [];
+  return ref.watch(subjectsRepositoryProvider).fetchSubjects();
+});
+

@@ -1,0 +1,3606 @@
+
+===== lib\features\exams\data\repositories\supabase_exam_repository.dart =====
+
+import 'package:fpdart/fpdart.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../../../core/constants/app_constants.dart';
+import '../../../../core/error/failure.dart';
+import '../../../../core/network/guard.dart';
+import '../../domain/entities/exam.dart';
+import '../../domain/repositories/exam_repository.dart';
+import 'mock/mock_exam_data.dart' show seedSubjectsForClass;
+
+class SupabaseExamRepository implements ExamRepository {
+  SupabaseExamRepository(this._client);
+  final SupabaseClient _client;
+
+  Future<String> _getSchoolId() async {
+    final userId = _client.auth.currentUser?.id;
+    if (userId == null) throw StateError('No authenticated user found.');
+    final rows = await _client
+        .from('profiles')
+        .select('school_id')
+        .eq('id', userId)
+        .limit(1);
+    if (rows.isEmpty) throw StateError('User profile not found.');
+    return rows.first['school_id'] as String;
+  }
+
+  /// The curriculum a section belongs to: its own column when the deployment
+  /// sets one, otherwise read from its name (ECE and 1–5 junior, 6–8 middle,
+  /// 9–12 board) so the exam calendar works on the school's real sections.
+  static String _curriculumOf(String? stored, String name) {
+    // Legacy rows store title case ('Cambridge'); ids are canonical lowercase.
+    if (stored != null && stored.isNotEmpty) return stored.toLowerCase();
+    final key = name.toLowerCase();
+    if (key.contains('ece')) return CurriculumType.junior;
+    final grade = int.tryParse(
+      RegExp(r'\d{1,2}').firstMatch(key)?.group(0) ?? '',
+    );
+    if (grade == null || grade <= 5) return CurriculumType.junior;
+    if (grade <= 8) return CurriculumType.middle;
+    return CurriculumType.board;
+  }
+
+  Exam _mapExam(Map<String, dynamic> r) {
+    final subjectsList = r['subjects'] as List? ?? const [];
+    return Exam(
+      id: r['id'] as String,
+      schoolId: r['school_id'] as String,
+      curriculumType: r['curriculum_type'] as String,
+      classId: r['class_id'] as String,
+      className: r['class_name'] as String,
+      termName: r['term_name'] as String,
+      name: r['name'] as String,
+      subjects: [
+        for (final s in subjectsList)
+          ExamSubject(
+            subjectId: s['subjectId'] as String,
+            subjectName: s['subjectName'] as String,
+            maxMarks: (s['maxMarks'] as num).toDouble(),
+          )
+      ],
+      locked: r['locked'] as bool? ?? false,
+      // The live `exams` table has no exam-date column, so the row's creation
+      // time is when the exam entered the calendar — enough to place it in a
+      // month for the monthly performance report, and no migration needed.
+      heldOn: r['created_at'] == null
+          ? null
+          : DateTime.tryParse(r['created_at'] as String),
+      boardGroupId: r['board_group_id'] as String?,
+      examType: r['exam_type'] as String?,
+    );
+  }
+
+  @override
+  Future<Either<Failure, List<Exam>>> fetchExams(String curriculumType) => guard(() async {
+    final rows = await _client
+        .from('exams')
+        .select()
+        // Older live rows use title case (for example `Cambridge`) while the
+        // app stores canonical lowercase curriculum ids. A case-sensitive
+        // equality filter hid real exams and made Promotion/Report Card look
+        // empty even though startTerm correctly detected those same rows.
+        .ilike('curriculum_type', curriculumType)
+        .isFilter('deleted_at', null)
+        .order('created_at', ascending: false);
+    return rows.map(_mapExam).toList();
+  });
+
+  @override
+  Future<Either<Failure, List<Exam>>> startTerm({
+    required String curriculumType,
+    required String termName,
+  }) async {
+    final result = await guard(() async {
+      final schoolId = await _getSchoolId();
+      // `sections` is the roster unit live. It is read UNFILTERED and each
+      // section's curriculum is derived below: `curriculum_type` is not
+      // populated on the deployed rows, so filtering on it matched nothing and
+      // Start Term silently created no exams — which is why Marks Entry and
+      // Results showed an empty Exam picker with no way to fill it.
+      final sections = await _client
+          .from('sections')
+          // Read unfiltered: `curriculum_type` is empty on some deployed rows
+          // and title-cased on others, so neither an eq nor an ilike filter
+          // finds them all. _curriculumOf below copes with both.
+          .select('id, name, curriculum_type')
+          .isFilter('deleted_at', null);
+
+      if (sections.isEmpty) {
+        return const _TermCreationResult.noSections();
+      }
+
+      final created = <Exam>[];
+      for (final sec in sections) {
+        final classId = sec['id'] as String;
+        final className = sec['name'] as String? ?? '—';
+        if (_curriculumOf(sec['curriculum_type'] as String?, className) !=
+            curriculumType) {
+          continue;
+        }
+
+        final existing = await _client
+            .from('exams')
+            .select('id')
+            .eq('class_id', classId)
+            .eq('term_name', termName)
+            .isFilter('deleted_at', null)
+            .limit(1);
+
+        if (existing.isNotEmpty) continue;
+
+        // Keyed by the class NAME: live ids are uuids, which carry no grade.
+        final subjectsJson = seedSubjectsForClass(className).map((s) => {
+          'subjectId': s.subjectId,
+          'subjectName': s.subjectName,
+          'maxMarks': s.maxMarks,
+        }).toList();
+
+        final row = await _client.from('exams').insert({
+          'school_id': schoolId,
+          'curriculum_type': curriculumType,
+          'class_id': classId,
+          'class_name': className,
+          'term_name': termName,
+          'name': '$termName Examination',
+          'subjects': subjectsJson,
+          'locked': false,
+        }).select().single();
+
+        created.add(_mapExam(row));
+      }
+      return _TermCreationResult.created(created);
+    });
+
+    return result.fold(
+      (failure) => Left(failure),
+      (outcome) {
+        if (outcome.noSections) {
+          return Left(
+            ValidationFailure(
+              'No active ${curriculumType[0].toUpperCase()}${curriculumType.substring(1)} '
+              'sections were found. Create a class and section first, or apply '
+              'migration 0014 to backfill existing sections.',
+            ),
+          );
+        }
+        if (outcome.exams.isEmpty) {
+          return Left(
+            ValidationFailure('Every class already has a $termName exam.'),
+          );
+        }
+        return Right(outcome.exams);
+      },
+    );
+  }
+
+  @override
+  Future<Either<Failure, Exam>> createExam({
+    required String curriculumType,
+    required String classId,
+    required String className,
+    required String termName,
+    required String name,
+    required List<ExamSubject> subjects,
+    String? boardGroupId,
+    String? examType,
+  }) => guard(() async {
+    final schoolId = await _getSchoolId();
+    final row = await _client.from('exams').insert({
+      'school_id': schoolId,
+      'curriculum_type': curriculumType,
+      'class_id': classId,
+      'class_name': className,
+      'term_name': termName,
+      'name': name,
+      'subjects': subjects.map((s) => {
+        'subjectId': s.subjectId,
+        'subjectName': s.subjectName,
+        'maxMarks': s.maxMarks,
+      }).toList(),
+      'locked': false,
+      'board_group_id': boardGroupId,
+      'exam_type': examType,
+    }).select().single();
+
+    return _mapExam(row);
+  });
+
+  @override
+  Future<Either<Failure, Exam?>> examForStudent(String studentId) => guard(() async {
+    final studentRow = await _client
+        .from('students')
+        .select('section_id')
+        .eq('id', studentId)
+        .isFilter('deleted_at', null)
+        .maybeSingle();
+
+    if (studentRow == null || studentRow['section_id'] == null) {
+      return null;
+    }
+    final classId = studentRow['section_id'] as String;
+
+    final examRows = await _client
+        .from('exams')
+        .select()
+        .eq('class_id', classId)
+        .isFilter('deleted_at', null)
+        .order('created_at', ascending: false)
+        .limit(1);
+
+    if (examRows.isEmpty) return null;
+    return _mapExam(examRows.first);
+  });
+}
+
+/// Internal result only: an empty creation can mean either "already created"
+/// or "there are no classes to create an exam for". The UI needs to tell
+/// these two situations apart so an administrator can fix the real cause.
+class _TermCreationResult {
+  const _TermCreationResult.created(this.exams) : noSections = false;
+  const _TermCreationResult.noSections()
+      : exams = const [],
+        noSections = true;
+
+  final List<Exam> exams;
+  final bool noSections;
+}
+
+
+===== lib\features\class_performance\data\repositories\supabase_class_performance_repository.dart =====
+
+library;
+
+import 'package:fpdart/fpdart.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../../../core/error/failure.dart';
+import '../../../../core/network/guard.dart';
+import '../../domain/entities/class_performance_record.dart';
+import '../../domain/repositories/class_performance_repository.dart';
+
+class SupabaseClassPerformanceRepository implements ClassPerformanceRepository {
+  SupabaseClassPerformanceRepository(this._client);
+
+  final SupabaseClient _client;
+
+  @override
+  Future<Either<Failure, List<ClassPerformanceRecord>>> fetchMonthlyReport({
+    required String sectionId,
+    required DateTime month,
+    String? termName,
+  }) => guard(() async {
+    final monthStart = DateTime(month.year, month.month, 1)
+        .toIso8601String()
+        .substring(0, 10);
+    final rows = await _client.rpc(
+      'class_monthly_performance',
+      params: {
+        'p_section_id': sectionId,
+        'p_month': monthStart,
+        'p_term_name': termName,
+      },
+    );
+    return [
+      for (final raw in rows as List)
+        _map(Map<String, dynamic>.from(raw as Map)),
+    ];
+  });
+
+  ClassPerformanceRecord _map(Map<String, dynamic> row) =>
+      ClassPerformanceRecord(
+        studentId: row['student_id'] as String,
+        rollNo: row['roll_no']?.toString() ?? '—',
+        studentName: row['student_name'] as String? ?? '—',
+        curriculumType: row['curriculum_type'] as String? ?? 'middle',
+        subjectId: row['subject_id'] as String? ?? '',
+        subjectName: row['subject_name'] as String? ?? 'No marks entered',
+        marksObtained: (row['marks_obtained'] as num?)?.toDouble(),
+        maxMarks: (row['max_marks'] as num?)?.toDouble() ?? 100,
+        monthlyAbsentDays: (row['monthly_absent_days'] as num?)?.toInt() ?? 0,
+        termAbsentDays: (row['term_absent_days'] as num?)?.toInt() ?? 0,
+      );
+}
+
+
+===== lib\features\teachers\presentation\controllers\staff_providers.dart =====
+
+/// Teachers/Staff module dependency wiring.
+///
+/// ── PHASE 1: in-memory mock (used when Supabase isn't configured).
+/// ── PHASE 2 (now): Supabase-backed, switched automatically via AppConfig.
+library;
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../../app/di/providers.dart';
+import '../../../../core/config/app_config.dart';
+import '../../../students/presentation/controllers/student_providers.dart';
+import '../../data/datasources/staff_remote_data_source.dart';
+import '../../data/repositories/mock/in_memory_staff_repository.dart';
+import '../../data/repositories/staff_repository_impl.dart';
+import '../../domain/entities/teacher_assignment.dart';
+import '../../domain/repositories/staff_repository.dart';
+
+final staffRepositoryProvider = Provider<StaffRepository>((ref) {
+  if (!AppConfig.isConfigured || !supabaseIsReady) {
+    return InMemoryStaffRepository();
+  }
+  final client = ref.watch(supabaseClientProvider);
+  final staffDs = StaffRemoteDataSource(client);
+  final assignmentDs = TeacherAssignmentRemoteDataSource(client);
+  return StaffRepositoryImpl(staffDs, assignmentDs);
+});
+
+/// Subject options `{id, name}` for the assignment form.
+///
+/// When the school database is live these must be real `subjects` rows — the
+/// assignment table stores `subject_id` as a uuid, so the offline placeholder
+/// ids (`subj-eng`…) would be rejected. Gated on the same probe the roster uses
+/// (see [studentsAreRemoteProvider]): both tables sit behind the same RLS.
+final subjectOptionsProvider =
+    FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {
+      if (await ref.watch(studentsAreRemoteProvider.future)) {
+        final rows = await ref
+            .watch(supabaseClientProvider)
+            .from('subjects')
+            .select('id, name')
+            .isFilter('deleted_at', null)
+            .order('name');
+        return [
+          for (final r in rows) {'id': r['id'], 'name': r['name']},
+        ];
+      }
+      return [
+        for (final name in offlineSubjectNames) {'id': name, 'name': name},
+      ];
+    });
+
+/// The offline subject catalogue the assignment form falls back to.
+const offlineSubjectNames = <String>[
+  'English',
+  'Mathematics',
+  'Physics',
+  'Chemistry',
+  'Biology',
+  'Computer Science',
+  'Urdu',
+];
+
+/// Subject/class assignments for a single staff member (keyed by staffId).
+final teacherAssignmentsProvider = FutureProvider.autoDispose
+    .family<List<TeacherAssignment>, String>((ref, staffId) async {
+  final repo = ref.watch(staffRepositoryProvider);
+  final result = await repo.fetchAssignments(staffId);
+  return result.fold(
+    (failure) => throw failure,
+    (assignments) => assignments,
+  );
+});
+
+===== lib\features\teachers\presentation\controllers\current_staff_provider.dart =====
+
+/// Resolves the currently logged-in AppUser to their Staff record.
+/// Works for EVERY registered teacher:
+///   1) staff.profileId == auth user id  (asli Supabase link)
+///   2) fallback: email match            (manually added / mock data)
+library;
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../auth/presentation/controllers/auth_controller.dart';
+import '../../domain/entities/staff.dart';
+import 'staff_providers.dart';
+
+final currentStaffProvider = FutureProvider<Staff?>((ref) async {
+  final user = ref.watch(authControllerProvider).valueOrNull;
+  if (user == null) return null;
+
+  final result = await ref.watch(staffRepositoryProvider).fetchStaff();
+  return result.fold(
+    (_) => null,
+    (list) {
+      final byProfile = list.where((s) => s.profileId == user.id).firstOrNull;
+      if (byProfile != null) return byProfile;
+
+      final email = user.email.toLowerCase();
+      return list
+          .where((s) => (s.email ?? '').toLowerCase() == email)
+          .firstOrNull;
+    },
+  );
+});
+
+/// staffId of the logged-in teacher (null until resolved / not a staff member).
+final currentStaffIdProvider = Provider<String?>((ref) {
+  return ref.watch(currentStaffProvider).valueOrNull?.id;
+});
+
+===== lib\features\timetable\presentation\controllers\timetable_providers.dart =====
+
+/// Shared timetable wiring + controller.
+///
+/// -- PHASE 1: [timetableRepositoryProvider] returns the in-memory mock.
+/// -- PHASE 2: swap to a Supabase-backed impl.
+library;
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../../app/di/providers.dart';
+import '../../../../core/config/app_config.dart';
+import '../../data/repositories/mock/in_memory_timetable_repository.dart';
+import '../../data/repositories/supabase_timetable_repository.dart';
+import '../../domain/entities/timetable_slot.dart';
+import '../../domain/repositories/timetable_repository.dart';
+
+/// <-- PHASE-2 SWAP POINT (now active).
+final timetableRepositoryProvider = Provider<TimetableRepository>((ref) {
+  if (!AppConfig.isConfigured || !supabaseIsReady) {
+    return InMemoryTimetableRepository();
+  }
+  return SupabaseTimetableRepository(ref.watch(supabaseClientProvider));
+});
+
+/// Which lookup the shared timetable screen performs.
+enum TimetableScope { byClass, byTeacher }
+
+/// The active scope. Defaults to byClass to preserve existing behavior for
+/// any screen that doesn't explicitly set it (e.g. Admin/Student class view).
+final timetableScopeProvider = StateProvider<TimetableScope>(
+  (ref) => TimetableScope.byClass,
+);
+
+/// The class whose timetable is shown when scope is byClass. Defaults to the
+/// demo class so existing callers keep working unchanged.
+final timetableClassProvider = StateProvider<String>((ref) => 'class-6a');
+
+/// The teacher (staffId) whose timetable is shown when scope is byTeacher.
+final timetableTeacherProvider = StateProvider<String?>((ref) => null);
+
+/// Slots for the active scope, reloaded reactively when scope/class/teacher
+/// changes. One controller, one screen, works for every role.
+class TimetableController extends AsyncNotifier<List<TimetableSlot>> {
+  @override
+  Future<List<TimetableSlot>> build() async {
+    final scope = ref.watch(timetableScopeProvider);
+    final repo = ref.watch(timetableRepositoryProvider);
+
+    final result = switch (scope) {
+      TimetableScope.byClass => await repo.slotsForClass(
+          ref.watch(timetableClassProvider),
+        ),
+      TimetableScope.byTeacher => await repo.slotsForTeacher(
+          ref.watch(timetableTeacherProvider) ?? '',
+        ),
+    };
+
+    return result.getOrElse((failure) => throw failure);
+  }
+}
+
+final timetableControllerProvider =
+    AsyncNotifierProvider<TimetableController, List<TimetableSlot>>(
+      TimetableController.new,
+    );
+
+
+===== lib\features\timetable\data\repositories\supabase_timetable_repository.dart =====
+
+/// Supabase-backed TimetableRepository. Real timetable slots ke liye
+/// koi dedicated table nahi hai abhi, is liye ye 'subjects' table (jo
+/// class + teacher + subject ka real data rakhti hai) se deterministically
+/// weekly schedule generate karta hai. Jab real timetable_slots table
+/// banegi, sirf yahi file replace karni hogi.
+library;
+
+import 'package:fpdart/fpdart.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../../../core/error/failure.dart';
+import '../../domain/entities/timetable_slot.dart';
+import '../../domain/repositories/timetable_repository.dart';
+
+class SupabaseTimetableRepository implements TimetableRepository {
+  SupabaseTimetableRepository(this._client);
+  final SupabaseClient _client;
+
+  static const _periods = [
+    ('08:00', '08:45'),
+    ('08:50', '09:35'),
+    ('09:40', '10:25'),
+    ('11:00', '11:45'),
+    ('11:50', '12:35'),
+    ('13:30', '14:15'),
+  ];
+  static const _weekdays = [1, 2, 3, 4, 5];
+
+  static const _selectWithJoins =
+      '*, classes!subjects_class_id_fkey(name), staff!subjects_teacher_id_fkey(id, full_name)';
+
+  List<TimetableSlot> _buildSlots(List<Map<String, dynamic>> rows) {
+    final slots = <TimetableSlot>[];
+    var i = 0;
+    for (final r in rows) {
+      final staff = r['staff'] as Map<String, dynamic>?;
+      final teacherId = staff?['id'] as String?;
+      final teacherName = staff?['full_name'] as String?;
+      // Subject with no teacher assigned yet can't be placed on a timetable.
+      if (teacherId == null || teacherName == null) continue;
+
+      final weekday = _weekdays[i % _weekdays.length];
+      final (start, end) = _periods[i % _periods.length];
+
+      slots.add(
+        TimetableSlot(
+          id: 'slot-${r['id']}',
+          classId: r['class_id'] as String,
+          weekday: weekday,
+          startTime: start,
+          endTime: end,
+          subjectName: r['name'] as String,
+          teacherId: teacherId,
+          teacherName: teacherName,
+          room: 'Room ${101 + (i % 3)}',
+        ),
+      );
+      i++;
+    }
+    return slots;
+  }
+
+  @override
+  Future<Either<Failure, List<TimetableSlot>>> slotsForClass(
+    String classId,
+  ) async {
+    try {
+      final rows = await _client
+          .from('subjects')
+          .select(_selectWithJoins)
+          .eq('class_id', classId)
+          .isFilter('deleted_at', null)
+          .order('name');
+      return Right(_buildSlots((rows as List).cast<Map<String, dynamic>>()));
+    } catch (e) {
+      return Left(ServerFailure(e.toString()));
+    }
+  }
+
+  @override
+  Future<Either<Failure, List<TimetableSlot>>> slotsForTeacher(
+    String teacherId,
+  ) async {
+    try {
+      final rows = await _client
+          .from('subjects')
+          .select(_selectWithJoins)
+          .eq('teacher_id', teacherId)
+          .isFilter('deleted_at', null)
+          .order('name');
+      return Right(_buildSlots((rows as List).cast<Map<String, dynamic>>()));
+    } catch (e) {
+      return Left(ServerFailure(e.toString()));
+    }
+  }
+}
+
+
+===== lib\features\assessments\presentation\pages\teacher_assessments_page.dart =====
+
+library;
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../../core/theme/app_tokens.dart';
+import '../../../../core/widgets/widgets.dart';
+import '../../../homework/presentation/controllers/homework_providers.dart';
+import '../../../school_setup/domain/entities/term.dart';
+import '../../domain/entities/assessment_item.dart';
+import '../controllers/assessment_providers.dart';
+
+class TeacherAssessmentsPage extends ConsumerWidget {
+  const TeacherAssessmentsPage({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final teacherId = ref.watch(currentHomeworkTeacherIdProvider);
+    final catalog = ref.watch(assessmentCatalogProvider);
+    final terms = ref.watch(assessmentTermsProvider);
+    final items = teacherId == null
+        ? const AsyncValue<List<AssessmentItem>>.data([])
+        : ref.watch(teacherAssessmentsProvider(teacherId));
+
+    return PageScaffold(
+      title: 'Quizzes & Assignments',
+      subtitle: 'Create as many quizzes and assignments as each class needs.',
+      icon: Icons.assignment_rounded,
+      action: FilledButton.icon(
+        onPressed: teacherId != null && catalog.hasValue && terms.hasValue
+            ? () => _openCreate(
+                context,
+                ref,
+                teacherId,
+                catalog.requireValue,
+                terms.requireValue,
+              )
+            : null,
+        icon: const Icon(Icons.add_rounded, size: 18),
+        label: const Text('Add assessment'),
+      ),
+      child: items.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (error, _) => EmptyState(
+          icon: Icons.error_outline_rounded,
+          title: 'Could not load assessments',
+          message: '$error',
+        ),
+        data: (rows) => rows.isEmpty
+            ? const EmptyState(
+                icon: Icons.assignment_outlined,
+                title: 'No quizzes or assignments yet',
+                message:
+                    'Use Add assessment whenever you need another quiz or assignment.',
+              )
+            : AppDataTable<AssessmentItem>(
+                rows: rows,
+                columns: [
+                  AppColumn(
+                    label: 'Type',
+                    cell: (item) => StatusBadge(
+                      item.kind.label,
+                      tone: item.kind == AssessmentKind.quiz
+                          ? BadgeTone.info
+                          : BadgeTone.neutral,
+                    ),
+                  ),
+                  AppColumn(
+                    label: 'Title',
+                    cell: (item) => NameCell(
+                      item.title,
+                      icon: item.kind == AssessmentKind.quiz
+                          ? Icons.quiz_outlined
+                          : Icons.assignment_outlined,
+                    ),
+                  ),
+                  AppColumn(
+                    label: 'Class',
+                    cell: (item) => ValueCell(item.className),
+                  ),
+                  AppColumn(
+                    label: 'Subject',
+                    cell: (item) => ValueCell(item.subjectName),
+                  ),
+                  AppColumn(
+                    label: 'Term',
+                    cell: (item) => ValueCell(item.termName),
+                  ),
+                  AppColumn(
+                    label: 'Marks',
+                    cell: (item) => ValueCell(
+                      item.maxMarks.toStringAsFixed(
+                        item.maxMarks.truncateToDouble() == item.maxMarks
+                            ? 0
+                            : 1,
+                      ),
+                    ),
+                  ),
+                  AppColumn(
+                    label: 'Actions',
+                    cell: (item) => RowActions([
+                      RowAction(
+                        icon: Icons.delete_outline_rounded,
+                        tooltip: 'Delete assessment',
+                        danger: true,
+                        onPressed: () => _delete(context, ref, item),
+                      ),
+                    ]),
+                  ),
+                ],
+              ),
+      ),
+    );
+  }
+
+  Future<void> _delete(
+    BuildContext context,
+    WidgetRef ref,
+    AssessmentItem item,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: const Text('Delete assessment?'),
+        content: Text('Delete “${item.title}”? This cannot be undone.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialog, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+    final error = await ref
+        .read(assessmentItemsControllerProvider.notifier)
+        .delete(item.id);
+    if (!context.mounted) return;
+    error == null
+        ? AppSnackbar.success(context, 'Assessment deleted.')
+        : AppSnackbar.error(context, error);
+  }
+
+  Future<void> _openCreate(
+    BuildContext context,
+    WidgetRef ref,
+    String teacherId,
+    HomeworkCatalog catalog,
+    List<Term> terms,
+  ) async {
+    if (catalog.classes.isEmpty || catalog.subjects.isEmpty || terms.isEmpty) {
+      AppSnackbar.warning(
+        context,
+        'Add a class, subject, and term before creating an assessment.',
+      );
+      return;
+    }
+    final t = Theme.of(context).extension<AppTokens>()!;
+    final classes = {for (final item in catalog.classes) item.id: item.name};
+    String classId = classes.keys.first;
+    String subject = catalog.subjects.first;
+    Term term = terms.first;
+    AssessmentKind kind = AssessmentKind.quiz;
+    final title = TextEditingController();
+    final description = TextEditingController();
+    final marks = TextEditingController(text: '10');
+    DateTime? dueDate;
+    await showDialog<void>(
+      context: context,
+      builder: (dialog) => StatefulBuilder(
+        builder: (dialog, setLocal) => AlertDialog(
+          title: const Text('Add assessment'),
+          content: SizedBox(
+            width: 460,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  DropdownButtonFormField<AssessmentKind>(
+                    initialValue: kind,
+                    decoration: const InputDecoration(labelText: 'Type'),
+                    items: [
+                      for (final value in AssessmentKind.values)
+                        DropdownMenuItem(
+                          value: value,
+                          child: Text(value.label),
+                        ),
+                    ],
+                    onChanged: (value) => setLocal(() => kind = value ?? kind),
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    initialValue: classId,
+                    decoration: const InputDecoration(labelText: 'Class'),
+                    items: [
+                      for (final entry in classes.entries)
+                        DropdownMenuItem(
+                          value: entry.key,
+                          child: Text(entry.value),
+                        ),
+                    ],
+                    onChanged: (value) =>
+                        setLocal(() => classId = value ?? classId),
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    initialValue: subject,
+                    decoration: const InputDecoration(labelText: 'Subject'),
+                    items: [
+                      for (final value in catalog.subjects)
+                        DropdownMenuItem(value: value, child: Text(value)),
+                    ],
+                    onChanged: (value) =>
+                        setLocal(() => subject = value ?? subject),
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<Term>(
+                    initialValue: term,
+                    decoration: const InputDecoration(labelText: 'Term'),
+                    items: [
+                      for (final value in terms)
+                        DropdownMenuItem(value: value, child: Text(value.name)),
+                    ],
+                    onChanged: (value) => setLocal(() => term = value ?? term),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: title,
+                    decoration: const InputDecoration(labelText: 'Title *'),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: description,
+                    maxLines: 3,
+                    decoration: const InputDecoration(
+                      labelText: 'Instructions (optional)',
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: marks,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    decoration: const InputDecoration(
+                      labelText: 'Maximum marks *',
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          dueDate == null
+                              ? 'No due date'
+                              : 'Due: ${dueDate!.day}/${dueDate!.month}/${dueDate!.year}',
+                          style: TextStyle(color: t.gray),
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: () async {
+                          final selected = await showDatePicker(
+                            context: dialog,
+                            initialDate: dueDate ?? DateTime.now(),
+                            firstDate: DateTime.now().subtract(
+                              const Duration(days: 1),
+                            ),
+                            lastDate: DateTime.now().add(
+                              const Duration(days: 365),
+                            ),
+                          );
+                          if (selected != null) {
+                            setLocal(() => dueDate = selected);
+                          }
+                        },
+                        child: const Text('Set due date'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialog),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () async {
+                final maxMarks = double.tryParse(marks.text.trim());
+                if (title.text.trim().isEmpty ||
+                    maxMarks == null ||
+                    maxMarks <= 0) {
+                  AppSnackbar.warning(
+                    context,
+                    'Enter a title and valid maximum marks.',
+                  );
+                  return;
+                }
+                final error = await ref
+                    .read(assessmentItemsControllerProvider.notifier)
+                    .create(
+                      teacherId: teacherId,
+                      classId: classId,
+                      className: classes[classId]!,
+                      subjectName: subject,
+                      termId: term.id,
+                      termName: term.name,
+                      kind: kind,
+                      title: title.text,
+                      description: description.text,
+                      maxMarks: maxMarks,
+                      dueDate: dueDate,
+                    );
+                if (!context.mounted) return;
+                if (error == null) {
+                  Navigator.pop(dialog);
+                  AppSnackbar.success(
+                    context,
+                    '${kind.label} added. You can add another whenever needed.',
+                  );
+                } else {
+                  AppSnackbar.error(context, error);
+                }
+              },
+              child: const Text('Add'),
+            ),
+          ],
+        ),
+      ),
+    );
+    title.dispose();
+    description.dispose();
+    marks.dispose();
+  }
+}
+
+
+===== lib\features\assessments\presentation\pages\assessment_weightage_page.dart =====
+
+library;
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../../core/theme/app_tokens.dart';
+import '../../../../core/widgets/widgets.dart';
+import '../../domain/entities/assessment_weightage.dart';
+import '../controllers/assessment_providers.dart';
+
+class AssessmentWeightagePage extends ConsumerStatefulWidget {
+  const AssessmentWeightagePage({super.key});
+
+  @override
+  ConsumerState<AssessmentWeightagePage> createState() =>
+      _AssessmentWeightagePageState();
+}
+
+class _AssessmentWeightagePageState
+    extends ConsumerState<AssessmentWeightagePage> {
+  final _formKey = GlobalKey<FormState>();
+  final _quiz = TextEditingController();
+  final _assignment = TextEditingController();
+  final _term = TextEditingController();
+  bool _seeded = false;
+  bool _saving = false;
+
+  @override
+  void dispose() {
+    _quiz.dispose();
+    _assignment.dispose();
+    _term.dispose();
+    super.dispose();
+  }
+
+  void _seed(AssessmentWeightage value) {
+    if (_seeded) return;
+    _seeded = true;
+    _quiz.text = _format(value.quizzes);
+    _assignment.text = _format(value.assignments);
+    _term.text = _format(value.terms);
+  }
+
+  String _format(double value) => value.truncateToDouble() == value
+      ? value.toStringAsFixed(0)
+      : value.toString();
+  double _number(TextEditingController controller) =>
+      double.tryParse(controller.text.trim()) ?? 0;
+  double get _total => _number(_quiz) + _number(_assignment) + _number(_term);
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).extension<AppTokens>()!;
+    final state = ref.watch(assessmentWeightageControllerProvider);
+    return PageScaffold(
+      title: 'Assessment Weightages',
+      subtitle:
+          'Set how quizzes, assignments, and term exams contribute to final results.',
+      icon: Icons.percent_rounded,
+      child: state.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (error, _) => EmptyState(
+          icon: Icons.error_outline_rounded,
+          title: 'Could not load weightages',
+          message: '$error',
+        ),
+        data: (value) {
+          _seed(value);
+          final valid = (_total - 100).abs() < 0.001;
+          return Form(
+            key: _formKey,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                AppCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Final-result formula',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 16,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      const Text(
+                        'These percentages apply school-wide. Teachers can add any number of quizzes and assignments; this only controls their combined contribution.',
+                      ),
+                      const SizedBox(height: 20),
+                      LayoutBuilder(
+                        builder: (context, constraints) {
+                          final fields = [
+                            _field(
+                              _quiz,
+                              'Quizzes',
+                              'Combined contribution of all quizzes',
+                            ),
+                            _field(
+                              _assignment,
+                              'Assignments',
+                              'Combined contribution of all assignments',
+                            ),
+                            _field(
+                              _term,
+                              'Terms',
+                              'Term examinations contribution',
+                            ),
+                          ];
+                          return constraints.maxWidth >= 720
+                              ? Row(
+                                  children: [
+                                    for (final field in fields)
+                                      Expanded(
+                                        child: Padding(
+                                          padding: const EdgeInsets.only(
+                                            right: 12,
+                                          ),
+                                          child: field,
+                                        ),
+                                      ),
+                                  ],
+                                )
+                              : Column(
+                                  children: [
+                                    for (final field in fields)
+                                      Padding(
+                                        padding: const EdgeInsets.only(
+                                          bottom: 12,
+                                        ),
+                                        child: field,
+                                      ),
+                                  ],
+                                );
+                        },
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Icon(
+                            valid
+                                ? Icons.check_circle_rounded
+                                : Icons.error_outline_rounded,
+                            color: valid ? t.green : t.red,
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            'Total: ${_format(_total)}% ${valid ? '— ready to save' : '— must equal 100%'}',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w700,
+                              color: valid ? t.green : t.red,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+                FilledButton.icon(
+                  onPressed: _saving ? null : _save,
+                  icon: _saving
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.save_rounded),
+                  label: const Text('Save weightages'),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _field(
+    TextEditingController controller,
+    String label,
+    String helper,
+  ) => TextFormField(
+    controller: controller,
+    onChanged: (_) => setState(() {}),
+    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+    decoration: InputDecoration(
+      labelText: '$label (%)',
+      helperText: helper,
+      suffixText: '%',
+    ),
+    validator: (value) {
+      final parsed = double.tryParse(value?.trim() ?? '');
+      if (parsed == null || parsed < 0 || parsed > 100) return 'Enter 0–100';
+      return null;
+    },
+  );
+
+  Future<void> _save() async {
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+    if ((_total - 100).abs() >= 0.001) {
+      AppSnackbar.warning(
+        context,
+        'The three weightages must total exactly 100%.',
+      );
+      return;
+    }
+    setState(() => _saving = true);
+    final error = await ref
+        .read(assessmentWeightageControllerProvider.notifier)
+        .save(
+          AssessmentWeightage(
+            quizzes: _number(_quiz),
+            assignments: _number(_assignment),
+            terms: _number(_term),
+            updatedAt: DateTime.now(),
+          ),
+        );
+    if (!mounted) return;
+    setState(() => _saving = false);
+    error == null
+        ? AppSnackbar.success(context, 'Assessment weightages saved.')
+        : AppSnackbar.error(context, error);
+  }
+}
+
+
+===== lib\features\assessments\presentation\controllers\assessment_providers.dart =====
+
+library;
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../../app/di/providers.dart';
+import '../../../../core/config/app_config.dart';
+import '../../../homework/presentation/controllers/homework_providers.dart';
+import '../../../school_setup/presentation/controllers/term_providers.dart';
+import '../../data/repositories/mock/in_memory_assessment_repository.dart';
+import '../../data/repositories/mock/in_memory_assessment_weightage_repository.dart';
+import '../../data/repositories/supabase_assessment_repository.dart';
+import '../../data/repositories/supabase_assessment_weightage_repository.dart';
+import '../../domain/entities/assessment_item.dart';
+import '../../domain/entities/assessment_weightage.dart';
+import '../../domain/repositories/assessment_repository.dart';
+import '../../domain/repositories/assessment_weightage_repository.dart';
+
+final assessmentRepositoryProvider = Provider<AssessmentRepository>((ref) {
+  if (!AppConfig.isConfigured || !supabaseIsReady) {
+    return InMemoryAssessmentRepository();
+  }
+  return SupabaseAssessmentRepository(ref.watch(supabaseClientProvider));
+});
+
+final assessmentWeightageRepositoryProvider =
+    Provider<AssessmentWeightageRepository>((ref) {
+      if (!AppConfig.isConfigured || !supabaseIsReady) {
+        return InMemoryAssessmentWeightageRepository();
+      }
+      return SupabaseAssessmentWeightageRepository(
+        ref.watch(supabaseClientProvider),
+      );
+    });
+
+class AssessmentItemsController extends Notifier<int> {
+  @override
+  int build() => 0;
+
+  Future<String?> create({
+    required String teacherId,
+    required String classId,
+    required String className,
+    required String subjectName,
+    required String termId,
+    required String termName,
+    required AssessmentKind kind,
+    required String title,
+    String? description,
+    required double maxMarks,
+    DateTime? dueDate,
+  }) async {
+    final result = await ref
+        .read(assessmentRepositoryProvider)
+        .create(
+          teacherId: teacherId,
+          classId: classId,
+          className: className,
+          subjectName: subjectName,
+          termId: termId,
+          termName: termName,
+          kind: kind,
+          title: title,
+          description: description,
+          maxMarks: maxMarks,
+          dueDate: dueDate,
+        );
+    return result.fold((failure) => failure.message, (_) {
+      state++;
+      return null;
+    });
+  }
+
+  Future<String?> delete(String id) async {
+    final result = await ref.read(assessmentRepositoryProvider).delete(id);
+    return result.fold((failure) => failure.message, (_) {
+      state++;
+      return null;
+    });
+  }
+}
+
+final assessmentItemsControllerProvider =
+    NotifierProvider<AssessmentItemsController, int>(
+      AssessmentItemsController.new,
+    );
+
+final teacherAssessmentsProvider = FutureProvider.autoDispose
+    .family<List<AssessmentItem>, String>((ref, teacherId) async {
+      ref.watch(assessmentItemsControllerProvider);
+      final result = await ref
+          .watch(assessmentRepositoryProvider)
+          .fetchForTeacher(teacherId);
+      return result.getOrElse((failure) => throw failure);
+    });
+
+class AssessmentWeightageController extends AsyncNotifier<AssessmentWeightage> {
+  @override
+  Future<AssessmentWeightage> build() async {
+    final result = await ref
+        .watch(assessmentWeightageRepositoryProvider)
+        .fetch();
+    return result.getOrElse((failure) => throw failure);
+  }
+
+  Future<String?> save(AssessmentWeightage value) async {
+    final result = await ref
+        .read(assessmentWeightageRepositoryProvider)
+        .save(value);
+    return result.fold((failure) => failure.message, (saved) {
+      state = AsyncData(saved);
+      return null;
+    });
+  }
+}
+
+final assessmentWeightageControllerProvider =
+    AsyncNotifierProvider<AssessmentWeightageController, AssessmentWeightage>(
+      AssessmentWeightageController.new,
+    );
+
+/// Reuse the existing teacher-class/subject catalog and terms so assessments
+/// always target a valid teaching assignment and reporting period.
+final assessmentCatalogProvider = homeworkCatalogProvider;
+final assessmentTermsProvider = termsProvider;
+
+
+===== lib\features\testing\presentation\pages\submit_test_page.dart =====
+
+!! FILE NOT FOUND AT THIS PATH !!
+
+===== lib\features\testing\presentation\pages\teacher_test_review_page.dart =====
+
+!! FILE NOT FOUND AT THIS PATH !!
+
+===== lib\features\finance\presentation\pages\record_payment_page.dart =====
+
+/// Receiving money against a challan, and the ledger that results.
+///
+/// Two pages (not dialogs — the project's admin forms are pages):
+///   * [openRecordPaymentPage] — the counter form: how much, how tendered.
+///     Part payments are first-class; the form shows what will still be owed
+///     before anything is committed.
+///   * [openChallanLedgerPage] — every receipt against one challan, so "what
+///     did they actually pay, and when" is answerable without a spreadsheet.
+library;
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../../core/constants/app_constants.dart';
+import '../../../../core/theme/app_tokens.dart';
+import '../../../../core/widgets/widgets.dart';
+import '../../domain/entities/fee_challan.dart';
+import '../controllers/challan_controller.dart';
+import '../../../../core/utils/money_format.dart';
+
+Future<void> openRecordPaymentPage(BuildContext context, FeeChallan challan) =>
+    Navigator.of(context).push<void>(
+      MaterialPageRoute(builder: (_) => _RecordPaymentPage(challan: challan)),
+    );
+
+Future<void> openChallanLedgerPage(BuildContext context, FeeChallan challan) =>
+    Navigator.of(context).push<void>(
+      MaterialPageRoute(builder: (_) => _ChallanLedgerPage(challan: challan)),
+    );
+
+class _RecordPaymentPage extends ConsumerStatefulWidget {
+  const _RecordPaymentPage({required this.challan});
+
+  final FeeChallan challan;
+
+  @override
+  ConsumerState<_RecordPaymentPage> createState() => _RecordPaymentPageState();
+}
+
+class _RecordPaymentPageState extends ConsumerState<_RecordPaymentPage> {
+  final _formKey = GlobalKey<FormState>();
+  late final _amount = TextEditingController(
+    // Default to settling in full — the common case — but every rupee of it
+    // is editable, because part payment is the whole point of this screen.
+    text: widget.challan.balance.toStringAsFixed(0),
+  );
+  final _note = TextEditingController();
+  String _method = PaymentMethod.cash;
+  String? _proofImageUrl;
+  bool _busy = false;
+
+  FeeChallan get _c => widget.challan;
+
+  double get _entered => double.tryParse(_amount.text.trim()) ?? 0;
+  double get _remaining {
+    final r = _c.balance - _entered;
+    return r < 0 ? 0 : r;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _amount.addListener(() => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _amount.dispose();
+    _note.dispose();
+    super.dispose();
+  }
+
+  void _setAmount(double v) {
+    _amount.text = v.toStringAsFixed(0);
+    _amount.selection = TextSelection.collapsed(offset: _amount.text.length);
+  }
+
+  Future<void> _submit() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() => _busy = true);
+    try {
+      final payment = await ref
+          .read(challanControllerProvider.notifier)
+          .recordPayment(
+            challanId: _c.id,
+            amount: _entered,
+            method: _method,
+            note: _note.text.trim().isEmpty ? null : _note.text.trim(),
+            proofImageUrl: _proofImageUrl,
+          );
+      if (!mounted) return;
+      AppSnackbar.success(
+        context,
+        payment.settledTheChallan
+            ? 'Receipt ${payment.receiptNo} — challan settled in full.'
+            : 'Receipt ${payment.receiptNo} — '
+                  '${formatPkr(payment.balanceAfter)} still owing.',
+      );
+      Navigator.of(context).pop();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      AppSnackbar.error(context, '$e');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).extension<AppTokens>()!;
+    return Scaffold(
+      backgroundColor: t.bg,
+      body: SafeArea(
+        child: PageScaffold(
+          title: 'Receive Payment',
+          subtitle:
+              '${_c.studentName} · ${_c.className} · '
+              '${_c.challanNo ?? _c.id}',
+          icon: Icons.payments_rounded,
+          child: Form(
+            key: _formKey,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // What is owed, led by the figure the counter is about to
+                // take — the same numbers as before, but the outstanding
+                // balance now reads as the headline rather than as the last
+                // line of a list.
+                AppCard(
+                  padding: EdgeInsets.zero,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [t.royal, t.royalHover],
+                          ),
+                          borderRadius: BorderRadius.only(
+                            topLeft: Radius.circular(t.radiusLg),
+                            topRight: Radius.circular(t.radiusLg),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    'OUTSTANDING',
+                                    style: TextStyle(
+                                      fontSize: 10.5,
+                                      letterSpacing: 0.9,
+                                      fontWeight: FontWeight.w700,
+                                      color: Colors.white.withValues(
+                                        alpha: 0.75,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 5),
+                                  Text(
+                                    formatPkr(_c.balance),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 28,
+                                      height: 1.05,
+                                      letterSpacing: -0.8,
+                                      fontWeight: FontWeight.w800,
+                                      fontFeatures: [
+                                        FontFeature.tabularFigures(),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Container(
+                              width: 42,
+                              height: 42,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: 0.18),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: const Icon(
+                                Icons.account_balance_wallet_rounded,
+                                color: Colors.white,
+                                size: 20,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            _line(t, 'Challan amount', formatPkr(_c.amount)),
+                            if (_c.arrears > 0)
+                              _line(
+                                t,
+                                'Carried forward',
+                                formatPkr(_c.arrears),
+                                tint: t.amber,
+                              ),
+                            _line(t, 'Already paid', formatPkr(_c.amountPaid)),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+                AppCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // Side by side where there is room; stacked on a phone,
+                      // where two half-width fields are unusable.
+                      LayoutBuilder(
+                        builder: (context, c) {
+                          final amountField = AppTextField(
+                            label: 'Amount received',
+                            controller: _amount,
+                            keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true,
+                            ),
+                            prefixText: 'Rs ',
+                            validator: (v) {
+                              final n = double.tryParse(v.trim());
+                              if (n == null || n <= 0) {
+                                return 'Enter an amount';
+                              }
+                              if (n > _c.balance) {
+                                return 'More than the '
+                                    '${formatPkr(_c.balance)} outstanding';
+                              }
+                              return null;
+                            },
+                          );
+                          final methodField = DropdownButtonFormField<String>(
+                            initialValue: _method,
+                            decoration: const InputDecoration(
+                              labelText: 'Method',
+                              isDense: true,
+                            ),
+                            items: [
+                              for (final m in PaymentMethod.values)
+                                DropdownMenuItem(
+                                  value: m,
+                                  child: Text(PaymentMethod.labelOf(m)),
+                                ),
+                            ],
+                            onChanged: (v) => setState(() => _method = v!),
+                          );
+                          if (c.maxWidth < 460) {
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                amountField,
+                                const SizedBox(height: 12),
+                                methodField,
+                              ],
+                            );
+                          }
+                          return Row(
+                            children: [
+                              Expanded(child: amountField),
+                              const SizedBox(width: 12),
+                              Expanded(child: methodField),
+                            ],
+                          );
+                        },
+                      ),
+                      const SizedBox(height: 12),
+                      // The amounts a counter actually keys in. Halves and
+                      // quarters of the balance are the common part payments;
+                      // typing them by hand is where transposition errors come
+                      // from.
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          _QuickAmount(
+                            label: 'Full ${formatPkr(_c.balance)}',
+                            amount: _c.balance,
+                            selected: _entered == _c.balance,
+                            onTap: _setAmount,
+                          ),
+                          _QuickAmount(
+                            label: 'Half',
+                            amount: double.parse(
+                              (_c.balance / 2).toStringAsFixed(0),
+                            ),
+                            selected: false,
+                            onTap: _setAmount,
+                          ),
+                          _QuickAmount(
+                            label: 'Quarter',
+                            amount: double.parse(
+                              (_c.balance / 4).toStringAsFixed(0),
+                            ),
+                            selected: false,
+                            onTap: _setAmount,
+                          ),
+                          if (_c.arrears > 0 && _c.arrears <= _c.balance)
+                            _QuickAmount(
+                              label: 'Arrears only',
+                              amount: _c.arrears,
+                              selected: _entered == _c.arrears,
+                              onTap: _setAmount,
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      AppTextField(
+                        label: 'Note (optional)',
+                        controller: _note,
+                        hintText: 'Cheque no, depositor, who paid…',
+                      ),
+                      const SizedBox(height: 16),
+                      // Payment Screenshot Proof Upload Field
+                      Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: t.bg,
+                          borderRadius: BorderRadius.circular(t.radiusSm),
+                          border: Border.all(color: t.border),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              _proofImageUrl != null ? Icons.image_rounded : Icons.add_photo_alternate_rounded,
+                              color: _proofImageUrl != null ? t.green : t.gray,
+                              size: 22,
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Payment Proof Screenshot',
+                                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: t.text),
+                                  ),
+                                  Text(
+                                    _proofImageUrl != null
+                                        ? 'Screenshot attached (Pending Principal verification)'
+                                        : 'Attach receipt/bank transfer screenshot for verification',
+                                    style: TextStyle(fontSize: 11.5, color: t.gray),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            OutlinedButton.icon(
+                              onPressed: () {
+                                setState(() {
+                                  _proofImageUrl = _proofImageUrl == null
+                                      ? 'assets/images/sample_bank_receipt.png'
+                                      : null;
+                                });
+                              },
+                              icon: Icon(_proofImageUrl != null ? Icons.close_rounded : Icons.file_upload_rounded, size: 16),
+                              label: Text(_proofImageUrl != null ? 'Remove' : 'Attach Proof'),
+                              style: OutlinedButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                textStyle: const TextStyle(fontSize: 12),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+                // What this payment leaves behind, before it is committed.
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: _remaining > 0 ? t.amberLt : t.greenLt,
+                    borderRadius: BorderRadius.circular(t.radius),
+                    border: Border.all(
+                      color: (_remaining > 0 ? t.amber : t.green).withValues(
+                        alpha: 0.4,
+                      ),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        _remaining > 0
+                            ? Icons.schedule_rounded
+                            : Icons.check_circle_rounded,
+                        color: _remaining > 0 ? t.amber : t.green,
+                        size: 20,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          _remaining > 0
+                              ? 'Part payment — ${formatPkr(_remaining)} will '
+                                    'stay owing, and rolls onto the next '
+                                    'challan at month end.'
+                              : 'This settles the challan in full.',
+                          style: TextStyle(fontSize: 13, color: t.text),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 20),
+                Wrap(
+                  alignment: WrapAlignment.end,
+                  spacing: 8,
+                  children: [
+                    AppButton(
+                      label: 'Cancel',
+                      variant: AppButtonVariant.text,
+                      onPressed: _busy
+                          ? null
+                          : () => Navigator.of(context).pop(),
+                    ),
+                    AppButton(
+                      label: 'Record Payment',
+                      icon: Icons.check_rounded,
+                      loading: _busy,
+                      onPressed: _busy ? null : _submit,
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _line(AppTokens t, String k, String v, {Color? tint}) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 3),
+    child: Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(k, style: TextStyle(fontSize: 13, color: t.gray)),
+        Text(
+          v,
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            color: tint ?? t.text,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+/// A one-tap amount for the counter. Disabled when it would be zero (nothing
+/// left to take) so it can never write an invalid figure into the field.
+class _QuickAmount extends StatelessWidget {
+  const _QuickAmount({
+    required this.label,
+    required this.amount,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final double amount;
+  final bool selected;
+  final ValueChanged<double> onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).extension<AppTokens>()!;
+    final enabled = amount > 0;
+    return Opacity(
+      opacity: enabled ? 1 : 0.4,
+      child: InkWell(
+        onTap: enabled ? () => onTap(amount) : null,
+        borderRadius: BorderRadius.circular(999),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          decoration: BoxDecoration(
+            color: selected ? t.royal : t.bg2,
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(color: selected ? t.royal : t.border),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: selected ? Colors.white : t.text,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ── Ledger ───────────────────────────────────────────────────────────────────
+
+class _ChallanLedgerPage extends ConsumerWidget {
+  const _ChallanLedgerPage({required this.challan});
+
+  final FeeChallan challan;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = Theme.of(context).extension<AppTokens>()!;
+    final paymentsAsync = ref.watch(feePaymentsProvider);
+
+    return Scaffold(
+      backgroundColor: t.bg,
+      body: SafeArea(
+        child: PageScaffold(
+          title: 'Payment History',
+          subtitle:
+              '${challan.studentName} · ${challan.challanNo ?? challan.id}',
+          icon: Icons.receipt_long_rounded,
+          action: AppButton(
+            label: 'Close',
+            variant: AppButtonVariant.text,
+            onPressed: () => Navigator.of(context).pop(),
+          ),
+          child: paymentsAsync.when(
+            loading: () => const Padding(
+              padding: EdgeInsets.only(top: 48),
+              child: Center(child: CircularProgressIndicator()),
+            ),
+            error: (e, _) => EmptyState(
+              icon: Icons.error_outline_rounded,
+              title: 'Could not load payments',
+              message: '$e',
+            ),
+            data: (all) {
+              final mine = all.where((p) => p.challanId == challan.id).toList()
+                ..sort((a, b) => a.paidDate.compareTo(b.paidDate));
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  AppCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          challan.title,
+                          style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            color: t.text,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 24,
+                          runSpacing: 8,
+                          children: [
+                            _stat(t, 'Payable', formatPkr(challan.payable)),
+                            _stat(t, 'Received', formatPkr(challan.amountPaid)),
+                            _stat(
+                              t,
+                              'Balance',
+                              formatPkr(challan.balance),
+                              tint: challan.balance > 0 ? t.red : t.green,
+                            ),
+                            _stat(
+                              t,
+                              'Status',
+                              challan.settlementStatus == FeeStatus.carriedOver
+                                  ? 'Carried forward'
+                                  : challan.settlementStatus,
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  if (mine.isEmpty)
+                    EmptyState(
+                      icon: Icons.receipt_outlined,
+                      title: challan.received > 0
+                          ? 'No receipt details available'
+                          : 'No payments recorded',
+                      message: challan.received > 0
+                          ? 'This challan was marked settled before receipt '
+                              'tracking was enabled. Its amount is included '
+                              'in the received total, but there is no '
+                              'transaction row to display.'
+                          : 'This challan is still unpaid. Record a payment '
+                              'to create its first receipt.',
+                      action: challan.balance > 0
+                          ? AppButton(
+                              label: 'Record payment',
+                              icon: Icons.payments_rounded,
+                              onPressed: () => openRecordPaymentPage(
+                                context,
+                                challan,
+                              ),
+                            )
+                          : null,
+                    )
+                  else
+                    AppDataTable<dynamic>(
+                      rows: mine,
+                      itemLabel: 'receipts',
+                      emptyIcon: Icons.receipt_outlined,
+                      emptyTitle: 'No payments recorded',
+                      columns: [
+                        AppColumn(
+                          label: 'Receipt',
+                          cell: (p) => NameCell(p.receiptNo as String),
+                        ),
+                        AppColumn(
+                          label: 'Date',
+                          cell: (p) => ValueCell(
+                            formatDate(p.paidDate as DateTime),
+                            muted: true,
+                          ),
+                        ),
+                        AppColumn(
+                          label: 'Method',
+                          cell: (p) => TagCell(
+                            PaymentMethod.labelOf(p.method as String),
+                          ),
+                        ),
+                        AppColumn(
+                          label: 'Amount',
+                          numeric: true,
+                          cell: (p) => MoneyCell(
+                            p.amount as double,
+                            strong: true,
+                            tone: t.green,
+                          ),
+                        ),
+                        AppColumn(
+                          label: 'Balance after',
+                          numeric: true,
+                          cell: (p) => MoneyCell(
+                            p.balanceAfter as double,
+                            dashWhenZero: true,
+                          ),
+                        ),
+                        AppColumn(
+                          label: 'Note',
+                          cell: (p) =>
+                              ValueCell(p.note as String?, maxWidth: 220),
+                        ),
+                      ],
+                    ),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _stat(AppTokens t, String label, String value, {Color? tint}) =>
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            label.toUpperCase(),
+            style: TextStyle(
+              fontSize: 10,
+              letterSpacing: 0.8,
+              fontWeight: FontWeight.w700,
+              color: t.gray,
+            ),
+          ),
+          const SizedBox(height: 3),
+          Text(
+            value,
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.2,
+              color: tint ?? t.text,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+        ],
+      );
+}
+
+
+===== lib\features\finance\presentation\pages\challan_view_page.dart =====
+
+/// On-screen fee-challan preview. Mirrors challan_pdf.dart's layout exactly
+/// so what the user sees here matches the exported/printed PDF — fully
+/// code-drawn, no background artwork.
+library;
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../../core/config/school_identity.dart';
+import '../../../../core/theme/app_tokens.dart';
+import '../../../../core/utils/money_format.dart';
+import '../../../students/domain/entities/student.dart';
+import '../../domain/entities/fee_challan.dart';
+import '../challan_pdf.dart' show studentByIdProvider, particularsFor;
+
+const _schoolName = SchoolIdentity.name;
+
+class ChallanViewPage extends ConsumerWidget {
+  const ChallanViewPage({super.key, required this.challan});
+
+  final FeeChallan challan;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final studentAsync = ref.watch(studentByIdProvider(challan.studentId));
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Fee Challan')),
+      body: SafeArea(
+        child: studentAsync.when(
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (error, _) => Center(child: Text('Could not load challan: $error')),
+          data: (student) => SingleChildScrollView(
+            padding: const EdgeInsets.all(16),
+            child: Center(
+              child: ChallanCard(challan: challan, student: student),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Reusable on-screen HBL voucher preview. The PDF renderer uses the same
+/// school, bank, QuickPay, student and fee data for its three printable copies.
+class ChallanCard extends StatelessWidget {
+  const ChallanCard({
+    super.key,
+    required this.challan,
+    required this.student,
+    this.compact = false,
+  });
+
+  final FeeChallan challan;
+  final Student? student;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).extension<AppTokens>()!;
+    final c = challan;
+    final particulars = particularsFor(c);
+
+    Widget kv(String k, String v) => Padding(
+      padding: EdgeInsets.symmetric(vertical: compact ? 0 : 2),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 110,
+            child: Text(k, style: TextStyle(fontSize: 12, color: t.gray)),
+          ),
+          Expanded(
+            child: Text(
+              v,
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    return Container(
+      constraints: const BoxConstraints(maxWidth: 640),
+      decoration: BoxDecoration(
+        color: t.surface,
+        border: Border.all(color: t.border),
+        borderRadius: BorderRadius.circular(t.radius),
+        boxShadow: t.shadow,
+      ),
+      padding: EdgeInsets.all(compact ? 16 : 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            padding: const EdgeInsets.only(bottom: 10),
+            decoration: BoxDecoration(
+              border: Border(bottom: BorderSide(color: t.border)),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Image.asset(
+                  SchoolIdentity.logoAsset,
+                  width: compact ? 42 : 58,
+                  height: compact ? 42 : 58,
+                  fit: BoxFit.contain,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Text(
+                        _schoolName,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: compact ? 15 : 18,
+                          fontWeight: FontWeight.w800,
+                          color: t.navy,
+                        ),
+                      ),
+                      Text(
+                        'HIGHER SECONDARY SCHOOL',
+                        style: TextStyle(
+                          fontSize: compact ? 9 : 11,
+                          fontWeight: FontWeight.w700,
+                          color: t.navy,
+                        ),
+                      ),
+                      Text('Fee Challan', style: TextStyle(color: t.text)),
+                    ],
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.only(left: 10),
+                  decoration: BoxDecoration(
+                    border: Border(left: BorderSide(color: t.border)),
+                  ),
+                  child: Column(
+                    children: [
+                      Text(
+                        SchoolIdentity.bankLabel,
+                        style: TextStyle(
+                          color: t.green,
+                          fontSize: compact ? 20 : 26,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                      Text(
+                        'HABIB BANK\nLIMITED',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: compact ? 7 : 8,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            SchoolIdentity.bankInstructions,
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: compact ? 9 : 11, fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 8),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            decoration: BoxDecoration(
+              border: Border.symmetric(horizontal: BorderSide(color: t.border)),
+            ),
+            child: Text(
+              'QuickPay ID: ${c.shortRef}',
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+            ),
+          ),
+          const SizedBox(height: 12),
+
+          // Info grid
+          Wrap(
+            runSpacing: 4,
+            children: [
+              SizedBox(
+                width: 280,
+                child: Column(
+                  children: [
+                    kv('Student Name', c.studentName),
+                    kv('Class', c.className),
+                    kv('Status', c.settlementStatus.toUpperCase()),
+                  ],
+                ),
+              ),
+              SizedBox(
+                width: 280,
+                child: Column(
+                  children: [
+                    kv('Issue Date', c.issueDateFormatted),
+                    kv('Due Date', formatDate(c.dueDate)),
+                    kv('Expiry Date', formatDate(c.dueDate)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          if (c.contactNo?.trim().isNotEmpty ?? false) kv('Contact No.', c.contactNo!.trim()),
+          if (c.guardianCnic?.trim().isNotEmpty ?? false) kv('Guardian CNIC', c.guardianCnic!.trim()),
+          if (c.schoolAccountNo?.trim().isNotEmpty ?? false) kv('Bank Account', c.schoolAccountNo!.trim()),
+
+          const SizedBox(height: 16),
+
+          // Fee breakdown
+          Container(
+            decoration: BoxDecoration(
+              border: Border.all(color: t.border),
+              borderRadius: BorderRadius.circular(t.radiusSm),
+            ),
+            child: Column(
+              children: [
+                Container(
+                  decoration: BoxDecoration(
+                    color: t.navy,
+                    borderRadius: BorderRadius.vertical(top: Radius.circular(t.radiusSm)),
+                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  child: const Row(
+                    children: [
+                      Expanded(
+                        child: Text('Particulars',
+                            style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+                      ),
+                      Text('Amount', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 12, vertical: compact ? 4 : 8),
+                  child: Row(
+                    children: [
+                      Expanded(child: Text(c.title)),
+                      Text(formatPkr(c.amount)),
+                    ],
+                  ),
+                ),
+                if (c.arrears > 0)
+                  Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 12, vertical: compact ? 4 : 8),
+                    child: Row(
+                      children: [
+                        const Expanded(child: Text('Arrears brought forward')),
+                        Text(formatPkr(c.arrears), style: TextStyle(color: t.amber)),
+                      ],
+                    ),
+                  ),
+                if (c.received > 0)
+                  Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 12, vertical: compact ? 4 : 8),
+                    child: Row(
+                      children: [
+                        const Expanded(child: Text('Received')),
+                        Text('- ${formatPkr(c.received)}', style: TextStyle(color: t.green)),
+                      ],
+                    ),
+                  ),
+                Container(
+                  decoration: BoxDecoration(
+                    color: t.bg2,
+                    borderRadius: BorderRadius.vertical(bottom: Radius.circular(t.radiusSm)),
+                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  child: Row(
+                    children: [
+                      const Expanded(
+                        child: Text('Balance Payable', style: TextStyle(fontWeight: FontWeight.w800)),
+                      ),
+                      Text(
+                        formatPkr(c.balance),
+                        style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          color: c.isOverdue ? t.red : t.text,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (particulars.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(particulars, style: TextStyle(fontSize: 11, color: t.gray)),
+            ),
+
+          if (compact)
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: Text(
+                'Due ${formatDate(c.dueDate)}. Please retain this copy for your records.',
+                style: TextStyle(fontSize: 11.5, color: t.gray),
+              ),
+            )
+          else ...[
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Icon(Icons.info_outline_rounded, size: 16, color: t.royal),
+                const SizedBox(width: 6),
+                Text('Payment Instructions',
+                    style: TextStyle(fontWeight: FontWeight.w700, color: t.text)),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Padding(
+              padding: const EdgeInsets.only(left: 22, top: 2),
+              child: Text(
+                '•  Pay ${formatPkr(c.balance)} on or before ${formatDate(c.dueDate)}.',
+                style: TextStyle(fontSize: 12, color: t.gray),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.only(left: 22, top: 2),
+              child: Text(
+                '•  Fees once paid are non-refundable. Please retain this copy.',
+                style: TextStyle(fontSize: 12, color: t.gray),
+              ),
+            ),
+            if (c.footerNote?.trim().isNotEmpty ?? false)
+              Padding(
+                padding: const EdgeInsets.only(left: 22, top: 2),
+                child: Text('•  ${c.footerNote!.trim()}',
+                    style: TextStyle(fontSize: 12, color: t.gray)),
+              ),
+            const SizedBox(height: 12),
+            Text(
+              'Form No.: ${c.shortRef}    •    Program: ${c.className}    •    '
+              'Semester: ${c.billingPeriod ?? 'Academic session'}',
+              style: TextStyle(fontSize: 11, color: t.gray),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Credit: ${c.schoolAccountNo ?? SchoolIdentity.bankName}',
+              style: TextStyle(fontSize: 11, color: t.gray),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+
+===== lib\features\finance\presentation\controllers\finance_providers.dart =====
+
+/// Finance dependency wiring (repositories) + realtime stream providers.
+///
+/// ── PHASE 2 (current): challan, finance-directory, fee-plan, and
+/// scholarship repositories are all wired to Supabase-backed impls, each with
+/// a graceful offline fallback to its in-memory mock (same guard pattern as
+/// messaging). [feeReportRepositoryProvider] composes over whichever
+/// [ChallanRepository] is wired, so it is Phase-agnostic.
+library;
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../../app/di/providers.dart';
+import '../../../../core/constants/app_constants.dart';
+import '../../../../core/config/app_config.dart';
+import '../../data/datasources/fee_challan_remote_data_source.dart';
+import '../../data/datasources/fee_plan_remote_data_source.dart';
+import '../../data/datasources/scholarship_remote_data_source.dart';
+import '../../data/repositories/challan_repository_impl.dart';
+import '../../data/repositories/fee_plan_repository_impl.dart';
+import '../../data/repositories/fee_report_repository_impl.dart';
+import '../../data/repositories/scholarship_repository_impl.dart';
+import '../../domain/entities/fee_plan.dart';
+import '../../domain/entities/scholarship.dart';
+import '../../data/repositories/mock/in_memory_challan_repository.dart';
+import '../../data/repositories/mock/in_memory_fee_plan_repository.dart';
+import '../../data/repositories/mock/in_memory_finance_directory_repository.dart';
+import '../../data/repositories/mock/in_memory_scholarship_repository.dart';
+import '../../data/repositories/supabase/supabase_finance_directory_repository.dart';
+import '../../domain/repositories/challan_repository.dart';
+import '../../domain/repositories/fee_plan_repository.dart';
+import '../../domain/repositories/fee_report_repository.dart';
+import '../../domain/repositories/finance_directory_repository.dart';
+import '../../domain/repositories/scholarship_repository.dart';
+
+final challanRepositoryProvider = Provider<ChallanRepository>((ref) {
+  if (!AppConfig.isConfigured || !supabaseIsReady) {
+    return InMemoryChallanRepository();
+  }
+  return ChallanRepositoryImpl(
+    FeeChallanRemoteDataSource(ref.watch(supabaseClientProvider)),
+  );
+});
+
+/// Fee plans (class + student). Offline fallback to the Hive mock if
+/// Supabase isn't configured/reachable — same guard used by messaging.
+final feePlanRepositoryProvider = Provider<FeePlanRepository>((ref) {
+  if (!AppConfig.isConfigured || !supabaseIsReady) {
+    return InMemoryFeePlanRepository();
+  }
+  return FeePlanRepositoryImpl(
+    FeePlanRemoteDataSource(ref.watch(supabaseClientProvider)),
+  );
+});
+
+/// Scholarships. Same offline fallback pattern.
+final scholarshipRepositoryProvider = Provider<ScholarshipRepository>((ref) {
+  if (!AppConfig.isConfigured || !supabaseIsReady) {
+    return InMemoryScholarshipRepository();
+  }
+  return ScholarshipRepositoryImpl(
+    ScholarshipRemoteDataSource(ref.watch(supabaseClientProvider)),
+  );
+});
+
+final financeDirectoryRepositoryProvider =
+    Provider<FinanceDirectoryRepository>((ref) {
+      if (!AppConfig.isConfigured || !supabaseIsReady) {
+        return InMemoryFinanceDirectoryRepository();
+      }
+      return SupabaseFinanceDirectoryRepository(
+        ref.watch(supabaseClientProvider),
+      );
+    });
+
+final feeReportRepositoryProvider = Provider<FeeReportRepository>(
+  (ref) => FeeReportRepositoryImpl(ref.watch(challanRepositoryProvider)),
+);
+
+/// The approved scholarship percentage to apply to a student's tuition.
+final tuitionDiscountProvider = FutureProvider.family<double, String>((
+  ref,
+  studentId,
+) async {
+  final result = await ref
+      .watch(scholarshipRepositoryProvider)
+      .fetchScholarships();
+  final approved = result
+      .getOrElse((_) => const [])
+      .where(
+        (s) =>
+            s.studentId == studentId &&
+            s.status == ScholarshipStatus.approved &&
+            s.percentage != null &&
+            (s.scope == ScholarshipScope.tuitionOnly ||
+                s.scope == ScholarshipScope.both),
+      );
+  if (approved.isEmpty) return 0;
+  return approved
+      .map((s) => s.percentage!)
+      .reduce((a, b) => a > b ? a : b)
+      .clamp(0, 100);
+});
+
+// ── REALTIME STREAMS ────────────────────────────────────────────────────
+// Supabase's `.stream()` can't carry the class/student-name joins the UI
+// needs, so each stream just watches the raw table for *any* change and
+// re-runs the joined fetch through the repository on every tick. Screens
+// that `ref.watch` these StreamProviders update the moment any device
+// inserts/edits/deletes a row — no manual refresh needed.
+
+final classFeePlansStreamProvider = StreamProvider<List<FeePlan>>((ref) {
+  final repo = ref.watch(feePlanRepositoryProvider);
+  if (!AppConfig.isConfigured || !supabaseIsReady) {
+    return Stream.fromFuture(
+      repo.fetchClassPlans().then((r) => r.getOrElse((_) => const [])),
+    );
+  }
+  return ref
+      .watch(supabaseClientProvider)
+      .from('fee_plans')
+      .stream(primaryKey: ['id'])
+      .asyncMap((_) async {
+        final result = await repo.fetchClassPlans();
+        return result.getOrElse((_) => const []);
+      });
+});
+
+final studentFeePlansStreamProvider = StreamProvider<List<FeePlan>>((ref) {
+  final repo = ref.watch(feePlanRepositoryProvider);
+  if (!AppConfig.isConfigured || !supabaseIsReady) {
+    return Stream.fromFuture(
+      repo.fetchStudentPlans().then((r) => r.getOrElse((_) => const [])),
+    );
+  }
+  return ref
+      .watch(supabaseClientProvider)
+      .from('fee_plans')
+      .stream(primaryKey: ['id'])
+      .asyncMap((_) async {
+        final result = await repo.fetchStudentPlans();
+        return result.getOrElse((_) => const []);
+      });
+});
+
+final scholarshipsStreamProvider = StreamProvider<List<Scholarship>>((ref) {
+  final repo = ref.watch(scholarshipRepositoryProvider);
+  if (!AppConfig.isConfigured || !supabaseIsReady) {
+    return Stream.fromFuture(
+      repo.fetchScholarships().then((r) => r.getOrElse((_) => const [])),
+    );
+  }
+  return ref
+      .watch(supabaseClientProvider)
+      .from('scholarships')
+      .stream(primaryKey: ['id'])
+      .asyncMap((_) async {
+        final result = await repo.fetchScholarships();
+        return result.getOrElse((_) => const []);
+      });
+});
+
+
+===== lib\features\finance\domain\repositories\challan_repository.dart =====
+
+/// Repository interface (domain layer) for fee challans. The implementation
+/// lives in `data/` — presentation depends on this abstraction, never on
+/// Supabase directly.
+library;
+
+import 'package:fpdart/fpdart.dart';
+
+import '../../../../core/error/failure.dart';
+import '../entities/fee_challan.dart';
+import '../entities/fee_payment.dart';
+import '../entities/fee_plan.dart';
+
+abstract class ChallanRepository {
+  /// All challans visible to the current user (RLS-scoped to the school).
+  Future<Either<Failure, List<FeeChallan>>> fetchChallans();
+
+  /// Bulk-generate challans for a class/fee-plan. In Phase 1 this is a mock;
+  /// it migrates to the idempotent `generate-challans` Edge Function later
+  /// (build_plan §4C).
+  Future<Either<Failure, List<FeeChallan>>> generateForClass({
+    required String className,
+    required String title,
+    required double amount,
+    required DateTime dueDate,
+  });
+
+  /// Generate one challan per installment of a student [plan] (audit §B.4:
+  /// "each installment auto-generates its own challan row"), spacing due dates
+  /// a month apart.
+  ///
+  /// Amounts come from [FeePlan.schedule]: the first challan carries every
+  /// non-tuition fee plus the first month's tuition, and each later challan
+  /// carries tuition alone. [tuitionDiscountPercent] is the student's
+  /// scholarship — scholarships apply to tuition only, so it shrinks the
+  /// monthly shares and leaves the joining fees whole.
+  ///
+  /// Existing installment challans for the same student + plan are replaced,
+  /// so re-saving a plan is idempotent.
+  Future<Either<Failure, List<FeeChallan>>> generateInstallmentChallans(
+    FeePlan plan, {
+    double tuitionDiscountPercent,
+  });
+
+  /// Edit an existing challan (title / amount / due date) — the audit's
+  /// per-row "Edit" action.
+  Future<Either<Failure, FeeChallan>> editChallan(FeeChallan challan);
+
+  /// Settle a challan in full — shorthand for [recordPayment] of the whole
+  /// outstanding balance, in cash, today.
+  Future<Either<Failure, FeeChallan>> markPaid(String challanId);
+
+  // ── Settlement ─────────────────────────────────────────────────────────────
+
+  /// Every receipt ever issued, newest first.
+  Future<Either<Failure, List<FeePayment>>> fetchPayments();
+
+  /// Take money against a challan and write the receipt.
+  ///
+  /// [amount] must be positive and may be *less* than the balance — that is
+  /// the point: a school counter takes what the family can pay today. The
+  /// challan moves to `partial` and keeps the rest owing. Paying more than the
+  /// balance is rejected rather than silently credited, because an
+  /// overpayment is a decision someone has to make deliberately.
+  Future<Either<Failure, FeePayment>> recordPayment({
+    required String challanId,
+    required double amount,
+    required String method,
+    String? note,
+    String? proofImageUrl,
+    DateTime? paidDate,
+  });
+
+  /// Principal / Admin payment verification.
+  Future<Either<Failure, FeePayment>> verifyPayment({
+    required String paymentId,
+    required String verifiedBy,
+    required bool approve,
+    String? rejectionReason,
+  });
+
+  /// Month-end roll-forward: every challan that is past due and still owes
+  /// something has its balance moved onto that student's next unpaid challan,
+  /// and is closed as `carriedOver`. Students with nothing left to roll into
+  /// are left alone — their debt stays visible on the overdue challan.
+  ///
+  /// Returns the challans that absorbed a balance. Idempotent: running it
+  /// twice in the same month does not double-count, because the source
+  /// challan is closed as it is rolled.
+  Future<Either<Failure, List<FeeChallan>>> carryForwardOverdue({
+    DateTime? asOf,
+  });
+
+  /// Issue the current month's tuition challan for every student plan that
+  /// does not have one yet, so a new month produces bills without anyone
+  /// re-running the admission flow. Existing months are never re-issued.
+  Future<Either<Failure, List<FeeChallan>>> issueMonthlyChallans({
+    required List<FeePlan> studentPlans,
+    DateTime? asOf,
+  });
+}
+
+
+===== lib\app\router\nav_config.dart =====
+
+/// Single source of truth for navigation. Each role's sidebar AND its route
+/// table are generated from these lists — adding a page means adding one
+/// [NavItem], not writing new nav widgets or route boilerplate.
+///
+/// `path` is the go_router sub-path under the role shell (e.g. `/admin/students`).
+///
+/// The information architecture is designed **per role**, not inherited from
+/// Admin with items hidden by a flag: Admin gets the full management structure;
+/// Teacher and Student get lean, purpose-built menus scoped to what that role
+/// actually does (build_plan §4A/§4B, audit role scoping). Shared routes/pages
+/// are reused across roles where appropriate — only the menu shape differs.
+library;
+
+import 'package:flutter/material.dart';
+
+import '../../core/constants/app_constants.dart';
+
+/// A leaf navigation entry → one page + one route.
+class NavItem {
+  const NavItem({required this.path, required this.label, required this.icon});
+
+  final String path;
+  final String label;
+  final IconData icon;
+}
+
+/// A collapsible group of [NavItem]s in the sidebar (e.g. "School Setup").
+class NavGroup {
+  const NavGroup(this.label, this.icon, this.items);
+  final String label;
+  final IconData icon;
+  final List<NavItem> items;
+}
+
+/// A section either renders as a single item or an expandable group.
+sealed class NavEntry {
+  const NavEntry();
+}
+
+class NavLeaf extends NavEntry {
+  const NavLeaf(this.item);
+  final NavItem item;
+}
+
+class NavSection extends NavEntry {
+  const NavSection(this.group);
+  final NavGroup group;
+}
+
+/// A non-interactive category divider in the sidebar (e.g. `MANAGEMENT`).
+/// Purely visual — it owns no route and is skipped by [AppNav.leavesFor].
+class NavHeading extends NavEntry {
+  const NavHeading(this.label);
+  final String label;
+}
+
+class AppNav {
+  const AppNav._();
+
+  // ── Shared item lists (defined once, composed into role menus) ───────────
+  // Finance items are reused by both the Admin "Fees & Finance" section and the
+  // Finance role's own sidebar, so there is exactly one definition of each.
+
+  static const _financeQueueItems = <NavItem>[
+    NavItem(
+      path: 'new-admission',
+      label: 'New Admission',
+      icon: Icons.person_add_rounded,
+    ),
+    NavItem(
+      path: 'new-classes',
+      label: 'List of New Classes',
+      icon: Icons.class_rounded,
+    ),
+  ];
+
+  static const _feePlanItems = <NavItem>[
+    NavItem(
+      path: 'class-fee-plan',
+      label: 'Class Fee Plan',
+      icon: Icons.groups_rounded,
+    ),
+    NavItem(
+      path: 'student-fee-plan',
+      label: 'Student Fee Plan',
+      icon: Icons.person_rounded,
+    ),
+    NavItem(
+      path: 'challans',
+      label: 'Challan',
+      icon: Icons.receipt_long_rounded,
+    ),
+    NavItem(
+      path: 'fee-verification',
+      label: 'Payment Verification',
+      icon: Icons.fact_check_rounded,
+    ),
+  ];
+
+  static const _scholarshipItems = <NavItem>[
+    NavItem(
+      path: 'scholarships',
+      label: 'Student Scholarship Plan',
+      icon: Icons.volunteer_activism_rounded,
+    ),
+    NavItem(
+      path: 'scholarships-given',
+      label: 'Scholarship Awarded Students',
+      icon: Icons.fact_check_rounded,
+    ),
+  ];
+
+  static const _financeReportItems = <NavItem>[
+    NavItem(
+      path: 'reports-complete',
+      label: 'Complete Fee Reports',
+      icon: Icons.assessment_rounded,
+    ),
+    NavItem(
+      path: 'reports-yearly',
+      label: 'Yearly Reports',
+      icon: Icons.calendar_month_rounded,
+    ),
+  ];
+
+  // The four Examination systems (audit Part A.4). Each is a separate nav
+  // section over the same three shared screens, distinguished by a path prefix
+  // that maps to a `curriculum_type` in the router.
+  // Each curriculum section now carries its audit-specific leaves (§B.3/§B.8)
+  // on top of the shared Examination/Marks/Results spine. Annual Result reuses
+  // one shared page per curriculum.
+  static const _examSections = <NavEntry>[
+    NavSection(
+      NavGroup('Junior', Icons.looks_one_rounded, [
+        NavItem(
+          path: 'junior-exams',
+          label: 'Examination',
+          icon: Icons.assignment_rounded,
+        ),
+        NavItem(
+          path: 'junior-marks',
+          label: 'Marks Entry',
+          icon: Icons.edit_note_rounded,
+        ),
+        NavItem(
+          path: 'junior-results',
+          label: 'Results',
+          icon: Icons.grade_rounded,
+        ),
+        NavItem(
+          path: 'junior-performance',
+          label: 'My Performance Duration',
+          icon: Icons.insights_rounded,
+        ),
+        NavItem(
+          path: 'junior-add-point',
+          label: 'Add Point',
+          icon: Icons.add_task_rounded,
+        ),
+        NavItem(
+          path: 'junior-point-system',
+          label: 'Point System',
+          icon: Icons.stars_rounded,
+        ),
+        NavItem(
+          path: 'junior-extra-classes',
+          label: 'Extra Classes',
+          icon: Icons.co_present_rounded,
+        ),
+        NavItem(
+          path: 'junior-syllabus',
+          label: 'Syllabus',
+          icon: Icons.menu_book_rounded,
+        ),
+        NavItem(
+          path: 'junior-annual',
+          label: 'Annual Result',
+          icon: Icons.emoji_events_rounded,
+        ),
+        NavItem(
+          path: 'junior-performance-report',
+          label: 'Performance Report',
+          icon: Icons.table_chart_rounded,
+        ),
+      ]),
+    ),
+    NavSection(
+      NavGroup('Middle', Icons.looks_two_rounded, [
+        NavItem(
+          path: 'middle-exams',
+          label: 'Examination',
+          icon: Icons.assignment_rounded,
+        ),
+        NavItem(
+          path: 'middle-marks',
+          label: 'Marks Entry',
+          icon: Icons.edit_note_rounded,
+        ),
+        NavItem(
+          path: 'middle-results',
+          label: 'Results',
+          icon: Icons.grade_rounded,
+        ),
+        NavItem(
+          path: 'middle-add-point',
+          label: 'Add Point',
+          icon: Icons.add_task_rounded,
+        ),
+        NavItem(
+          path: 'middle-performance',
+          label: 'My Performance Duration',
+          icon: Icons.insights_rounded,
+        ),
+        NavItem(
+          path: 'middle-point-system',
+          label: 'Point System',
+          icon: Icons.stars_rounded,
+        ),
+        NavItem(
+          path: 'middle-extra-classes',
+          label: 'Extra Classes',
+          icon: Icons.co_present_rounded,
+        ),
+        NavItem(
+          path: 'middle-syllabus',
+          label: 'Syllabus',
+          icon: Icons.menu_book_rounded,
+        ),
+        NavItem(
+          path: 'middle-annual',
+          label: 'Annual Result',
+          icon: Icons.emoji_events_rounded,
+        ),
+        NavItem(
+          path: 'middle-performance-report',
+          label: 'Performance Report',
+          icon: Icons.table_chart_rounded,
+        ),
+      ]),
+    ),
+    NavSection(
+      NavGroup('Board', Icons.workspace_premium_rounded, [
+        NavItem(
+          path: 'board-exams',
+          label: 'Examination',
+          icon: Icons.assignment_rounded,
+        ),
+        NavItem(
+          path: 'board-add-exam',
+          label: 'Add Board Exam',
+          icon: Icons.post_add_rounded,
+        ),
+        NavItem(
+          path: 'board-groups',
+          label: 'Board Groups',
+          icon: Icons.workspaces_rounded,
+        ),
+        NavItem(
+          path: 'board-subjects',
+          label: 'Board Subjects',
+          icon: Icons.menu_book_rounded,
+        ),
+        NavItem(
+          path: 'board-registry',
+          label: 'Student Registry',
+          icon: Icons.app_registration_rounded,
+        ),
+        NavItem(
+          path: 'board-marks',
+          label: 'Student Result Entry',
+          icon: Icons.edit_note_rounded,
+        ),
+        NavItem(
+          path: 'board-results',
+          label: 'Student Results',
+          icon: Icons.grade_rounded,
+        ),
+        NavItem(
+          path: 'board-add-point',
+          label: 'Add Point',
+          icon: Icons.add_task_rounded,
+        ),
+        NavItem(
+          path: 'board-performance',
+          label: 'My Performance Duration',
+          icon: Icons.insights_rounded,
+        ),
+        NavItem(
+          path: 'board-point-system',
+          label: 'Point System',
+          icon: Icons.stars_rounded,
+        ),
+        NavItem(
+          path: 'board-extra-classes',
+          label: 'Extra Classes',
+          icon: Icons.co_present_rounded,
+        ),
+        NavItem(
+          path: 'board-syllabus',
+          label: 'Syllabus',
+          icon: Icons.menu_book_rounded,
+        ),
+        NavItem(
+          path: 'board-annual',
+          label: 'Annual Result',
+          icon: Icons.emoji_events_rounded,
+        ),
+        NavItem(
+          path: 'board-performance-report',
+          label: 'Performance Report',
+          icon: Icons.table_chart_rounded,
+        ),
+      ]),
+    ),
+    NavSection(
+      NavGroup('Cambridge', Icons.public_rounded, [
+        NavItem(
+          path: 'cambridge-exams',
+          label: 'Examination',
+          icon: Icons.assignment_rounded,
+        ),
+        NavItem(
+          path: 'cambridge-start',
+          label: 'Start Cambridge Exam',
+          icon: Icons.play_circle_outline_rounded,
+        ),
+        NavItem(
+          path: 'cambridge-marks',
+          label: 'Marks Entry',
+          icon: Icons.edit_note_rounded,
+        ),
+        NavItem(
+          path: 'cambridge-add-students',
+          label: 'Add Students',
+          icon: Icons.person_add_rounded,
+        ),
+        NavItem(
+          path: 'cambridge-subjects',
+          label: 'Subjects',
+          icon: Icons.menu_book_rounded,
+        ),
+        NavItem(
+          path: 'cambridge-results',
+          label: 'Results',
+          icon: Icons.grade_rounded,
+        ),
+        NavItem(
+          path: 'cambridge-add-point',
+          label: 'Add Point',
+          icon: Icons.add_task_rounded,
+        ),
+        NavItem(
+          path: 'cambridge-performance',
+          label: 'My Performance Duration',
+          icon: Icons.insights_rounded,
+        ),
+        NavItem(
+          path: 'cambridge-point-system',
+          label: 'Point System',
+          icon: Icons.stars_rounded,
+        ),
+        NavItem(
+          path: 'cambridge-extra-classes',
+          label: 'Extra Classes',
+          icon: Icons.co_present_rounded,
+        ),
+        NavItem(
+          path: 'cambridge-syllabus',
+          label: 'Syllabus',
+          icon: Icons.menu_book_rounded,
+        ),
+        NavItem(
+          path: 'cambridge-annual',
+          label: 'Annual Result',
+          icon: Icons.emoji_events_rounded,
+        ),
+        NavItem(
+          path: 'cambridge-performance-report',
+          label: 'Performance Report',
+          icon: Icons.table_chart_rounded,
+        ),
+      ]),
+    ),
+  ];
+
+  // ── ADMIN ────────────────────────────────────────────────────────────────
+  // Full management IA. Grouping verified item-by-item against the audit's
+  // actual sidebar (§2, §3, §4, §5, §6, §7), then organized for a first-time
+  // user rather than mirroring the reference site's fragmentation.
+  static const admin = <NavEntry>[
+    NavLeaf(
+      NavItem(
+        path: 'dashboard',
+        label: 'Dashboard',
+        icon: Icons.grid_view_rounded,
+      ),
+    ),
+
+    // Category dividers below mirror the design reference's sidebar: four
+    // labelled bands (Management · Academics · Finance · Communication) so a
+    // long admin menu stays scannable. Headings are visual only.
+    NavHeading('Management'),
+
+    // School Setup — audit §2 ("Sidebar → School: Sections, Classes, Subjects,
+    // Terms, Academic Year") + §4.1 (Terms/Academic Year live under School, NOT
+    // under Examination). Subject catalogues for every curriculum track
+    // (incl. Board/Cambridge subjects) belong here, tagged by curriculum_type.
+    NavSection(
+      NavGroup('School Setup', Icons.apartment_rounded, [
+        NavItem(
+          path: 'school-profile',
+          label: 'School Profile',
+          icon: Icons.business_rounded,
+        ),
+        NavItem(
+          path: 'sections',
+          label: 'Sections',
+          icon: Icons.category_rounded,
+        ),
+        NavItem(path: 'classes', label: 'Classes', icon: Icons.class_rounded),
+        NavItem(
+          path: 'subjects',
+          label: 'Subjects',
+          icon: Icons.menu_book_rounded,
+        ),
+        NavItem(
+          path: 'academic-year',
+          label: 'Academic Year',
+          icon: Icons.calendar_today_rounded,
+        ),
+        NavItem(path: 'terms', label: 'Terms', icon: Icons.date_range_rounded),
+        NavItem(
+          path: 'departments',
+          label: 'Levels',
+          icon: Icons.account_tree_rounded,
+        ),
+        NavItem(
+          path: 'posts',
+          label: 'Posts',
+          icon: Icons.work_outline_rounded,
+        ),
+      ]),
+    ),
+
+    // Staff — audit §2 exact list: "Dash Board, Teachers, Add New Teacher,
+    // Transferred(IN), Transferred(OUT), Staff Vacated, Staff (non-teaching),
+    // Add New Staff". Teacher vs non-teaching are filtered views of one Staff
+    // entity (plan §2: extensible `post`, not 4 hardcoded roles).
+    NavSection(
+      NavGroup('Staff', Icons.badge_rounded, [
+        NavItem(
+          path: 'staff-dashboard',
+          label: 'Staff Dashboard',
+          icon: Icons.dashboard_rounded,
+        ),
+        NavItem(
+          path: 'teachers',
+          label: 'Teachers',
+          icon: Icons.people_alt_rounded,
+        ),
+        NavItem(
+          path: 'add-new-teacher',
+          label: 'Add New Teacher',
+          icon: Icons.person_add_alt_1_rounded,
+        ),
+        NavItem(
+          path: 'staff-non-teaching',
+          label: 'Staff (Non-Teaching)',
+          icon: Icons.groups_rounded,
+        ),
+        NavItem(
+          path: 'add-new-staff',
+          label: 'Add New Staff',
+          icon: Icons.person_add_rounded,
+        ),
+        NavItem(
+          path: 'staff-transferred-in',
+          label: 'Transferred (In)',
+          icon: Icons.login_rounded,
+        ),
+        NavItem(
+          path: 'staff-transferred-out',
+          label: 'Transferred (Out)',
+          icon: Icons.logout_rounded,
+        ),
+        NavItem(
+          path: 'staff-vacated',
+          label: 'Staff Vacated',
+          icon: Icons.person_off_rounded,
+        ),
+      ]),
+    ),
+
+    // Administrator — audit §2: "Sidebar → Administrator: Administrator, Add
+    // Administrator". A login/privilege layer derived from Staff records, kept
+    // as its own section exactly as the reference site does.
+    NavSection(
+      NavGroup('Administrator', Icons.admin_panel_settings_rounded, [
+        NavItem(
+          path: 'administrator',
+          label: 'Administrator',
+          icon: Icons.shield_rounded,
+        ),
+        NavItem(
+          path: 'add-administrator',
+          label: 'Add Administrator',
+          icon: Icons.add_moderator_rounded,
+        ),
+      ]),
+    ),
+
+    // Students — audit §3 exact list, all flat siblings under Students (the
+    // reference site does NOT split these into further sub-parents):
+    // "Students, Change Password, Transferred(IN), Old Student Registration,
+    // Registration, Admission, Add Student Fee, Rejected, Expelled/Left,
+    // Graduated, Transferred(OUT), Freezed". NOTE: "Add Student Fee" here is a
+    // per-student fee action that lives under Students in the reference site —
+    // distinct from Finance's "Student Fee Plan" (both confirmed to exist as
+    // separate sidebar entries in different sections, audit §3 vs §5).
+    NavSection(
+      NavGroup('Students', Icons.people_rounded, [
+        NavItem(
+          path: 'students',
+          label: 'Student By Sections/Classes',
+          icon: Icons.people_rounded,
+        ),
+        NavItem(
+          path: 'family-directory',
+          label: 'Family & Sibling Search',
+          icon: Icons.account_tree_rounded,
+        ),
+        NavItem(
+          path: 'registration',
+          label: 'Registration',
+          icon: Icons.how_to_reg_rounded,
+        ),
+        NavItem(
+          path: 'admission',
+          label: 'Admission',
+          icon: Icons.assignment_turned_in_rounded,
+        ),
+        NavItem(
+          path: 'add-student-fee',
+          label: 'Add Student Fee',
+          icon: Icons.payments_rounded,
+        ),
+        NavItem(
+          path: 'change-password',
+          label: 'Change Password',
+          icon: Icons.password_rounded,
+        ),
+        NavItem(
+          path: 'old-student-registration',
+          label: 'Old Student Registration',
+          icon: Icons.history_edu_rounded,
+        ),
+        NavItem(
+          path: 'rejected',
+          label: 'Rejected',
+          icon: Icons.cancel_rounded,
+        ),
+        NavItem(
+          path: 'expelled-left',
+          label: 'Expelled / Left',
+          icon: Icons.remove_circle_outline_rounded,
+        ),
+        NavItem(
+          path: 'graduated',
+          label: 'Graduated',
+          icon: Icons.school_rounded,
+        ),
+        NavItem(path: 'freezed', label: 'Freezed', icon: Icons.ac_unit_rounded),
+        NavItem(
+          path: 'students-transferred-in',
+          label: 'Transferred (In)',
+          icon: Icons.login_rounded,
+        ),
+        NavItem(
+          path: 'students-transferred-out',
+          label: 'Transferred (Out)',
+          icon: Icons.logout_rounded,
+        ),
+      ]),
+    ),
+
+    NavHeading('Academics'),
+
+    // Attendance — audit §6: "Attendance (report builder), Attendance
+    // (Marking), Edit Attendance, Holidays". The reference site has two sidebar
+    // items both literally labelled "Attendance"; disambiguated here via the
+    // audit's own parentheticals.
+    NavSection(
+      NavGroup('Attendance', Icons.event_available_rounded, [
+        NavItem(
+          path: 'attendance-marking',
+          label: 'Mark Attendance',
+          icon: Icons.checklist_rounded,
+        ),
+        NavItem(
+          path: 'edit-attendance',
+          label: 'Edit Attendance',
+          icon: Icons.edit_calendar_rounded,
+        ),
+        NavItem(
+          path: 'attendance-reports',
+          label: 'Attendance Reports',
+          icon: Icons.summarize_rounded,
+        ),
+        NavItem(
+          path: 'holidays',
+          label: 'Holidays',
+          icon: Icons.beach_access_rounded,
+        ),
+      ]),
+    ),
+
+    // Examination — replicated as FOUR separate curriculum systems, exactly per
+    // the audit's LOCKED decision (Part A.4): Junior / Middle / Board /
+    // Cambridge. Backed by ONE shared exam engine (a `curriculum_type`
+    // discriminator on Exam/Result), so the four nav faces reuse the same
+    // Examination / Marks Entry / Results screens parameterised by curriculum
+    // (build_plan §4D "one engine, four rule-sets"). Core spine first; per-
+    // system specifics (Junior points/syllabus, Middle success/fail, Board
+    // groups/registry/subjects, Cambridge subjects/students) come later.
+    // Report Card + Promotion are cross-curriculum, built once as shared leaves.
+    ..._examSections,
+    NavLeaf(
+      NavItem(
+        path: 'report-card',
+        label: 'Report Card',
+        icon: Icons.description_rounded,
+      ),
+    ),
+    NavLeaf(
+      NavItem(
+        path: 'promotion',
+        label: 'Promotion',
+        icon: Icons.trending_up_rounded,
+      ),
+    ),
+    NavLeaf(
+      NavItem(
+        path: 'exam-assessments',
+        label: 'Exam Assessments',
+        icon: Icons.assignment_rounded,
+      ),
+    ),
+    NavLeaf(
+      NavItem(
+        path: 'class-performance',
+        label: 'Monthly Class Performance',
+        icon: Icons.table_chart_rounded,
+      ),
+    ),
+    NavLeaf(
+      NavItem(
+        path: 'assessment-weightages',
+        label: 'Assessment Weightages',
+        icon: Icons.percent_rounded,
+      ),
+    ),
+
+    NavHeading('Finance'),
+
+    // Fees & Finance — audit §5 (Finance + Finance Reports). Admin has full
+    // access, so the whole finance surface is exposed here as one collapsible
+    // section, reusing the shared finance item lists.
+    NavSection(
+      NavGroup('Fees & Finance', Icons.payments_rounded, [
+        ..._financeQueueItems,
+        ..._feePlanItems,
+        ..._scholarshipItems,
+        ..._financeReportItems,
+      ]),
+    ),
+
+    NavHeading('Communication'),
+
+    // Notice Board — audit §7: "Notice, Saved Notice, Add Notice, Student
+    // Notice" (one-way broadcast).
+    NavSection(
+      NavGroup('Notice Board', Icons.campaign_rounded, [
+        NavItem(
+          path: 'notice',
+          label: 'Notice',
+          icon: Icons.notifications_rounded,
+        ),
+        NavItem(
+          path: 'saved-notice',
+          label: 'Saved Notice',
+          icon: Icons.bookmark_rounded,
+        ),
+        NavItem(
+          path: 'add-notice',
+          label: 'Add Notice',
+          icon: Icons.add_alert_rounded,
+        ),
+        NavItem(
+          path: 'student-notice',
+          label: 'Student Notice',
+          icon: Icons.person_pin_rounded,
+        ),
+      ]),
+    ),
+
+    // SMS — audit §7: "Send SMS to Student, Send SMS to Teacher, Send SMS to
+    // Staff, View SMS". Kept separate from Notice Board per the reference
+    // site's own sidebar split.
+    NavSection(
+      NavGroup('SMS', Icons.sms_rounded, [
+        NavItem(
+          path: 'sms-to-student',
+          label: 'Send SMS to Student',
+          icon: Icons.send_rounded,
+        ),
+        NavItem(
+          path: 'sms-to-teacher',
+          label: 'Send SMS to Teacher',
+          icon: Icons.send_rounded,
+        ),
+        NavItem(
+          path: 'sms-to-staff',
+          label: 'Send SMS to Staff',
+          icon: Icons.send_rounded,
+        ),
+        NavItem(
+          path: 'view-sms',
+          label: 'View SMS',
+          icon: Icons.visibility_rounded,
+        ),
+      ]),
+    ),
+
+    // Messages — Phase 4: real two-way in-app messaging with teachers (the
+    // Notice Board/SMS above stay one-way broadcast; this is the new
+    // conversational channel, mirroring Teacher's own "Messages" leaf).
+    NavLeaf(
+      NavItem(
+        path: 'messages',
+        label: 'Teacher Messages',
+        icon: Icons.forum_rounded,
+      ),
+    ),
+
+    NavHeading('System'),
+
+    NavLeaf(_settings),
+  ];
+
+  // ── TEACHER ────────────────────────────────────────────────────────────────
+  // Purpose-built and deliberately lean — a teacher only sees what they act on
+  // (build_plan §4B: Mark Attendance is the flagship). No admin management
+  // surface, no finance, no school setup. Kept flat for fast access.
+  static const teacher = <NavEntry>[
+    NavLeaf(
+      NavItem(
+        path: 'dashboard',
+        label: 'Dashboard',
+        icon: Icons.grid_view_rounded,
+      ),
+    ),
+    NavLeaf(
+      NavItem(
+        path: 'pay',
+        label: 'Salary & Career',
+        icon: Icons.payments_rounded,
+      ),
+    ),
+    NavLeaf(
+      NavItem(
+        path: 'attendance',
+        label: 'Mark Attendance',
+        icon: Icons.event_available_rounded,
+      ),
+    ),
+    NavLeaf(
+      NavItem(
+        path: 'marks',
+        label: 'Enter Marks',
+        icon: Icons.assignment_rounded,
+      ),
+    ),
+    NavLeaf(
+      NavItem(
+        path: 'homework',
+        label: 'Homework',
+        icon: Icons.assignment_turned_in_rounded,
+      ),
+    ),
+    NavLeaf(
+      NavItem(
+        path: 'assessments',
+        label: 'Quizzes & Assignments',
+        icon: Icons.quiz_rounded,
+      ),
+    ),
+    // Phase 4: two-way messaging with students (per class) and the admin
+    // front office — replaces the old one-way "Contact" convention entirely.
+    NavLeaf(
+      NavItem(path: 'messages', label: 'Messages', icon: Icons.chat_rounded),
+    ),
+    NavLeaf(
+      NavItem(
+        path: 'timetable',
+        label: 'My Timetable',
+        icon: Icons.schedule_rounded,
+      ),
+    ),
+    NavLeaf(
+      NavItem(path: 'classes', label: 'My Classes', icon: Icons.class_rounded),
+    ),
+    NavLeaf(
+      NavItem(
+        path: 'students',
+        label: 'My Students',
+        icon: Icons.people_rounded,
+      ),
+    ),
+    NavLeaf(
+      NavItem(
+        path: 'remarks',
+        label: 'Teacher Remarks',
+        icon: Icons.rate_review_rounded,
+      ),
+    ),
+    NavLeaf(
+      NavItem(path: 'notices', label: 'Notices', icon: Icons.campaign_rounded),
+    ),
+    // Settings is a shared, all-roles page (theme switch + account), but only
+    // Admin used to carry the leaf — and routes are generated from these lists,
+    // so it was unreachable for everyone else.
+    NavLeaf(_settings),
+  ];
+
+  /// The shared Settings leaf. One definition, reused by every role's menu.
+  static const _settings = NavItem(
+    path: 'settings',
+    label: 'Settings',
+    icon: Icons.settings_rounded,
+  );
+
+  // ── STUDENT ──────────────────────────────────────────────────────────────
+  // Student surface (parent-view merged in) — build_plan §4A. All read-only,
+  // scoped to the student's own record. Academic views are grouped; everything
+  // else is a direct leaf. No management/admin items ever appear here.
+  static const student = <NavEntry>[
+    NavLeaf(
+      NavItem(
+        path: 'dashboard',
+        label: 'My Dashboard',
+        icon: Icons.grid_view_rounded,
+      ),
+    ),
+    NavSection(
+      NavGroup('Academics', Icons.school_rounded, [
+        NavItem(
+          path: 'marks',
+          label: 'Marks & Grades',
+          icon: Icons.grade_rounded,
+        ),
+        NavItem(
+          path: 'reportcard',
+          label: 'Report Card',
+          icon: Icons.description_rounded,
+        ),
+        NavItem(
+          path: 'performance',
+          label: 'My Performance',
+          icon: Icons.insights_rounded,
+        ),
+        NavItem(
+          path: 'homework',
+          label: 'Homework',
+          icon: Icons.assignment_turned_in_rounded,
+        ),
+      ]),
+    ),
+    NavLeaf(
+      NavItem(
+        path: 'attendance',
+        label: 'My Attendance',
+        icon: Icons.event_available_rounded,
+      ),
+    ),
+    NavLeaf(
+      NavItem(
+        path: 'timetable',
+        label: 'Timetable',
+        icon: Icons.schedule_rounded,
+      ),
+    ),
+    NavLeaf(
+      NavItem(path: 'fees', label: 'Fee Status', icon: Icons.payments_rounded),
+    ),
+    NavLeaf(
+      NavItem(path: 'notices', label: 'Notices', icon: Icons.campaign_rounded),
+    ),
+    // Phase 4: now backed by real two-way messaging (see
+    // notices/presentation/pages/simple_pages.dart → ContactTeacherPage).
+    NavLeaf(
+      NavItem(
+        path: 'contact',
+        label: 'Contact Teacher',
+        icon: Icons.chat_rounded,
+      ),
+    ),
+    NavLeaf(_settings),
+  ];
+
+  // ── FINANCE (accountant) — build_plan §4C ────────────────────────────────
+  // Purpose-built finance IA, reusing the shared finance item lists.
+  static const finance = <NavEntry>[
+    NavLeaf(
+      NavItem(
+        path: 'dashboard',
+        label: 'Dashboard',
+        icon: Icons.grid_view_rounded,
+      ),
+    ),
+    NavLeaf(
+      NavItem(
+        path: 'new-admission',
+        label: 'New Admission',
+        icon: Icons.person_add_rounded,
+      ),
+    ),
+    NavLeaf(
+      NavItem(
+        path: 'new-classes',
+        label: 'List of New Classes',
+        icon: Icons.class_rounded,
+      ),
+    ),
+    NavSection(
+      NavGroup('Fee Plans', Icons.request_quote_rounded, _feePlanItems),
+    ),
+    NavSection(
+      NavGroup('Scholarships', Icons.school_rounded, _scholarshipItems),
+    ),
+    NavSection(
+      NavGroup('Reports', Icons.summarize_rounded, _financeReportItems),
+    ),
+    NavLeaf(_settings),
+  ];
+
+  /// The nav tree for a role.
+  static List<NavEntry> forRole(AppRole role) => switch (role) {
+    AppRole.admin => admin,
+    AppRole.teacher => teacher,
+    AppRole.student => student,
+    AppRole.finance => finance,
+  };
+
+  /// The base path segment for a role's shell (e.g. `/admin`).
+  static String shellBase(AppRole role) => switch (role) {
+    AppRole.admin => '/admin',
+    AppRole.teacher => '/teacher',
+    AppRole.student => '/student',
+    AppRole.finance => '/finance',
+  };
+
+  /// Flattened leaf items (used to build the route table).
+  static List<NavItem> leavesFor(AppRole role) => forRole(role)
+      .expand(
+        (e) => switch (e) {
+          NavLeaf(:final item) => [item],
+          NavSection(:final group) => group.items,
+          NavHeading() => const <NavItem>[],
+        },
+      )
+      .toList();
+}
+
