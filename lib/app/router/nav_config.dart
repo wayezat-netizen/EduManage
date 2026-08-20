@@ -652,6 +652,14 @@ class AppNav {
         icon: Icons.table_chart_rounded,
       ),
     ),
+    // The paper Class Management Report the subject teachers fill in monthly.
+    NavLeaf(
+      NavItem(
+        path: 'cmr',
+        label: 'Class Management Report',
+        icon: Icons.fact_check_rounded,
+      ),
+    ),
     NavLeaf(
       NavItem(
         path: 'assessment-weightages',
@@ -829,6 +837,14 @@ class AppNav {
         path: 'remarks',
         label: 'Teacher Remarks',
         icon: Icons.rate_review_rounded,
+      ),
+    ),
+    // Teachers own the CMR — it is their monthly sheet.
+    NavLeaf(
+      NavItem(
+        path: 'cmr',
+        label: 'Class Management Report',
+        icon: Icons.fact_check_rounded,
       ),
     ),
     NavLeaf(

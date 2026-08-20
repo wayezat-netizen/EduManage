@@ -29,6 +29,7 @@ class _ChallanPageState extends ConsumerState<ChallanPage> {
   String _query = '';
   String? _status;
   String? _className;
+  String? _period;
   bool _busy = false;
 
   /// Month end lives in [fee_workflow] so the banner, this button and any
@@ -58,6 +59,9 @@ class _ChallanPageState extends ConsumerState<ChallanPage> {
       if (!haystack.contains(_query)) return false;
     }
     if (_className != null && c.className != _className) return false;
+    // Fee month — the voucher workflow selects a billing period, so the list
+    // has to be able to narrow to one.
+    if (_period != null && c.billingPeriod != _period) return false;
     if (_status != null) {
       final matchesStatus = switch (_status!) {
         'paid' => c.isSettled && c.status != FeeStatus.carriedOver,
@@ -126,6 +130,10 @@ class _ChallanPageState extends ConsumerState<ChallanPage> {
               message: 'Generate challans for a class to get started.',
             );
           }
+          final periods =
+              {for (final c in list) if (c.billingPeriod != null) c.billingPeriod!}
+                  .toList()
+                ..sort((a, b) => b.compareTo(a));
           final classes = {for (final c in list) c.className}.toList()..sort();
           final filtered = list.where(_matches).toList();
           return Column(
@@ -169,6 +177,13 @@ class _ChallanPageState extends ConsumerState<ChallanPage> {
                       allLabel: 'All classes',
                       items: [for (final c in classes) (c, c)],
                       onChanged: (v) => setState(() => _className = v),
+                    ),
+                    AppFilterDropdown<String>(
+                      label: 'Fee Month',
+                      value: _period,
+                      allLabel: 'All months',
+                      items: [for (final p in periods) (p, p)],
+                      onChanged: (v) => setState(() => _period = v),
                     ),
                   ],
                   trailing: [

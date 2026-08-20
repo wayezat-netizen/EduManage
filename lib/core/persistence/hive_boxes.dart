@@ -46,6 +46,9 @@ class HiveBoxes {
   static const smsMessages = 'sms_messages';
   static const subjects = 'subjects';
 
+  /// Class Management Report sheets, keyed by class/month/subject.
+  static const classManagementReports = 'class_management_reports';
+
   static const all = <String>[
     meta,
     students,
@@ -65,6 +68,7 @@ class HiveBoxes {
     messages,
     smsMessages,
     subjects,
+    classManagementReports,
   ];
 }
 

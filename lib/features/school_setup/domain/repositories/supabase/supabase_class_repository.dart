@@ -80,7 +80,7 @@ class SupabaseClassRepository implements ClassRepository {
           'capacity': capacity,
           'description': description,
           'department': department,
-          if (status != null) 'status': status,
+          'status': ?status,
           'updated_at': DateTime.now().toIso8601String(),
         })
         .eq('id', id);

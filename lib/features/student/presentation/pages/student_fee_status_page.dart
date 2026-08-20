@@ -24,10 +24,10 @@ import '../../../finance/domain/entities/fee_challan.dart';
 import '../../../finance/domain/entities/fee_payment.dart';
 import '../../../finance/presentation/controllers/challan_controller.dart';
 import '../../../finance/presentation/challan_pdf.dart';
+import '../../../finance/presentation/controllers/fee_voucher_providers.dart';
 import '../../../../core/utils/money_format.dart';
 import '../../../../app/di/providers.dart';
 import '../../../finance/presentation/pages/challan_view_page.dart';
-import '../../../students/domain/entities/student.dart';
 import '../controllers/student_providers.dart';
 
 class StudentFeeStatusPage extends ConsumerWidget {
@@ -140,15 +140,22 @@ class _FeeRow extends ConsumerStatefulWidget {
 class _FeeRowState extends ConsumerState<_FeeRow> {
   bool _isDownloading = false;
 
-  Future<void> _download(Student? student) async {
+  Future<void> _download() async {
     if (_isDownloading) return;
     setState(() => _isDownloading = true);
-    await downloadChallanPdf(
-      context: context,
-      challan: widget.challan,
-      student: student,
-    );
-    if (mounted) setState(() => _isDownloading = false);
+    try {
+      // Resolve the voucher first so the PDF carries the student's real fee
+      // breakdown rather than the challan title alone.
+      final voucher = await ref.read(
+        feeVoucherProvider(widget.challan).future,
+      );
+      if (!mounted) return;
+      await downloadChallanPdf(context: context, voucher: voucher);
+    } catch (e) {
+      if (mounted) AppSnackbar.error(context, 'Could not build the voucher: $e');
+    } finally {
+      if (mounted) setState(() => _isDownloading = false);
+    }
   }
 
   @override
@@ -316,7 +323,7 @@ class _FeeRowState extends ConsumerState<_FeeRow> {
                     : IconButton(
                         icon: const Icon(Icons.download_rounded, size: 20),
                         tooltip: 'Download PDF',
-                        onPressed: () => _download(student),
+                        onPressed: _download,
                       ),
               ),
             ],

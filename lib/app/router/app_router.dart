@@ -50,6 +50,7 @@ import '../../features/exams/presentation/pages/middle_pages.dart';
 import '../../features/homework/presentation/pages/teacher_homework_page.dart';
 import '../../features/homework/presentation/pages/student_homework_page.dart';
 import '../../features/teacher/presentation/pages/teacher_remarks_page.dart';
+import '../../features/cmr/presentation/pages/cmr_page.dart';
 import '../../features/finance/presentation/pages/payment_verification_page.dart';
 import '../../features/students/presentation/pages/class_section_student_directory_page.dart';
 import '../../features/students/presentation/pages/family_directory_page.dart';
@@ -463,6 +464,9 @@ Widget _pageFor(AppRole role, NavItem item, GoRouterState state) =>
   (AppRole.admin, 'student-directory') => const ClassSectionStudentDirectoryPage(),
   (AppRole.admin, 'family-directory') => const FamilyDirectoryPage(),
   (AppRole.admin, 'teacher-remarks') => const TeacherRemarksPage(),
+  // Class Management Report — one page, reached by both the admin (oversight)
+  // and the teacher (who fills it in).
+  (AppRole.admin || AppRole.teacher, 'cmr') => const CmrPage(),
   // Teacher (Saba).
   (AppRole.teacher, 'dashboard') => const TeacherDashboardPage(),
   (AppRole.teacher, 'pay') => const TeacherPayPage(),

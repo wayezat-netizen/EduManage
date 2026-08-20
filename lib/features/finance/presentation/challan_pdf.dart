@@ -15,6 +15,7 @@ import '../../../../core/utils/money_format.dart';
 import '../../students/domain/entities/student.dart';
 import '../../students/presentation/controllers/student_providers.dart' as admin;
 import '../domain/entities/fee_challan.dart';
+import '../domain/entities/fee_voucher.dart';
 
 final studentByIdProvider = FutureProvider.family<Student?, String>((ref, studentId) async {
   final list = await ref.watch(admin.studentsProvider.future);
@@ -72,12 +73,11 @@ pw.Widget _feeRow(String label, String amount, {bool total = false}) => pw.Conta
 );
 
 pw.Widget _voucher(
-  FeeChallan c, {
+  FeeVoucher v, {
   required String copyLabel,
   required pw.ImageProvider logo,
-  Student? student,
 }) {
-  final title = c.title.length > 36 ? '${c.title.substring(0, 33)}...' : c.title;
+  final c = v.challan;
   final nextDue = c.installmentNumber == null
       ? '-'
       : 'Next installment: ${_date(DateTime(c.dueDate.year, c.dueDate.month + 1, c.dueDate.day))}';
@@ -124,12 +124,16 @@ pw.Widget _voucher(
       pw.SizedBox(height: 4),
       pw.Row(children: [
         pw.Expanded(child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+          _line('GR #', v.grNo.isEmpty ? '-' : v.grNo),
           _line('Student Name', c.studentName),
+          _line("Father's Name", v.fatherName.isEmpty ? '-' : v.fatherName),
           _line('Class', c.className),
+          _line('Section', v.sectionName.isEmpty ? '-' : v.sectionName),
           _line('Status', c.settlementStatus.toUpperCase()),
         ])),
         pw.SizedBox(width: 8),
         pw.Expanded(child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+          _line('Fee Month', v.billingPeriod ?? '-'),
           _line('Issue Date', _date(c.issueDate)),
           _line('Due Date', _date(c.dueDate)),
           _line('Expiry Date', _date(c.dueDate)),
@@ -143,45 +147,42 @@ pw.Widget _voucher(
             color: PdfColors.grey200,
             padding: const pw.EdgeInsets.symmetric(horizontal: 4, vertical: 2),
             child: pw.Row(children: [
-              pw.Expanded(child: pw.Text('Particulars', style: _text(size: 6.7, bold: true))),
+              pw.Expanded(child: pw.Text('Fees Detail', style: _text(size: 6.7, bold: true))),
               pw.SizedBox(width: 58, child: pw.Text('Amount', textAlign: pw.TextAlign.right, style: _text(size: 6.7, bold: true))),
             ]),
           ),
-          _feeRow(title, formatPkr(c.amount)),
+          // The real fee structure this challan was billed from — see
+          // [FeeVoucher]. Categories the plan does not charge are absent, not
+          // printed as a placeholder dash.
+          for (final line in v.lines) _feeRow(line.label, formatPkr(line.amount)),
+          _feeRow('Sub Total', formatPkr(v.subTotal), total: true),
           if (c.arrears > 0) _feeRow('Arrears brought forward', formatPkr(c.arrears)),
           if (c.received > 0) _feeRow('Already received', '- ${formatPkr(c.received)}'),
-          _feeRow('Total Payable', formatPkr(c.balance), total: true),
+          _feeRow('Total Amount', formatPkr(v.totalAmount), total: true),
+          _feeRow('Late Fee', v.lateFee > 0 ? formatPkr(v.lateFee) : '-'),
+          _feeRow('After Due Date', formatPkr(v.afterDueDate), total: true),
         ]),
       ),
       pw.SizedBox(height: 3),
       pw.Text('Payment Instructions', style: _text(size: 6.7, bold: true)),
-      pw.Text('• Pay ${formatPkr(c.balance)} on or before ${_date(c.dueDate)}.  • Fees once paid are non-refundable.', style: _text(size: 5.8)),
+      pw.Text('• Pay ${formatPkr(v.totalAmount)} on or before ${_date(c.dueDate)}.  • Fees once paid are non-refundable.', style: _text(size: 5.8)),
       pw.SizedBox(height: 3),
       _line('Form No.', c.challanNo ?? c.id),
       _line('Program', c.className),
-      _line('Semester', c.billingPeriod ?? 'Academic Session'),
-      _line('Roll No.', student?.rollNumber ?? '—'),
+      _line('Fee Month', v.billingPeriod ?? 'Academic Session'),
+      _line('Roll No.', v.rollNo.isEmpty ? '-' : v.rollNo),
       pw.SizedBox(height: 2),
       pw.Text('In the bank statement, Form No. of the student should be quoted against credit.',
           textAlign: pw.TextAlign.center, style: _text(size: 6.1, bold: true)),
       _line('Credit', c.schoolAccountNo ?? SchoolIdentity.bankName),
       _line('Received from', c.studentName),
       pw.SizedBox(height: 2),
-      pw.Container(
-        decoration: pw.BoxDecoration(border: pw.Border.all(color: PdfColors.grey500, width: .4)),
-        child: pw.Column(children: [
-          _feeRow('Admission Fee', c.title.contains('Admission') ? formatPkr(c.amount) : '-'),
-          _feeRow('Annual / Registration Fee', '-'),
-          _feeRow('Tuition Fee', c.title.contains('Tuition') ? formatPkr(c.amount) : '-'),
-          _feeRow('Security / Lab / Sports Fee', '-'),
-          _feeRow('Exam / Miscellaneous Fee', '-'),
-          _feeRow(title, (!c.title.contains('Admission') && !c.title.contains('Tuition')) ? formatPkr(c.amount) : '-'),
-          _feeRow('Arrears', c.arrears > 0 ? formatPkr(c.arrears) : '-'),
-          _feeRow('Discount / Scholarship', '-'),
-          _feeRow('Late Fee Fine', '-'),
-          _feeRow('Total Fee Payable', formatPkr(c.balance), total: true),
-        ]),
-      ),
+      if (!v.hasPlan)
+        pw.Text(
+          'No fee plan is on file for this student — the detail above is this '
+          'challan only.',
+          style: _text(size: 5.8),
+        ),
       pw.SizedBox(height: 3),
       pw.Text(nextDue, style: _text(size: 6.1, bold: true)),
       pw.SizedBox(height: 2),
@@ -197,18 +198,20 @@ Future<pw.ImageProvider> _loadLogo() async {
   return pw.MemoryImage(data.buffer.asUint8List());
 }
 
-Future<Uint8List> buildChallanPdf({required FeeChallan challan, required Student? student}) async {
+/// The three-copy sheet for one voucher: Office / School / Student copies,
+/// matching the school's printed voucher.
+Future<Uint8List> buildChallanPdf({required FeeVoucher voucher}) async {
   final doc = pw.Document();
   final logo = await _loadLogo();
   doc.addPage(pw.Page(
     pageFormat: PdfPageFormat.a4.landscape,
     margin: const pw.EdgeInsets.all(10),
     build: (_) => pw.Row(children: [
-      pw.Expanded(child: _voucher(challan, copyLabel: "Bank's Copy", logo: logo, student: student)),
+      pw.Expanded(child: _voucher(voucher, copyLabel: 'Office Copy', logo: logo)),
       pw.SizedBox(width: 7),
-      pw.Expanded(child: _voucher(challan, copyLabel: "Account's Copy", logo: logo, student: student)),
+      pw.Expanded(child: _voucher(voucher, copyLabel: 'School Copy', logo: logo)),
       pw.SizedBox(width: 7),
-      pw.Expanded(child: _voucher(challan, copyLabel: "Student's Copy", logo: logo, student: student)),
+      pw.Expanded(child: _voucher(voucher, copyLabel: 'Student Copy', logo: logo)),
     ]),
   ));
   return doc.save();
@@ -407,35 +410,53 @@ pw.Widget _challanSlip(FeeChallan c, {required String copyLabel}) {
 /// "Print Challan For Class" bulk printing. Each challan gets its own page.
 }
 */
-Future<Uint8List> buildChallansPdf(List<FeeChallan> challans) async {
+/// One PDF holding every voucher in [vouchers] — the "Print Challan For Class"
+/// bulk print. Each voucher gets its own three-copy page.
+Future<Uint8List> buildChallansPdf(List<FeeVoucher> vouchers) async {
   final doc = pw.Document();
   final logo = await _loadLogo();
-  for (final challan in challans) {
+  for (final v in vouchers) {
     doc.addPage(pw.Page(
       pageFormat: PdfPageFormat.a4.landscape,
       margin: const pw.EdgeInsets.all(10),
       build: (_) => pw.Row(children: [
-        pw.Expanded(child: _voucher(challan, copyLabel: "Bank's Copy", logo: logo)),
+        pw.Expanded(child: _voucher(v, copyLabel: 'Office Copy', logo: logo)),
         pw.SizedBox(width: 7),
-        pw.Expanded(child: _voucher(challan, copyLabel: "Account's Copy", logo: logo)),
+        pw.Expanded(child: _voucher(v, copyLabel: 'School Copy', logo: logo)),
         pw.SizedBox(width: 7),
-        pw.Expanded(child: _voucher(challan, copyLabel: "Student's Copy", logo: logo)),
+        pw.Expanded(child: _voucher(v, copyLabel: 'Student Copy', logo: logo)),
       ]),
     ));
   }
   return doc.save();
 }
 
-Future<void> downloadChallanPdf({required BuildContext context, required FeeChallan challan, required Student? student}) async {
+/// Hands the voucher to the platform's share/save sheet. Reports a failure
+/// instead of leaving the button looking dead.
+Future<void> downloadChallanPdf({
+  required BuildContext context,
+  required FeeVoucher voucher,
+}) async {
   try {
-    final bytes = await buildChallanPdf(challan: challan, student: student);
-    await Printing.sharePdf(bytes: bytes, filename: 'challan_${challan.challanNo ?? challan.id}.pdf');
+    final bytes = await buildChallanPdf(voucher: voucher);
+    final c = voucher.challan;
+    await Printing.sharePdf(
+      bytes: bytes,
+      filename: 'fee-voucher_${c.challanNo ?? c.id}.pdf',
+    );
   } catch (e) {
-    if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not generate PDF: $e')));
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not generate PDF: $e')),
+      );
+    }
   }
 }
 
-Future<void> printChallans(List<FeeChallan> challans) async {
-  if (challans.isEmpty) return;
-  await Printing.layoutPdf(name: 'fee-challans', onLayout: (_) => buildChallansPdf(challans));
+Future<void> printChallans(List<FeeVoucher> vouchers) async {
+  if (vouchers.isEmpty) return;
+  await Printing.layoutPdf(
+    name: 'fee-vouchers',
+    onLayout: (_) => buildChallansPdf(vouchers),
+  );
 }

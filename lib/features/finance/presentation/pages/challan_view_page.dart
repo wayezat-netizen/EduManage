@@ -9,9 +9,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/config/school_identity.dart';
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/utils/money_format.dart';
-import '../../../students/domain/entities/student.dart';
 import '../../domain/entities/fee_challan.dart';
-import '../challan_pdf.dart' show studentByIdProvider, particularsFor;
+import '../../domain/entities/fee_voucher.dart';
+import '../challan_pdf.dart' show particularsFor;
+import '../controllers/fee_voucher_providers.dart';
 
 const _schoolName = SchoolIdentity.name;
 
@@ -22,19 +23,17 @@ class ChallanViewPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final studentAsync = ref.watch(studentByIdProvider(challan.studentId));
+    final voucherAsync = ref.watch(feeVoucherProvider(challan));
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Fee Challan')),
+      appBar: AppBar(title: const Text('Fee Voucher')),
       body: SafeArea(
-        child: studentAsync.when(
+        child: voucherAsync.when(
           loading: () => const Center(child: CircularProgressIndicator()),
-          error: (error, _) => Center(child: Text('Could not load challan: $error')),
-          data: (student) => SingleChildScrollView(
+          error: (error, _) => Center(child: Text('Could not load voucher: $error')),
+          data: (voucher) => SingleChildScrollView(
             padding: const EdgeInsets.all(16),
-            child: Center(
-              child: ChallanCard(challan: challan, student: student),
-            ),
+            child: Center(child: ChallanCard(voucher: voucher)),
           ),
         ),
       ),
@@ -42,24 +41,18 @@ class ChallanViewPage extends ConsumerWidget {
   }
 }
 
-/// Reusable on-screen HBL voucher preview. The PDF renderer uses the same
-/// school, bank, QuickPay, student and fee data for its three printable copies.
+/// Reusable on-screen voucher preview. The PDF renderer draws the same school,
+/// bank, student and fee-plan data for its three printable copies.
 class ChallanCard extends StatelessWidget {
-  const ChallanCard({
-    super.key,
-    required this.challan,
-    required this.student,
-    this.compact = false,
-  });
+  const ChallanCard({super.key, required this.voucher, this.compact = false});
 
-  final FeeChallan challan;
-  final Student? student;
+  final FeeVoucher voucher;
   final bool compact;
 
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).extension<AppTokens>()!;
-    final c = challan;
+    final c = voucher.challan;
     final particulars = particularsFor(c);
 
     Widget kv(String k, String v) => Padding(
@@ -191,8 +184,11 @@ class ChallanCard extends StatelessWidget {
                 width: 280,
                 child: Column(
                   children: [
+                    kv('GR #', voucher.grNo.isEmpty ? '—' : voucher.grNo),
                     kv('Student Name', c.studentName),
+                    kv("Father's Name", voucher.fatherName.isEmpty ? '—' : voucher.fatherName),
                     kv('Class', c.className),
+                    kv('Section', voucher.sectionName.isEmpty ? '—' : voucher.sectionName),
                     kv('Status', c.settlementStatus.toUpperCase()),
                   ],
                 ),
@@ -201,6 +197,7 @@ class ChallanCard extends StatelessWidget {
                 width: 280,
                 child: Column(
                   children: [
+                    kv('Fee Month', voucher.billingPeriod ?? '—'),
                     kv('Issue Date', c.issueDateFormatted),
                     kv('Due Date', formatDate(c.dueDate)),
                     kv('Expiry Date', formatDate(c.dueDate)),
@@ -239,15 +236,33 @@ class ChallanCard extends StatelessWidget {
                     ],
                   ),
                 ),
-                Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 12, vertical: compact ? 4 : 8),
-                  child: Row(
-                    children: [
-                      Expanded(child: Text(c.title)),
-                      Text(formatPkr(c.amount)),
-                    ],
+                // The plan's real fee categories, not the challan title. See
+                // [FeeVoucher].
+                for (final line in voucher.lines)
+                  Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 12, vertical: compact ? 4 : 8),
+                    child: Row(
+                      children: [
+                        Expanded(child: Text(line.label)),
+                        Text(formatPkr(line.amount)),
+                      ],
+                    ),
                   ),
-                ),
+                if (voucher.lines.length > 1)
+                  Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 12, vertical: compact ? 4 : 8),
+                    child: Row(
+                      children: [
+                        const Expanded(
+                          child: Text('Sub Total', style: TextStyle(fontWeight: FontWeight.w700)),
+                        ),
+                        Text(
+                          formatPkr(voucher.subTotal),
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                      ],
+                    ),
+                  ),
                 if (c.arrears > 0)
                   Padding(
                     padding: EdgeInsets.symmetric(horizontal: 12, vertical: compact ? 4 : 8),
@@ -271,16 +286,18 @@ class ChallanCard extends StatelessWidget {
                 Container(
                   decoration: BoxDecoration(
                     color: t.bg2,
-                    borderRadius: BorderRadius.vertical(bottom: Radius.circular(t.radiusSm)),
+                    borderRadius: voucher.lateFee > 0
+                        ? BorderRadius.zero
+                        : BorderRadius.vertical(bottom: Radius.circular(t.radiusSm)),
                   ),
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                   child: Row(
                     children: [
                       const Expanded(
-                        child: Text('Balance Payable', style: TextStyle(fontWeight: FontWeight.w800)),
+                        child: Text('Total Amount', style: TextStyle(fontWeight: FontWeight.w800)),
                       ),
                       Text(
-                        formatPkr(c.balance),
+                        formatPkr(voucher.totalAmount),
                         style: TextStyle(
                           fontWeight: FontWeight.w800,
                           color: c.isOverdue ? t.red : t.text,
@@ -289,6 +306,30 @@ class ChallanCard extends StatelessWidget {
                     ],
                   ),
                 ),
+                // Only shown when the plan actually charges a late fee, so the
+                // voucher never implies a fine the school does not levy.
+                if (voucher.lateFee > 0)
+                  Container(
+                    decoration: BoxDecoration(
+                      color: t.bg2,
+                      borderRadius: BorderRadius.vertical(bottom: Radius.circular(t.radiusSm)),
+                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'After Due Date (incl. ${formatPkr(voucher.lateFee)} late fee)',
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                        Text(
+                          formatPkr(voucher.afterDueDate),
+                          style: TextStyle(fontWeight: FontWeight.w700, color: t.amber),
+                        ),
+                      ],
+                    ),
+                  ),
               ],
             ),
           ),
@@ -320,7 +361,7 @@ class ChallanCard extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(left: 22, top: 2),
               child: Text(
-                '•  Pay ${formatPkr(c.balance)} on or before ${formatDate(c.dueDate)}.',
+                '•  Pay ${formatPkr(voucher.totalAmount)} on or before ${formatDate(c.dueDate)}.',
                 style: TextStyle(fontSize: 12, color: t.gray),
               ),
             ),
@@ -339,8 +380,8 @@ class ChallanCard extends StatelessWidget {
               ),
             const SizedBox(height: 12),
             Text(
-              'Form No.: ${c.shortRef}    •    Program: ${c.className}    •    '
-              'Semester: ${c.billingPeriod ?? 'Academic session'}',
+              'Form No.: ${c.shortRef}    •    Class: ${c.className}    •    '
+              'Fee Month: ${voucher.billingPeriod ?? 'Academic session'}',
               style: TextStyle(fontSize: 11, color: t.gray),
             ),
             const SizedBox(height: 4),
