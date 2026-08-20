@@ -8,7 +8,10 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../../app/di/providers.dart';
+import '../../../../core/config/app_config.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/widgets.dart';
@@ -149,6 +152,12 @@ class _Detail extends ConsumerWidget {
           icon: const Icon(Icons.edit_outlined, size: 18),
           label: const Text('Edit Record'),
         ),
+        if (!s.hasLoginAccount && AppConfig.isConfigured && supabaseIsReady)
+          FilledButton.icon(
+            onPressed: () => _provisionTeacherLogin(context, ref, s),
+            icon: const Icon(Icons.login_rounded, size: 18),
+            label: const Text('Create Teacher Login'),
+          ),
       ],
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -302,6 +311,100 @@ class _Detail extends ConsumerWidget {
     DetailField('Mobile', a.mobile),
     DetailField('Country', a.country),
   ];
+}
+
+/// Creates the Auth/profile account through the admin-only Edge Function.
+/// Passwords are never stored in Staff; the teacher is forced to replace this
+/// temporary password on their first sign-in.
+Future<void> _provisionTeacherLogin(
+  BuildContext context,
+  WidgetRef ref,
+  Staff staff,
+) async {
+  if ((staff.email ?? '').trim().isEmpty) {
+    AppSnackbar.warning(context, 'Add the teacher email first, then create their login.');
+    return;
+  }
+  final password = TextEditingController();
+  var busy = false;
+  await showDialog<void>(
+    context: context,
+    builder: (dialog) => StatefulBuilder(
+      builder: (dialog, setLocal) => AlertDialog(
+        title: const Text('Create Teacher Login'),
+        content: SizedBox(
+          width: 420,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('A login will be created for ${staff.email}.',),
+              const SizedBox(height: 12),
+              TextField(
+                controller: password,
+                obscureText: true,
+                enabled: !busy,
+                decoration: const InputDecoration(
+                  labelText: 'Temporary password',
+                  hintText: 'At least 10 characters',
+                ),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'Share this password securely. The teacher must change it after first sign-in.',
+                style: TextStyle(fontSize: 12),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: busy ? null : () => Navigator.of(dialog).pop(),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: busy
+                ? null
+                : () async {
+                    if (password.text.trim().length < 10) {
+                      AppSnackbar.warning(context, 'Use a temporary password of at least 10 characters.');
+                      return;
+                    }
+                    setLocal(() => busy = true);
+                    try {
+                      await Supabase.instance.client.functions.invoke(
+                        'provision-teacher-login',
+                        body: {
+                          'staffId': staff.id,
+                          'temporaryPassword': password.text,
+                        },
+                      );
+                      if (!dialog.mounted) return;
+                      Navigator.of(dialog).pop();
+                      ref.invalidate(staffListControllerProvider);
+                      ref.invalidate(staffRepositoryProvider);
+                      AppSnackbar.success(context, 'Teacher login created for ${staff.email}.');
+                    } on FunctionException catch (e) {
+                      final detail = e.details;
+                      final message = detail is Map && detail['error'] is String
+                          ? detail['error'] as String
+                          : 'Could not create teacher login.';
+                      if (dialog.mounted) AppSnackbar.error(context, message);
+                    } catch (_) {
+                      if (dialog.mounted) AppSnackbar.error(context, 'Could not create teacher login.');
+                    } finally {
+                      if (dialog.mounted) setLocal(() => busy = false);
+                    }
+                  },
+            child: busy
+                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                : const Text('Create Login'),
+          ),
+        ],
+      ),
+    ),
+  );
+  password.dispose();
 }
 
 /// The teacher's subject assignments, grouped by curriculum track.

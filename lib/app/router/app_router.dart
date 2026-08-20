@@ -347,6 +347,9 @@ ShellRoute _shellRouteFor(Ref ref, AppRole role) {
 /// defaults rather than failing the navigation.
 Widget _performanceReport(GoRouterState state, String curriculumType) {
   final q = state.uri.queryParameters;
+  final classId = q['class'];
+  final termId = q['term'];
+
   final rawMonth = q['month'];
   DateTime? month;
   if (rawMonth != null && rawMonth != 'term') {
@@ -357,10 +360,23 @@ Widget _performanceReport(GoRouterState state, String curriculumType) {
       month = DateTime(year, m);
     }
   }
+
+  // Dashboard's "Get Result" already picked class + term — skip the picker
+  // screen entirely and open the actual sheet directly, on its own page.
+  if (classId != null && termId != null) {
+    return ClassPerformanceReportPage(
+      curriculumType: curriculumType,
+      classId: classId,
+      termId: termId,
+      month: month,
+    );
+  }
+
+  // Reached from the sidebar nav (no selection yet) — show the pickers.
   return ClassPerformancePage(
     curriculumType: curriculumType,
-    initialClassId: q['class'],
-    initialTermId: q['term'],
+    initialClassId: classId,
+    initialTermId: termId,
     initialMonth: month,
   );
 }

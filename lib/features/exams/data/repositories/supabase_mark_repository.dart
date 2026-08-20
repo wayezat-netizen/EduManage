@@ -31,8 +31,11 @@ class SupabaseMarkRepository implements MarkRepository {
     final students = await _client
         .from('students')
         .select('id, full_name')
-        .eq('section_id', classId)
-        .eq('status', 'active')
+        // Live data exists in both placement shapes: newer rows use
+        // `section_id`, while earlier admissions stored the roster-unit id in
+        // `class_id`. Treat either as this exam's class so an existing student
+        // never disappears from Marks Entry.
+        .or('section_id.eq.$classId,class_id.eq.$classId')
         .isFilter('deleted_at', null)
         .order('roll_no');
 
@@ -100,7 +103,10 @@ class SupabaseMarkRepository implements MarkRepository {
         }
     ];
 
-    await _client.from('results').upsert(rows);
+    await _client.from('results').upsert(
+      rows,
+      onConflict: 'exam_id,student_id,subject_id',
+    );
     return unit;
   });
 }

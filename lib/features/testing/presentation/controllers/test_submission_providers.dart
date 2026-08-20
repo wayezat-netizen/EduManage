@@ -13,11 +13,14 @@ import '../../../../app/di/providers.dart';
 import '../../../../core/config/app_config.dart';
 import '../../../teacher/presentation/controllers/teacher_dashboard_controller.dart';
 import '../../data/repositories/mock/in_memory_test_submission_repository.dart';
+import '../../data/repositories/supabase_test_submission_repository.dart';
 import '../../domain/entities/test_submission.dart';
 import '../../domain/repositories/test_submission_repository.dart';
 
 final testSubmissionRepositoryProvider = Provider<TestSubmissionRepository>(
-  (ref) => InMemoryTestSubmissionRepository(),
+  (ref) => (!AppConfig.isConfigured || !supabaseIsReady)
+      ? InMemoryTestSubmissionRepository()
+      : SupabaseTestSubmissionRepository(ref.watch(supabaseClientProvider)),
 );
 
 /// All submissions belonging to classes the signed-in teacher teaches.
@@ -51,29 +54,16 @@ final recentGradedSubmissionsProvider =
   return graded;
 });
 
-/// Subjects actually being taught to this student's class. Bridges the two
-/// levels the schema uses: teacher_subject_assignments.class_id -> sections.id,
-/// while students.class_id -> classes.id. So: find every section under this
-/// class, then every assignment for those sections.
+/// Subjects actually being taught to the student's roster section.
 final classSubjectsProvider =
     FutureProvider.autoDispose.family<List<String>, String>((ref, classId) async {
   if (!AppConfig.isConfigured || !supabaseIsReady) return const [];
   final client = ref.watch(supabaseClientProvider);
 
-  // Step 1: sections under this class.
-  final sectionRows = await client
-      .from('sections')
-      .select('id')
-      .eq('class_id', classId)
-      .isFilter('deleted_at', null);
-  final sectionIds = (sectionRows as List).map((r) => r['id'] as String).toList();
-  if (sectionIds.isEmpty) return const [];
-
-  // Step 2: assignments for those sections.
   final rows = await client
       .from('teacher_subject_assignments')
       .select('subject_name')
-      .inFilter('class_id', sectionIds)
+      .eq('class_id', classId)
       .isFilter('deleted_at', null);
   final names = (rows as List)
       .map((r) => r['subject_name'] as String)

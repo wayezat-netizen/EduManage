@@ -69,8 +69,8 @@ class StatCard extends StatelessWidget {
     this.sparkline,
     this.onTap,
     this.bold = false,
-    this.showChevron = true,
-  });
+    bool? showChevron,
+  }) : showChevron = showChevron ?? onTap != null;
 
   final String label;
   final String value;
@@ -82,6 +82,9 @@ class StatCard extends StatelessWidget {
   final List<double>? sparkline;
   final VoidCallback? onTap;
   final bool bold;
+  /// A chevron only advertises an available drill-down. Static KPI cards must
+  /// not look tappable, particularly on a phone where that affordance is easy
+  /// to mistake for navigation.
   final bool showChevron;
 
   @override
@@ -462,7 +465,9 @@ class StatCardGrid extends StatelessWidget {
       builder: (context, constraints) {
         final width = constraints.maxWidth;
         final gap = width < 400 ? 12.0 : 16.0;
-        var columns = (width / 250).floor().clamp(1, maxColumns);
+        // Keep KPI cards in the same two-column phone/tablet arrangement as
+        // the Subjects catalogue. Desktop retains its existing full layout.
+        var columns = width >= 900 ? maxColumns : 2;
         if (columns > children.length) columns = children.length;
         if (columns < 1) columns = 1;
         final tileWidth = (width - gap * (columns - 1)) / columns;

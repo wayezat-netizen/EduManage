@@ -5,9 +5,16 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
  * only place that may create `roll_no@student.com` accounts: the service-role
  * key stays in Supabase Functions and is never sent to Flutter.
  */
-const corsHeaders = { 'Content-Type': 'application/json' }
+const corsHeaders = {
+  'Content-Type': 'application/json',
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+}
 
 Deno.serve(async (request) => {
+  if (request.method === 'OPTIONS') {
+    return new Response('ok', { headers: corsHeaders })
+  }
   if (request.method !== 'POST') {
     return new Response(JSON.stringify({ error: 'POST required' }), { status: 405, headers: corsHeaders })
   }

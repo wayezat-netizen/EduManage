@@ -8,6 +8,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/widgets.dart';
+import '../../../students/presentation/controllers/student_providers.dart'
+    as students;
 import '../../domain/entities/exam.dart';
 import '../../domain/entities/mark.dart';
 import '../controllers/exam_list_controller.dart';
@@ -35,6 +37,18 @@ class _MarksEntryPageState extends ConsumerState<MarksEntryPage> {
   Widget build(BuildContext context) {
     final fixedCurriculum = widget.curriculumType != null;
     final exams = ref.watch(examListControllerProvider(_curriculum));
+    final populatedClasses = ref.watch(students.populatedClassesListProvider);
+    final populatedClassIds = populatedClasses.valueOrNull
+        ?.map((entry) => entry['id'] as String)
+        .toSet();
+    final rosterExams = populatedClassIds == null
+        ? exams
+        : exams.whenData(
+            (list) => [
+              for (final exam in list)
+                if (populatedClassIds.contains(exam.classId)) exam,
+            ],
+          );
 
     return PageScaffold(
       title: 'Marks Entry',
@@ -47,7 +61,7 @@ class _MarksEntryPageState extends ConsumerState<MarksEntryPage> {
           _Selectors(
             showCurriculum: !fixedCurriculum,
             curriculum: _curriculum,
-            exams: exams,
+            exams: rosterExams,
             exam: _exam,
             subjectId: _subjectId,
             onCurriculum: (c) => setState(() {
@@ -67,13 +81,20 @@ class _MarksEntryPageState extends ConsumerState<MarksEntryPage> {
             // exam" is advice the operator cannot act on.
             EmptyState(
               icon: Icons.edit_note_rounded,
-              title: (exams.valueOrNull ?? const []).isEmpty
+              title: (rosterExams.valueOrNull ?? const []).isEmpty
                   ? 'No ${curriculumLabel(_curriculum)} exams yet'
                   : 'Pick an exam and subject',
-              message: (exams.valueOrNull ?? const []).isEmpty
+              message: (rosterExams.valueOrNull ?? const []).isEmpty
                   ? 'Open Examination and press "Start Term Examination" to '
-                        'create this term\'s exams for every class.'
+                        'create this term\'s exams for classes with students.'
                   : 'Choose a class exam and a subject to load the roster.',
+              action: (rosterExams.valueOrNull ?? const []).isEmpty
+                  ? FilledButton.icon(
+                      onPressed: () => _startTermExamination(context),
+                      icon: const Icon(Icons.play_circle_outline_rounded),
+                      label: const Text('Start Term Examination'),
+                    )
+                  : null,
             )
           else
             _MarksGrid(
@@ -82,6 +103,38 @@ class _MarksEntryPageState extends ConsumerState<MarksEntryPage> {
               subjectId: _subjectId!,
             ),
         ],
+      ),
+    );
+  }
+
+  Future<void> _startTermExamination(BuildContext context) async {
+    final terms = await ref.read(termsProvider.future);
+    if (!context.mounted) return;
+
+    final termName = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => SimpleDialog(
+        title: const Text('Start Term Examination'),
+        children: [
+          for (final term in terms)
+            SimpleDialogOption(
+              onPressed: () => Navigator.of(dialogContext).pop(term.name),
+              child: Text(term.name),
+            ),
+        ],
+      ),
+    );
+    if (termName == null) return;
+
+    final result = await ref
+        .read(examListControllerProvider(_curriculum).notifier)
+        .startTerm(termName);
+    if (!context.mounted) return;
+    result.match(
+      (failure) => AppSnackbar.error(context, failure.message),
+      (created) => AppSnackbar.success(
+        context,
+        'Created ${created.length} class exam(s). Select an exam to continue.',
       ),
     );
   }

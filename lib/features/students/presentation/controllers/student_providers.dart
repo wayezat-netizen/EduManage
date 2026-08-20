@@ -109,6 +109,38 @@ final classesListProvider =
       ];
     });
 
+/// Roster classes that currently contain at least one student.
+///
+/// Reporting and marks entry must use this rather than the full class
+/// catalogue: a school can retain old/empty sections alongside the sections
+/// where its current students are enrolled. Offering those empty sections made
+/// it appear as though the live student roster was missing.
+final populatedClassesListProvider =
+    FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {
+      final classOptions = await ref.watch(classesListProvider.future);
+      final nameById = <String, String>{
+        for (final option in classOptions)
+          option['id'] as String: option['name'] as String,
+      };
+      final counts = <String, int>{};
+      for (final student in await ref.watch(studentsProvider.future)) {
+        final classId = student.classId;
+        if (classId != null && classId.isNotEmpty) {
+          counts[classId] = (counts[classId] ?? 0) + 1;
+        }
+      }
+      return [
+        for (final entry in counts.entries)
+          {
+            'id': entry.key,
+            'name': nameById[entry.key] ?? entry.key,
+            'studentCount': entry.value,
+          },
+      ]..sort(
+        (a, b) => (a['name'] as String).compareTo(b['name'] as String),
+      );
+    });
+
 /// Section options — the coarser `classes` grouping when remote (see the
 /// mapping note on [SupabaseStudentRepository]), the curriculum groupings
 /// offline.

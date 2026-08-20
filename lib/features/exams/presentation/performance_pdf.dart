@@ -347,6 +347,17 @@ Future<void> printClassPerformance(ClassPerformance data) => Printing.layoutPdf(
   onLayout: (_) => buildClassPerformancePdf(data),
 );
 
+/// Creates the same verified class sheet as printing, then hands it to the
+/// platform's save/share UI as a PDF.
+Future<void> downloadClassPerformance(ClassPerformance data) async {
+  final safeClass = data.className.replaceAll(RegExp(r'[^a-zA-Z0-9]+'), '_');
+  final safePeriod = data.period.label.replaceAll(RegExp(r'[^a-zA-Z0-9]+'), '_');
+  await Printing.sharePdf(
+    bytes: await buildClassPerformancePdf(data),
+    filename: 'performance_${safeClass}_$safePeriod.pdf',
+  );
+}
+
 /// Sends one student's sheet to the platform print dialog.
 Future<void> printStudentPerformance({
   required ClassPerformance data,

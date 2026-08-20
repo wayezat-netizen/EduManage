@@ -1,5 +1,7 @@
 ﻿library;
 
+import 'dart:typed_data';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -29,8 +31,10 @@ class SubmitTestPage extends ConsumerWidget {
         ),
       ),
       data: (student) {
-        final classId = student?.classId;
-        final className = student?.className;
+        // Assignments/homework/test submissions are scoped to the roster
+        // section, not the broader grade (`students.class_id`).
+        final classId = student?.sectionId ?? student?.classId;
+        final className = student?.sectionName ?? student?.className;
         if (classId == null || studentId.isEmpty) {
           return const Padding(
             padding: EdgeInsets.all(24),
@@ -138,6 +142,7 @@ class SubmitTestPage extends ConsumerWidget {
   }) async {
     String subject = subjects.first;
     String? fileName;
+    Uint8List? fileBytes;
 
     await showDialog<void>(
       context: context,
@@ -168,10 +173,14 @@ class SubmitTestPage extends ConsumerWidget {
                       final result = await FilePicker.platform.pickFiles(
                         type: FileType.custom,
                         allowedExtensions: const ['pdf', 'doc', 'docx', 'jpg', 'png'],
-                        withData: false,
+                        withData: true,
                       );
                       if (result != null && result.files.isNotEmpty) {
-                        setLocal(() => fileName = result.files.first.name);
+                        final file = result.files.first;
+                        setLocal(() {
+                          fileName = file.name;
+                          fileBytes = file.bytes;
+                        });
                       }
                     },
                     failureMessage: 'Could not open the file picker',
@@ -203,6 +212,7 @@ class SubmitTestPage extends ConsumerWidget {
                         className: className,
                         subjectName: subject,
                         fileName: fileName!,
+                        fileBytes: fileBytes,
                       );
                 } catch (e) {
                   if (context.mounted) {

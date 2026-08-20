@@ -21,7 +21,10 @@ class StudentHomeworkPage extends ConsumerWidget {
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (e, _) => Padding(padding: const EdgeInsets.all(24), child: EmptyState(icon: Icons.error_outline_rounded, title: 'Could not load', message: '$e')),
       data: (student) {
-        final classId = student?.classId;
+        // Homework is assigned to a roster section, while `classId` is the
+        // broader grade. Prefer sectionId so a Class 7-A student never sees
+        // Class 7-B work.
+        final classId = student?.sectionId ?? student?.classId;
         if (classId == null) {
           return const Padding(padding: EdgeInsets.all(24), child: EmptyState(icon: Icons.class_outlined, title: 'No class assigned'));
         }

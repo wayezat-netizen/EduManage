@@ -343,8 +343,10 @@ class _TestUploadSectionState extends ConsumerState<_TestUploadSection> {
       await ref.read(testSubmissionControllerProvider.notifier).submitTest(
             studentId: student.id,
             studentName: student.fullName,
-            classId: student.classId ?? '',
-            className: student.className ?? '',
+            // Test submissions are scoped to the roster section, matching
+            // teacher_subject_assignments and the RLS policy.
+            classId: student.sectionId ?? student.classId ?? '',
+            className: student.sectionName ?? student.className ?? '',
             subjectName: _selectedSubject!,
             fileName: file.name,
             fileBytes: file.bytes,

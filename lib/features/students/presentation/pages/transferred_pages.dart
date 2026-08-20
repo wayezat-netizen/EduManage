@@ -155,11 +155,72 @@ class _TransferredOutPageState extends ConsumerState<TransferredOutPage> {
       orElse: () => null,
     );
     if (!mounted) return;
-    if (match == null) {
-      AppSnackbar.error(context, 'Full profile not available for this record.');
+    // Outgoing transfers can predate the current roster (or belong to another
+    // branch), so always provide a read-only record instead of a dead-end.
+    await showStudentDetail(
+      context,
+      match ??
+          Student(
+            id: t.studentId ?? t.id,
+            fullName: t.studentName,
+            rollNumber: t.studentId,
+            className: t.className,
+            status: 'transferred',
+          ),
+    );
+  }
+
+  Future<void> _addOutgoing() async {
+    final students = await ref.read(studentsProvider.future);
+    if (!mounted) return;
+    final active = students.where((s) => s.status == 'active').toList()
+      ..sort((a, b) => a.fullName.compareTo(b.fullName));
+    if (active.isEmpty) {
+      AppSnackbar.error(context, 'There are no active students to transfer.');
       return;
     }
-    await showStudentDetail(context, match);
+
+    await AppFormPage.push(
+      context,
+      title: 'Transfer Student Out',
+      subtitle: 'Record the destination and date for the student transfer.',
+      fields: [
+        DropdownSpec(
+          'studentId',
+          'Student',
+          required: true,
+          items: [
+            for (final student in active)
+              (student.id, '${student.fullName} (${student.rollNumber ?? student.id})'),
+          ],
+        ),
+        const TextSpec(
+          'branch',
+          'Destination Branch',
+          required: true,
+          hintText: 'e.g. North Campus',
+        ),
+        const DateSpec('date', 'Transfer Date'),
+        const TextSpec('notes', 'Notes', maxLines: 3),
+      ],
+      initialValues: {'studentId': active.first.id, 'branch': '', 'date': DateTime.now(), 'notes': ''},
+      submitLabel: 'Record Transfer',
+      successMessage: 'Outgoing transfer recorded.',
+      onSubmit: (values) async {
+        final student = active.firstWhere((s) => s.id == values['studentId']);
+        await ref.read(transferRepositoryProvider).transferOut(
+              studentId: student.id,
+              studentName: student.fullName,
+              className: student.className,
+              branchName: (values['branch'] as String).trim(),
+              transferDate: values['date'] as DateTime,
+              notes: (values['notes'] as String).trim().isEmpty
+                  ? null
+                  : (values['notes'] as String).trim(),
+            );
+        ref.invalidate(transfersProvider);
+      },
+    );
   }
 
   @override
@@ -168,6 +229,11 @@ class _TransferredOutPageState extends ConsumerState<TransferredOutPage> {
     return PageScaffold(
       title: 'Transferred (Out)',
       subtitle: 'Students transferred to other branches. Search and view profile.',
+      action: FilledButton.icon(
+        onPressed: _addOutgoing,
+        icon: const Icon(Icons.logout_rounded),
+        label: const Text('Transfer Student'),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

@@ -7,13 +7,21 @@ import '../../../auth/domain/entities/app_user.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../data/repositories/mock/mock_message_repository.dart';
 import '../../data/repositories/supabase_message_repository.dart';
-import '../../data/static/messaging_roster.dart';
+import '../../data/static/messaging_roster.dart'
+    show studentClassTeacherRoster;
 import '../../domain/entities/message.dart';
 import '../../domain/entities/message_thread.dart';
 import '../../domain/repositories/message_repository.dart';
 
 final messageRepositoryProvider = Provider<MessageRepository>((ref) {
-  if (!AppConfig.isConfigured || !supabaseIsReady) {
+  final userId = ref.watch(authControllerProvider).valueOrNull?.id;
+  // Demo identities (for example `demo-admin`) are deliberately readable
+  // labels, not database UUIDs. Sending them to Supabase's UUID columns makes
+  // the Admin tab fail before it can render. Keep the entire demo chat on its
+  // persisted local repository; real authenticated accounts still use
+  // Supabase.
+  final isDemoIdentity = userId?.startsWith('demo-') ?? true;
+  if (!AppConfig.isConfigured || !supabaseIsReady || isDemoIdentity) {
     return MockMessageRepository();
   }
   return SupabaseMessageRepository(ref.watch(supabaseClientProvider));
@@ -58,18 +66,20 @@ final studentTeacherThreadProvider = FutureProvider<MessageThread>((ref) async {
   return result.match((l) => throw Exception(l), (r) => r);
 });
 
-/// Thread between the signed-in teacher and the single static admin account.
+/// Thread between the signed-in teacher and this school's actual admin.
 final teacherAdminThreadProvider = FutureProvider<MessageThread>((ref) async {
   final teacher = _currentUser(ref);
   if (teacher == null) throw StateError('Not signed in.');
 
   final repo = ref.watch(messageRepositoryProvider);
+  final admin = await repo.findAdminContact();
+  final contact = admin.match((failure) => throw Exception(failure), (value) => value);
   final result = await repo.getOrCreateThread(
     partyAId: teacher.id,
     partyAName: teacher.fullName,
     partyARole: SenderRole.teacher,
-    partyBId: staticAdminId,
-    partyBName: _nameFor(staticAdminId),
+    partyBId: contact.id,
+    partyBName: contact.name,
     partyBRole: SenderRole.admin,
   );
   return result.match((l) => throw Exception(l), (r) => r);

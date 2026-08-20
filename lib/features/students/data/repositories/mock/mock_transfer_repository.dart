@@ -23,7 +23,7 @@ List<StudentTransfer> _seed() => [
   StudentTransfer(
     id: 'trf-out-01',
     studentId: 'std-05',
-    studentName: 'Hamza Sheikh',
+    studentName: 'Bushra Ahmed',
     direction: TransferDirection.outbound,
     branchName: 'North Campus',
     transferDate: DateTime(2026, 4, 2),
