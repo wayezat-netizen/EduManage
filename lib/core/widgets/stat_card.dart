@@ -4,16 +4,8 @@ import '../theme/app_tokens.dart';
 import '../theme/app_typography.dart';
 import 'app_card.dart';
 
-/// Height of the accent bar drawn across the top edge of a [StatCard].
 const double _kAccentBarHeight = 3.5;
 
-/// A KPI value that counts up to its number on first paint (and animates
-/// between values afterwards), so a screen full of stat cards arrives with the
-/// same life as the dashboard's charts instead of snapping into place.
-///
-/// Only the numeric run inside the string is animated — `PKR 1,240` keeps its
-/// prefix, `87%` keeps its suffix, and a non-numeric value ("—", "N/A") is
-/// rendered as plain text.
 class _CountUpValue extends StatelessWidget {
   const _CountUpValue(this.value, {required this.style});
 
@@ -64,17 +56,6 @@ class _CountUpValue extends StatelessWidget {
   }
 }
 
-/// Dashboard KPI tile — icon badge, label, large value, optional growth badge,
-/// caption and sparkline. Used across every role dashboard (attendance %,
-/// revenue, student count, …).
-///
-/// Two surfaces:
-/// * default — light card, tinted accent, colour spent only on the icon, the
-///   growth badge, a soft decorative wave in the corner, a top accent bar,
-///   and the sparkline. Reads premium/enterprise.
-/// * [bold] — full-bleed tinted gradient with white content and a glow. Used
-///   on the admin front page, where the KPI row is the hero of the screen.
-///   Opt-in per call site so the quieter dashboards are unaffected.
 class StatCard extends StatelessWidget {
   const StatCard({
     super.key,
@@ -94,28 +75,13 @@ class StatCard extends StatelessWidget {
   final String label;
   final String value;
   final IconData icon;
-
-  /// Accent colour for the icon badge, top bar, wave, chevron + sparkline.
-  /// Defaults to the brand blue.
   final Color? tint;
   final String? delta;
   final bool deltaPositive;
-
-  /// Small line under the value, e.g. `vs last month`.
   final String? caption;
-
-  /// Normalized 0..1 trend points for the decorative sparkline. Omit for none.
   final List<double>? sparkline;
-
-  /// When set the whole card becomes tappable (e.g. to open the matching list).
   final VoidCallback? onTap;
-
-  /// Full-bleed gradient surface with white content (see the class doc).
   final bool bold;
-
-  /// Shows the small top-right chevron on the default (non-bold) surface.
-  /// Purely decorative unless [onTap] is set, in which case it hints the
-  /// card is tappable.
   final bool showChevron;
 
   @override
@@ -135,14 +101,9 @@ class StatCard extends StatelessWidget {
           borderRadius: BorderRadius.circular(t.radiusLg),
           child: Stack(
             children: [
-              // Soft decorative wave bleeding off the bottom-right corner —
-              // tinted to the card's accent so it reads as a family with the
-              // icon badge rather than a separate decoration.
               Positioned.fill(
                 child: CustomPaint(painter: _WavePainter(accent)),
               ),
-              // Accent bar across the top edge (previously a left-edge
-              // stripe). The ClipRRect above rounds its top corners for us.
               Positioned(
                 top: 0,
                 left: 0,
@@ -210,9 +171,6 @@ class StatCard extends StatelessWidget {
                                 height: 1.1,
                                 letterSpacing: -0.6,
                                 fontWeight: FontWeight.w800,
-                                // Even digit widths so multi-digit KPIs stay
-                                // optically aligned — the standard
-                                // premium-dashboard number setting.
                                 fontFeatures: const [
                                   FontFeature.tabularFigures(),
                                 ],
@@ -286,9 +244,6 @@ class StatCard extends StatelessWidget {
   }
 }
 
-/// The [StatCard.bold] surface: a tinted gradient slab with white content, a
-/// coloured glow and a decorative disc bleeding off the top-right corner.
-/// Hovering lifts it and deepens the glow.
 class _BoldStatCard extends StatefulWidget {
   const _BoldStatCard({
     required this.card,
@@ -311,9 +266,10 @@ class _BoldStatCardState extends State<_BoldStatCard> {
   Widget build(BuildContext context) {
     final c = widget.card;
     final accent = widget.accent;
-    // Deepen the accent for the far end of the gradient so the slab has a
-    // direction of light instead of reading as one flat block of colour.
     final deep = Color.lerp(accent, const Color(0xFF0B1533), 0.42)!;
+    // Compact sizing kicks in below 420px viewport width so a 2-per-row KPI
+    // tile on a phone doesn't try to fit desktop-sized text/padding.
+    final compact = MediaQuery.sizeOf(context).width < 420;
 
     final tile = AnimatedContainer(
       duration: const Duration(milliseconds: 220),
@@ -327,7 +283,7 @@ class _BoldStatCardState extends State<_BoldStatCard> {
           end: Alignment.bottomRight,
           colors: [accent, deep],
         ),
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(compact ? 14 : 20),
         boxShadow: [
           BoxShadow(
             color: accent.withValues(alpha: _hovered ? 0.42 : 0.28),
@@ -340,7 +296,6 @@ class _BoldStatCardState extends State<_BoldStatCard> {
       clipBehavior: Clip.antiAlias,
       child: Stack(
         children: [
-          // Decorative disc, bled off the corner.
           Positioned(
             top: -46,
             right: -30,
@@ -353,9 +308,6 @@ class _BoldStatCardState extends State<_BoldStatCard> {
               ),
             ),
           ),
-          // Thin light top edge so the bold surface echoes the same
-          // top-accent language as the default card (a solid accent colour
-          // would be invisible against the gradient, so this uses white).
           Positioned(
             top: 0,
             left: 0,
@@ -366,7 +318,12 @@ class _BoldStatCardState extends State<_BoldStatCard> {
             ),
           ),
           Padding(
-            padding: EdgeInsets.fromLTRB(18, 16 + _kAccentBarHeight, 18, 16),
+            padding: EdgeInsets.fromLTRB(
+              compact ? 12 : 18,
+              (compact ? 10 : 16) + _kAccentBarHeight,
+              compact ? 12 : 18,
+              compact ? 12 : 16,
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
@@ -381,26 +338,26 @@ class _BoldStatCardState extends State<_BoldStatCard> {
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           color: Colors.white.withValues(alpha: 0.86),
-                          fontSize: 13,
-                          height: 1.25,
+                          fontSize: compact ? 11 : 13,
+                          height: 1.2,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
                     ),
-                    const SizedBox(width: 10),
+                    const SizedBox(width: 8),
                     Container(
-                      width: 36,
-                      height: 36,
+                      width: compact ? 26 : 36,
+                      height: compact ? 26 : 36,
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
                         color: Colors.white.withValues(alpha: 0.18),
-                        borderRadius: BorderRadius.circular(11),
+                        borderRadius: BorderRadius.circular(compact ? 8 : 11),
                       ),
-                      child: Icon(c.icon, color: Colors.white, size: 18),
+                      child: Icon(c.icon, color: Colors.white, size: compact ? 13 : 18),
                     ),
                   ],
                 ),
-                const SizedBox(height: 14),
+                SizedBox(height: compact ? 8 : 14),
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
@@ -408,18 +365,18 @@ class _BoldStatCardState extends State<_BoldStatCard> {
                       child: _CountUpValue(
                         c.value,
                         style: AppFont.display(
-                          const TextStyle(
+                          TextStyle(
                             color: Colors.white,
-                            fontSize: 30,
+                            fontSize: compact ? 19 : 30,
                             height: 1.05,
-                            letterSpacing: -0.8,
+                            letterSpacing: -0.6,
                             fontWeight: FontWeight.w800,
-                            fontFeatures: [FontFeature.tabularFigures()],
+                            fontFeatures: const [FontFeature.tabularFigures()],
                           ),
                         ),
                       ),
                     ),
-                    if (c.delta != null) ...[
+                    if (c.delta != null && !compact) ...[
                       const SizedBox(width: 10),
                       Container(
                         padding: const EdgeInsets.symmetric(
@@ -456,18 +413,18 @@ class _BoldStatCardState extends State<_BoldStatCard> {
                   ],
                 ),
                 if (c.caption != null) ...[
-                  const SizedBox(height: 4),
+                  SizedBox(height: compact ? 2 : 4),
                   Text(
                     c.caption!,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       color: Colors.white.withValues(alpha: 0.66),
-                      fontSize: 11.5,
+                      fontSize: compact ? 10 : 11.5,
                     ),
                   ),
                 ],
-                if (c.sparkline != null && c.sparkline!.length > 1) ...[
+                if (c.sparkline != null && c.sparkline!.length > 1 && !compact) ...[
                   const SizedBox(height: 10),
                   SizedBox(
                     height: 26,
@@ -493,13 +450,6 @@ class _BoldStatCardState extends State<_BoldStatCard> {
   }
 }
 
-/// Lays a KPI row out so the tiles share the width evenly and reflow to fewer
-/// columns as the viewport narrows — replacing the hand-rolled
-/// `Row(Expanded, SizedBox(width: 16), …)` that overflowed on phones.
-///
-/// Column count is derived from the available width, so the same call site
-/// works on a phone (1 up), a small tablet (2 up), a tablet (3 up) and a
-/// desktop (up to [maxColumns]).
 class StatCardGrid extends StatelessWidget {
   const StatCardGrid({super.key, required this.children, this.maxColumns = 4});
 
@@ -511,12 +461,7 @@ class StatCardGrid extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
-        // Tighter gap on phones so tiles don't feel cramped against the
-        // reduced side padding most phone layouts use.
         final gap = width < 400 ? 12.0 : 16.0;
-        // ~250px is the narrowest a stat tile reads well at — this alone
-        // makes the grid go 1-up on phones, 2-up on small tablets and up to
-        // maxColumns on wider screens, with no manual breakpoints needed.
         var columns = (width / 250).floor().clamp(1, maxColumns);
         if (columns > children.length) columns = children.length;
         if (columns < 1) columns = 1;
@@ -526,10 +471,6 @@ class StatCardGrid extends StatelessWidget {
           spacing: gap,
           runSpacing: gap,
           children: [
-            // Each tile is its own raster layer. A stat tile is a blurred
-            // shadow over a CustomPaint, and re-rasterizing a grid of them on
-            // every frame is what makes a scrolling page of KPIs feel heavy —
-            // the same lift that fixed scroll lag on the form card.
             for (final child in children)
               RepaintBoundary(
                 child: SizedBox(width: tileWidth, child: child),
@@ -541,9 +482,6 @@ class StatCardGrid extends StatelessWidget {
   }
 }
 
-/// Faint two-layer wave bleeding off the bottom-right corner of a default
-/// [StatCard] — tinted to the card's accent at very low opacity so it reads
-/// as texture, never competing with the number/label above it.
 class _WavePainter extends CustomPainter {
   const _WavePainter(this.color);
 
@@ -554,7 +492,6 @@ class _WavePainter extends CustomPainter {
     final w = size.width;
     final h = size.height;
 
-    // Back layer — lower, wider curve.
     final back = Path()
       ..moveTo(w * 0.42, h)
       ..cubicTo(w * 0.58, h * 0.72, w * 0.74, h * 0.98, w * 0.90, h * 0.68)
@@ -563,7 +500,6 @@ class _WavePainter extends CustomPainter {
       ..close();
     canvas.drawPath(back, Paint()..color = color.withValues(alpha: 0.06));
 
-    // Front layer — tighter curve, slightly darker, sits closer to the corner.
     final front = Path()
       ..moveTo(w * 0.62, h)
       ..cubicTo(w * 0.74, h * 0.80, w * 0.86, h * 1.02, w * 0.96, h * 0.78)
@@ -577,8 +513,6 @@ class _WavePainter extends CustomPainter {
   bool shouldRepaint(_WavePainter old) => old.color != color;
 }
 
-/// Draws a smooth accent line with a soft fade beneath it, from normalized
-/// 0..1 points.
 class _SparklinePainter extends CustomPainter {
   const _SparklinePainter(this.points, this.color);
 
@@ -589,7 +523,6 @@ class _SparklinePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     if (points.length < 2) return;
     final dx = size.width / (points.length - 1);
-    // Inset the curve slightly so the stroke never clips at the top/bottom.
     Offset at(int i) => Offset(
       dx * i,
       size.height - 2 - (points[i].clamp(0, 1)) * (size.height - 4),

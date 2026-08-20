@@ -1146,10 +1146,10 @@ class _CalendarCardState extends State<CalendarCard> {
     // width in the 1-column breakpoint), the calendar itself never grows
     // past this size. This is what stops the day cells from ballooning
     // into giant squares when DashboardShell collapses to a single column.
-    return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 320),
+       return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 280),
       child: AppCard(
-        padding: const EdgeInsets.fromLTRB(14, 11, 14, 10),
+        padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
@@ -1169,7 +1169,7 @@ class _CalendarCardState extends State<CalendarCard> {
                         style: AppFont.display(
                           TextStyle(
                             color: t.text,
-                            fontSize: 14.5,
+                           fontSize: 12.5,
                             height: 1.1,
                             fontWeight: FontWeight.w800,
                             letterSpacing: -0.3,
@@ -1220,7 +1220,7 @@ class _CalendarCardState extends State<CalendarCard> {
                 // The header row of weekday initials needs less height than the
                 // day cells, which now carry a tap target rather than just a
                 // glyph.
-                height: row == 0 ? 14 : 23,
+                 height: row == 0 ? 12 : 19,
                 child: Row(
                   children: [
                     for (var col = 0; col < 7; col++)
@@ -1312,7 +1312,7 @@ class _CalendarDayCell extends StatelessWidget {
                 color: filled
                     ? Colors.white
                     : (outlined ? t.royal : (dotColor ?? t.text)),
-                fontSize: 12.5,
+                                fontSize: 11,
                 height: 1,
                 fontWeight: (filled || outlined || dotColor != null)
                     ? FontWeight.w700
@@ -1432,14 +1432,14 @@ class _CalNavButton extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(6),
       child: Container(
-        width: 26,
-        height: 26,
+             width: 22,
+        height: 22,
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: t.royal.withValues(alpha: 0.10),
-          borderRadius: BorderRadius.circular(9),
+          borderRadius: BorderRadius.circular(8),
         ),
-        child: Icon(icon, size: 16, color: t.royal),
+        child: Icon(icon, size: 14, color: t.royal),
       ),
     );
   }

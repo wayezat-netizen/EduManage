@@ -7,6 +7,18 @@ class SupabaseClassRepository implements ClassRepository {
   SupabaseClassRepository(this._client);
   final SupabaseClient _client;
 
+  Future<String> _getSchoolId() async {
+    final userId = _client.auth.currentUser?.id;
+    if (userId == null) throw StateError('No authenticated user found.');
+    final rows = await _client
+        .from('profiles')
+        .select('school_id')
+        .eq('id', userId)
+        .limit(1);
+    if (rows.isEmpty) throw StateError('User profile not found.');
+    return rows.first['school_id'] as String;
+  }
+
   @override
   Future<List<SchoolClass>> getClasses() async {
     final rows = await _client
@@ -30,7 +42,9 @@ class SupabaseClassRepository implements ClassRepository {
     String? description,
     String? department,
   }) async {
+    final schoolId = await _getSchoolId();
     await _client.from('classes').insert({
+      'school_id': schoolId,
       'name': name,
       'section_id': sectionId,
       'class_type': classType,
@@ -38,6 +52,7 @@ class SupabaseClassRepository implements ClassRepository {
       'total_week_days': totalWeekDays,
       'capacity': capacity,
       'description': description,
+      'department': department,
     });
   }
 
@@ -64,6 +79,8 @@ class SupabaseClassRepository implements ClassRepository {
           'total_week_days': totalWeekDays,
           'capacity': capacity,
           'description': description,
+          'department': department,
+          if (status != null) 'status': status,
           'updated_at': DateTime.now().toIso8601String(),
         })
         .eq('id', id);
