@@ -1,14 +1,17 @@
 /// Class Management Report wiring.
 ///
-/// The sheet is read/written through the school database when Supabase is live
-/// and a school user is signed in, and through the Hive-backed offline store
-/// otherwise — the same rule the rest of the app uses, so a CMR never
-/// half-lives in two backends.
+/// The sheet is read/written through the school database when Supabase is live,
+/// a school user is signed in AND the table actually answers; otherwise through
+/// the Hive-backed offline store. See [RemoteFirstCmrRepository].
 ///
 /// Everything the pickers offer comes from data that already exists elsewhere
-/// in the app: classes from the Students module's class list, subjects from the
-/// staff/subject catalogue, teachers from the Staff module, and the class
-/// roster from the shared roster. Nothing here invents rows.
+/// in the app: classes from the Students module's class list, teachers and
+/// their subject/class assignments from the Staff module, and the class roster
+/// from the shared roster. Nothing here invents rows.
+///
+/// The pickers cascade: **class → teacher → subject → month**. Choosing a class
+/// narrows the teachers to the ones assigned to it, and choosing a teacher
+/// narrows the subjects to the ones they are awarded for that class.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -17,14 +20,17 @@ import '../../../../app/di/providers.dart';
 import '../../../../core/config/app_config.dart';
 import '../../../attendance/data/repositories/mock/mock_attendance_data.dart'
     as roster;
+import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../students/domain/entities/student.dart';
 import '../../../students/presentation/controllers/student_providers.dart'
     as students;
 import '../../../teachers/domain/entities/staff.dart';
+import '../../../teachers/domain/entities/teacher_assignment.dart';
 import '../../../teachers/domain/staff_options.dart';
 import '../../../teachers/presentation/controllers/staff_list_controller.dart';
 import '../../../teachers/presentation/controllers/staff_providers.dart';
 import '../../data/repositories/mock/hive_cmr_repository.dart';
+import '../../data/repositories/remote_first_cmr_repository.dart';
 import '../../data/repositories/supabase_cmr_repository.dart';
 import '../../domain/entities/cmr_record.dart';
 import '../../domain/repositories/cmr_repository.dart';
@@ -33,10 +39,19 @@ final cmrRepositoryProvider = Provider<CmrRepository>((ref) {
   final offline = HiveCmrRepository();
   if (!AppConfig.isConfigured || !supabaseIsReady) return offline;
   final client = ref.watch(supabaseClientProvider);
-  // Without a session every read is RLS-blocked and every write is rejected,
-  // so an unauthenticated run belongs on the offline store.
-  if (client.auth.currentUser == null) return offline;
-  return SupabaseCmrRepository(client);
+  return RemoteFirstCmrRepository(
+    SupabaseCmrRepository(client),
+    offline,
+    sessionKey: () => client.auth.currentUser?.id,
+  );
+});
+
+/// Whether the sheet is being kept in the school database. Drives the note on
+/// the page, so the user is never misled about where their work is stored.
+final cmrIsRemoteProvider = FutureProvider.autoDispose<bool>((ref) async {
+  final repo = ref.watch(cmrRepositoryProvider);
+  if (repo is! RemoteFirstCmrRepository) return false;
+  return repo.isRemote;
 });
 
 /// One student as the CMR sheet needs them: identity plus the roll number
@@ -53,9 +68,170 @@ class CmrStudent {
   final String rollNo;
 }
 
+/// A teacher as the picker offers them.
+class CmrTeacher {
+  const CmrTeacher({required this.id, required this.name});
+
+  final String id;
+  final String name;
+}
+
 /// The class list for the picker — real `sections` rows when the roster is
 /// remote, the shared seeded classes otherwise.
 final cmrClassOptionsProvider = students.classesListProvider;
+
+// ── Teacher / subject assignments ─────────────────────────────────────────
+
+/// Active teaching staff.
+final _teachingStaffProvider = FutureProvider.autoDispose<List<Staff>>((
+  ref,
+) async {
+  List<Staff> all;
+  try {
+    all = await ref.watch(staffListControllerProvider.future);
+  } catch (_) {
+    return const [];
+  }
+  return [
+    for (final s in all)
+      // Same rule the Teachers list uses: active staff whose post is not one
+      // of the non-teaching posts.
+      if (s.isActive &&
+          !NonTeachingPostOptions.values.contains(s.post) &&
+          s.fullName.trim().isNotEmpty)
+        s,
+  ]..sort((a, b) => a.fullName.compareTo(b.fullName));
+});
+
+/// Every teaching assignment in the school.
+///
+/// The repository only exposes a per-staff fetch, so this fans out over the
+/// teaching staff rather than adding a second query path. A teacher whose
+/// assignments cannot be read contributes nothing instead of failing the whole
+/// picker.
+final cmrAssignmentsProvider =
+    FutureProvider.autoDispose<List<TeacherAssignment>>((ref) async {
+      final staff = await ref.watch(_teachingStaffProvider.future);
+      if (staff.isEmpty) return const [];
+      final repo = ref.watch(staffRepositoryProvider);
+      final results = await Future.wait([
+        for (final s in staff)
+          repo
+              .fetchAssignments(s.id)
+              .then<List<TeacherAssignment>>(
+                (r) => r.getOrElse((_) => const <TeacherAssignment>[]),
+              )
+              .catchError((_) => const <TeacherAssignment>[]),
+      ]);
+      return [for (final list in results) ...list];
+    });
+
+/// True when an assignment belongs to [classId] — matched on the id, or on the
+/// denormalised class name, since offline seed ids and live section ids differ.
+bool _assignmentCoversClass(
+  TeacherAssignment a,
+  String classId,
+  String className,
+) =>
+    a.classId == classId ||
+    (className.isNotEmpty &&
+        a.className.trim().toLowerCase() == className.trim().toLowerCase());
+
+/// The teachers who teach the given class.
+///
+/// Falls back to all active teaching staff when the class has no assignments on
+/// file — a school that has not filled in its assignment table must still be
+/// able to record a report, rather than facing an empty dropdown.
+final cmrClassTeachersProvider = FutureProvider.autoDispose
+    .family<List<CmrTeacher>, ({String classId, String className})>((
+      ref,
+      arg,
+    ) async {
+      final staff = await ref.watch(_teachingStaffProvider.future);
+      final assignments = await ref.watch(cmrAssignmentsProvider.future);
+      final byId = {for (final s in staff) s.id: s};
+
+      final matchedIds = <String>{
+        for (final a in assignments)
+          if (_assignmentCoversClass(a, arg.classId, arg.className)) a.staffId,
+      };
+      final matched = <CmrTeacher>[
+        for (final id in matchedIds)
+          if (byId[id] != null) CmrTeacher(id: id, name: byId[id]!.fullName),
+      ]..sort((a, b) => a.name.compareTo(b.name));
+      if (matched.isNotEmpty) return matched;
+
+      final all = <CmrTeacher>[
+        for (final s in staff) CmrTeacher(id: s.id, name: s.fullName),
+      ];
+      if (all.isNotEmpty) return all;
+
+      // Last resort: the signed-in user, so the sheet can still be stamped and
+      // saved on a school whose Staff module is empty or unreadable.
+      final me = ref.watch(authControllerProvider).valueOrNull;
+      final name = me?.fullName.trim() ?? '';
+      if (name.isEmpty) return const [];
+      return [CmrTeacher(id: me!.id, name: name)];
+    });
+
+/// Whether the teachers on offer for a class are that class's real assignees
+/// (true) or the whole staff list because nothing was assigned (false). The
+/// page says which, so an unfiltered list is never mistaken for a filtered one.
+final cmrClassHasAssignmentsProvider = FutureProvider.autoDispose
+    .family<bool, ({String classId, String className})>((ref, arg) async {
+      final assignments = await ref.watch(cmrAssignmentsProvider.future);
+      return assignments.any(
+        (a) => _assignmentCoversClass(a, arg.classId, arg.className),
+      );
+    });
+
+/// The subjects a teacher is awarded for a class.
+///
+/// Falls back to the school's whole subject catalogue when that teacher has no
+/// assignment for the class on file, so the picker is never a dead end.
+final cmrTeacherSubjectsProvider = FutureProvider.autoDispose
+    .family<
+      List<String>,
+      ({String classId, String className, String teacherId})
+    >((ref, arg) async {
+      final assignments = await ref.watch(cmrAssignmentsProvider.future);
+      final mine = <String>{
+        for (final a in assignments)
+          if (a.staffId == arg.teacherId &&
+              _assignmentCoversClass(a, arg.classId, arg.className) &&
+              a.subjectName.trim().isNotEmpty)
+            a.subjectName.trim(),
+      };
+      if (mine.isNotEmpty) return mine.toList()..sort();
+      return ref.watch(cmrSubjectCatalogueProvider.future);
+    });
+
+/// Every subject name the school knows about.
+///
+/// Reuses the Staff module's catalogue, which resolves to real `subjects` rows
+/// when the school database is live and to the shared offline list otherwise.
+/// The union with [offlineSubjectNames] is deliberate: a live school whose
+/// `subjects` table is still empty would otherwise get an empty dropdown and no
+/// way to open a sheet at all.
+final cmrSubjectCatalogueProvider = FutureProvider.autoDispose<List<String>>((
+  ref,
+) async {
+  var rows = const <Map<String, dynamic>>[];
+  try {
+    rows = await ref.watch(subjectOptionsProvider.future);
+  } catch (_) {
+    rows = const [];
+  }
+  final names = <String>{
+    for (final r in rows)
+      if ((r['name'] as String?)?.trim().isNotEmpty ?? false)
+        (r['name'] as String).trim(),
+  };
+  if (names.isEmpty) names.addAll(offlineSubjectNames);
+  return names.toList()..sort();
+});
+
+// ── Roster ────────────────────────────────────────────────────────────────
 
 /// The roster of the selected class.
 ///
@@ -78,11 +254,7 @@ final cmrClassRosterProvider = FutureProvider.autoDispose
         matched.sort((a, b) => _rollOrder(a.rollNumber, b.rollNumber));
         return [
           for (final s in matched)
-            CmrStudent(
-              id: s.id,
-              name: s.fullName,
-              rollNo: s.rollNumber ?? '',
-            ),
+            CmrStudent(id: s.id, name: s.fullName, rollNo: s.rollNumber ?? ''),
         ];
       }
       final seeded = roster.seedRosters()[classId] ?? const [];
@@ -110,19 +282,6 @@ int _rollOrder(String? a, String? b) {
   return x.compareTo(y);
 }
 
-/// Teaching staff, for the "Teacher Name" picker.
-final cmrTeacherOptionsProvider = FutureProvider.autoDispose<List<Staff>>((
-  ref,
-) async {
-  final all = await ref.watch(staffListControllerProvider.future);
-  return [
-    for (final s in all)
-      // Same rule the Teachers list uses: active staff whose post is not one
-      // of the non-teaching posts.
-      if (s.isActive && !NonTeachingPostOptions.values.contains(s.post)) s,
-  ]..sort((a, b) => a.fullName.compareTo(b.fullName));
-});
-
 /// The saved rows for one sheet. Keyed by the sheet identity so switching
 /// class/month/subject loads that sheet rather than reusing the last one.
 final cmrSheetProvider = FutureProvider.autoDispose
@@ -130,20 +289,3 @@ final cmrSheetProvider = FutureProvider.autoDispose
       if (key.classId.isEmpty || key.month.isEmpty) return const [];
       return ref.watch(cmrRepositoryProvider).fetchSheet(key);
     });
-
-/// Subject names for the picker.
-///
-/// Reuses the Staff module's catalogue, which already resolves to real
-/// `subjects` rows when the school database is live and to the shared offline
-/// list otherwise — so the CMR never carries its own subject list.
-final cmrSubjectOptionsProvider = FutureProvider.autoDispose<List<String>>((
-  ref,
-) async {
-  final rows = await ref.watch(subjectOptionsProvider.future);
-  final names = <String>{
-    for (final r in rows)
-      if ((r['name'] as String?)?.trim().isNotEmpty ?? false)
-        (r['name'] as String).trim(),
-  }.toList()..sort();
-  return names;
-});

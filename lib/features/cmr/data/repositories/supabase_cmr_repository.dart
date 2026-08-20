@@ -18,6 +18,13 @@ class SupabaseCmrRepository implements CmrRepository {
 
   static const _table = 'class_management_reports';
 
+  /// Cheapest possible probe that the table exists and is readable. Throws the
+  /// PostgrestException (PGRST205 when migration 0017 has not been applied) so
+  /// the remote-first wrapper can fall back instead of dead-ending the screen.
+  Future<void> ensureAvailable() async {
+    await _client.from(_table).select('id').limit(1);
+  }
+
   Future<String> _schoolId() async {
     final userId = _client.auth.currentUser?.id;
     if (userId == null) throw StateError('Please sign in again.');

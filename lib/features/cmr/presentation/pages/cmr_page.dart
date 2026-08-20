@@ -1,21 +1,19 @@
-/// Class Management Report (CMR) — the monthly sheet a subject teacher fills
-/// in per class: four monthly tests, attendance, presentation and
-/// assignment/project (each total + obtained), the copy / homework /
-/// responsive judgements, and a remark.
+/// Class Management Report (CMR) — the selection screen.
 ///
-/// Class, month, teacher and subject choose the sheet; the class roster is
-/// loaded from the shared roster and merged with whatever was saved before, so
-/// an existing report opens filled in and ready to edit.
+/// Four large pickers that cascade **class → teacher → subject → month**, then
+/// the sheet opens on its own full screen ([CmrSheetPage]) so the grid gets the
+/// whole viewport. Coming back leaves every choice made, so opening the next
+/// month's report is a single tap.
 library;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/widgets.dart';
 import '../../domain/entities/cmr_record.dart';
 import '../controllers/cmr_providers.dart';
+import 'cmr_sheet_page.dart';
 
 /// How many months back the month picker offers.
 const _monthChoices = 18;
@@ -31,43 +29,20 @@ class _CmrPageState extends ConsumerState<CmrPage> {
   String? _classId;
   String _className = '';
   late String _month = cmrMonthKey(DateTime.now());
+  String? _teacherId;
   String? _teacherName;
   String? _subjectName;
 
-  bool _saving = false;
-
-  /// Edit buffer for the sheet currently on screen, keyed by student id. Null
-  /// until a sheet has been loaded for the current selection.
-  Map<String, _RowDraft>? _draft;
-
-  /// The selection [_draft] was built for, so a change of class/month/subject
-  /// discards the previous sheet's edits instead of writing them to the new
-  /// one.
-  CmrSheetKey? _draftKey;
-
-  /// Bumped on every save so the buffer is rebuilt from what the store
-  /// actually returned, instead of the copy that was on screen when the save
-  /// was issued.
-  int _reloadToken = 0;
-  int _draftToken = -1;
-
-  @override
-  void dispose() {
-    _disposeDraft();
-    super.dispose();
-  }
-
-  void _disposeDraft() {
-    for (final row in _draft?.values ?? const <_RowDraft>[]) {
-      row.dispose();
-    }
-    _draft = null;
-  }
 
   CmrSheetKey? get _sheetKey {
     final classId = _classId;
     final subject = _subjectName;
-    if (classId == null || classId.isEmpty || subject == null) return null;
+    if (classId == null || classId.isEmpty) return null;
+    if (subject == null || subject.isEmpty) return null;
+    // The flow is class → teacher → subject → month; a sheet is never opened
+    // before the teacher who owns it is known.
+    if ((_teacherId ?? '').isEmpty) return null;
+    if (_month.isEmpty) return null;
     return CmrSheetKey(classId: classId, month: _month, subjectName: subject);
   }
 
@@ -79,186 +54,144 @@ class _CmrPageState extends ConsumerState<CmrPage> {
     ];
   }
 
-  /// Builds (or rebuilds) the edit buffer from the roster + whatever is saved.
-  ///
-  /// The roster is the row set — every student in the class gets a line even
-  /// when nothing was saved for them — and saved values are merged onto it by
-  /// student id.
-  void _syncDraft(
-    CmrSheetKey key,
-    List<CmrStudent> students,
-    List<CmrRecord> saved,
-  ) {
-    if (_draftKey == key && _draftToken == _reloadToken && _draft != null) {
-      return;
-    }
-    _disposeDraft();
-    final savedById = {for (final r in saved) r.studentId: r};
-    final draft = <String, _RowDraft>{};
-    for (var i = 0; i < students.length; i++) {
-      final s = students[i];
-      draft[s.id] = _RowDraft.from(savedById[s.id]);
-    }
-    // A saved row whose student has since left the class must still be
-    // visible, otherwise saving would silently delete their record.
-    for (final r in saved) {
-      draft.putIfAbsent(r.studentId, () => _RowDraft.from(r));
-    }
-    _draft = draft;
-    _draftKey = key;
-    _draftToken = _reloadToken;
+  /// Applies a picker change and re-arms the auto-open.
+  void _reselect(VoidCallback change) {
+    setState(() {
+      change();
+    });
   }
 
-  /// Every row currently on screen, roster order first then any saved-only
-  /// students, as records ready to persist.
-  List<CmrRecord> _collect(
-    CmrSheetKey key,
-    List<CmrStudent> students,
-    List<CmrRecord> saved,
-  ) {
-    final draft = _draft ?? const <String, _RowDraft>{};
-    final savedById = {for (final r in saved) r.studentId: r};
-    final ordered = <({String id, String name, String roll})>[
-      for (final s in students) (id: s.id, name: s.name, roll: s.rollNo),
-      for (final r in saved)
-        if (!students.any((s) => s.id == r.studentId))
-          (id: r.studentId, name: r.studentName, roll: r.rollNo),
-    ];
-    final out = <CmrRecord>[];
-    for (var i = 0; i < ordered.length; i++) {
-      final row = ordered[i];
-      final d = draft[row.id];
-      if (d == null) continue;
-      out.add(
-        d.toRecord(
-          id: savedById[row.id]?.id ?? 'cmr-${key.classId}-${key.month}-${row.id}',
-          schoolId: savedById[row.id]?.schoolId ?? '',
-          key: key,
+  Future<void> _openSheet() async {
+    final key = _sheetKey;
+    if (key == null) return;
+    // The root navigator, not the shell's: the sheet must cover the sidebar and
+    // header so the grid gets the entire window. go_router's ShellRoute nests
+    // its own Navigator, and pushing onto that one left the nav bar in place.
+    await Navigator.of(context, rootNavigator: true).push<void>(
+      appPageRoute(
+        (_) => CmrSheetPage(
+          sheetKey: key,
           className: _className,
           teacherName: _teacherName ?? '',
-          subjectName: key.subjectName,
-          studentId: row.id,
-          studentName: row.name,
-          rollNo: row.roll,
-          serialNo: i + 1,
         ),
-      );
-    }
-    return out;
-  }
-
-  Future<void> _save(
-    CmrSheetKey key,
-    List<CmrStudent> students,
-    List<CmrRecord> saved,
-  ) async {
-    if (_teacherName == null || _teacherName!.isEmpty) {
-      AppSnackbar.warning(context, 'Choose the teacher before saving.');
-      return;
-    }
-    final records = _collect(key, students, saved);
-    if (records.every((r) => r.isBlank)) {
-      AppSnackbar.warning(
-        context,
-        'Enter at least one value before saving the report.',
-      );
-      return;
-    }
-    setState(() => _saving = true);
-    try {
-      await ref.read(cmrRepositoryProvider).saveSheet(key, records);
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _saving = false);
-      AppSnackbar.error(context, 'Could not save the report: $e');
-      return;
-    }
-    if (!mounted) return;
-    setState(() => _saving = false);
-    // Drop the buffer so the sheet is rebuilt from what was actually stored —
-    // a save that silently dropped a value must show up here, not next month.
-    _disposeDraft();
-    _draftKey = null;
-    _reloadToken++;
-    ref.invalidate(cmrSheetProvider(key));
-    AppSnackbar.success(
-      context,
-      'CMR saved for $_className — ${cmrMonthLabel(key.month)} '
-      '(${key.subjectName}).',
+        name: 'cmr-sheet',
+      ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final classesAsync = ref.watch(cmrClassOptionsProvider);
+    final t = Theme.of(context).extension<AppTokens>()!;
     final key = _sheetKey;
 
     return PageScaffold(
       title: 'Class Management Report (CMR)',
       subtitle:
-          'Monthly tests, attendance, presentation, assignment and conduct — '
-          'one sheet per class, month and subject.',
+          'Pick the class, teacher, subject and month, then View Report — the '
+          'sheet opens full-screen.',
       icon: Icons.fact_check_rounded,
-      actions: [
-        if (key != null)
-          AppButton(
-            label: 'Save Report',
-            icon: Icons.save_rounded,
-            loading: _saving,
-            onPressed: _saving ? null : () => _saveFromState(key),
-          ),
-      ],
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          AppCard(child: _selectors(classesAsync)),
+          AppCard(child: _selectors(t)),
           const SizedBox(height: 16),
-          if (key == null)
-            const EmptyState(
-              icon: Icons.fact_check_outlined,
-              title: 'Choose a class, month and subject',
-              message:
-                  'Pick the class, month, teacher and subject above to open '
-                  'that report sheet.',
-            )
-          else
-            _sheet(key),
+          if (key == null) _pickPrompt() else _readyCard(t, key),
         ],
       ),
     );
   }
 
-  /// Reads the roster + saved sheet that are already in the provider cache and
-  /// hands them to [_save]. The button lives in the page header, above the
-  /// widget that watches them.
-  void _saveFromState(CmrSheetKey key) {
-    final rosterAsync = ref.read(cmrClassRosterProvider(key.classId));
-    final sheetAsync = ref.read(cmrSheetProvider(key));
-    final students = rosterAsync.valueOrNull ?? const <CmrStudent>[];
-    final saved = sheetAsync.valueOrNull;
-    // The edit buffer only exists once the sheet has finished loading; saving
-    // before then would write an empty sheet over a real one.
-    if (saved == null ||
-        _draft == null ||
-        rosterAsync.isLoading ||
-        sheetAsync.isLoading) {
-      AppSnackbar.warning(context, 'The report is still loading.');
-      return;
-    }
-    if (students.isEmpty && saved.isEmpty) {
-      AppSnackbar.warning(context, 'This class has no students to report on.');
-      return;
-    }
-    _save(key, students, saved);
+  /// The summary + View button. Nothing opens by itself — the sheet appears only
+  /// when this is clicked, and Back always returns here with the choices kept.
+  Widget _readyCard(AppTokens t, CmrSheetKey key) => AppCard(
+    child: Row(
+      children: [
+        Icon(Icons.fact_check_rounded, color: t.royal),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '$_className · ${cmrMonthLabel(key.month)} · ${key.subjectName}',
+                style: TextStyle(fontWeight: FontWeight.w700, color: t.text),
+              ),
+              Text(
+                _teacherName ?? '',
+                style: TextStyle(fontSize: 12, color: t.gray),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 12),
+        AppButton(
+          label: 'View Report',
+          icon: Icons.open_in_new_rounded,
+          onPressed: _openSheet,
+        ),
+      ],
+    ),
+  );
+
+  Widget _pickPrompt() {
+    final missing = <String>[
+      if ((_classId ?? '').isEmpty) 'class',
+      if ((_teacherId ?? '').isEmpty) 'teacher',
+      if ((_subjectName ?? '').isEmpty) 'subject',
+    ];
+    return EmptyState(
+      icon: Icons.fact_check_outlined,
+      title: 'Choose a class, teacher, subject and month',
+      message: missing.isEmpty
+          ? 'Pick the class, teacher, subject and month above to open that '
+                'report sheet.'
+          : 'Still to choose: ${missing.join(', ')}.',
+    );
   }
 
-  Widget _selectors(AsyncValue<List<Map<String, dynamic>>> classesAsync) {
-    final teachersAsync = ref.watch(cmrTeacherOptionsProvider);
-    final subjectsAsync = ref.watch(cmrSubjectOptionsProvider);
+  // ── Pickers ──────────────────────────────────────────────────────────────
 
+  /// Class → Teacher → Subject → Month.
+  ///
+  /// Each step only offers what the previous one allows: the teachers assigned
+  /// to the chosen class, then the subjects that teacher is awarded for it. A
+  /// step whose prerequisite is not chosen yet is disabled rather than hidden,
+  /// so the order of the form is always visible.
+  Widget _selectors(AppTokens t) {
+    final classesAsync = ref.watch(cmrClassOptionsProvider);
     final classes = classesAsync.valueOrNull ?? const [];
-    final teachers = teachersAsync.valueOrNull ?? const [];
-    final subjects = subjectsAsync.valueOrNull ?? const [];
+
+    final classChosen = (_classId ?? '').isNotEmpty;
+    final scope = (classId: _classId ?? '', className: _className);
+
+    final teachersAsync = classChosen
+        ? ref.watch(cmrClassTeachersProvider(scope))
+        : const AsyncValue<List<CmrTeacher>>.data([]);
+    final teachers = teachersAsync.valueOrNull ?? const <CmrTeacher>[];
+    final teacherChosen = (_teacherId ?? '').isNotEmpty;
+
+    final subjectsAsync = classChosen && teacherChosen
+        ? ref.watch(
+            cmrTeacherSubjectsProvider((
+              classId: scope.classId,
+              className: scope.className,
+              teacherId: _teacherId!,
+            )),
+          )
+        : const AsyncValue<List<String>>.data([]);
+    final subjects = subjectsAsync.valueOrNull ?? const <String>[];
+
+    // A stored selection that is no longer on offer must not be handed to the
+    // dropdown — DropdownButtonFormField asserts when its value is not one of
+    // its items, which took the whole page down.
+    final classIds = {for (final c in classes) '${c['id']}'};
+    final classValue = classIds.contains(_classId) ? _classId : null;
+    final teacherIds = {for (final x in teachers) x.id};
+    final teacherValue = teacherIds.contains(_teacherId) ? _teacherId : null;
+    final subjectValue = subjects.contains(_subjectName) ? _subjectName : null;
+
+    String hint(AsyncValue<Object?> a, String ready, String waiting) =>
+        a.isLoading ? waiting : ready;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -268,520 +201,210 @@ class _CmrPageState extends ConsumerState<CmrPage> {
             title: 'Could not load classes',
             message: '${classesAsync.error}',
           ),
-        AppToolbar(
-          compact: true,
-          filterWidth: 200,
-          filters: [
-            AppFilterDropdown<String>(
-              label: 'Class',
-              icon: Icons.class_rounded,
-              value: _classId,
-              allLabel: 'Select class',
-              items: [
-                for (final c in classes)
-                  (c['id'] as String, '${c['name']}'),
-              ],
-              onChanged: (v) => setState(() {
-                _classId = v;
-                _className = v == null
-                    ? ''
-                    : '${classes.firstWhere(
-                        (c) => c['id'] == v,
-                        orElse: () => {'name': ''},
-                      )['name']}';
-                _disposeDraft();
-                _draftKey = null;
-              }),
-            ),
-            AppFilterDropdown<String>(
-              label: 'Month',
-              icon: Icons.calendar_month_rounded,
-              value: _month,
-              allLabel: 'Select month',
-              items: [for (final m in _monthOptions) (m, cmrMonthLabel(m))],
-              onChanged: (v) => setState(() {
-                _month = v ?? cmrMonthKey(DateTime.now());
-                _disposeDraft();
-                _draftKey = null;
-              }),
-            ),
-            AppFilterDropdown<String>(
-              label: 'Teacher Name',
-              icon: Icons.person_rounded,
-              value: _teacherName,
-              allLabel: 'Select teacher',
-              items: [for (final s in teachers) (s.fullName, s.fullName)],
-              onChanged: (v) => setState(() => _teacherName = v),
-            ),
-            AppFilterDropdown<String>(
-              label: 'Subject',
-              icon: Icons.menu_book_rounded,
-              value: _subjectName,
-              allLabel: 'Select subject',
-              items: [for (final s in subjects) (s, s)],
-              onChanged: (v) => setState(() {
-                _subjectName = v;
-                _disposeDraft();
-                _draftKey = null;
-              }),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-
-  Widget _sheet(CmrSheetKey key) {
-    final rosterAsync = ref.watch(cmrClassRosterProvider(key.classId));
-    final sheetAsync = ref.watch(cmrSheetProvider(key));
-
-    if (rosterAsync.hasError) {
-      return EmptyState(
-        icon: Icons.error_outline_rounded,
-        title: 'Could not load the class roster',
-        message: '${rosterAsync.error}',
-      );
-    }
-    if (sheetAsync.hasError) {
-      return EmptyState(
-        icon: Icons.error_outline_rounded,
-        title: 'Could not load the saved report',
-        message: '${sheetAsync.error}',
-      );
-    }
-    final students = rosterAsync.valueOrNull;
-    final saved = sheetAsync.valueOrNull;
-    // `isLoading` and not just a null value: after a save the provider is
-    // refreshing and still holds the *previous* rows. Rendering those would
-    // rebuild the sheet from pre-save data and hide anything the store
-    // normalised away.
-    if (students == null ||
-        saved == null ||
-        rosterAsync.isLoading ||
-        sheetAsync.isLoading) {
-      return const TableSkeleton(rows: 8);
-    }
-    if (students.isEmpty && saved.isEmpty) {
-      return const EmptyState(
-        icon: Icons.groups_outlined,
-        title: 'No students in this class',
-        message:
-            'Admit students into this class first — the report lists the '
-            'class roster.',
-      );
-    }
-
-    // Built during build on purpose: the roster and the saved sheet are the
-    // inputs, and both arrive asynchronously. `_syncDraft` is a no-op once the
-    // buffer for this selection exists, so typing never resets.
-    _syncDraft(key, students, saved);
-
-    final rows = <({String id, String name, String roll})>[
-      for (final s in students) (id: s.id, name: s.name, roll: s.rollNo),
-      for (final r in saved)
-        if (!students.any((s) => s.id == r.studentId))
-          (id: r.studentId, name: r.studentName, roll: r.rollNo),
-    ];
-
-    return AppCard(
-      padding: EdgeInsets.zero,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
-            child: _sheetHeading(key, saved.isNotEmpty),
-          ),
-          // The sheet is genuinely wide (20 columns); it scrolls inside its own
-          // viewport so the page itself never scrolls sideways.
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: _grid(rows),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _sheetHeading(CmrSheetKey key, bool hasSaved) {
-    final t = Theme.of(context).extension<AppTokens>()!;
-    return Row(
-      children: [
-        Expanded(
-          child: Text(
-            '$_className · ${cmrMonthLabel(key.month)} · ${key.subjectName}'
-            '${_teacherName == null ? '' : ' · $_teacherName'}',
-            style: TextStyle(fontWeight: FontWeight.w700, color: t.text),
-          ),
-        ),
-        StatusBadge(
-          hasSaved ? 'Saved report — editing' : 'New report',
-          tone: hasSaved ? BadgeTone.success : BadgeTone.info,
-        ),
-      ],
-    );
-  }
-
-  Widget _grid(List<({String id, String name, String roll})> rows) {
-    final t = Theme.of(context).extension<AppTokens>()!;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _headerRow(t),
-        for (var i = 0; i < rows.length; i++) _bodyRow(t, i, rows[i]),
-      ],
-    );
-  }
-
-  // ── Column widths, shared by the header and every body row ───────────────
-  static const _wSerial = 46.0;
-  static const _wName = 190.0;
-  static const _wScore = 56.0;
-  static const _wFlag = 104.0;
-  static const _wRemarks = 190.0;
-
-  Widget _headerRow(AppTokens t) {
-    Widget cell(String text, double width, {bool leading = false}) => Container(
-      width: width,
-      height: 46,
-      alignment: leading ? Alignment.centerLeft : Alignment.center,
-      padding: EdgeInsets.symmetric(horizontal: leading ? 12 : 4),
-      decoration: BoxDecoration(
-        border: Border(right: BorderSide(color: t.border)),
-      ),
-      child: Text(
-        text,
-        textAlign: leading ? TextAlign.left : TextAlign.center,
-        style: TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w700,
-          color: t.text,
-        ),
-      ),
-    );
-
-    return Container(
-      color: t.bg2,
-      child: Row(
-        children: [
-          cell('S.No', _wSerial),
-          cell('Name Of Student', _wName, leading: true),
-          for (var i = 1; i <= cmrTestCount; i++) ...[
-            cell('T$i T:', _wScore),
-            cell('T$i Ob:', _wScore),
-          ],
-          cell('Att T:', _wScore),
-          cell('Att Ob:', _wScore),
-          cell('Pres T:', _wScore),
-          cell('Pres Ob:', _wScore),
-          cell('Ass T:', _wScore),
-          cell('Ass Ob:', _wScore),
-          cell('Copy', _wFlag),
-          cell('H.W', _wFlag),
-          cell('Responsive', _wFlag),
-          cell('Remarks', _wRemarks, leading: true),
-        ],
-      ),
-    );
-  }
-
-  Widget _bodyRow(
-    AppTokens t,
-    int index,
-    ({String id, String name, String roll}) row,
-  ) {
-    final draft = _draft?[row.id];
-    if (draft == null) return const SizedBox.shrink();
-
-    Widget box(Widget child, double width, {bool leading = false}) => Container(
-      width: width,
-      height: 52,
-      alignment: leading ? Alignment.centerLeft : Alignment.center,
-      padding: EdgeInsets.symmetric(horizontal: leading ? 12 : 4),
-      decoration: BoxDecoration(
-        border: Border(
-          right: BorderSide(color: t.border),
-          top: BorderSide(color: t.border),
-        ),
-      ),
-      child: child,
-    );
-
-    return Container(
-      color: index.isEven ? Colors.transparent : t.bg,
-      child: Row(
-        children: [
-          box(
-            Text('${index + 1}', style: TextStyle(fontSize: 12, color: t.gray)),
-            _wSerial,
-          ),
-          box(
-            Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
+        // Big, evenly-sized fields laid out two-up on desktop and stacked on a
+        // phone: these four pickers are the whole screen, so they get room.
+        LayoutBuilder(
+          builder: (context, constraints) {
+            const gap = 16.0;
+            final columns = constraints.maxWidth >= 900 ? 2 : 1;
+            final width = columns == 1
+                ? constraints.maxWidth
+                : (constraints.maxWidth - gap) / 2;
+            return Wrap(
+              spacing: gap,
+              runSpacing: gap,
               children: [
-                Text(
-                  row.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
-                    color: t.text,
+                SizedBox(
+                  width: width,
+                  child: _picker<String>(
+                    t,
+                    step: 1,
+                    label: 'Class',
+                    icon: Icons.class_rounded,
+                    value: classValue,
+                    hint: hint(classesAsync, 'Select class', 'Loading classes…'),
+                    items: [
+                      for (final c in classes) ('${c['id']}', '${c['name']}'),
+                    ],
+                    onChanged: (v) => _reselect(() {
+                      _classId = v;
+                      _className = v == null
+                          ? ''
+                          : '${classes.firstWhere((c) => '${c['id']}' == v, orElse: () => const {'name': ''})['name']}';
+                      // A new class invalidates the teacher and, through them,
+                      // the subject: neither is guaranteed to exist for it.
+                      _teacherId = null;
+                      _teacherName = null;
+                      _subjectName = null;
+                    }),
                   ),
                 ),
-                if (row.roll.isNotEmpty)
-                  Text(
-                    row.roll,
-                    style: TextStyle(fontSize: 10.5, color: t.grayLt),
+                SizedBox(
+                  width: width,
+                  child: _picker<String>(
+                    t,
+                    step: 2,
+                    label: 'Teacher Name',
+                    icon: Icons.person_rounded,
+                    value: teacherValue,
+                    enabled: classChosen,
+                    hint: !classChosen
+                        ? 'Choose a class first'
+                        : hint(
+                            teachersAsync,
+                            'Select teacher',
+                            'Loading teachers…',
+                          ),
+                    items: [for (final x in teachers) (x.id, x.name)],
+                    onChanged: (v) => _reselect(() {
+                      _teacherId = v;
+                      _teacherName = v == null
+                          ? null
+                          : teachers
+                                .firstWhere(
+                                  (x) => x.id == v,
+                                  orElse: () =>
+                                      const CmrTeacher(id: '', name: ''),
+                                )
+                                .name;
+                      // The subject list belongs to the teacher, so a change
+                      // here clears it.
+                      _subjectName = null;
+                    }),
                   ),
+                ),
+                SizedBox(
+                  width: width,
+                  child: _picker<String>(
+                    t,
+                    step: 3,
+                    label: 'Subject',
+                    icon: Icons.menu_book_rounded,
+                    value: subjectValue,
+                    enabled: teacherChosen,
+                    hint: !classChosen
+                        ? 'Choose a class first'
+                        : !teacherChosen
+                        ? 'Choose a teacher first'
+                        : hint(
+                            subjectsAsync,
+                            'Select subject',
+                            'Loading subjects…',
+                          ),
+                    items: [for (final s in subjects) (s, s)],
+                    onChanged: (v) => _reselect(() => _subjectName = v),
+                  ),
+                ),
+                SizedBox(
+                  width: width,
+                  child: _picker<String>(
+                    t,
+                    step: 4,
+                    label: 'Month',
+                    icon: Icons.calendar_month_rounded,
+                    value: _month,
+                    hint: 'Select month',
+                    items: [
+                      for (final m in _monthOptions) (m, cmrMonthLabel(m)),
+                    ],
+                    onChanged: (v) => _reselect(
+                      () => _month = v ?? cmrMonthKey(DateTime.now()),
+                    ),
+                  ),
+                ),
               ],
-            ),
-            _wName,
-            leading: true,
-          ),
-          for (var i = 0; i < cmrTestCount; i++) ...[
-            box(_numField(draft.testTotal[i]), _wScore),
-            box(_numField(draft.testObtained[i]), _wScore),
-          ],
-          box(_numField(draft.attendanceTotal), _wScore),
-          box(_numField(draft.attendanceObtained), _wScore),
-          box(_numField(draft.presentationTotal), _wScore),
-          box(_numField(draft.presentationObtained), _wScore),
-          box(_numField(draft.assignmentTotal), _wScore),
-          box(_numField(draft.assignmentObtained), _wScore),
-          box(
-            _TriToggle(
-              value: draft.copyChecked,
-              yesLabel: 'check',
-              noLabel: 'un check',
-              onChanged: (v) => setState(() => draft.copyChecked = v),
-            ),
-            _wFlag,
-          ),
-          box(
-            _TriToggle(
-              value: draft.homeworkFair,
-              yesLabel: 'fair',
-              noLabel: 'un fair',
-              onChanged: (v) => setState(() => draft.homeworkFair = v),
-            ),
-            _wFlag,
-          ),
-          box(
-            _TriToggle(
-              value: draft.responsive,
-              yesLabel: 'Yes',
-              noLabel: 'No',
-              onChanged: (v) => setState(() => draft.responsive = v),
-            ),
-            _wFlag,
-          ),
-          box(
-            TextField(
-              controller: draft.remarks,
-              style: const TextStyle(fontSize: 12),
-              decoration: const InputDecoration(
-                isDense: true,
-                border: InputBorder.none,
-                hintText: 'Remarks',
-              ),
-            ),
-            _wRemarks,
-            leading: true,
-          ),
-        ],
-      ),
+            );
+          },
+        ),
+        if (classChosen) _scopeNote(t, scope, teachersAsync, subjectsAsync),
+      ],
     );
   }
 
-  Widget _numField(TextEditingController controller) => TextField(
-    controller: controller,
-    textAlign: TextAlign.center,
-    keyboardType: const TextInputType.numberWithOptions(decimal: true),
-    // Only a number can be typed, so a stray letter can never turn into a
-    // silently-dropped value at save time.
-    inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
-    style: const TextStyle(fontSize: 12),
-    decoration: const InputDecoration(
-      isDense: true,
-      border: InputBorder.none,
-      contentPadding: EdgeInsets.zero,
-      hintText: '—',
-    ),
-  );
-}
-
-/// The mutable edit state for one student's line.
-class _RowDraft {
-  _RowDraft.from(CmrRecord? saved)
-    : testTotal = [
-        for (var i = 0; i < cmrTestCount; i++)
-          TextEditingController(text: _fmt(saved?.tests[i].total)),
-      ],
-      testObtained = [
-        for (var i = 0; i < cmrTestCount; i++)
-          TextEditingController(text: _fmt(saved?.tests[i].obtained)),
-      ],
-      attendanceTotal = TextEditingController(
-        text: _fmt(saved?.attendance.total),
-      ),
-      attendanceObtained = TextEditingController(
-        text: _fmt(saved?.attendance.obtained),
-      ),
-      presentationTotal = TextEditingController(
-        text: _fmt(saved?.presentation.total),
-      ),
-      presentationObtained = TextEditingController(
-        text: _fmt(saved?.presentation.obtained),
-      ),
-      assignmentTotal = TextEditingController(
-        text: _fmt(saved?.assignment.total),
-      ),
-      assignmentObtained = TextEditingController(
-        text: _fmt(saved?.assignment.obtained),
-      ),
-      remarks = TextEditingController(text: saved?.remarks ?? ''),
-      copyChecked = saved?.copyChecked,
-      homeworkFair = saved?.homeworkFair,
-      responsive = saved?.responsive;
-
-  final List<TextEditingController> testTotal;
-  final List<TextEditingController> testObtained;
-  final TextEditingController attendanceTotal;
-  final TextEditingController attendanceObtained;
-  final TextEditingController presentationTotal;
-  final TextEditingController presentationObtained;
-  final TextEditingController assignmentTotal;
-  final TextEditingController assignmentObtained;
-  final TextEditingController remarks;
-
-  bool? copyChecked;
-  bool? homeworkFair;
-  bool? responsive;
-
-  /// Whole numbers print without a trailing `.0` so a re-opened sheet looks
-  /// like what the teacher typed.
-  static String _fmt(double? v) {
-    if (v == null) return '';
-    return v == v.roundToDouble() ? v.toInt().toString() : v.toString();
-  }
-
-  static double? _parse(TextEditingController c) {
-    final text = c.text.trim();
-    if (text.isEmpty) return null;
-    return double.tryParse(text);
-  }
-
-  CmrScore _score(TextEditingController total, TextEditingController obtained) =>
-      CmrScore(total: _parse(total), obtained: _parse(obtained));
-
-  CmrRecord toRecord({
-    required String id,
-    required String schoolId,
-    required CmrSheetKey key,
-    required String className,
-    required String teacherName,
-    required String subjectName,
-    required String studentId,
-    required String studentName,
-    required String rollNo,
-    required int serialNo,
-  }) => CmrRecord(
-    id: id,
-    schoolId: schoolId,
-    classId: key.classId,
-    className: className,
-    month: key.month,
-    teacherName: teacherName,
-    subjectName: subjectName,
-    studentId: studentId,
-    studentName: studentName,
-    rollNo: rollNo,
-    serialNo: serialNo,
-    tests: [
-      for (var i = 0; i < cmrTestCount; i++)
-        _score(testTotal[i], testObtained[i]),
-    ],
-    attendance: _score(attendanceTotal, attendanceObtained),
-    presentation: _score(presentationTotal, presentationObtained),
-    assignment: _score(assignmentTotal, assignmentObtained),
-    copyChecked: copyChecked,
-    homeworkFair: homeworkFair,
-    responsive: responsive,
-    remarks: remarks.text.trim(),
-    updatedAt: DateTime.now(),
-  );
-
-  void dispose() {
-    for (final c in [
-      ...testTotal,
-      ...testObtained,
-      attendanceTotal,
-      attendanceObtained,
-      presentationTotal,
-      presentationObtained,
-      assignmentTotal,
-      assignmentObtained,
-      remarks,
-    ]) {
-      c.dispose();
-    }
-  }
-}
-
-/// Two-chip yes/no control with a real "not set" state: tapping the selected
-/// chip clears it, so a teacher can undo a mis-tap instead of being forced
-/// into one of the two answers.
-class _TriToggle extends StatelessWidget {
-  const _TriToggle({
-    required this.value,
-    required this.yesLabel,
-    required this.noLabel,
-    required this.onChanged,
-  });
-
-  final bool? value;
-  final String yesLabel;
-  final String noLabel;
-  final ValueChanged<bool?> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = Theme.of(context).extension<AppTokens>()!;
-
-    Widget chip(String label, bool option) {
-      final selected = value == option;
-      final tone = option ? t.green : t.red;
-      return Expanded(
-        child: InkWell(
-          onTap: () => onChanged(selected ? null : option),
-          borderRadius: BorderRadius.circular(t.radiusSm),
-          child: Container(
-            height: 26,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: selected ? tone.withValues(alpha: .14) : Colors.transparent,
-              border: Border.all(color: selected ? tone : t.border),
-              borderRadius: BorderRadius.circular(t.radiusSm),
-            ),
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 9.5,
-                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                color: selected ? tone : t.gray,
-              ),
-            ),
-          ),
+  /// One large numbered picker. Bigger type and hit area than a table filter —
+  /// these four choices are the screen's entire job.
+  Widget _picker<T>(
+    AppTokens t, {
+    required int step,
+    required String label,
+    required IconData icon,
+    required T? value,
+    required String hint,
+    required List<(T, String)> items,
+    required ValueChanged<T?> onChanged,
+    bool enabled = true,
+  }) {
+    return DropdownButtonFormField<T?>(
+      // `initialValue` is only read on the first build, so without a key tied
+      // to it the control keeps showing a stale selection when the cascade
+      // resets it from outside.
+      key: ValueKey('$label:$value:${items.length}'),
+      initialValue: value,
+      isExpanded: true,
+      style: TextStyle(fontSize: 15.5, color: t.text),
+      icon: Icon(Icons.expand_more_rounded, size: 22, color: t.grayLt),
+      decoration: InputDecoration(
+        labelText: '$step. $label',
+        prefixIcon: Icon(icon, size: 21, color: enabled ? t.royal : t.grayLt),
+        prefixIconConstraints: const BoxConstraints(minWidth: 48),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 14,
+          vertical: 20,
         ),
-      );
-    }
+      ),
+      items: [
+        DropdownMenuItem<T?>(
+          value: null,
+          child: Text(hint, style: TextStyle(color: t.grayLt)),
+        ),
+        for (final (v, text) in items)
+          DropdownMenuItem<T?>(
+            value: v,
+            child: Text(text, overflow: TextOverflow.ellipsis),
+          ),
+      ],
+      onChanged: enabled ? onChanged : null,
+    );
+  }
 
-    return Row(
-      children: [chip(yesLabel, true), const SizedBox(width: 4), chip(noLabel, false)],
+  /// Says plainly whether the teacher/subject lists are really scoped to the
+  /// class, or are the full lists because nothing is assigned — an unfiltered
+  /// dropdown must never be mistaken for a filtered one.
+  Widget _scopeNote(
+    AppTokens t,
+    ({String classId, String className}) scope,
+    AsyncValue<List<CmrTeacher>> teachersAsync,
+    AsyncValue<List<String>> subjectsAsync,
+  ) {
+    final assigned =
+        ref.watch(cmrClassHasAssignmentsProvider(scope)).valueOrNull ?? true;
+    final failed = teachersAsync.hasError || subjectsAsync.hasError;
+    final text = failed
+        ? 'Some pickers could not load their options — showing everything '
+              'available.'
+        : assigned
+        ? 'Teachers and subjects are filtered to what is assigned to '
+              '$_className.'
+        : 'No teaching assignments are recorded for $_className, so all staff '
+              'and subjects are listed.';
+    return Padding(
+      padding: const EdgeInsets.only(top: 14),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(
+            failed || !assigned
+                ? Icons.info_outline_rounded
+                : Icons.filter_alt_rounded,
+            size: 15,
+            color: failed || !assigned ? t.amber : t.gray,
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(text, style: TextStyle(fontSize: 12, color: t.gray)),
+          ),
+        ],
+      ),
     );
   }
 }
