@@ -56,7 +56,9 @@ Deno.serve(async (request) => {
   if (error || !created.user) return new Response(JSON.stringify({ error: error?.message ?? 'Could not create login account' }), { status: 400, headers })
 
   const profile = { id: created.user.id, school_id: staff.school_id, full_name: staff.full_name, email: staff.email, role: 'teacher', needs_password_change: true }
-  const { error: profileError } = await admin.from('profiles').insert(profile)
+  // Some projects have an auth.users trigger which has already created this
+  // profile row. Upsert keeps provisioning idempotent in both configurations.
+  const { error: profileError } = await admin.from('profiles').upsert(profile, { onConflict: 'id' })
   if (!profileError) {
     const { error: linkError } = await admin.from('staff').update({ profile_id: created.user.id }).eq('id', staff.id)
     if (!linkError) return new Response(JSON.stringify({ email: staff.email, profileId: created.user.id }), { status: 201, headers })

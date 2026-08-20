@@ -72,7 +72,9 @@ Deno.serve(async (request) => {
     role: 'student',
     needs_password_change: true,
   }
-  const { error: insertError } = await admin.from('profiles').insert(profile)
+  // An auth.users trigger may already have created a profile row. Upsert is
+  // safe for both triggered and non-triggered projects.
+  const { error: insertError } = await admin.from('profiles').upsert(profile, { onConflict: 'id' })
   if (!insertError) {
     const { error: linkError } = await admin.from('students').update({
       profile_id: created.user.id,
