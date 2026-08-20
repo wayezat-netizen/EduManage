@@ -12,6 +12,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../attendance/domain/entities/student_attendance.dart';
 import '../../../attendance/presentation/controllers/attendance_providers.dart';
+import '../../../students/domain/entities/student.dart';
+import '../../../students/presentation/controllers/student_providers.dart'
+    as students;
 import '../../../teachers/presentation/controllers/staff_list_controller.dart';
 import '../../domain/entities/exam.dart';
 import '../../domain/entities/grade_scale.dart';
@@ -219,9 +222,20 @@ final classPerformanceProvider = FutureProvider.autoDispose
       // ── One pass over the register ──────────────────────────────────────
       final attendance = await _tallyAttendance(ref, args.classId, period);
 
-      // The register is the roster of record — it carries roll numbers, which
-      // marks do not. Students that only appear in the marks still get a line.
+      // The Students directory is the roster of record. Attendance records are
+      // created only after a teacher marks a day, so using them as the roster
+      // would leave this report blank for a new or unmarked class.
+      final enrolledStudents = await ref.watch(students.studentsProvider.future);
+      final studentsById = <String, Student>{
+        for (final student in enrolledStudents)
+          if (student.classId == args.classId)
+            student.id: student,
+      };
+
+      // Attendance and marks also contribute their students to preserve
+      // historical report rows when a student is moved after a term ends.
       final studentIds = <String>{
+        ...studentsById.keys,
         ...attendance.names.keys,
         ...namesFromMarks.keys,
       };
@@ -230,8 +244,12 @@ final classPerformanceProvider = FutureProvider.autoDispose
         for (final id in studentIds)
           PerformanceRow(
             studentId: id,
-            studentName: attendance.names[id] ?? namesFromMarks[id] ?? id,
-            rollNo: attendance.rollNos[id] ?? '',
+            studentName:
+                studentsById[id]?.displayName ??
+                attendance.names[id] ??
+                namesFromMarks[id] ??
+                id,
+            rollNo: studentsById[id]?.rollNumber ?? attendance.rollNos[id] ?? '',
             marksBySubject: {
               for (final entry in (marksByStudent[id] ?? const {}).entries)
                 entry.key:
@@ -242,13 +260,17 @@ final classPerformanceProvider = FutureProvider.autoDispose
           ),
       ]..sort((a, b) => a.studentName.compareTo(b.studentName));
 
+      final className =
+          exams.isNotEmpty
+              ? exams.first.className
+              : studentsById.values.firstOrNull?.className ??
+                    attendance.className;
+
       return ClassPerformance(
-        className: exams.isNotEmpty
-            ? exams.first.className
-            : attendance.className,
+        className: className,
         classTeacherName: await _classTeacherName(
           ref,
-          exams.isNotEmpty ? exams.first.className : attendance.className,
+          className,
         ),
         period: period,
         subjects: subjects,

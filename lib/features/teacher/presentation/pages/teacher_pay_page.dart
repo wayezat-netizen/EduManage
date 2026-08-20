@@ -320,7 +320,7 @@ class _PayViewState extends ConsumerState<_PayView> {
   void _showIncrementDetail(_IncrementRecord r) {
     showDialog<void>(
       context: context,
-      builder: (_) => AppDialog(
+      builder: (dialogContext) => AppDialog(
         title: 'Increment Detail — ${r.date}',
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -336,7 +336,11 @@ class _PayViewState extends ConsumerState<_PayView> {
           ],
         ),
         actions: [
-          AppButton(label: 'Close', variant: AppButtonVariant.text, onPressed: () => Navigator.pop(context)),
+          AppButton(
+            label: 'Close',
+            variant: AppButtonVariant.text,
+            onPressed: () => Navigator.of(dialogContext).pop(),
+          ),
         ],
       ),
     );
@@ -345,7 +349,7 @@ class _PayViewState extends ConsumerState<_PayView> {
   Future<void> _showPayslip(_PayoutRecord r) async {
     await showDialog<void>(
       context: context,
-      builder: (_) => AppDialog(
+      builder: (dialogContext) => AppDialog(
         title: 'Pay Slip — ${r.month}',
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -368,7 +372,11 @@ class _PayViewState extends ConsumerState<_PayView> {
             variant: AppButtonVariant.ghost,
             onPressed: () => guardedAction(context, () => _downloadPayslip(r), failureMessage: 'Could not download the payslip'),
           ),
-          AppButton(label: 'Close', variant: AppButtonVariant.text, onPressed: () => Navigator.pop(context)),
+          AppButton(
+            label: 'Close',
+            variant: AppButtonVariant.text,
+            onPressed: () => Navigator.of(dialogContext).pop(),
+          ),
         ],
       ),
     );

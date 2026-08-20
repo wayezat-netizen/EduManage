@@ -4,6 +4,11 @@ import '../entities/message.dart';
 import '../entities/message_thread.dart';
 
 abstract class MessageRepository {
+  /// The front-office admin a teacher can message. Remote implementations
+  /// resolve this to a real `profiles.id` UUID; demo implementations return
+  /// the local demo admin.
+  Future<Either<String, ({String id, String name})>> findAdminContact();
+
   /// Finds the existing thread between the two parties, or creates one.
   Future<Either<String, MessageThread>> getOrCreateThread({
     required String partyAId,

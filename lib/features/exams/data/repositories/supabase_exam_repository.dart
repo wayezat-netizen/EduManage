@@ -28,8 +28,17 @@ class SupabaseExamRepository implements ExamRepository {
   /// sets one, otherwise read from its name (ECE and 1–5 junior, 6–8 middle,
   /// 9–12 board) so the exam calendar works on the school's real sections.
   static String _curriculumOf(String? stored, String name) {
-    // Legacy rows store title case ('Cambridge'); ids are canonical lowercase.
-    if (stored != null && stored.isNotEmpty) return stored.toLowerCase();
+    // Only canonical values are trustworthy. The live import labelled every
+    // section `Matric`, including 6–8 and 11–12, so treating every non-empty
+    // value as a curriculum prevented Start Term from creating the real Board
+    // exams for 9-A/9-B/10-A/10-B.
+    final normalized = stored?.trim().toLowerCase();
+    if (normalized == CurriculumType.junior ||
+        normalized == CurriculumType.middle ||
+        normalized == CurriculumType.board ||
+        normalized == CurriculumType.cambridge) {
+      return normalized!;
+    }
     final key = name.toLowerCase();
     if (key.contains('ece')) return CurriculumType.junior;
     final grade = int.tryParse(

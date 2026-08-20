@@ -16,46 +16,36 @@ class SupabaseTimetableRepository implements TimetableRepository {
   SupabaseTimetableRepository(this._client);
   final SupabaseClient _client;
 
-  static const _periods = [
-    ('08:00', '08:45'),
-    ('08:50', '09:35'),
-    ('09:40', '10:25'),
-    ('11:00', '11:45'),
-    ('11:50', '12:35'),
-    ('13:30', '14:15'),
-  ];
-  static const _weekdays = [1, 2, 3, 4, 5];
-
   static const _selectWithJoins =
-      '*, classes!subjects_class_id_fkey(name), staff!subjects_teacher_id_fkey(id, full_name)';
+      'id, class_id, weekday, start_time, end_time, room, '
+      'subjects!timetable_slots_subject_id_fkey(name), '
+      'staff!timetable_slots_teacher_id_fkey(id, full_name)';
 
   List<TimetableSlot> _buildSlots(List<Map<String, dynamic>> rows) {
     final slots = <TimetableSlot>[];
-    var i = 0;
     for (final r in rows) {
       final staff = r['staff'] as Map<String, dynamic>?;
+      final subject = r['subjects'] as Map<String, dynamic>?;
       final teacherId = staff?['id'] as String?;
       final teacherName = staff?['full_name'] as String?;
-      // Subject with no teacher assigned yet can't be placed on a timetable.
-      if (teacherId == null || teacherName == null) continue;
-
-      final weekday = _weekdays[i % _weekdays.length];
-      final (start, end) = _periods[i % _periods.length];
+      final subjectName = subject?['name'] as String?;
+      if (teacherId == null || teacherName == null || subjectName == null) {
+        continue;
+      }
 
       slots.add(
         TimetableSlot(
-          id: 'slot-${r['id']}',
+          id: r['id'] as String,
           classId: r['class_id'] as String,
-          weekday: weekday,
-          startTime: start,
-          endTime: end,
-          subjectName: r['name'] as String,
+          weekday: r['weekday'] as int,
+          startTime: r['start_time'].toString(),
+          endTime: r['end_time'].toString(),
+          subjectName: subjectName,
           teacherId: teacherId,
           teacherName: teacherName,
-          room: 'Room ${101 + (i % 3)}',
+          room: r['room'] as String? ?? '',
         ),
       );
-      i++;
     }
     return slots;
   }
@@ -66,11 +56,12 @@ class SupabaseTimetableRepository implements TimetableRepository {
   ) async {
     try {
       final rows = await _client
-          .from('subjects')
+        .from('timetable_slots')
           .select(_selectWithJoins)
           .eq('class_id', classId)
           .isFilter('deleted_at', null)
-          .order('name');
+        .order('weekday')
+        .order('start_time');
       return Right(_buildSlots((rows as List).cast<Map<String, dynamic>>()));
     } catch (e) {
       return Left(ServerFailure(e.toString()));
@@ -83,11 +74,12 @@ class SupabaseTimetableRepository implements TimetableRepository {
   ) async {
     try {
       final rows = await _client
-          .from('subjects')
+        .from('timetable_slots')
           .select(_selectWithJoins)
           .eq('teacher_id', teacherId)
           .isFilter('deleted_at', null)
-          .order('name');
+        .order('weekday')
+        .order('start_time');
       return Right(_buildSlots((rows as List).cast<Map<String, dynamic>>()));
     } catch (e) {
       return Left(ServerFailure(e.toString()));

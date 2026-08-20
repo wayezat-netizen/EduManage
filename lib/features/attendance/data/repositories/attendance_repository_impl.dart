@@ -159,8 +159,11 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
     final students = await _remote.client
         .from(Tables.students)
         .select('id, full_name, roll_no')
-        .eq('section_id', classId)
-        .eq('status', 'active')
+        // Support both live placement conventions; see the equivalent Marks
+        // Entry query. Existing student rows must stay visible for testing and
+        // for taking attendance even when their legacy placement is in
+        // `class_id`.
+        .or('section_id.eq.$classId,class_id.eq.$classId')
         .isFilter('deleted_at', null)
         .order('roll_no');
     final attendance = await _remote.client
@@ -198,8 +201,7 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
     final students = await _remote.client
         .from(Tables.students)
         .select('id, full_name, roll_no')
-        .eq('section_id', classId)
-        .eq('status', 'active')
+        .or('section_id.eq.$classId,class_id.eq.$classId')
         .isFilter('deleted_at', null)
         .order('roll_no');
     final attendance = await _remote.client

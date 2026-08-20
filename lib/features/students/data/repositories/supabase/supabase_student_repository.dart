@@ -61,9 +61,12 @@ class SupabaseStudentRepository implements StudentRepository {
       gender: row['gender'] as String?,
       dateOfBirth: _date(row['date_of_birth']),
       rollNumber: row['roll_no']?.toString(),
-      // The roster unit (a `sections` row) is the app's "class".
-      classId: row['section_id'] as String?,
-      className: section?['name'] as String?,
+      // The roster unit (a `sections` row) is the app's "class". Older live
+      // admissions stored that same id in `class_id`, so retain it as a
+      // fallback instead of rendering an otherwise valid student as unplaced.
+      classId: row['section_id'] as String? ?? row['class_id'] as String?,
+      className:
+          section?['name'] as String? ?? schoolClass?['name'] as String?,
       // The coarser `classes` grouping is the app's "section".
       sectionId: row['class_id'] as String?,
       sectionName:

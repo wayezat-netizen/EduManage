@@ -9,8 +9,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/widgets.dart';
-import '../../../attendance/data/repositories/mock/mock_attendance_data.dart'
-    as roster;
+import '../../../school_setup/domain/entities/school_class.dart';
+import '../../../school_setup/domain/entities/section.dart';
+import '../../../school_setup/presentation/controllers/class_providers.dart';
+import '../../../school_setup/presentation/controllers/section_providers.dart'
+    as school_setup;
 import '../../data/repositories/mock/mock_student_data.dart';
 import '../../domain/entities/student.dart';
 import '../../domain/repositories/student_repository.dart';
@@ -23,38 +26,6 @@ class _ClassGroup {
   final List<String> classIds;
   const _ClassGroup(this.title, this.classIds);
 }
-
-const _classGroups = [
-  _ClassGroup('Girls Campus - ECE & Primary', [
-    'g-ece-1',
-    'g-ece-2',
-    'g-ece-3',
-    'g-class-1',
-    'g-class-2',
-    'g-class-3',
-    'g-class-4',
-    'g-class-5',
-  ]),
-  _ClassGroup('Girls Campus - Middle & Secondary (SSC)', [
-    'g-class-6',
-    'g-class-7',
-    'g-class-8',
-    'g-class-9a',
-    'g-class-9b',
-    'g-class-10a',
-    'g-class-10b',
-  ]),
-  _ClassGroup('Girls Campus - Higher Secondary (HSSC)', [
-    'g-class-11',
-    'g-class-12',
-  ]),
-  _ClassGroup('Boys Campus - Middle & SSC', [
-    'b-class-6',
-    'b-class-7',
-    'b-class-8',
-    'b-class-9',
-  ]),
-];
 
 class StudentsOverviewPage extends ConsumerStatefulWidget {
   const StudentsOverviewPage({super.key, this.statusFilter, this.initialQuery});
@@ -112,12 +83,18 @@ class _StudentsOverviewPageState extends ConsumerState<StudentsOverviewPage> {
   @override
   Widget build(BuildContext context) {
     final students = ref.watch(studentsProvider);
+    // This is deliberately the same School Setup source as the Classes page.
+    // A student directory must never keep a separate hard-coded class list.
+    final schoolClasses = ref.watch(classesProvider).valueOrNull ?? const <SchoolClass>[];
+    final schoolSections =
+        ref.watch(school_setup.sectionsProvider).valueOrNull ??
+        const <Section>[];
     final filter = widget.statusFilter;
     final t = Theme.of(context).extension<AppTokens>()!;
 
     String? currentClassName;
     if (_classId != null) {
-      final match = roster.seedClasses.where((c) => c.id == _classId);
+      final match = schoolClasses.where((c) => c.id == _classId);
       currentClassName = match.isNotEmpty
           ? match.first.name
           // Database-backed rosters carry the name on the student row.
@@ -275,7 +252,7 @@ class _StudentsOverviewPageState extends ConsumerState<StudentsOverviewPage> {
                 return _StudentTable(rows: rows, statusFilter: null);
               }
 
-              return _buildSectionsGrid(all, t);
+              return _buildSectionsGrid(all, schoolClasses, schoolSections, t);
             },
           ),
         ],
@@ -283,63 +260,56 @@ class _StudentsOverviewPageState extends ConsumerState<StudentsOverviewPage> {
     );
   }
 
-  /// The campus/stage groupings shown as cards.
-  ///
-  /// Offline these are the fixed [_classGroups] over the seeded class ids.
-  /// Against the school database the class ids are real `sections` uuids, so
-  /// the groups come from the `classes` → `sections` catalogue — every class
-  /// is listed, including ones that hold no students yet. Only if that
-  /// catalogue is unavailable do we fall back to deriving the groups from the
-  /// roster (which can only show classes that already have students).
-  List<_ClassGroup> _groupsFor(List<Student> students) {
-    final knownIds = {for (final g in _classGroups) ...g.classIds};
-    final hasSeedIds = students.any(
-      (s) => s.classId != null && knownIds.contains(s.classId),
-    );
-    if (hasSeedIds) return _classGroups;
-
-    final catalog = ref.watch(classSectionsProvider).valueOrNull;
-    if (catalog != null && catalog.isNotEmpty) {
-      return [
-        for (final c in catalog)
-          _ClassGroup(c.name, [for (final s in c.sections) s.id]),
-      ];
+  /// Builds the directory from School Setup's sections and classes, including
+  /// classes with no enrolled student yet (such as ECE I).
+  List<_ClassGroup> _groupsFor(
+    List<SchoolClass> classes,
+    List<Section> sections,
+  ) {
+    final sectionNames = {for (final section in sections) section.id: section.name};
+    final byGroup = <String, List<SchoolClass>>{};
+    for (final schoolClass in classes) {
+      if (schoolClass.isLocked) continue;
+      final group = schoolClass.sectionName ??
+          sectionNames[schoolClass.sectionId] ??
+          schoolClass.department ??
+          'Classes';
+      byGroup.putIfAbsent(group, () => <SchoolClass>[]).add(schoolClass);
     }
-
-    final byGroup = <String, List<String>>{};
-    final seen = <String>{};
-    for (final s in students) {
-      if (s.status != StudentStatus.active || s.classId == null) continue;
-      if (!seen.add(s.classId!)) continue;
-      byGroup
-          .putIfAbsent(s.sectionName ?? 'Classes', () => <String>[])
-          .add(s.classId!);
-    }
-    final titles = byGroup.keys.toList()..sort();
+    final titles = byGroup.keys.toList()..sort(_compareAcademicNames);
     return [
-      for (final title in titles) _ClassGroup(title, byGroup[title]!..sort()),
+      for (final title in titles)
+        _ClassGroup(
+          title,
+          (byGroup[title]!..sort((a, b) => _compareAcademicNames(a.name, b.name)))
+              .map((schoolClass) => schoolClass.id)
+              .toList(),
+        ),
     ];
   }
 
-  Widget _buildSectionsGrid(List<Student> allStudents, AppTokens t) {
+  Widget _buildSectionsGrid(
+    List<Student> allStudents,
+    List<SchoolClass> schoolClasses,
+    List<Section> schoolSections,
+    AppTokens t,
+  ) {
     final studentCounts = <String, int>{};
+    for (final schoolClass in schoolClasses) {
+      studentCounts[schoolClass.id] = schoolClass.studentCount;
+    }
     for (final s in allStudents) {
       if (s.status == StudentStatus.active && s.classId != null) {
         studentCounts[s.classId!] = (studentCounts[s.classId!] ?? 0) + 1;
       }
     }
     final classNames = {
-      for (final c in roster.seedClasses) c.id: c.name,
-      // Sections with no students get their name from the catalogue.
-      for (final c
-          in ref.watch(classSectionsProvider).valueOrNull ??
-              const <ClassSections>[])
-        for (final s in c.sections) s.id: s.name,
+      for (final schoolClass in schoolClasses) schoolClass.id: schoolClass.name,
       // Real class names win — the roster may be coming from the database.
       for (final s in allStudents)
         if (s.classId != null && s.className != null) s.classId!: s.className!,
     };
-    final groups = _groupsFor(allStudents);
+    final groups = _groupsFor(schoolClasses, schoolSections);
 
     // A Wrap rather than a fixed-extent GridView: each card sizes to the number
     // of classes it holds, so no group is clipped and — crucially — no card
@@ -459,6 +429,25 @@ class _StudentsOverviewPageState extends ConsumerState<StudentsOverviewPage> {
     );
   }
 }
+
+/// Alphabetical order puts Grade 10 before Grade 6. Keep ECE first, then
+/// compare the first grade number so the directory follows the academic order.
+int _compareAcademicNames(String a, String b) {
+  final aEce = a.toLowerCase().contains('ece');
+  final bEce = b.toLowerCase().contains('ece');
+  if (aEce != bEce) return aEce ? -1 : 1;
+  final aNumber = _academicNumber(a);
+  final bNumber = _academicNumber(b);
+  if (aNumber != null && bNumber != null && aNumber != bNumber) {
+    return aNumber.compareTo(bNumber);
+  }
+  if (aNumber != null && bNumber == null) return -1;
+  if (aNumber == null && bNumber != null) return 1;
+  return a.compareTo(b);
+}
+
+int? _academicNumber(String value) =>
+    int.tryParse(RegExp(r'\d+').firstMatch(value)?.group(0) ?? '');
 
 class _StudentTable extends ConsumerWidget {
   const _StudentTable({required this.rows, this.statusFilter});

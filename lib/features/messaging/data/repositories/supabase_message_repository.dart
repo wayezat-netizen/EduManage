@@ -33,6 +33,31 @@ class SupabaseMessageRepository implements MessageRepository {
     }
   }
 
+  @override
+  Future<Either<String, ({String id, String name})>> findAdminContact() async {
+    try {
+      final rows = await _client
+          .from('profiles')
+          .select('id, full_name')
+          .eq('role', 'admin')
+          .limit(1);
+      if (rows.isEmpty) {
+        return const Left(
+          'No admin profile is available for this school. Add an admin user in Supabase first.',
+        );
+      }
+      final admin = rows.first;
+      return Right((
+        id: admin['id'] as String,
+        name: (admin['full_name'] as String?)?.trim().isNotEmpty == true
+            ? admin['full_name'] as String
+            : 'Front Office',
+      ));
+    } catch (e) {
+      return Left(e.toString());
+    }
+  }
+
   MessageThread _mapThread(Map<String, dynamic> r) {
     return MessageThread(
       id: r['id'] as String,

@@ -15,8 +15,8 @@ import '../../../../core/constants/app_constants.dart';
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/widgets/widgets.dart';
-import '../../../attendance/data/repositories/mock/mock_attendance_data.dart'
-    as roster;
+import '../../../students/presentation/controllers/student_providers.dart'
+    as students;
 import '../../../exams/domain/entities/academic_calendar.dart';
 import '../../../exams/domain/entities/report_period.dart';
 import '../../../exams/presentation/controllers/class_performance_providers.dart';
@@ -25,6 +25,16 @@ import '../../../exams/presentation/exam_format.dart';
 
 /// The month dropdown's "no month" entry — the whole term.
 const _wholeTerm = 'term';
+
+/// Derive the curriculum from the grade in a roster class name.
+String _curriculumFromSectionName(String name) {
+  final match = RegExp(r'(\d+)').firstMatch(name);
+  final grade = match == null ? 0 : int.tryParse(match.group(1)!) ?? 0;
+  if (grade <= 5) return CurriculumType.junior;
+  if (grade <= 8) return CurriculumType.middle;
+  if (grade <= 10) return CurriculumType.board;
+  return CurriculumType.cambridge;
+}
 
 class PerformanceQuickCard extends ConsumerStatefulWidget {
   const PerformanceQuickCard({super.key});
@@ -45,19 +55,26 @@ class _PerformanceQuickCardState extends ConsumerState<PerformanceQuickCard> {
   /// Set by Get Result — until then nothing is computed: the aggregation reads
   /// the whole term's register and every exam's marks, which is not work to do
   /// on every dashboard load.
-  ClassPerformanceArgs? _args;
+  ({
+    String curriculumType,
+    String classId,
+    String termId,
+    DateTime? month,
+  })? _args;
 
-  List<String> get _classIds => [
-    for (final c in roster.seedClasses)
-      if (c.curriculumType == _curriculum) c.id,
-  ];
+  List<({String id, String name})> _classesFor(
+    List<Map<String, dynamic>> classOptions,
+  ) => [
+    for (final option in classOptions)
+      if (_curriculumFromSectionName(option['name'] as String) == _curriculum)
+        (id: option['id'] as String, name: option['name'] as String),
+  ]..sort((a, b) => a.name.compareTo(b.name));
 
   /// The class actually in effect: the selection when it still belongs to the
   /// chosen section, otherwise that section's first class.
-  String? get _effectiveClassId {
-    final ids = _classIds;
-    if (ids.isEmpty) return null;
-    return ids.contains(_classId) ? _classId : ids.first;
+  String? _effectiveClassId(List<({String id, String name})> classes) {
+    if (classes.isEmpty) return null;
+    return classes.any((c) => c.id == _classId) ? _classId : classes.first.id;
   }
 
   Term? _effectiveTerm(List<Term> terms) {
@@ -69,6 +86,7 @@ class _PerformanceQuickCardState extends ConsumerState<PerformanceQuickCard> {
   Widget build(BuildContext context) {
     final t = Theme.of(context).extension<AppTokens>()!;
     final terms = ref.watch(termsProvider);
+    final classesAsync = ref.watch(students.populatedClassesListProvider);
 
     return AppCard(
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
@@ -89,12 +107,16 @@ class _PerformanceQuickCardState extends ConsumerState<PerformanceQuickCard> {
                 ),
               ),
               const SizedBox(height: 8),
-              ...terms.when(
-                loading: () => [const _RailNote('Loading the calendar…')],
-                error: (e, _) => [
-                  const _RailNote('Could not load the academic calendar.'),
-                ],
-                data: (list) => _pickers(list),
+              ...classesAsync.when(
+                loading: () => [const _RailNote('Loading classes…')],
+                error: (e, _) => [const _RailNote('Could not load classes.')],
+                data: (classOptions) => terms.when(
+                  loading: () => [const _RailNote('Loading the calendar…')],
+                  error: (e, _) => [
+                    const _RailNote('Could not load the academic calendar.'),
+                  ],
+                  data: (list) => _pickers(list, classOptions),
+                ),
               ),
               if (_args != null) ...[
                 const SizedBox(height: 12),
@@ -117,9 +139,13 @@ class _PerformanceQuickCardState extends ConsumerState<PerformanceQuickCard> {
     );
   }
 
-  List<Widget> _pickers(List<Term> terms) {
+  List<Widget> _pickers(
+    List<Term> terms,
+    List<Map<String, dynamic>> classOptions,
+  ) {
     final term = _effectiveTerm(terms);
-    final classId = _effectiveClassId;
+    final classes = _classesFor(classOptions);
+    final classId = _effectiveClassId(classes);
     if (term == null) {
       return const [_RailNote('No terms defined in the academic calendar.')];
     }
@@ -158,10 +184,7 @@ class _PerformanceQuickCardState extends ConsumerState<PerformanceQuickCard> {
             child: AppDropdownField<String>(
               label: 'Class',
               value: classId,
-              items: [
-                for (final c in roster.seedClasses)
-                  if (c.curriculumType == _curriculum) (c.id, c.name),
-              ],
+              items: [for (final c in classes) (c.id, c.name)],
               onChanged: (v) => setState(() {
                 _classId = v;
                 _args = null;
@@ -207,14 +230,16 @@ class _PerformanceQuickCardState extends ConsumerState<PerformanceQuickCard> {
       SizedBox(
         width: double.infinity,
         child: FilledButton.icon(
-          onPressed: () => setState(() {
-            _args = (
+          // The dashboard control is a quick route into the actual sheet —
+          // it must not leave the result hidden below the fixed-height card.
+          onPressed: () => context.go(
+            _performanceReportRoute((
               curriculumType: _curriculum,
               classId: classId,
               termId: term.id,
               month: _month,
-            );
-          }),
+            )),
+          ),
           icon: const Icon(Icons.insights_rounded, size: 18),
           label: const Text('Get Result'),
         ),
@@ -240,12 +265,36 @@ DateTime? _monthFromKey(String key) {
   return DateTime(year, month);
 }
 
+String _performanceReportRoute(({
+  String curriculumType,
+  String classId,
+  String termId,
+  DateTime? month,
+}) args) {
+  final month = args.month;
+  final query = {
+    'class': args.classId,
+    'term': args.termId,
+    'month': month == null ? _wholeTerm : _monthKey(month),
+  };
+  final encoded = [
+    for (final entry in query.entries)
+      '${entry.key}=${Uri.encodeQueryComponent(entry.value)}',
+  ].join('&');
+  return '/admin/${args.curriculumType}-performance-report?$encoded';
+}
+
 /// The computed summary: the class's own average, its best paper, the top
 /// student and the attendance the period was taken over.
 class _Result extends ConsumerWidget {
   const _Result({required this.args, required this.curriculum});
 
-  final ClassPerformanceArgs args;
+  final ({
+    String curriculumType,
+    String classId,
+    String termId,
+    DateTime? month,
+  }) args;
   final String curriculum;
 
   @override
@@ -273,8 +322,6 @@ class _Result extends ConsumerWidget {
           );
         }
 
-        // Only students who actually sat a paper count towards the class
-        // average — an unmarked student would otherwise drag it to zero.
         final scored = [
           for (final r in data.rows)
             if (r.marksBySubject.isNotEmpty) r,
@@ -383,20 +430,7 @@ class _Result extends ConsumerWidget {
     );
   }
 
-  /// The same selection, as the class-table route reads it.
-  String _reportRoute() {
-    final month = args.month;
-    final query = {
-      'class': args.classId,
-      'term': args.termId,
-      'month': month == null ? _wholeTerm : _monthKey(month),
-    };
-    final encoded = [
-      for (final e in query.entries)
-        '${e.key}=${Uri.encodeQueryComponent(e.value)}',
-    ].join('&');
-    return '/admin/$curriculum-performance-report?$encoded';
-  }
+  String _reportRoute() => _performanceReportRoute(args);
 }
 
 class _ResultRow extends StatelessWidget {
@@ -441,7 +475,6 @@ class _ResultRow extends StatelessWidget {
   }
 }
 
-/// The class average, as a percentage and the grade it earns.
 class _GradePill extends StatelessWidget {
   const _GradePill({required this.percent, required this.grade});
 
@@ -484,7 +517,6 @@ class _GradePill extends StatelessWidget {
   }
 }
 
-/// One muted line — every state this card can be in that isn't a result.
 class _RailNote extends StatelessWidget {
   const _RailNote(this.message);
 

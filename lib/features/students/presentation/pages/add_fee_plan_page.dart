@@ -64,7 +64,13 @@ class _AddFeePlanPageState extends ConsumerState<AddFeePlanPage> {
               if (_department == null)
                 _pickTiles(
                   context,
-                  values: _distinct(active.map((s) => s.sectionName)),
+                  values: _distinct(
+                    active
+                        .map((s) => s.sectionName)
+                        // "9th A" was entered as a standalone department;
+                        // it belongs beneath Grade 9 as a section instead.
+                        .where((value) => value?.trim().toLowerCase() != '9th a'),
+                  ),
                   onTap: (v) => setState(() => _department = v),
                   icon: Icons.account_tree_rounded,
                 )
@@ -98,9 +104,23 @@ class _AddFeePlanPageState extends ConsumerState<AddFeePlanPage> {
 
   List<String> _distinct(Iterable<String?> values) {
     final set = values.whereType<String>().where((v) => v.isNotEmpty).toSet();
-    final list = set.toList()..sort();
+    final list = set.toList()..sort(_compareAcademicNames);
     return list;
   }
+
+  int _compareAcademicNames(String a, String b) {
+    final aNumber = _academicNumber(a);
+    final bNumber = _academicNumber(b);
+    if (aNumber != null && bNumber != null && aNumber != bNumber) {
+      return aNumber.compareTo(bNumber);
+    }
+    if (aNumber != null && bNumber == null) return -1;
+    if (aNumber == null && bNumber != null) return 1;
+    return a.compareTo(b);
+  }
+
+  int? _academicNumber(String value) =>
+      int.tryParse(RegExp(r'\d+').firstMatch(value)?.group(0) ?? '');
 
   /// The picker tiles for one level. The trail above them already names the
   /// level, so these carry no heading of their own — it repeated the crumb

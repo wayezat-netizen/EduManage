@@ -66,6 +66,10 @@ class MockMessageRepository implements MessageRepository {
   );
 
   final Map<String, List<Message>> _messagesByThread = {};
+
+  @override
+  Future<Either<String, ({String id, String name})>> findAdminContact() async =>
+      const Right((id: 'demo-admin', name: 'Front Office'));
   final Map<String, MessageThread> _threads = {};
   final Map<String, StreamController<List<Message>>> _messageControllers = {};
   final _threadsController = StreamController<List<MessageThread>>.broadcast();

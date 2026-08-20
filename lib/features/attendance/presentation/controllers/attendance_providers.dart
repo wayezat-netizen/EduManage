@@ -27,12 +27,13 @@ DateTime dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
 final attendanceRepositoryProvider = Provider<AttendanceRepository>((ref) {
   final offline = InMemoryAttendanceRepository();
   if (!AppConfig.isConfigured || !supabaseIsReady) return offline;
-  return RemoteFirstAttendanceRepository(
-    AttendanceRepositoryImpl(
-      AttendanceRemoteDataSource(ref.watch(supabaseClientProvider)),
-    ),
-    offline,
-  );
+  final client = ref.watch(supabaseClientProvider);
+  final remote = AttendanceRepositoryImpl(AttendanceRemoteDataSource(client));
+
+  // An authenticated teacher must never fall back to the demo roster: an
+  // empty/denied real assignment is safer than showing another class.
+  if (client.auth.currentUser != null) return remote;
+  return RemoteFirstAttendanceRepository(remote, offline);
 });
 
 /// The class currently selected on the Mark Attendance screen (null = none).
