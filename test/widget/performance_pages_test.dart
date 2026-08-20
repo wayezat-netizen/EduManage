@@ -12,6 +12,8 @@ import 'package:edumanage/features/exams/domain/entities/grade_scale.dart';
 import 'package:edumanage/features/exams/domain/entities/report_period.dart';
 import 'package:edumanage/features/dashboard/presentation/widgets/performance_quick_card.dart';
 import 'package:edumanage/features/exams/presentation/controllers/class_performance_providers.dart';
+import 'package:edumanage/features/students/presentation/controllers/student_providers.dart'
+    as students;
 import 'package:edumanage/features/exams/presentation/controllers/exam_providers.dart';
 import 'package:edumanage/features/exams/presentation/pages/class_performance_page.dart';
 import 'package:edumanage/features/exams/presentation/pages/student_performance_page.dart';
@@ -21,6 +23,7 @@ import 'package:edumanage/features/exams/presentation/widgets/performance_grid.d
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 
 import 'package:edumanage/core/error/failure.dart';
 import 'package:edumanage/features/attendance/domain/entities/class_info.dart';
@@ -151,33 +154,56 @@ void main() {
     expect(register.dayCalls, 0, reason: 'the day-by-day walk is back');
   });
 
-  // The dashboard's Easy My Performance card: nothing is computed until Get
-  // Result is pressed, and what it then shows is this same aggregate — the
-  // class average, who is top of it and how many students it covers.
-  testWidgets('Easy My Performance computes the class summary', (tester) async {
+  // The dashboard's Easy My Performance card is a shortcut into the real
+  // report, not a place that renders one: the pickers come off the live class
+  // list, and Get Result routes to the class table with that selection, so the
+  // result is never left hidden below the fixed-height card.
+  testWidgets('Easy My Performance routes to the class report', (tester) async {
     tester.view.physicalSize = const Size(400, 900);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
+    final router = GoRouter(
+      initialLocation: '/',
+      routes: [
+        GoRoute(
+          path: '/',
+          builder: (_, _) => const Scaffold(
+            body: SizedBox(width: 340, child: PerformanceQuickCard()),
+          ),
+        ),
+        GoRoute(
+          path: '/admin/junior-performance-report',
+          builder: (_, _) =>
+              const Scaffold(body: Text('junior report opened')),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
           termsProvider.overrideWith((ref) async => [_term]),
+          students.populatedClassesListProvider.overrideWith(
+            (ref) async => [
+              {'id': 'c1', 'name': 'Class 3B', 'studentCount': 3},
+            ],
+          ),
           classPerformanceProvider.overrideWith((ref, args) => _performance()),
         ],
-        child: MaterialApp(
+        child: MaterialApp.router(
           theme: AppThemes.themeFor(AppThemeId.cleanBlue),
-          home: const Scaffold(
-            body: SizedBox(width: 340, child: PerformanceQuickCard()),
-          ),
+          routerConfig: router,
         ),
       ),
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
 
-    // Idle: pickers only, no aggregation run.
+    // Idle: the pickers off the live roster, nothing computed in the card.
+    expect(find.text('Class 3B'), findsOneWidget);
     expect(find.text('Get Result'), findsOneWidget);
     expect(find.text('Top of class'), findsNothing);
 
@@ -186,13 +212,13 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     expect(tester.takeException(), isNull);
 
-    expect(find.text('O Level 3B'), findsOneWidget);
-    // 88% and 61% average 74.5; the 25/50 paper is 50%. Class mean 62.25 —
-    // and the student with nothing entered is not dragged in as a zero.
-    expect(find.text('62.3%'), findsOneWidget);
-    expect(find.text('2 of 3'), findsOneWidget);
-    expect(find.textContaining('ABDUL RAUF'), findsOneWidget);
-    expect(find.text('Open full report'), findsOneWidget);
+    // The selection is carried into the route the class table reads.
+    expect(find.text('junior report opened'), findsOneWidget);
+    final location = router.routerDelegate.currentConfiguration.uri;
+    expect(location.path, '/admin/junior-performance-report');
+    expect(location.queryParameters['class'], 'c1');
+    expect(location.queryParameters['term'], 't1');
+    expect(location.queryParameters['month'], 'term');
   });
 
   for (final size in [phone, desktop]) {

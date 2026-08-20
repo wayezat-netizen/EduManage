@@ -46,7 +46,7 @@ void main() {
 
     expect(find.byType(ClassPerformanceReportPage), findsOneWidget);
     expect(find.text('Edit'), findsOneWidget);
-    expect(find.text('Print Result'), findsOneWidget);
+    expect(find.text('Print'), findsOneWidget);
     expect(find.byType(GradeLegend), findsNothing);
     expect(find.textContaining('Grades:'), findsNothing);
   });
