@@ -10,7 +10,8 @@ import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/widgets.dart';
 import '../../domain/entities/timetable_slot.dart';
 import '../controllers/timetable_providers.dart';
-import '../../../attendance/data/repositories/mock/mock_attendance_data.dart' show seedClasses;
+import '../../../attendance/presentation/controllers/attendance_providers.dart'
+    show teacherClassesProvider;
 
 const _weekdayNames = {
   1: 'Mon',
@@ -72,8 +73,13 @@ class _TimetablePageState extends ConsumerState<TimetablePage> {
                   ),
                 ],
               );
-              // View toggle buttons: Weekly Grid / Day View
-              final toggle = Container(
+              // View toggle buttons: Weekly Grid / Day View.
+              //
+              // [stretch] is used when the toggle sits on its own line: as two
+              // intrinsically-sized buttons the pair is wider than a 360px
+              // phone and the second one was clipped, so there the buttons
+              // share the full width instead.
+              Widget buildToggle({required bool stretch}) => Container(
                 padding: const EdgeInsets.all(4),
                 decoration: BoxDecoration(
                   color: t.bg2,
@@ -81,33 +87,55 @@ class _TimetablePageState extends ConsumerState<TimetablePage> {
                   border: Border.all(color: t.border),
                 ),
                 child: Row(
-                  mainAxisSize: MainAxisSize.min,
+                  mainAxisSize: stretch ? MainAxisSize.max : MainAxisSize.min,
                   children: [
-                    _ToggleButton(
-                      label: 'Weekly Grid',
-                      active: _isWeeklyGrid,
-                      onPressed: () => setState(() => _isWeeklyGrid = true),
-                    ),
-                    const SizedBox(width: 4),
-                    _ToggleButton(
-                      label: 'Day View',
-                      active: !_isWeeklyGrid,
-                      onPressed: () => setState(() => _isWeeklyGrid = false),
-                    ),
+                    for (final (label, active, onPressed) in <(
+                      String,
+                      bool,
+                      VoidCallback,
+                    )>[
+                      (
+                        'Weekly Grid',
+                        _isWeeklyGrid,
+                        () => setState(() => _isWeeklyGrid = true),
+                      ),
+                      (
+                        'Day View',
+                        !_isWeeklyGrid,
+                        () => setState(() => _isWeeklyGrid = false),
+                      ),
+                    ]) ...[
+                      if (label == 'Day View') const SizedBox(width: 4),
+                      if (stretch)
+                        Expanded(
+                          child: _ToggleButton(
+                            label: label,
+                            active: active,
+                            onPressed: onPressed,
+                          ),
+                        )
+                      else
+                        _ToggleButton(
+                          label: label,
+                          active: active,
+                          onPressed: onPressed,
+                        ),
+                    ],
                   ],
                 ),
               );
 
               if (constraints.maxWidth < 620) {
                 return Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     titleBlock,
                     const SizedBox(height: 14),
-                    toggle,
+                    buildToggle(stretch: true),
                   ],
                 );
               }
+              final toggle = buildToggle(stretch: false);
               return Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -183,6 +211,10 @@ class _ToggleButton extends StatelessWidget {
         onPressed: onPressed,
         child: Text(
           label,
+          maxLines: 1,
+          // Ellipsizes rather than painting past the pill when the pair is
+          // sharing a narrow phone's width.
+          overflow: TextOverflow.ellipsis,
           style: TextStyle(
             color: active ? Colors.white : t.text,
             fontWeight: FontWeight.w600,
@@ -228,22 +260,17 @@ class _WeeklyGridView extends StatelessWidget {
       }
     }
 
-    return Container(
-      decoration: BoxDecoration(
-        color: t.surface,
-        borderRadius: BorderRadius.circular(t.radius),
-        border: Border.all(color: t.border),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          )
-        ],
-      ),
-      child: Table(
+    // The grid needs this much room before its cells stop being readable:
+    // the period column plus five day columns. Below it the whole table
+    // scrolls sideways instead of squeezing Friday and the "Today" badge off
+    // the right edge, which is what a 360–430px phone used to do.
+    const periodColumnWidth = 110.0;
+    const minDayColumnWidth = 130.0;
+    const minGridWidth = periodColumnWidth + minDayColumnWidth * 5;
+
+    final table = Table(
         columnWidths: const {
-          0: FixedColumnWidth(110),
+          0: FixedColumnWidth(periodColumnWidth),
           1: FlexColumnWidth(),
           2: FlexColumnWidth(),
           3: FlexColumnWidth(),
@@ -314,6 +341,35 @@ class _WeeklyGridView extends StatelessWidget {
               ],
             ),
         ],
+      );
+
+    return Container(
+      decoration: BoxDecoration(
+        color: t.surface,
+        borderRadius: BorderRadius.circular(t.radius),
+        border: Border.all(color: t.border),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.02),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          )
+        ],
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          // Wide enough for the real grid: render it as before, letting the
+          // day columns flex to fill the card.
+          if (constraints.maxWidth >= minGridWidth) return table;
+          // Otherwise give it its minimum and let the reader scroll to Friday,
+          // rather than clipping the last column and the bottom rows.
+          return SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: EdgeInsets.zero,
+            child: SizedBox(width: minGridWidth, child: table),
+          );
+        },
       ),
     );
   }
@@ -365,7 +421,7 @@ class _WeeklyGridView extends StatelessWidget {
   }
 }
 
-class _SlotCard extends StatelessWidget {
+class _SlotCard extends ConsumerWidget {
   const _SlotCard({this.slot});
 
   final TimetableSlot? slot;
@@ -383,21 +439,21 @@ class _SlotCard extends StatelessWidget {
 
 
 
-  String _getClassDisplayName(String classId) {
-    try {
-      final cleanId = classId.toLowerCase();
-      // Import/fetch classes dynamically
-      final classes = seedClasses;
-      final match = classes.where((c) => c.id == cleanId || c.id == classId);
-      if (match.isNotEmpty) {
-        return match.first.name;
-      }
-    } catch (_) {}
+  /// The class's name, from the school's live section list — the same list the
+  /// attendance and directory pickers use. It used to look the id up in the
+  /// offline `seedClasses` constant, so every live class fell through to the
+  /// raw id.
+  String _getClassDisplayName(WidgetRef ref, String classId) {
+    final classes = ref.watch(teacherClassesProvider).valueOrNull ?? const [];
+    final cleanId = classId.toLowerCase();
+    for (final c in classes) {
+      if (c.id == classId || c.id.toLowerCase() == cleanId) return c.name;
+    }
     return classId.toUpperCase().replaceAll('CLS-', 'Class ');
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final t = Theme.of(context).extension<AppTokens>()!;
     if (slot == null) {
       return Container(
@@ -448,7 +504,7 @@ class _SlotCard extends StatelessWidget {
           ),
           const SizedBox(height: 3),
           Text(
-            _getClassDisplayName(slot!.classId),
+            _getClassDisplayName(ref, slot!.classId),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(

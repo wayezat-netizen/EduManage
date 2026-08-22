@@ -1,5 +1,9 @@
-/// Phase-1 in-memory [TransferRepository]. Seeds one inbound (pending) and one
-/// outbound transfer so both list views are demoable.
+/// Offline [TransferRepository], persisted in a Hive box.
+///
+/// It used to seed one inbound and one outbound transfer "so both list views
+/// are demoable" — two branch transfers for pupils who do not exist, sitting in
+/// the admin's Transferred In / Transferred Out screens as though the office had
+/// processed them. The store now starts empty and holds only real transfers.
 library;
 
 import '../../../../../core/persistence/hive_boxes.dart';
@@ -10,27 +14,6 @@ import '../../../domain/repositories/student_repository.dart';
 import '../../../domain/repositories/transfer_repository.dart';
 import '../../persistence/student_json.dart';
 
-List<StudentTransfer> _seed() => [
-  StudentTransfer(
-    id: 'trf-in-01',
-    studentName: 'Zoya Kamal',
-    direction: TransferDirection.inbound,
-    branchName: 'City Campus',
-    transferDate: DateTime(2026, 5, 10),
-    className: 'Middle 7 - B',
-    finalized: false,
-  ),
-  StudentTransfer(
-    id: 'trf-out-01',
-    studentId: 'std-05',
-    studentName: 'Bushra Ahmed',
-    direction: TransferDirection.outbound,
-    branchName: 'North Campus',
-    transferDate: DateTime(2026, 4, 2),
-    className: 'Middle 8 - A',
-  ),
-];
-
 class MockTransferRepository implements TransferRepository {
   MockTransferRepository()
     : _store = JsonBoxStore<StudentTransfer>(
@@ -39,12 +22,7 @@ class MockTransferRepository implements TransferRepository {
         decode: transferFromJson,
         idOf: (t) => t.id,
       ) {
-    if (_store.isEmpty) {
-      _transfers = _seed();
-      _store.putAll(_transfers);
-    } else {
-      _transfers = _store.readAll();
-    }
+    _transfers = _store.readAll();
     // One counter mints both directions, so it must clear the highest of the
     // two — see [highestSequenceAcross].
     _seq = highestSequenceAcross(

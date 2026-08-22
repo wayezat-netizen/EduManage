@@ -16,6 +16,9 @@ class AddEditSectionPage extends ConsumerWidget {
   const AddEditSectionPage({super.key, this.sectionId, this.initial});
 
   final String? sectionId;
+
+  /// The row the Sections list handed over, when the page was opened from
+  /// there. Null on a hard refresh or a direct link — see [build].
   final Section? initial;
 
   bool get isEdit => sectionId != null;
@@ -24,6 +27,34 @@ class AddEditSectionPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final teachersAsync = ref.watch(classTeachersProvider);
     final teachers = teachersAsync.valueOrNull ?? const [];
+
+    // On a refresh or a direct link the nav-passed row is gone, so the section
+    // is re-read from the repository by its id. Without this the edit form
+    // opened completely blank and Save Changes overwrote the section's name,
+    // group, vice principal and description with empty values.
+    final sectionsAsync = isEdit
+        ? ref.watch(sectionsProvider)
+        : const AsyncValue<List<Section>>.data([]);
+    final section = initial ??
+        (sectionsAsync.valueOrNull ?? const <Section>[])
+            .where((s) => s.id == sectionId)
+            .firstOrNull;
+
+    if (isEdit && section == null) {
+      if (sectionsAsync.isLoading) {
+        return const Center(child: CircularProgressIndicator());
+      }
+      return const PageScaffold(
+        title: 'Edit Section',
+        subtitle: 'Update a section and its availability.',
+        child: EmptyState(
+          icon: Icons.search_off_rounded,
+          title: 'Section not found',
+          message: 'This section no longer exists, or you do not have access '
+              'to it. Open it again from the Sections list.',
+        ),
+      );
+    }
 
     void close() {
       if (context.canPop()) {
@@ -36,7 +67,7 @@ class AddEditSectionPage extends ConsumerWidget {
     return AppFormView(
       title: isEdit ? 'Edit Section' : 'Add Section',
       subtitle: isEdit
-          ? 'Update ${initial?.name ?? 'this section'} and its availability.'
+          ? 'Update ${section?.name ?? 'this section'} and its availability.'
           : 'Sections are the top level of the school structure — classes sit '
                 'inside them.',
       icon: Icons.category_rounded,
@@ -95,12 +126,12 @@ class AddEditSectionPage extends ConsumerWidget {
         ),
       ],
       initialValues: {
-        'name': initial?.name ?? '',
-        'groupType': initial?.groupType,
-        'vicePrincipalId': initial?.vicePrincipalId,
-        'status': initial?.status ?? 'active',
-        'createdAt': initial?.createdAt ?? DateTime.now(),
-        'description': initial?.description ?? '',
+        'name': section?.name ?? '',
+        'groupType': section?.groupType,
+        'vicePrincipalId': section?.vicePrincipalId,
+        'status': section?.status ?? 'active',
+        'createdAt': section?.createdAt ?? DateTime.now(),
+        'description': section?.description ?? '',
       },
       onSubmit: (v) async {
         final repo = ref.read(sectionRepositoryProvider);
@@ -118,8 +149,8 @@ class AddEditSectionPage extends ConsumerWidget {
             vicePrincipalName = row['full_name'] as String?;
           }
         }
-        vicePrincipalName ??= vicePrincipalId == initial?.vicePrincipalId
-            ? initial?.vicePrincipalName
+        vicePrincipalName ??= vicePrincipalId == section?.vicePrincipalId
+            ? section?.vicePrincipalName
             : null;
 
         if (isEdit) {

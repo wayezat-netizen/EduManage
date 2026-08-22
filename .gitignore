@@ -65,3 +65,6 @@ project_structure.txt
 structure.txt
 flutter_0*.png
 flutter_0*.log
+
+# Live-database test logins (never commit real credentials)
+test/live/credentials.json

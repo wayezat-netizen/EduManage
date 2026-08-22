@@ -9,9 +9,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/widgets.dart';
-import '../../../school_setup/domain/entities/school_class.dart';
-import '../../../school_setup/presentation/controllers/class_providers.dart';
-import '../../../school_setup/presentation/controllers/section_providers.dart';
 import '../../../students/presentation/pages/class_roster_page.dart';
 import '../../../teachers/domain/entities/teacher_assignment.dart';
 import '../../../teachers/presentation/controllers/current_staff_provider.dart';
@@ -103,168 +100,6 @@ class _AssignmentRow extends ConsumerWidget {
     );
   }
 
-  Future<void> _editClass(
-    BuildContext context,
-    WidgetRef ref,
-    String classId,
-  ) async {
-    final repo = ref.read(classRepositoryProvider);
-    final classes = await repo.getClasses();
-    final existing = classes.firstWhere(
-      (c) => c.id == classId,
-      orElse: () => SchoolClass(
-        id: classId,
-        sectionId: 'sec-junior',
-        name: assignment.className,
-        studentCount: 0,
-        createdAt: DateTime.now(),
-        updatedAt: DateTime.now(),
-      ),
-    );
-
-    final sections = ref.read(sectionsProvider).valueOrNull ?? const [];
-    final teachers = ref.read(classTeachersProvider).valueOrNull ?? const [];
-
-    const classTypeOptions = <String>[
-      'Nursery',
-      'Prep',
-      'Class 1',
-      'Class 2',
-      'Class 3',
-      'Class 4',
-      'Class 5',
-      'Class 6',
-      'Class 7',
-      'Class 8',
-      'Class 9',
-      'Class 10',
-    ];
-    const departmentOptions = <String>[
-      'Junior',
-      'Middle',
-      'Board',
-      'Cambridge',
-    ];
-
-    if (!context.mounted) return;
-
-    await AppFormPage.push(
-      context,
-      title: 'Edit Class',
-      subtitle: 'Update ${existing.name} details.',
-      icon: Icons.class_rounded,
-      submitLabel: 'Save Changes',
-      successMessage: 'Class updated.',
-      fields: [
-        const SectionHeader(
-          'Class identity',
-          subtitle: 'How this class appears across the school.',
-        ),
-        const TextSpec(
-          'name',
-          'Class Name',
-          required: true,
-          hintText: 'e.g. Class 5 — Blue',
-        ),
-        FieldRow([
-          DropdownSpec(
-            'sectionId',
-            'Section',
-            required: true,
-            items: [for (final s in sections) (s.id, s.name)],
-          ),
-          DropdownSpec(
-            'department',
-            'Department',
-            required: true,
-            items: [for (final d in departmentOptions) (d, d)],
-          ),
-        ]),
-        const SectionHeader(
-          'Academic setup',
-          subtitle: 'Who teaches it and how big it can get.',
-        ),
-        FieldRow([
-          DropdownSpec(
-            'classType',
-            'Class Type',
-            required: true,
-            items: [for (final c in classTypeOptions) (c, c)],
-          ),
-          DropdownSpec(
-            'teacherId',
-            'Class Teacher',
-            required: true,
-            items: [
-              for (final row in teachers)
-                (row['id'] as String, row['full_name'] as String),
-            ],
-          ),
-        ]),
-        FieldRow([
-          DropdownSpec(
-            'totalWeekDays',
-            'Total Week Days',
-            required: true,
-            items: [for (var d = 1; d <= 7; d++) (d, '$d')],
-          ),
-          TextSpec(
-            'capacity',
-            'Class Capacity',
-            keyboardType: TextInputType.number,
-            hintText: 'e.g. 40',
-            validator: (text) {
-              if (text.trim().isEmpty) return null;
-              final n = int.tryParse(text);
-              return (n == null || n <= 0) ? 'Enter a valid number' : null;
-            },
-          ),
-        ]),
-        const TextSpec(
-          'description',
-          'Description',
-          maxLines: 3,
-          hintText: 'Optional notes about this class.',
-        ),
-      ],
-      initialValues: {
-        'name': existing.name,
-        'sectionId': existing.sectionId,
-        'classType': existing.classType,
-        'teacherId': existing.teacherId,
-        'totalWeekDays': existing.totalWeekDays,
-        'capacity': existing.capacity?.toString() ?? '',
-        'description': existing.description ?? '',
-        'department': existing.department,
-      },
-      onSubmit: (values) async {
-        final description = (values['description'] as String? ?? '').trim();
-        final name = (values['name'] as String).trim();
-        final sectionId = values['sectionId'] as String;
-        final classType = values['classType'] as String?;
-        final teacherId = values['teacherId'] as String?;
-        final totalWeekDays = values['totalWeekDays'] as int?;
-        final capacity = int.tryParse(values['capacity'] as String? ?? '');
-        final department = values['department'] as String?;
-
-        await repo.updateClass(
-          id: existing.id,
-          name: name,
-          sectionId: sectionId,
-          classType: classType,
-          teacherId: teacherId,
-          totalWeekDays: totalWeekDays,
-          capacity: capacity,
-          description: description.isEmpty ? null : description,
-          department: department,
-        );
-
-        ref.invalidate(classesProvider);
-        ref.invalidate(teacherAssignmentsProvider);
-      },
-    );
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = Theme.of(context).extension<AppTokens>()!;
@@ -320,20 +155,10 @@ class _AssignmentRow extends ConsumerWidget {
                     style: TextStyle(fontSize: 12),
                   ),
                 ),
-                const SizedBox(width: 4),
-                TextButton.icon(
-                  style: TextButton.styleFrom(
-                    visualDensity: VisualDensity.compact,
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    foregroundColor: t.amber,
-                  ),
-                  onPressed: () => _editClass(context, ref, baseClassId),
-                  icon: const Icon(Icons.edit_outlined, size: 14),
-                  label: const Text(
-                    'Edit Class',
-                    style: TextStyle(fontSize: 12),
-                  ),
-                ),
+                // View only. Editing a class — its section, capacity, class
+                // teacher — is an admin action and lives on the admin Classes
+                // screen; a teacher must not be able to reassign the class they
+                // happen to teach.
               ],
             ),
           ],

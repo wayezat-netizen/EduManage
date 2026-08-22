@@ -84,26 +84,16 @@ class SubjectsRepository {
       return 'Cambridge';
     }
 
-    String getTeacherIdAndName(String subject, String classId) {
-      final seed = (subject + classId).codeUnits.fold<int>(0, (a, b) => a + b);
-      final staffId = (seed % 12) + 1; // staff-1 to staff-12
-      final teacherNames = [
-        'Ahmed Raza', 'Fatima Noor', 'Ayesha Khan', 'Wayez Ahmad',
-        'Hafsa Eman', 'Tariq Mahmood', 'Aisha Malik', 'Muhammad Bilal',
-        'Zainab Bibi', 'Khurram Shahzad', 'Sadia Yusuf', 'Zeeshan Ali'
-      ];
-      return 'staff-$staffId|${teacherNames[staffId - 1]}';
-    }
-
+    // Subjects are seeded without a teacher.
+    //
+    // This used to hash the subject + class into `staff-1..12` and pick a name
+    // out of a hardcoded list, so every offline screen showed a teacher who had
+    // never been assigned to that subject — and the student dashboard printed
+    // that invention next to their real subjects. An unassigned subject renders
+    // as "— Not Assigned —", which is the truth until an admin assigns one.
     int idSeq = 1000;
     for (final c in roster.seedClasses) {
-      final subjects = getSubjectsForClass(c.id);
-      for (final subName in subjects) {
-        final teacher = getTeacherIdAndName(subName, c.id);
-        final teacherParts = teacher.split('|');
-        final teacherId = teacherParts.first;
-        final teacherName = teacherParts.last;
-
+      for (final subName in getSubjectsForClass(c.id)) {
         list.add(SubjectModel(
           id: 'subj-${idSeq++}',
           name: subName,
@@ -111,8 +101,8 @@ class SubjectsRepository {
           classId: c.id,
           className: c.name,
           sectionName: getSectionName(c.id),
-          teacherId: teacherId,
-          teacherName: teacherName,
+          teacherId: null,
+          teacherName: null,
           createdAt: DateTime.now(),
         ));
       }
@@ -279,4 +269,18 @@ final subjectsRepositoryProvider =
 final subjectsListProvider = FutureProvider<List<SubjectModel>>((ref) async {
   if (!AppConfig.isConfigured || !supabaseIsReady) return const [];
   return ref.watch(subjectsRepositoryProvider).fetchSubjects();
+});
+
+/// The subjects taught to one class. The student dashboard reads this rather
+/// than [subjectsListProvider], which is the whole school's catalogue — a
+/// student was being shown every subject the school teaches, including the ones
+/// their class does not take.
+final subjectsForClassProvider = FutureProvider.family
+    .autoDispose<List<SubjectModel>, String>((ref, classId) async {
+  if (classId.isEmpty) return const [];
+  final all = await ref.watch(subjectsListProvider.future);
+  return [
+    for (final s in all)
+      if (s.classId == classId && s.status == 'active') s,
+  ];
 });

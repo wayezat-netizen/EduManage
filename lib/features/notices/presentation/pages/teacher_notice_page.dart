@@ -11,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/widgets/widgets.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../homework/presentation/controllers/homework_providers.dart';
+import '../../../teachers/presentation/controllers/current_staff_provider.dart';
 import '../../domain/entities/notice.dart';
 import '../controllers/notice_providers.dart';
 import '../widgets/notice_ui.dart';
@@ -23,6 +24,8 @@ class TeacherNoticesPage extends ConsumerWidget {
     final notices = ref.watch(noticesControllerProvider);
     final teacherName =
         ref.watch(authControllerProvider).valueOrNull?.fullName ?? 'Teacher';
+    // The staff id Add Notice stores in `targetTeacherId`.
+    final staffId = ref.watch(currentStaffIdProvider);
 
     return PageScaffold(
       title: 'Notices',
@@ -38,10 +41,17 @@ class TeacherNoticesPage extends ConsumerWidget {
         emptyIcon: Icons.campaign_rounded,
         emptyTitle: 'No notices',
         builder: (all) {
-          // Relevant to a teacher: school-wide, teachers-only, or notices this
-          // teacher authored. Never another teacher's targeted notice.
+          // Relevant to a teacher: school-wide, teachers-only, notices this
+          // teacher authored, and notices addressed to them personally. Never
+          // another teacher's targeted notice.
+          //
+          // The personal case used to be dropped along with everyone else's:
+          // any `targetTeacherId` at all was filtered out, so a notice an admin
+          // sent to one teacher reached no teacher at all.
           final rows = all.where((n) {
-            if (n.targetTeacherId != null) return false;
+            if (n.targetTeacherId != null) {
+              return staffId != null && n.targetTeacherId == staffId;
+            }
             final mine = n.createdByRole == 'teacher' && n.createdBy == teacherName;
             return n.audience == 'all' || n.audience == 'teachers' || mine;
           }).toList();

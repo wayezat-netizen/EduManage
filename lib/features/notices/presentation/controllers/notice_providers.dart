@@ -8,6 +8,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../app/di/providers.dart';
 import '../../../../core/config/app_config.dart';
+import '../../../student/presentation/controllers/student_providers.dart';
+import '../../../students/domain/entities/student.dart';
 import '../../data/repositories/mock/in_memory_notice_repository.dart';
 import '../../data/repositories/supabase_notice_repository.dart';
 import '../../domain/entities/notice.dart';
@@ -102,3 +104,52 @@ final noticesControllerProvider =
     AsyncNotifierProvider<NoticesController, List<Notice>>(
       NoticesController.new,
     );
+
+/// Every notice the signed-in student is allowed to see — the single place the
+/// student audience rule lives, so the Notices board and the dashboard's unread
+/// count can never disagree about what "my notices" means.
+///
+/// Scoping is done against the student's real roster row: their id for
+/// personally-addressed notices, their class and section for targeted ones.
+/// It used to be applied inside the board widget and skipped class/section
+/// entirely, so a notice addressed to one class went to the whole school.
+final studentVisibleNoticesProvider = FutureProvider<List<Notice>>((ref) async {
+  final all = await ref.watch(noticesControllerProvider.future);
+  final studentId = ref.watch(currentStudentIdProvider);
+  final me = await ref.watch(currentStudentProvider.future);
+  return [
+    for (final n in all)
+      if (isNoticeVisibleToStudent(n, studentId: studentId, student: me)) n,
+  ];
+});
+
+/// Whether [n] is addressed to this student. Pure, so it is testable and shared
+/// by every screen that lists a student's notices.
+bool isNoticeVisibleToStudent(
+  Notice n, {
+  required String studentId,
+  required Student? student,
+}) {
+  if (n.audience == 'teachers') return false;
+  if (n.targetTeacherId != null) return false;
+  if (n.targetStudentId != null && n.targetStudentId != studentId) return false;
+  if (!_matchesTarget(n.targetClass, student?.className, student?.classId)) {
+    return false;
+  }
+  if (!_matchesTarget(n.targetSection, student?.sectionName, student?.sectionId)) {
+    return false;
+  }
+  return true;
+}
+
+/// A target label matches when the student's own row carries that name or id.
+///
+/// A student whose roster row does not say which class they are in cannot be
+/// shown to belong to the targeted one, so a class-targeted notice is withheld
+/// rather than broadcast.
+bool _matchesTarget(String? target, String? name, String? id) {
+  if (target == null || target.trim().isEmpty) return true;
+  final wanted = target.trim().toLowerCase();
+  return wanted == (name ?? '').trim().toLowerCase() ||
+      wanted == (id ?? '').trim().toLowerCase();
+}

@@ -65,7 +65,9 @@ void main() {
     await pump(tester, const DashboardPage());
     expect(find.text('Total Students'), findsOneWidget);
     expect(find.text('Teaching & Staff'), findsOneWidget);
-    expect(find.text('Fees Collected (July)'), findsOneWidget);
+    // The month is the series' last point, not a literal — the tile used to say
+    // "July" forever.
+    expect(find.textContaining('Fees Collected'), findsOneWidget);
     expect(find.text('Attendance Today'), findsOneWidget);
     expect(find.text('Fee Collection Activity'), findsOneWidget);
     expect(find.text('Fee Status'), findsOneWidget);

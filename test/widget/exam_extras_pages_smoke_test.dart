@@ -47,9 +47,13 @@ void main() {
     expect(find.textContaining('Term'), findsWidgets);
   });
 
-  testWidgets('Board Groups page renders seeded groups', (tester) async {
+  testWidgets('Board Groups page offers the create action on an empty school',
+      (tester) async {
+    // The repository no longer ships three invented groups ("Pre-Medical A"…),
+    // so a school that has defined none sees the empty state and the way to
+    // create one — not somebody else's streams.
     await pump(tester, const BoardGroupsPage());
-    expect(find.text('Pre-Medical A'), findsOneWidget);
+    expect(find.text('Pre-Medical A'), findsNothing);
     expect(find.text('Add Board Group'), findsOneWidget);
   });
 

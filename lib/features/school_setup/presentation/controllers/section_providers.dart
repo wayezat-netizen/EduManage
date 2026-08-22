@@ -12,7 +12,9 @@ import '../../domain/repositories/supabase/supabase_section_repository.dart';
 /// Offline-first School Setup storage. Kept as the fallback for whenever a
 /// live Supabase client isn't reachable (see [sectionRepositoryProvider]).
 class LocalSectionRepository implements SectionRepository {
-  static const _key = 'school_setup.sections.v3_real_client_data_final';
+  // Bumped from v3: the stored rows carried hand-typed class/student counts
+  // that the Sections table now derives from the roster.
+  static const _key = 'school_setup.sections.v4_counts_derived';
 
   Future<List<Section>> _read() async {
     final prefs = await SharedPreferences.getInstance();
@@ -25,8 +27,6 @@ class LocalSectionRepository implements SectionRepository {
           description: 'EarlyChildhood Education for GirlsCampus',
           groupType: 'junior',
           createdAt: DateTime.now(),
-          classes: 3,
-          students: 41,
         ),
         Section(
           id: 'sec-girls-primary',
@@ -34,8 +34,6 @@ class LocalSectionRepository implements SectionRepository {
           description: 'Primary classes 1 to 5 for Girls Campus',
           groupType: 'junior',
           createdAt: DateTime.now(),
-          classes: 5,
-          students: 86,
         ),
         Section(
           id: 'sec-girls-middle',
@@ -43,8 +41,6 @@ class LocalSectionRepository implements SectionRepository {
           description: 'Middle classes 6 to 8 for Girls Campus',
           groupType: 'middle',
           createdAt: DateTime.now(),
-          classes: 3,
-          students: 58,
         ),
         Section(
           id: 'sec-girls-ssc',
@@ -52,8 +48,6 @@ class LocalSectionRepository implements SectionRepository {
           description: 'Secondary School classes 9 and 10 for Girls Campus',
           groupType: 'board',
           createdAt: DateTime.now(),
-          classes: 4,
-          students: 92,
         ),
         Section(
           id: 'sec-girls-hssc',
@@ -61,8 +55,6 @@ class LocalSectionRepository implements SectionRepository {
           description: 'Higher Secondary classes 11 and 12 for Girls Campus',
           groupType: 'cambridge',
           createdAt: DateTime.now(),
-          classes: 2,
-          students: 31,
         ),
         Section(
           id: 'sec-boys-middle-ssc',
@@ -70,8 +62,6 @@ class LocalSectionRepository implements SectionRepository {
           description: 'Middle and Secondary classes 6 to 9for Boys Campus',
           groupType: 'middle',
           createdAt: DateTime.now(),
-          classes: 4,
-          students: 91,
         ),
       ];
       await _write(list);

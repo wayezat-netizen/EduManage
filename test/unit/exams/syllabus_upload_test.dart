@@ -8,7 +8,12 @@ import 'dart:typed_data';
 import 'package:edumanage/features/exams/data/repositories/mock/in_memory_exam_extras.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../support/hive_test_env.dart';
+
 void main() {
+  // The syllabus record itself is Hive-backed now, so the box must be open.
+  useHiveTestBoxes();
+
   final bytes = Uint8List.fromList([37, 80, 68, 70]); // %PDF
 
   test('an uploaded PDF is recorded and reads back', () async {

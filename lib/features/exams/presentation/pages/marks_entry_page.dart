@@ -8,6 +8,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/widgets.dart';
+import '../../../attendance/presentation/controllers/attendance_providers.dart'
+    show teacherClassesProvider;
 import '../../../students/presentation/controllers/student_providers.dart'
     as students;
 import '../../domain/entities/exam.dart';
@@ -41,14 +43,23 @@ class _MarksEntryPageState extends ConsumerState<MarksEntryPage> {
     final populatedClassIds = populatedClasses.valueOrNull
         ?.map((entry) => entry['id'] as String)
         .toSet();
-    final rosterExams = populatedClassIds == null
-        ? exams
-        : exams.whenData(
-            (list) => [
-              for (final exam in list)
-                if (populatedClassIds.contains(exam.classId)) exam,
-            ],
-          );
+    // The classes this role may actually enter marks for: the whole school for
+    // an admin, only their own assignments for a teacher. Without it the
+    // Teacher portal's Enter Marks screen listed every exam in the school, so
+    // a teacher could record marks for a class they do not teach.
+    final allowedClassIds = ref
+        .watch(teacherClassesProvider)
+        .valueOrNull
+        ?.map((c) => c.id)
+        .toSet();
+    final rosterExams = exams.whenData(
+      (list) => [
+        for (final exam in list)
+          if ((populatedClassIds?.contains(exam.classId) ?? true) &&
+              (allowedClassIds?.contains(exam.classId) ?? true))
+            exam,
+      ],
+    );
 
     return PageScaffold(
       title: 'Marks Entry',

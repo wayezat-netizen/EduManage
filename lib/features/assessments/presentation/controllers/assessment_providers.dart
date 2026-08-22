@@ -93,6 +93,21 @@ final teacherAssessmentsProvider = FutureProvider.autoDispose
       return result.getOrElse((failure) => throw failure);
     });
 
+/// Everything set for one class — the student's own list of quizzes and
+/// assignments, and the read every non-authoring role goes through.
+///
+/// Scoped by class id and nothing else: a student is served their own class's
+/// work, and a class they are not in resolves to that class's list, never to
+/// theirs.
+final classAssessmentsProvider = FutureProvider.autoDispose
+    .family<List<AssessmentItem>, String>((ref, classId) async {
+      ref.watch(assessmentItemsControllerProvider);
+      final result = await ref
+          .watch(assessmentRepositoryProvider)
+          .fetchForClass(classId);
+      return result.getOrElse((failure) => throw failure);
+    });
+
 class AssessmentWeightageController extends AsyncNotifier<AssessmentWeightage> {
   @override
   Future<AssessmentWeightage> build() async {

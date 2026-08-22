@@ -66,7 +66,14 @@ class AppButton extends StatelessWidget {
                 Icon(icon, size: 16),
                 const SizedBox(width: 7),
               ],
-              Text(label),
+              // Flexible + ellipsis: a long label in a narrow slot — a phone's
+              // page-action strip, a dialog footer — used to paint the debug
+              // stripe over the button and clip the end of its own text. The
+              // icon keeps its size; only the label gives way, and only when
+              // there genuinely is not room for it.
+              Flexible(
+                child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+              ),
             ],
           );
 

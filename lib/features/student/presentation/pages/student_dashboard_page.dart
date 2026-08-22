@@ -21,7 +21,11 @@ class StudentDashboardPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final studentAsync = ref.watch(currentStudentProvider);
-    final subjectsAsync = ref.watch(subjectsListProvider);
+    // Only the subjects this student's class actually takes — the school-wide
+    // catalogue listed every subject the school teaches on every student's page.
+    final subjectsAsync = ref.watch(
+      subjectsForClassProvider(studentAsync.valueOrNull?.classId ?? ''),
+    );
     final summary = ref.watch(studentDashboardControllerProvider);
 
     return studentAsync.when(

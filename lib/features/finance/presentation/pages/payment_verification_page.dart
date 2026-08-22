@@ -9,6 +9,7 @@ import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../domain/entities/fee_payment.dart';
 import '../controllers/challan_controller.dart';
 import '../controllers/finance_providers.dart';
+import '../widgets/payment_proof_field.dart';
 
 class PaymentVerificationPage extends ConsumerStatefulWidget {
   const PaymentVerificationPage({super.key});
@@ -375,9 +376,7 @@ class _AdminPrivateProofImage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final future = path.startsWith('http')
-        ? Future<String>.value(path)
-        : ref.read(supabaseClientProvider).storage.from('payment-proofs').createSignedUrl(path, 300);
+    final future = paymentProofUrl(ref.read(supabaseClientProvider), path);
     return FutureBuilder<String>(
       future: future,
       builder: (context, snapshot) {

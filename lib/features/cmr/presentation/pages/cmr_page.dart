@@ -61,6 +61,29 @@ class _CmrPageState extends ConsumerState<CmrPage> {
     });
   }
 
+  /// Pins the teacher fields to the signed-in teacher once their scope
+  /// resolves. Done here rather than in `initState` because the scope is
+  /// asynchronous; assigning during build is safe as these are plain fields,
+  /// not provider state.
+  void _adoptTeacherScope(CmrTeacherScope? scope) {
+    if (scope == null) return;
+    _teacherId = scope.teacherId;
+    _teacherName = scope.teacherName;
+    // A class or subject left over from an earlier selection must not survive
+    // outside what this teacher is allowed to report on.
+    final allowedClassIds = {for (final c in scope.classes) '${c['id']}'};
+    if (_classId != null && !allowedClassIds.contains(_classId)) {
+      _classId = null;
+      _className = '';
+      _subjectName = null;
+    }
+    if (_classId != null &&
+        _subjectName != null &&
+        !scope.subjectsFor(_classId!).contains(_subjectName)) {
+      _subjectName = null;
+    }
+  }
+
   Future<void> _openSheet() async {
     final key = _sheetKey;
     if (key == null) return;
@@ -158,19 +181,33 @@ class _CmrPageState extends ConsumerState<CmrPage> {
   /// step whose prerequisite is not chosen yet is disabled rather than hidden,
   /// so the order of the form is always visible.
   Widget _selectors(AppTokens t) {
+    // Under a teacher login every list below is narrowed to what that teacher
+    // actually teaches, and the teacher field itself is locked to them. Admin
+    // gets null here and keeps the full four-step selection.
+    final mine = ref.watch(cmrTeacherScopeProvider).valueOrNull;
+    _adoptTeacherScope(mine);
+
     final classesAsync = ref.watch(cmrClassOptionsProvider);
-    final classes = classesAsync.valueOrNull ?? const [];
+    final classes = mine?.classes ?? classesAsync.valueOrNull ?? const [];
 
     final classChosen = (_classId ?? '').isNotEmpty;
     final scope = (classId: _classId ?? '', className: _className);
 
-    final teachersAsync = classChosen
+    final teachersAsync = mine != null
+        ? AsyncValue<List<CmrTeacher>>.data([
+            CmrTeacher(id: mine.teacherId, name: mine.teacherName),
+          ])
+        : classChosen
         ? ref.watch(cmrClassTeachersProvider(scope))
         : const AsyncValue<List<CmrTeacher>>.data([]);
     final teachers = teachersAsync.valueOrNull ?? const <CmrTeacher>[];
     final teacherChosen = (_teacherId ?? '').isNotEmpty;
 
-    final subjectsAsync = classChosen && teacherChosen
+    final subjectsAsync = mine != null
+        ? AsyncValue<List<String>>.data(
+            classChosen ? mine.subjectsFor(scope.classId) : const [],
+          )
+        : classChosen && teacherChosen
         ? ref.watch(
             cmrTeacherSubjectsProvider((
               classId: scope.classId,
@@ -241,37 +278,42 @@ class _CmrPageState extends ConsumerState<CmrPage> {
                 ),
                 SizedBox(
                   width: width,
-                  child: _picker<String>(
-                    t,
-                    step: 2,
-                    label: 'Teacher Name',
-                    icon: Icons.person_rounded,
-                    value: teacherValue,
-                    enabled: classChosen,
-                    hint: !classChosen
-                        ? 'Choose a class first'
-                        : hint(
-                            teachersAsync,
-                            'Select teacher',
-                            'Loading teachers…',
-                          ),
-                    items: [for (final x in teachers) (x.id, x.name)],
-                    onChanged: (v) => _reselect(() {
-                      _teacherId = v;
-                      _teacherName = v == null
-                          ? null
-                          : teachers
-                                .firstWhere(
-                                  (x) => x.id == v,
-                                  orElse: () =>
-                                      const CmrTeacher(id: '', name: ''),
-                                )
-                                .name;
-                      // The subject list belongs to the teacher, so a change
-                      // here clears it.
-                      _subjectName = null;
-                    }),
-                  ),
+                  // A teacher reports as themselves: no dropdown of the whole
+                  // staff, and no way to file a report under someone else's
+                  // name.
+                  child: mine != null
+                      ? _lockedTeacherField(t, mine.teacherName)
+                      : _picker<String>(
+                          t,
+                          step: 2,
+                          label: 'Teacher Name',
+                          icon: Icons.person_rounded,
+                          value: teacherValue,
+                          enabled: classChosen,
+                          hint: !classChosen
+                              ? 'Choose a class first'
+                              : hint(
+                                  teachersAsync,
+                                  'Select teacher',
+                                  'Loading teachers…',
+                                ),
+                          items: [for (final x in teachers) (x.id, x.name)],
+                          onChanged: (v) => _reselect(() {
+                            _teacherId = v;
+                            _teacherName = v == null
+                                ? null
+                                : teachers
+                                      .firstWhere(
+                                        (x) => x.id == v,
+                                        orElse: () =>
+                                            const CmrTeacher(id: '', name: ''),
+                                      )
+                                      .name;
+                            // The subject list belongs to the teacher, so a
+                            // change here clears it.
+                            _subjectName = null;
+                          }),
+                        ),
                 ),
                 SizedBox(
                   width: width,
@@ -316,10 +358,42 @@ class _CmrPageState extends ConsumerState<CmrPage> {
             );
           },
         ),
-        if (classChosen) _scopeNote(t, scope, teachersAsync, subjectsAsync),
+        if (mine != null)
+          _note(
+            t,
+            classes.isEmpty
+                ? 'No classes are assigned to you yet, so there is nothing to '
+                      'report on. Ask the school office to record your '
+                      'teaching assignments.'
+                : 'Reporting as ${mine.teacherName}. Only the classes and '
+                      'subjects you teach are listed.',
+            warn: classes.isEmpty,
+          )
+        else if (classChosen)
+          _scopeNote(t, scope, teachersAsync, subjectsAsync),
       ],
     );
   }
+
+  /// Step 2 under a teacher login: their own name, shown in the same field
+  /// shape as the pickers but with no items to open and a lock to say why.
+  Widget _lockedTeacherField(AppTokens t, String name) => InputDecorator(
+    decoration: InputDecoration(
+      labelText: '2. Teacher Name',
+      prefixIcon: Icon(Icons.person_rounded, size: 21, color: t.royal),
+      prefixIconConstraints: const BoxConstraints(minWidth: 48),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 20),
+      suffixIcon: Tooltip(
+        message: 'You can only file reports under your own name',
+        child: Icon(Icons.lock_outline_rounded, size: 18, color: t.grayLt),
+      ),
+    ),
+    child: Text(
+      name.isEmpty ? '—' : name,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(fontSize: 15.5, color: t.text),
+    ),
+  );
 
   /// One large numbered picker. Bigger type and hit area than a table filter —
   /// these four choices are the screen's entire job.
@@ -387,24 +461,25 @@ class _CmrPageState extends ConsumerState<CmrPage> {
               '$_className.'
         : 'No teaching assignments are recorded for $_className, so all staff '
               'and subjects are listed.';
-    return Padding(
-      padding: const EdgeInsets.only(top: 14),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(
-            failed || !assigned
-                ? Icons.info_outline_rounded
-                : Icons.filter_alt_rounded,
-            size: 15,
-            color: failed || !assigned ? t.amber : t.gray,
-          ),
-          const SizedBox(width: 6),
-          Expanded(
-            child: Text(text, style: TextStyle(fontSize: 12, color: t.gray)),
-          ),
-        ],
-      ),
-    );
+    return _note(t, text, warn: failed || !assigned);
   }
+
+  /// One line of explanation under the pickers.
+  Widget _note(AppTokens t, String text, {bool warn = false}) => Padding(
+    padding: const EdgeInsets.only(top: 14),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(
+          warn ? Icons.info_outline_rounded : Icons.filter_alt_rounded,
+          size: 15,
+          color: warn ? t.amber : t.gray,
+        ),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Text(text, style: TextStyle(fontSize: 12, color: t.gray)),
+        ),
+      ],
+    ),
+  );
 }

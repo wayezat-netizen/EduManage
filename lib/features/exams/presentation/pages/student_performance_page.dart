@@ -12,8 +12,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/widgets.dart';
-import '../../../attendance/data/repositories/mock/mock_attendance_data.dart'
-    as roster;
+import '../../../attendance/presentation/controllers/attendance_providers.dart'
+    show teacherClassesProvider;
 import '../../../student/presentation/controllers/student_providers.dart';
 import '../../domain/entities/report_period.dart';
 import '../controllers/class_performance_providers.dart';
@@ -126,7 +126,14 @@ class _StudentOwnPerformancePageState
                   'complete your enrolment.',
             );
           }
-          final curriculum = roster.seedClasses
+          // The curriculum comes from the school's own section catalogue. It
+          // used to be looked up in the offline `seedClasses` constant, so a
+          // student in a live class always fell through to "not mapped to a
+          // curriculum" and never saw a performance sheet at all.
+          final curriculum = (ref
+                      .watch(teacherClassesProvider)
+                      .valueOrNull ??
+                  const [])
               .where((c) => c.id == classId)
               .map((c) => c.curriculumType)
               .firstOrNull;

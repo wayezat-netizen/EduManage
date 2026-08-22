@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/widgets.dart';
+import '../../../assessments/domain/entities/assessment_item.dart';
+import '../../../assessments/presentation/controllers/assessment_providers.dart';
 import '../../../student/presentation/controllers/student_providers.dart';
 import '../../domain/entities/homework_item.dart';
 import '../controllers/homework_providers.dart';
@@ -50,23 +52,102 @@ class StudentHomeworkPage extends ConsumerWidget {
           ),
           data: (homework) => PageScaffold(
             title: 'Homework',
-            subtitle: 'Assignments from your teachers.',
-            child: homework.isEmpty
-                ? const EmptyState(icon: Icons.menu_book_outlined, title: 'No homework assigned yet')
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      for (final h in homework)
-                        _HomeworkCard(
-                          item: h,
-                          studentId: studentId,
-                          studentName: student!.fullName,
-                        )
-                    ],
-                  ),
+            subtitle: 'Homework, quizzes and assignments from your teachers.',
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Quizzes and assignments the teacher sets for this class.
+                // They used to be visible only to the teacher who created
+                // them, because the repository offered no class-scoped read.
+                _ClassAssessments(classId: classId),
+                if (homework.isEmpty)
+                  const EmptyState(
+                    icon: Icons.menu_book_outlined,
+                    title: 'No homework assigned yet',
+                  )
+                else
+                  for (final h in homework)
+                    _HomeworkCard(
+                      item: h,
+                      studentId: studentId,
+                      studentName: student!.fullName,
+                    ),
+              ],
+            ),
           ),
         );
       },
+    );
+  }
+}
+
+/// The quizzes and assignments set for this student's class.
+///
+/// Renders nothing at all when the class has none — this sits above the
+/// homework list, and an empty state for each of two sections reads as a broken
+/// screen rather than as a quiet week.
+class _ClassAssessments extends ConsumerWidget {
+  const _ClassAssessments({required this.classId});
+
+  final String classId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = Theme.of(context).extension<AppTokens>()!;
+    final items = ref.watch(classAssessmentsProvider(classId)).valueOrNull;
+    if (items == null || items.isEmpty) return const SizedBox.shrink();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Text(
+            'Quizzes & Assignments',
+            style: TextStyle(
+              color: t.text,
+              fontSize: 14,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ),
+        for (final item in items)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: AppCard(
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          item.title,
+                          style: TextStyle(
+                            color: t.text,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 14,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${item.subjectName} · ${item.maxMarks.toStringAsFixed(0)} marks'
+                          '${item.dueDate == null ? '' : ' · due ${item.dueDate!.day}/${item.dueDate!.month}/${item.dueDate!.year}'}',
+                          style: TextStyle(color: t.gray, fontSize: 12),
+                        ),
+                      ],
+                    ),
+                  ),
+                  StatusBadge(
+                    item.kind == AssessmentKind.quiz ? 'Quiz' : 'Assignment',
+                    tone: BadgeTone.info,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        const SizedBox(height: 4),
+      ],
     );
   }
 }

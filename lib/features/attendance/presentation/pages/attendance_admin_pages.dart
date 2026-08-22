@@ -43,9 +43,18 @@ const _classTypeOptions = <(String, String)>[
   ('cambridge', 'Cambridge (O/A)'),
 ];
 
-/// Placeholder sections until Reports wires into the real school_setup
-/// Section data — classes aren't linked to a section yet on this entity.
-const _sectionOptions = <String>['A', 'B', 'C'];
+/// The section letter a class name carries — "Class 9 - A (Girls)" → "A",
+/// "8-B" → "B", and null for a class that has no section split at all
+/// ("Class 1 (Girls)", "ECE I (Girls)").
+///
+/// Sections are not a field on [ClassInfo] because the roster unit IS the
+/// section; its name is the only place the letter lives. Reports used to offer
+/// a hardcoded A/B/C list that filtered nothing, so picking a section silently
+/// changed no rows in the generated report.
+String? sectionOf(ClassInfo c) =>
+    _sectionPattern.firstMatch(c.name)?.group(1)?.toUpperCase();
+
+final _sectionPattern = RegExp(r'[-–]\s*([A-Za-z])(?![A-Za-z])');
 
 // ── Attendance Reports ───────────────────────────────────────────────────────
 
@@ -72,9 +81,16 @@ class _AttendanceReportsPageState extends ConsumerState<AttendanceReportsPage>
   String? _studentId;
   DateTime _date = dateOnly(DateTime.now());
 
-  List<StudentAttendance>? _rows;
+  /// The generated report: each row paired with the class it came from, since
+  /// an "All classes" report spans several and [StudentAttendance] does not
+  /// carry its class.
+  List<(String, StudentAttendance)>? _rows;
   var _loading = false;
   var _hasRun = false;
+
+  /// How many classes the report on screen covers — drives the extra "Class"
+  /// column, which is noise on a single-class report.
+  var _reportClassCount = 0;
 
   /// Which report body is on screen. The tabs drive this rather than a
   /// TabBarView, which needs a fixed height — and a fixed height is exactly
@@ -99,39 +115,84 @@ class _AttendanceReportsPageState extends ConsumerState<AttendanceReportsPage>
     super.dispose();
   }
 
-  Future<void> _createReport() async {
-    if (_classId == null && _studentId == null) return;
+  /// Reads the register for every class the filters left standing.
+  ///
+  /// "All classes" is a real choice, not a missing one: it used to leave `_classId`
+  /// null, which disabled Create Report outright — so the only report an admin
+  /// could ever generate was a single-class one.
+  Future<void> _createReport(List<ClassInfo> classes) async {
+    final targets = _classId == null
+        ? classes
+        : classes.where((c) => c.id == _classId).toList();
+    if (targets.isEmpty) return;
     setState(() => _loading = true);
 
-    List<StudentAttendance> rows = const <StudentAttendance>[];
-    if (_classId != null) {
-      final result = await ref
-          .read(attendanceRepositoryProvider)
-          .rosterForClass(classId: _classId!, date: _date);
-      rows = result.getOrElse((_) => const <StudentAttendance>[]);
-    }
-    if (_studentId != null) {
-      rows = rows.where((r) => r.studentId == _studentId).toList();
+    final repository = ref.read(attendanceRepositoryProvider);
+    final rows = <(String, StudentAttendance)>[];
+    for (final klass in targets) {
+      final result = await repository.rosterForClass(
+        classId: klass.id,
+        date: _date,
+      );
+      for (final row in result.getOrElse((_) => const <StudentAttendance>[])) {
+        if (_studentId != null && row.studentId != _studentId) continue;
+        rows.add((klass.name, row));
+      }
     }
 
     if (!mounted) return;
     setState(() {
       _rows = rows;
+      _reportClassCount = targets.length;
       _loading = false;
       _hasRun = true;
     });
   }
 
   int _count(String status) =>
-      _rows?.where((r) => r.status == status).length ?? 0;
+      _rows?.where((r) => r.$2.status == status).length ?? 0;
+
+  String? _rosterKey;
+  Future<Either<Failure, List<StudentAttendance>>>? _rosterFuture;
+
+  /// The roster behind the Student picker, fetched once per (class, date).
+  ///
+  /// A `FutureBuilder` given `repository.rosterForClass(...)` inline starts a
+  /// fresh query on every rebuild — so every keystroke, tab change and filter
+  /// tweak re-read the register and flashed the dropdown back to a progress
+  /// bar. Memoising on the key it actually depends on fixes both.
+  Future<Either<Failure, List<StudentAttendance>>> _studentOptions(
+    String classId,
+  ) {
+    final key = '$classId|${_date.toIso8601String()}';
+    if (_rosterKey != key || _rosterFuture == null) {
+      _rosterKey = key;
+      _rosterFuture = ref
+          .read(attendanceRepositoryProvider)
+          .rosterForClass(classId: classId, date: _date);
+    }
+    return _rosterFuture!;
+  }
 
   @override
   Widget build(BuildContext context) {
     final classesAsync = ref.watch(teacherClassesProvider);
     final classes = classesAsync.valueOrNull ?? const <ClassInfo>[];
-    final filteredByType = _classType == null
+    final byType = _classType == null
         ? classes
         : classes.where((c) => c.curriculumType == _classType).toList();
+
+    // Only the sections that actually exist among the classes on offer, so the
+    // picker can never select a section that matches nothing.
+    final sectionOptions =
+        <String>{for (final c in byType) ?sectionOf(c)}.toList()..sort();
+    // A filter that no longer applies is dropped rather than left showing a
+    // selection the report ignores. Same for the class below it.
+    final section = sectionOptions.contains(_section) ? _section : null;
+    final filtered = section == null
+        ? byType
+        : byType.where((c) => sectionOf(c) == section).toList();
+    final classId = filtered.any((c) => c.id == _classId) ? _classId : null;
 
     return PageScaffold(
       title: 'Attendance Reports',
@@ -157,7 +218,7 @@ class _AttendanceReportsPageState extends ConsumerState<AttendanceReportsPage>
                         SizedBox(
                           width: 180,
                           child: DropdownButtonFormField<String>(
-                            initialValue: _section,
+                            initialValue: section,
                             isExpanded: true,
                             decoration: const InputDecoration(
                               labelText: 'Section',
@@ -166,10 +227,13 @@ class _AttendanceReportsPageState extends ConsumerState<AttendanceReportsPage>
                             ),
                             items: [
                               const DropdownMenuItem(value: null, child: Text('All sections')),
-                              for (final s in _sectionOptions)
+                              for (final s in sectionOptions)
                                 DropdownMenuItem(value: s, child: Text('Section $s')),
                             ],
-                            onChanged: (v) => setState(() => _section = v),
+                            onChanged: (v) => setState(() {
+                              _section = v;
+                              _studentId = null;
+                            }),
                           ),
                         ),
                         SizedBox(
@@ -187,13 +251,14 @@ class _AttendanceReportsPageState extends ConsumerState<AttendanceReportsPage>
                               for (final (value, label) in _classTypeOptions)
                                 DropdownMenuItem(value: value, child: Text(label)),
                             ],
+                            // The class and student below are cleared outright:
+                            // testing them against `filtered` here would test
+                            // them against the OLD class type, since that list
+                            // was built before this change was applied.
                             onChanged: (v) => setState(() {
                               _classType = v;
-                              if (_classId != null &&
-                                  !filteredByType.any((c) => c.id == _classId)) {
-                                _classId = null;
-                                _studentId = null;
-                              }
+                              _classId = null;
+                              _studentId = null;
                             }),
                           ),
                         ),
@@ -201,16 +266,19 @@ class _AttendanceReportsPageState extends ConsumerState<AttendanceReportsPage>
                           width: 220,
                           child: classesAsync.maybeWhen(
                             data: (_) => DropdownButtonFormField<String>(
-                              initialValue: _classId,
+                              initialValue: classId,
                               isExpanded: true,
-                              decoration: const InputDecoration(
+                              decoration: InputDecoration(
                                 labelText: 'Class',
-                                border: OutlineInputBorder(),
+                                border: const OutlineInputBorder(),
                                 isDense: true,
+                                helperText: filtered.isEmpty
+                                    ? 'No classes match these filters'
+                                    : null,
                               ),
                               items: [
                                 const DropdownMenuItem(value: null, child: Text('All classes')),
-                                for (final c in filteredByType)
+                                for (final c in filtered)
                                   DropdownMenuItem(value: c.id, child: Text(c.name)),
                               ],
                               onChanged: (v) => setState(() {
@@ -223,7 +291,7 @@ class _AttendanceReportsPageState extends ConsumerState<AttendanceReportsPage>
                         ),
                         SizedBox(
                           width: 220,
-                          child: _classId == null
+                          child: classId == null
                               ? DropdownButtonFormField<String>(
                                   items: const [],
                                   onChanged: null,
@@ -234,15 +302,17 @@ class _AttendanceReportsPageState extends ConsumerState<AttendanceReportsPage>
                                   ),
                                 )
                               : FutureBuilder<Either<Failure, List<StudentAttendance>>>(
-                                  future: ref
-                                      .read(attendanceRepositoryProvider)
-                                      .rosterForClass(classId: _classId!, date: _date),
+                                  future: _studentOptions(classId),
                                   builder: (context, snap) {
                                     if (!snap.hasData) return const LinearProgressIndicator();
                                     final list = snap.data!
                                         .getOrElse((_) => const <StudentAttendance>[]);
+                                    final studentId =
+                                        list.any((s) => s.studentId == _studentId)
+                                        ? _studentId
+                                        : null;
                                     return DropdownButtonFormField<String>(
-                                      initialValue: _studentId,
+                                      initialValue: studentId,
                                       isExpanded: true,
                                       decoration: const InputDecoration(
                                         labelText: 'Student',
@@ -281,8 +351,12 @@ class _AttendanceReportsPageState extends ConsumerState<AttendanceReportsPage>
                     Align(
                       alignment: Alignment.centerRight,
                       child: FilledButton.icon(
-                        onPressed:
-                            (_classId == null && _studentId == null) ? null : _createReport,
+                        // Enabled whenever the filters leave at least one class
+                        // to read — including "All classes", which reports on
+                        // every one of them.
+                        onPressed: filtered.isEmpty || _loading
+                            ? null
+                            : () => _createReport(filtered),
                         icon: const Icon(Icons.summarize_rounded, size: 18),
                         label: const Text('Create Report'),
                       ),
@@ -317,7 +391,7 @@ class _AttendanceReportsPageState extends ConsumerState<AttendanceReportsPage>
             else
               switch (_tab) {
                 1 => _singleStudentTab(),
-                2 => _sectionWiseTab(filteredByType),
+                2 => _sectionWiseTab(),
                 _ => _overviewTab(),
               },
           ],
@@ -327,7 +401,7 @@ class _AttendanceReportsPageState extends ConsumerState<AttendanceReportsPage>
   }
 
   Widget _overviewTab() {
-    final rows = _rows ?? const <StudentAttendance>[];
+    final rows = _rows ?? const <(String, StudentAttendance)>[];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -348,17 +422,21 @@ class _AttendanceReportsPageState extends ConsumerState<AttendanceReportsPage>
             title: 'No records match your filters',
           )
         else
-          AppDataTable<StudentAttendance>(
+          AppDataTable<(String, StudentAttendance)>(
             rows: rows,
             columns: [
-              AppColumn(label: 'Roll', cell: (r) => ValueCell(r.rollNo)),
+              AppColumn(label: 'Roll', cell: (r) => ValueCell(r.$2.rollNo)),
               AppColumn(
                 label: 'Student',
-                cell: (r) => NameCell(r.studentName, icon: Icons.person_outline_rounded),
+                cell: (r) =>
+                    NameCell(r.$2.studentName, icon: Icons.person_outline_rounded),
                 fill: true,
               ),
-              AppColumn(label: 'Status', cell: (r) => StatusBadge.forStatus(r.status)),
-              AppColumn(label: 'Remarks', cell: (r) => ValueCell(r.remarks)),
+              // Only worth a column when the report spans more than one class.
+              if (_reportClassCount > 1)
+                AppColumn(label: 'Class', cell: (r) => TagCell(r.$1)),
+              AppColumn(label: 'Status', cell: (r) => StatusBadge.forStatus(r.$2.status)),
+              AppColumn(label: 'Remarks', cell: (r) => ValueCell(r.$2.remarks)),
             ],
           ),
       ],
@@ -373,8 +451,8 @@ class _AttendanceReportsPageState extends ConsumerState<AttendanceReportsPage>
         message: 'Pick a student in the filters above to see their individual record.',
       );
     }
-    final rows = _rows ?? const <StudentAttendance>[];
-    final studentName = rows.isNotEmpty ? rows.first.studentName : _studentId!;
+    final rows = _rows ?? const <(String, StudentAttendance)>[];
+    final studentName = rows.isNotEmpty ? rows.first.$2.studentName : _studentId!;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -390,60 +468,70 @@ class _AttendanceReportsPageState extends ConsumerState<AttendanceReportsPage>
         if (rows.isEmpty)
           const EmptyState(icon: Icons.event_busy_rounded, title: 'No record for this date')
         else
-          AppDataTable<StudentAttendance>(
+          AppDataTable<(String, StudentAttendance)>(
             rows: rows,
             columns: [
               AppColumn(
                 label: 'Date',
                 cell: (r) => ValueCell('${_date.day}/${_date.month}/${_date.year}'),
               ),
-              AppColumn(label: 'Status', cell: (r) => StatusBadge.forStatus(r.status)),
-              AppColumn(label: 'Remarks', cell: (r) => ValueCell(r.remarks), fill: true),
+              AppColumn(label: 'Class', cell: (r) => TagCell(r.$1)),
+              AppColumn(label: 'Status', cell: (r) => StatusBadge.forStatus(r.$2.status)),
+              AppColumn(label: 'Remarks', cell: (r) => ValueCell(r.$2.remarks), fill: true),
             ],
           ),
       ],
     );
   }
 
-  Widget _sectionWiseTab(List<ClassInfo> classes) {
-    if (classes.isEmpty) {
-      return const EmptyState(icon: Icons.class_outlined, title: 'No classes match this class type');
+  /// The same rows the Overview shows, tallied per class.
+  ///
+  /// Grouped from the report that was already generated rather than re-read
+  /// from the repository: the old version fired one query per class from
+  /// inside `FutureBuilder.future`, so simply switching to this tab (or any
+  /// rebuild while on it) re-read the entire school's register, and its
+  /// figures could disagree with the Overview above.
+  Widget _sectionWiseTab() {
+    final rows = _rows ?? const <(String, StudentAttendance)>[];
+    if (rows.isEmpty) {
+      return const EmptyState(
+        icon: Icons.class_outlined,
+        title: 'No records match your filters',
+      );
     }
-    return FutureBuilder<List<_ClassSummary>>(
-      future: _loadSummaries(classes),
-      builder: (context, snap) {
-        if (!snap.hasData) return const Center(child: CircularProgressIndicator());
-        return AppDataTable<_ClassSummary>(
-          rows: snap.data!,
-          columns: [
-            AppColumn(label: 'Class', cell: (s) => NameCell(s.className, icon: Icons.class_rounded), fill: true),
-            AppColumn(label: 'Students', numeric: true, cell: (s) => CountCell(s.total)),
-            AppColumn(label: 'Present', numeric: true, cell: (s) => CountCell(s.present)),
-            AppColumn(label: 'Absent', numeric: true, cell: (s) => CountCell(s.absent)),
-            AppColumn(label: 'Late', numeric: true, cell: (s) => CountCell(s.late)),
-            AppColumn(label: 'Leave', numeric: true, cell: (s) => CountCell(s.leave)),
-          ],
-        );
-      },
-    );
-  }
+    final byClass = <String, List<StudentAttendance>>{};
+    for (final (className, row) in rows) {
+      (byClass[className] ??= []).add(row);
+    }
+    final summaries = [
+      for (final entry in byClass.entries)
+        _ClassSummary(
+          className: entry.key,
+          total: entry.value.length,
+          present: entry.value
+              .where((r) => r.status == AttendanceStatus.present)
+              .length,
+          absent: entry.value
+              .where((r) => r.status == AttendanceStatus.absent)
+              .length,
+          late: entry.value.where((r) => r.status == AttendanceStatus.late).length,
+          leave: entry.value
+              .where((r) => r.status == AttendanceStatus.leave)
+              .length,
+        ),
+    ]..sort((a, b) => a.className.compareTo(b.className));
 
-  Future<List<_ClassSummary>> _loadSummaries(List<ClassInfo> classes) async {
-    final repo = ref.read(attendanceRepositoryProvider);
-    final summaries = <_ClassSummary>[];
-    for (final c in classes) {
-      final result = await repo.rosterForClass(classId: c.id, date: _date);
-      final list = result.getOrElse((_) => const <StudentAttendance>[]);
-      summaries.add(_ClassSummary(
-        className: c.name,
-        total: list.length,
-        present: list.where((r) => r.status == AttendanceStatus.present).length,
-        absent: list.where((r) => r.status == AttendanceStatus.absent).length,
-        late: list.where((r) => r.status == AttendanceStatus.late).length,
-        leave: list.where((r) => r.status == AttendanceStatus.leave).length,
-      ));
-    }
-    return summaries;
+    return AppDataTable<_ClassSummary>(
+      rows: summaries,
+      columns: [
+        AppColumn(label: 'Class', cell: (s) => NameCell(s.className, icon: Icons.class_rounded), fill: true),
+        AppColumn(label: 'Students', numeric: true, cell: (s) => CountCell(s.total)),
+        AppColumn(label: 'Present', numeric: true, cell: (s) => CountCell(s.present)),
+        AppColumn(label: 'Absent', numeric: true, cell: (s) => CountCell(s.absent)),
+        AppColumn(label: 'Late', numeric: true, cell: (s) => CountCell(s.late)),
+        AppColumn(label: 'Leave', numeric: true, cell: (s) => CountCell(s.leave)),
+      ],
+    );
   }
 }
 

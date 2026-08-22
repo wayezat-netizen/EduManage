@@ -70,6 +70,23 @@ class ContactTeacherPage extends ConsumerWidget {
       return const Center(child: CircularProgressIndicator());
     }
 
+    final contactAsync = ref.watch(studentClassTeacherProvider);
+    // No class teacher on file is a gap in the school's records, not an error
+    // the student can act on — say so plainly instead of surfacing a
+    // "Bad state:" exception where the conversation should be.
+    if (contactAsync.valueOrNull == null && !contactAsync.isLoading) {
+      return const PageScaffold(
+        title: 'Contact Teacher',
+        subtitle: 'Message your class teacher directly.',
+        child: EmptyState(
+          icon: Icons.person_search_outlined,
+          title: 'No class teacher assigned yet',
+          message: 'Your class has no class teacher on record. Please ask the '
+              'school office to assign one, then come back here.',
+        ),
+      );
+    }
+
     final threadAsync = ref.watch(studentTeacherThreadProvider);
 
     return PageScaffold(

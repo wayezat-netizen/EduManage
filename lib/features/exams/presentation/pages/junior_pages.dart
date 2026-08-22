@@ -12,11 +12,9 @@ import 'package:printing/printing.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/widgets.dart';
-import '../../../attendance/data/repositories/mock/mock_attendance_data.dart'
-    as roster;
-import '../../../../features/teachers/data/repositories/mock/mock_staff_data.dart'
-    as staff_data;
-import '../../data/repositories/mock/mock_exam_data.dart' show seedSubjects;
+import '../../../cmr/presentation/controllers/cmr_providers.dart'
+    show cmrClassRosterProvider;
+import '../../../teachers/presentation/controllers/staff_list_controller.dart';
 import '../../domain/entities/enrichment.dart';
 import '../controllers/exam_providers.dart';
 
@@ -28,29 +26,23 @@ String _curriculumLabel(String curriculum) => switch (curriculum) {
   _ => curriculum,
 };
 
-bool _classHasCurriculum(String classId, String curriculum) => roster
-    .seedClasses
-    .any((c) => c.id == classId && c.curriculumType == curriculum);
-
-/// Student ids belonging to a curriculum, built once per curriculum instead of
-/// once per table row.
+/// Whether [classId] is one of the school's classes on this curriculum track.
 ///
-/// This replaces a `_studentHasCurriculum(studentId, curriculum)` predicate
-/// that was called from inside `list.where(...)`: for every row it re-scanned
-/// every class in the curriculum and, for each, rebuilt the entire roster map.
-/// A 50-row points table cost ~200 full roster rebuilds per frame. Now it is
-/// one `Set` build per curriculum and an O(1) `contains` per row.
-final Map<String, Set<String>> _curriculumStudentIds = {};
+/// Reads the live section catalogue. It used to scan the offline `seedClasses`
+/// constant, so an extra class or syllabus entry filed against a real section
+/// was filtered straight out of the table that was meant to show it.
+bool _classHasCurriculum(WidgetRef ref, String classId, String curriculum) {
+  final classes = ref.watch(curriculumClassesProvider(curriculum)).valueOrNull;
+  if (classes == null) return false;
+  return classes.any((c) => c.id == classId);
+}
 
-Set<String> _studentIdsFor(String curriculum) =>
-    _curriculumStudentIds.putIfAbsent(curriculum, () {
-      final rosters = roster.seedRosters();
-      return {
-        for (final c in roster.seedClasses)
-          if (c.curriculumType == curriculum)
-            for (final s in rosters[c.id] ?? const []) s.studentId,
-      };
-    });
+/// Student ids on a curriculum track — an O(1) membership test per table row,
+/// resolved once by [curriculumStudentIdsProvider] rather than rebuilding the
+/// whole roster inside `list.where(...)`.
+Set<String> _studentIdsFor(WidgetRef ref, String curriculum) =>
+    ref.watch(curriculumStudentIdsProvider(curriculum)).valueOrNull ??
+    const <String>{};
 
 class PointSystemPage extends ConsumerWidget {
   const PointSystemPage({
@@ -122,7 +114,7 @@ class AddPointPage extends ConsumerWidget {
         builder: (list) => AppDataTable<MeritPoint>(
           rows: list
               .where(
-                (p) => _studentIdsFor(curriculumType).contains(p.studentId),
+                (p) => _studentIdsFor(ref, curriculumType).contains(p.studentId),
               )
               .toList(),
           columns: [
@@ -183,7 +175,7 @@ class MyPerformanceDurationPage extends ConsumerWidget {
         emptyTitle: 'No points recorded',
         builder: (list) {
           final totals = <String, ({String name, int total})>{};
-          final ids = _studentIdsFor(curriculumType);
+          final ids = _studentIdsFor(ref, curriculumType);
           for (final p in list.where((p) => ids.contains(p.studentId))) {
             final prev = totals[p.studentId];
             totals[p.studentId] = (
@@ -244,7 +236,7 @@ class ExtraClassesPage extends ConsumerWidget {
         emptyTitle: 'No extra classes logged',
         builder: (list) => AppDataTable<ExtraClassSession>(
           rows: list
-              .where((s) => _classHasCurriculum(s.classId, curriculumType))
+              .where((s) => _classHasCurriculum(ref, s.classId, curriculumType))
               .toList(),
           columns: [
             AppColumn(
@@ -317,7 +309,7 @@ class SyllabusPage extends ConsumerWidget {
         emptyTitle: 'No syllabus entries',
         builder: (list) => AppDataTable<SyllabusDocument>(
           rows: list
-              .where((d) => _classHasCurriculum(d.classId, curriculumType))
+              .where((d) => _classHasCurriculum(ref, d.classId, curriculumType))
               .toList(),
           columns: [
             AppColumn(
@@ -372,10 +364,20 @@ class SyllabusPage extends ConsumerWidget {
   /// A syllabus entry IS its PDF: pick a class, pick the file, upload. No
   /// title or subject is asked for — the file's own name titles the entry.
   Future<void> _add(BuildContext context, WidgetRef ref) async {
-    final classes = roster.seedClasses
-        .where((c) => c.curriculumType == curriculumType)
-        .toList();
-    if (classes.isEmpty) return;
+    // The school's real sections on this track, so a syllabus is filed against
+    // a class that exists and the Syllabus table can find it again.
+    final classes =
+        await ref.read(curriculumClassesProvider(curriculumType).future);
+    if (classes.isEmpty) {
+      if (context.mounted) {
+        AppSnackbar.warning(
+          context,
+          'No ${_curriculumLabel(curriculumType)} classes yet — add one first.',
+        );
+      }
+      return;
+    }
+    if (!context.mounted) return;
     await AppFormPage.push(
       context,
       title: 'Add Syllabus',
@@ -442,23 +444,25 @@ class _AwardPointFormPageState extends ConsumerState<AwardPointFormPage> {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).extension<AppTokens>()!;
-    final juniorClasses = roster.seedClasses
-        .where((c) => c.curriculumType == widget.curriculumType)
-        .toList();
+    // Live sections and their live rosters — the pickers used to offer the
+    // offline seed's classes and pupils, so a point could be awarded to a
+    // student who is not enrolled and would then never show in any table.
+    final juniorClasses =
+        ref.watch(curriculumClassesProvider(widget.curriculumType)).valueOrNull ??
+            const [];
 
     if (_selectedClassId == null && juniorClasses.isNotEmpty) {
       _selectedClassId = juniorClasses.first.id;
     }
 
-    final students = <({String id, String name})>[];
-    if (_selectedClassId != null) {
-      final classRoster = roster.seedRosters()[_selectedClassId];
-      if (classRoster != null) {
-        for (final s in classRoster) {
-          students.add((id: s.studentId, name: s.studentName));
-        }
-      }
-    }
+    final students = <({String id, String name})>[
+      if (_selectedClassId != null)
+        for (final s in ref
+                .watch(cmrClassRosterProvider(_selectedClassId!))
+                .valueOrNull ??
+            const [])
+          (id: s.id, name: s.name),
+    ];
 
     if (_selectedStudentId == null ||
         !students.any((s) => s.id == _selectedStudentId)) {
@@ -643,42 +647,53 @@ class _AddExtraClassFormPageState extends ConsumerState<AddExtraClassFormPage> {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).extension<AppTokens>()!;
-    final juniorClasses = roster.seedClasses
-        .where((c) => c.curriculumType == widget.curriculumType)
-        .toList();
+    // Live sections + their live rosters, not the offline seed.
+    final juniorClasses =
+        ref.watch(curriculumClassesProvider(widget.curriculumType)).valueOrNull ??
+            const [];
 
     if (_selectedClassId == null && juniorClasses.isNotEmpty) {
       _selectedClassId = juniorClasses.first.id;
     }
 
-    final students = <String>['All Students'];
-    if (_selectedClassId != null) {
-      final classRoster = roster.seedRosters()[_selectedClassId];
-      if (classRoster != null) {
-        for (final s in classRoster) {
-          students.add(s.studentName);
-        }
-      }
-    }
+    final students = <String>[
+      'All Students',
+      if (_selectedClassId != null)
+        for (final s in ref
+                .watch(cmrClassRosterProvider(_selectedClassId!))
+                .valueOrNull ??
+            const [])
+          s.name,
+    ];
 
     if (_selectedStudentName == null ||
         !students.contains(_selectedStudentName)) {
       _selectedStudentName = students.first;
     }
 
-    // Use the school staff directory as the source of truth. Coordinators with
-    // a teaching assignment are included too, while staff who have left are not.
-    final teachers = staff_data
-        .seedStaff()
-        .where(
-          (s) => s.status.toLowerCase() == 'active' && s.teacherSubject != null,
-        )
-        .map((s) => s.fullName)
-        .toList();
+    // The school staff directory is the source of truth. Coordinators with a
+    // teaching assignment are included too, while staff who have left are not.
+    // This read the `seedStaff()` seed, so the dropdown named teachers the
+    // school does not employ.
+    final teachers = [
+      for (final s in ref.watch(staffListControllerProvider).valueOrNull ??
+          const [])
+        if (s.status.toLowerCase() == 'active' && s.teacherSubject != null)
+          s.fullName,
+    ];
 
-    final subjects = seedSubjects(
-      widget.curriculumType,
-    ).map((subject) => subject.subjectName).toSet().toList()..sort();
+    // The curriculum's own subject catalogue — the one an admin edits on
+    // Academics → Subjects — rather than the hardcoded `seedSubjects()` list,
+    // which offered subjects the school does not teach.
+    final subjects =
+        (ref
+                    .watch(subjectCatalogProvider(widget.curriculumType))
+                    .valueOrNull ??
+                const [])
+            .map((subject) => subject.subjectName)
+            .toSet()
+            .toList()
+          ..sort();
     if (_subject == null && subjects.isNotEmpty) {
       _subject = subjects.first;
     }
@@ -813,9 +828,9 @@ class _AddExtraClassFormPageState extends ConsumerState<AddExtraClassFormPage> {
       return;
     }
 
-    final curriculumClasses = roster.seedClasses
-        .where((c) => c.curriculumType == widget.curriculumType)
-        .toList();
+    final curriculumClasses =
+        ref.read(curriculumClassesProvider(widget.curriculumType)).valueOrNull ??
+            const [];
     // The State outlives a curriculum switch (the same page type serves all
     // four), so a class picked under the previous curriculum can no longer be
     // in this list.

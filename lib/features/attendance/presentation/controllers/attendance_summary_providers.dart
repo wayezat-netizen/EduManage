@@ -1,7 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/constants/app_constants.dart';
-import '../../data/repositories/mock/mock_attendance_data.dart';
 import 'attendance_providers.dart';
 
 class ClassPresentToday {
@@ -12,13 +11,20 @@ class ClassPresentToday {
   final int total;
 }
 
-/// Admin: how many students are present today, per class. Reads the SAME
-/// attendance repository the teacher saves into, so it updates live.
+/// How many students are present today, per class. Reads the SAME attendance
+/// repository the teacher saves into, so it updates live.
+///
+/// The classes come from [teacherClassesProvider] — the same resolution the
+/// Mark Attendance picker uses, which returns the whole school for an admin and
+/// only their own sections for a teacher. It used to walk the offline
+/// `seedClasses` list, so the summary named classes the school does not have and
+/// silently omitted the ones it does.
 final presentTodayByClassProvider = FutureProvider.autoDispose<List<ClassPresentToday>>((ref) async {
   final repo = ref.watch(attendanceRepositoryProvider);
+  final classes = await ref.watch(teacherClassesProvider.future);
   final today = dateOnly(DateTime.now());
   final rows = <ClassPresentToday>[];
-  for (final c in seedClasses) {
+  for (final c in classes) {
     final res = await repo.rosterForClass(classId: c.id, date: today);
     final roster = res.getOrElse((_) => []);
     final present = roster.where((s) => s.status == AttendanceStatus.present).length;

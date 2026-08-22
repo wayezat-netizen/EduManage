@@ -63,12 +63,15 @@ class _AdminDashboardView extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = Theme.of(context).extension<AppTokens>()!;
 
-    // Decorative sparkline for the Fees card, derived from the real monthly
-    // collection series (normalized 0..1). The other cards use small static
-    // trends since the summary model doesn't expose their history yet.
+    // Sparkline for the Fees card, derived from the real monthly collection
+    // series (normalized 0..1). The other three tiles have no history to draw,
+    // so they carry no sparkline rather than a decorative made-up one.
     final feeSpark = _normalize([
       for (final p in summary.feeCollectionSeries) p.collectedAmount,
     ]);
+    final feesMonth = summary.feeCollectionSeries.isEmpty
+        ? ''
+        : ' (${summary.feeCollectionSeries.last.label})';
 
     return DashboardShell(
       greeting: 'Good morning, $adminName',
@@ -90,11 +93,10 @@ class _AdminDashboardView extends ConsumerWidget {
       // number, growth pill, caption and a sparkline. Always exactly 4, always
       // one row (DashboardShell._kpiRow keeps them from wrapping).
       //
-      // NOTE on delta fields: AdminDashboardSummary doesn't expose real "vs
-      // last month" numbers yet, so these are placeholders matching the
-      // reference's shape. Swap them for computed values once the summary model
-      // carries history. The Fees card's sparkline IS real (derived from the
-      // monthly collection series); the others are static decorative trends.
+      // Every badge below is computed. A tile whose delta is null renders no
+      // badge and no caption at all — the roster and the staff list carry no
+      // month-over-month history, and a fabricated "3.2% vs last month" reads
+      // to an admin as a measurement.
       // The KPI row is the hero of this page, so these use the bold gradient
       // surface. Tints are one cohesive cool ramp — royal → blue → teal → cyan
       // — so four distinct tiles still read as a single palette.
@@ -105,9 +107,9 @@ class _AdminDashboardView extends ConsumerWidget {
           label: 'Total Students',
           value: _thousands(summary.totalStudents),
           icon: Icons.school_rounded,
-          delta: '3.2%',
-          caption: 'vs last month',
-          sparkline: const [0.2, 0.35, 0.28, 0.5, 0.44, 0.66, 0.6, 0.82],
+          delta: _pctDelta(summary.studentsDeltaPct),
+          deltaPositive: (summary.studentsDeltaPct ?? 0) >= 0,
+          caption: summary.studentsDeltaPct == null ? null : 'vs last month',
           onTap: () => context.go('/admin/students'),
         ),
         StatCard(
@@ -116,9 +118,9 @@ class _AdminDashboardView extends ConsumerWidget {
           label: 'Teaching & Staff',
           value: _thousands(summary.totalStaff),
           icon: Icons.groups_rounded,
-          delta: '2',
-          caption: 'vs last month',
-          sparkline: const [0.4, 0.32, 0.5, 0.42, 0.62, 0.5, 0.72, 0.66],
+          delta: summary.staffDelta == null ? null : '${summary.staffDelta}',
+          deltaPositive: (summary.staffDelta ?? 0) >= 0,
+          caption: summary.staffDelta == null ? null : 'vs last month',
           // Routes to the combined Staff Dashboard (teaching + non-teaching),
           // not the filtered StaffView.teaching-only list — see app_router.dart's
           // (AppRole.admin, 'staff-dashboard') route.
@@ -127,11 +129,12 @@ class _AdminDashboardView extends ConsumerWidget {
         StatCard(
           bold: true,
           tint: const Color(0xFF0E7490),
-          label: 'Fees Collected (July)',
+          label: 'Fees Collected$feesMonth',
           value: formatPkr(summary.feesCollected),
           icon: Icons.payments_rounded,
-          delta: '11%',
-          caption: 'vs last month',
+          delta: _pctDelta(summary.feesDeltaPct),
+          deltaPositive: (summary.feesDeltaPct ?? 0) >= 0,
+          caption: summary.feesDeltaPct == null ? null : 'vs last month',
           sparkline: feeSpark,
           // '/admin/finance/fees' doesn't exist — the real fee-report route is
           // 'reports-complete' (CompleteFeeReportsPage), shared with finance.
@@ -143,10 +146,11 @@ class _AdminDashboardView extends ConsumerWidget {
           label: 'Attendance Today',
           value: '${(summary.attendanceTodayPct * 100).round()}%',
           icon: Icons.fact_check_rounded,
-          delta: '1.4%',
-          deltaPositive: false,
-          caption: 'vs yesterday',
-          sparkline: const [0.6, 0.5, 0.7, 0.44, 0.62, 0.4, 0.58, 0.46],
+          delta: _pctDelta(summary.attendanceDeltaPct),
+          deltaPositive: (summary.attendanceDeltaPct ?? 0) >= 0,
+          caption: summary.attendanceDeltaPct == null
+              ? null
+              : 'vs last marked day',
           // '/admin/attendance' is the student view; the admin report-style
           // route is 'attendance-reports' (AttendanceReportsPage).
           onTap: () => context.go('/admin/attendance-reports'),
@@ -969,6 +973,11 @@ class _DonutChartPainter extends CustomPainter {
         oldDelegate.backgroundColor != backgroundColor;
   }
 }
+
+/// A KPI tile's percentage badge, or null when there is no real comparison to
+/// make. Never invents a trend: a tile with no history shows no badge.
+String? _pctDelta(double? pct) =>
+    pct == null ? null : '${pct.abs().toStringAsFixed(1)}%';
 
 /// Compact number formatting with thousands separators for legend counts
 /// (e.g. `1,142`).

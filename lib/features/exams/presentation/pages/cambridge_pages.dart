@@ -9,8 +9,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/widgets/widgets.dart';
-import '../../../attendance/data/repositories/mock/mock_attendance_data.dart'
-    as roster;
 import '../../domain/entities/enrichment.dart';
 import '../controllers/exam_providers.dart';
 import '../controllers/exam_list_controller.dart';
@@ -46,9 +44,11 @@ class _StartCambridgeExamPageState
 
   @override
   Widget build(BuildContext context) {
-    final cambridgeClasses = roster.seedClasses
-        .where((c) => c.curriculumType == CurriculumType.cambridge)
-        .toList();
+    // The school's real Cambridge sections.
+    final cambridgeClasses = ref
+            .watch(curriculumClassesProvider(CurriculumType.cambridge))
+            .valueOrNull ??
+        const [];
     return PageScaffold(
       title: 'Start Cambridge Exam',
       subtitle:
@@ -96,7 +96,12 @@ class _StartCambridgeExamPageState
   }
 
   Future<void> _create() async {
-    final cls = roster.seedClasses.where((c) => c.id == _classId).firstOrNull;
+    final cls = (ref
+                .read(curriculumClassesProvider(CurriculumType.cambridge))
+                .valueOrNull ??
+            const [])
+        .where((c) => c.id == _classId)
+        .firstOrNull;
     if (cls == null) {
       AppSnackbar.error(context, 'Pick a class first.');
       return;
@@ -183,15 +188,18 @@ class CambridgeAddStudentsPage extends ConsumerWidget {
     final years = ref.read(academicYearsProvider).valueOrNull ?? const [];
     if (subjects.isEmpty || years.isEmpty || !context.mounted) return;
 
-    final cambridgeClassIds = roster.seedClasses
-        .where((c) => c.curriculumType == CurriculumType.cambridge)
-        .map((c) => c.id)
-        .toSet();
-    final students = [
-      for (final entry in roster.seedRosters().entries)
-        if (cambridgeClassIds.contains(entry.key)) ...entry.value,
-    ];
-    if (students.isEmpty) return;
+    // The school's real Cambridge students, not the offline roster seed.
+    final students = await ref
+        .read(curriculumStudentsProvider(CurriculumType.cambridge).future);
+    if (students.isEmpty) {
+      if (context.mounted) {
+        AppSnackbar.warning(
+          context,
+          'No students are enrolled in a Cambridge class yet.',
+        );
+      }
+      return;
+    }
 
     final yearId = years
         .firstWhere((y) => y.current, orElse: () => years.first)
@@ -206,7 +214,7 @@ class CambridgeAddStudentsPage extends ConsumerWidget {
           'studentId',
           'Student',
           required: true,
-          items: [for (final s in students) (s.studentId, s.studentName)],
+          items: [for (final s in students) (s.id, s.name)],
         ),
         DropdownSpec(
           'subjectId',
@@ -216,7 +224,7 @@ class CambridgeAddStudentsPage extends ConsumerWidget {
         ),
       ],
       initialValues: {
-        'studentId': students.first.studentId,
+        'studentId': students.first.id,
         'subjectId': subjects.first.subjectId,
       },
       submitLabel: 'Enrol',
@@ -224,13 +232,13 @@ class CambridgeAddStudentsPage extends ConsumerWidget {
       onSubmit: (values) async {
         final studentId = values['studentId'] as String;
         final subjectId = values['subjectId'] as String;
-        final student = students.firstWhere((s) => s.studentId == studentId);
+        final student = students.firstWhere((s) => s.id == studentId);
         final subject = subjects.firstWhere((s) => s.subjectId == subjectId);
         await ref
             .read(cambridgeRepositoryProvider)
             .enroll(
               studentId: studentId,
-              studentName: student.studentName,
+              studentName: student.name,
               subjectId: subjectId,
               subjectName: subject.subjectName,
               classType: 'O/A Level',

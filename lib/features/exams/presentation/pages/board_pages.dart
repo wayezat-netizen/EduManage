@@ -10,8 +10,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/widgets/widgets.dart';
-import '../../../attendance/data/repositories/mock/mock_attendance_data.dart'
-    as roster;
 import '../../domain/entities/board.dart';
 import '../controllers/exam_providers.dart';
 import '../controllers/exam_list_controller.dart';
@@ -293,18 +291,23 @@ class StudentRegistryPage extends ConsumerWidget {
     final groups = ref.read(boardGroupsProvider).valueOrNull ?? const [];
     final years = ref.read(academicYearsProvider).valueOrNull ?? const [];
     if (groups.isEmpty || years.isEmpty) return;
-    // Board students come from the shared roster's board classes.
-    final boardClassIds = roster.seedClasses
-        .where((c) => c.curriculumType == CurriculumType.board)
-        .map((c) => c.id)
-        .toSet();
-    final students = [
-      for (final entry in roster.seedRosters().entries)
-        if (boardClassIds.contains(entry.key)) ...entry.value,
-    ];
-    if (students.isEmpty) return;
+    // Board students come from the school's real board classes. This used to
+    // read the offline roster seed, so the registry offered pupils who are not
+    // enrolled and offered none of the ones who are.
+    final students =
+        await ref.read(curriculumStudentsProvider(CurriculumType.board).future);
+    if (students.isEmpty) {
+      if (context.mounted) {
+        AppSnackbar.warning(
+          context,
+          'No students are enrolled in a Board class yet.',
+        );
+      }
+      return;
+    }
+    if (!context.mounted) return;
 
-    String studentId = students.first.studentId;
+    String studentId = students.first.id;
     String groupId = groups.first.id;
     final yearId = years
         .firstWhere((y) => y.current, orElse: () => years.first)
@@ -322,7 +325,7 @@ class StudentRegistryPage extends ConsumerWidget {
               AppDropdownField<String>(
                 label: 'Student',
                 value: studentId,
-                items: [for (final s in students) (s.studentId, s.studentName)],
+                items: [for (final s in students) (s.id, s.name)],
                 onChanged: (v) => setLocal(() => studentId = v ?? studentId),
                 required: true,
               ),
@@ -361,13 +364,13 @@ class StudentRegistryPage extends ConsumerWidget {
       ),
     );
     if (ok != true) return;
-    final student = students.firstWhere((s) => s.studentId == studentId);
+    final student = students.firstWhere((s) => s.id == studentId);
     if (!context.mounted) return;
     await ref
         .read(boardRepositoryProvider)
         .registerStudent(
           studentId: studentId,
-          studentName: student.studentName,
+          studentName: student.name,
           boardGroupId: groupId,
           academicYearId: yearId,
           onGroupChanged: () => AppSnackbar.warning(

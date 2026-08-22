@@ -24,6 +24,13 @@ import '../../domain/entities/mark.dart';
 import '../../domain/repositories/exam_extras_repositories.dart';
 import '../../domain/repositories/exam_repository.dart';
 import '../../domain/repositories/mark_repository.dart';
+import '../../../school_setup/presentation/controllers/term_providers.dart'
+    as setup;
+import '../../../school_setup/domain/entities/term.dart' as setup;
+import '../../../attendance/domain/entities/class_info.dart';
+import '../../../attendance/presentation/controllers/attendance_providers.dart';
+import '../../../cmr/presentation/controllers/cmr_providers.dart'
+    show cmrClassRosterProvider;
 
 /// ⟵ PHASE-2 SWAP POINT.
 final examRepositoryProvider = Provider<ExamRepository>((ref) {
@@ -71,9 +78,37 @@ final juniorEnrichmentRepositoryProvider = Provider<JuniorEnrichmentRepository>(
 final academicYearsProvider = FutureProvider<List<AcademicYear>>(
   (ref) => ref.watch(academicCalendarRepositoryProvider).fetchYears(),
 );
-final termsProvider = FutureProvider<List<Term>>(
-  (ref) => ref.watch(academicCalendarRepositoryProvider).fetchTerms(),
-);
+/// The school's terms, as the Examination module needs them (both dates
+/// required, since report periods are built from the months they span).
+///
+/// Prefers the terms an admin actually defined on School Setup → Terms, which
+/// is the one place terms are created. Before this the two modules kept
+/// separate lists: a term added by the admin never appeared in Marks Entry or
+/// on any performance sheet, and the module's own list came from a seed nobody
+/// had entered.
+final termsProvider = FutureProvider<List<Term>>((ref) async {
+  List<setup.Term> defined = const [];
+  try {
+    defined = await ref.watch(setup.termsProvider.future);
+  } catch (_) {
+    defined = const [];
+  }
+  final dated = [
+    for (final t in defined)
+      if (t.startDate != null && t.endDate != null)
+        Term(
+          id: t.id,
+          academicYearId: t.academicYearId,
+          name: t.name,
+          startDate: t.startDate!,
+          endDate: t.endDate!,
+        ),
+  ];
+  if (dated.isNotEmpty) return dated;
+  // Nothing defined yet (or defined without dates) — fall back to the module's
+  // own calendar so the report screens still have a period to work with.
+  return ref.watch(academicCalendarRepositoryProvider).fetchTerms();
+});
 final subjectCatalogProvider = FutureProvider.family<List<ExamSubject>, String>(
   (ref, curriculum) =>
       ref.watch(subjectCatalogRepositoryProvider).fetchSubjects(curriculum),
@@ -160,3 +195,50 @@ final studentExamProvider = FutureProvider.autoDispose.family<Exam?, String>((
       .examForStudent(studentId);
   return result.getOrElse((failure) => throw failure);
 });
+
+// ── Live roster lookups ─────────────────────────────────────────────────────
+//
+// The Examination screens used to read `seedClasses` / `seedRosters()` directly
+// out of the offline attendance seed, so every class picker and student picker
+// in the module offered pupils and sections that do not exist in the school's
+// database — and omitted the ones that do. These resolve the same questions
+// against the live data instead, reusing the pickers Attendance and CMR use.
+
+/// The school's classes on one curriculum track, scoped to what the signed-in
+/// role may see.
+final curriculumClassesProvider = FutureProvider.autoDispose
+    .family<List<ClassInfo>, String>((ref, curriculum) async {
+      final classes = await ref.watch(teacherClassesProvider.future);
+      return [
+        for (final c in classes)
+          if (c.curriculumType == curriculum) c,
+      ];
+    });
+
+/// Every student on one curriculum track, as `(id, name)` rows ordered by name.
+/// Powers the module's "pick a student" dropdowns.
+final curriculumStudentsProvider = FutureProvider.autoDispose
+    .family<List<({String id, String name, String classId})>, String>((
+      ref,
+      curriculum,
+    ) async {
+      final classes = await ref.watch(curriculumClassesProvider(curriculum).future);
+      final rows = <({String id, String name, String classId})>[];
+      for (final c in classes) {
+        final roster = await ref.watch(cmrClassRosterProvider(c.id).future);
+        for (final s in roster) {
+          rows.add((id: s.id, name: s.name, classId: c.id));
+        }
+      }
+      rows.sort((a, b) => a.name.compareTo(b.name));
+      return rows;
+    });
+
+/// The ids of every student on one curriculum track — an O(1) membership test
+/// for the module's filtered tables.
+final curriculumStudentIdsProvider = FutureProvider.autoDispose
+    .family<Set<String>, String>((ref, curriculum) async {
+      final students =
+          await ref.watch(curriculumStudentsProvider(curriculum).future);
+      return {for (final s in students) s.id};
+    });

@@ -10,6 +10,15 @@ abstract class AssessmentRepository {
     String teacherId,
   );
 
+  /// Everything set for one class, whoever set it — what a **student** in that
+  /// class is due to sit, and what the class's other teachers can see is
+  /// already scheduled.
+  ///
+  /// Without this the module was write-only: a quiz or assignment could be
+  /// created on the teacher's screen and then read back by nobody but its
+  /// author, because [fetchForTeacher] was the only query on offer.
+  Future<Either<Failure, List<AssessmentItem>>> fetchForClass(String classId);
+
   Future<Either<Failure, AssessmentItem>> create({
     required String teacherId,
     required String classId,
