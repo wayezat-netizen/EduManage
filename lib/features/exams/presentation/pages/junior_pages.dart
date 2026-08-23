@@ -447,9 +447,8 @@ class _AwardPointFormPageState extends ConsumerState<AwardPointFormPage> {
     // Live sections and their live rosters — the pickers used to offer the
     // offline seed's classes and pupils, so a point could be awarded to a
     // student who is not enrolled and would then never show in any table.
-    final juniorClasses =
-        ref.watch(curriculumClassesProvider(widget.curriculumType)).valueOrNull ??
-            const [];
+    final juniorClasses = ref.watch(enrolledClassesProvider).valueOrNull ??
+        const [];
 
     if (_selectedClassId == null && juniorClasses.isNotEmpty) {
       _selectedClassId = juniorClasses.first.id;
@@ -648,9 +647,8 @@ class _AddExtraClassFormPageState extends ConsumerState<AddExtraClassFormPage> {
   Widget build(BuildContext context) {
     final t = Theme.of(context).extension<AppTokens>()!;
     // Live sections + their live rosters, not the offline seed.
-    final juniorClasses =
-        ref.watch(curriculumClassesProvider(widget.curriculumType)).valueOrNull ??
-            const [];
+    final juniorClasses = ref.watch(enrolledClassesProvider).valueOrNull ??
+        const [];
 
     if (_selectedClassId == null && juniorClasses.isNotEmpty) {
       _selectedClassId = juniorClasses.first.id;
@@ -678,7 +676,7 @@ class _AddExtraClassFormPageState extends ConsumerState<AddExtraClassFormPage> {
     final teachers = [
       for (final s in ref.watch(staffListControllerProvider).valueOrNull ??
           const [])
-        if (s.status.toLowerCase() == 'active' && s.teacherSubject != null)
+        if (s.isActive)
           s.fullName,
     ];
 
@@ -829,8 +827,7 @@ class _AddExtraClassFormPageState extends ConsumerState<AddExtraClassFormPage> {
     }
 
     final curriculumClasses =
-        ref.read(curriculumClassesProvider(widget.curriculumType)).valueOrNull ??
-            const [];
+        ref.read(enrolledClassesProvider).valueOrNull ?? const [];
     // The State outlives a curriculum switch (the same page type serves all
     // four), so a class picked under the previous curriculum can no longer be
     // in this list.

@@ -89,6 +89,12 @@ class _StudentsOverviewPageState extends ConsumerState<StudentsOverviewPage> {
     final schoolSections =
         ref.watch(school_setup.sectionsProvider).valueOrNull ??
         const <Section>[];
+    // In the live schema, a student belongs to a `sections` row, while the
+    // School Setup Classes page lists the parent `classes` rows. Keep the
+    // directory on the same roster unit as students so its counts and taps
+    // cannot be keyed to different ids.
+    final liveClassSections =
+        ref.watch(classSectionsProvider).valueOrNull ?? const <ClassSections>[];
     final filter = widget.statusFilter;
     final t = Theme.of(context).extension<AppTokens>()!;
 
@@ -252,7 +258,13 @@ class _StudentsOverviewPageState extends ConsumerState<StudentsOverviewPage> {
                 return _StudentTable(rows: rows, statusFilter: null);
               }
 
-              return _buildSectionsGrid(all, schoolClasses, schoolSections, t);
+              return _buildSectionsGrid(
+                all,
+                schoolClasses,
+                schoolSections,
+                liveClassSections,
+                t,
+              );
             },
           ),
         ],
@@ -292,11 +304,14 @@ class _StudentsOverviewPageState extends ConsumerState<StudentsOverviewPage> {
     List<Student> allStudents,
     List<SchoolClass> schoolClasses,
     List<Section> schoolSections,
+    List<ClassSections> liveClassSections,
     AppTokens t,
   ) {
     final studentCounts = <String, int>{};
-    for (final schoolClass in schoolClasses) {
-      studentCounts[schoolClass.id] = schoolClass.studentCount;
+    if (liveClassSections.isEmpty) {
+      for (final schoolClass in schoolClasses) {
+        studentCounts[schoolClass.id] = schoolClass.studentCount;
+      }
     }
     for (final s in allStudents) {
       if (s.status == StudentStatus.active && s.classId != null) {
@@ -305,11 +320,21 @@ class _StudentsOverviewPageState extends ConsumerState<StudentsOverviewPage> {
     }
     final classNames = {
       for (final schoolClass in schoolClasses) schoolClass.id: schoolClass.name,
+      for (final group in liveClassSections)
+        for (final section in group.sections) section.id: section.name,
       // Real class names win — the roster may be coming from the database.
       for (final s in allStudents)
         if (s.classId != null && s.className != null) s.classId!: s.className!,
     };
-    final groups = _groupsFor(schoolClasses, schoolSections);
+    final groups = liveClassSections.isNotEmpty
+        ? [
+            for (final group in liveClassSections)
+              _ClassGroup(
+                group.name,
+                group.sections.map((section) => section.id).toList(),
+              ),
+          ]
+        : _groupsFor(schoolClasses, schoolSections);
 
     // A Wrap rather than a fixed-extent GridView: each card sizes to the number
     // of classes it holds, so no group is clipped and — crucially — no card
@@ -346,85 +371,90 @@ class _StudentsOverviewPageState extends ConsumerState<StudentsOverviewPage> {
   ) {
     return AppCard(
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 3,
-                height: 15,
-                decoration: BoxDecoration(
-                  color: t.royal,
-                  borderRadius: BorderRadius.circular(2),
+      child: ConstrainedBox(
+        // Keep compact groups aligned in a desktop row without giving their
+        // contents a large, empty fixed-height panel.
+        constraints: const BoxConstraints(minHeight: 88),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 3,
+                  height: 15,
+                  decoration: BoxDecoration(
+                    color: t.royal,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
                 ),
-              ),
-              const SizedBox(width: 7),
-              Expanded(
-                child: Text(
-                  group.title,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.bold,
-                    color: t.navy,
+                const SizedBox(width: 7),
+                Expanded(
+                  child: Text(
+                    group.title,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.bold,
+                      color: t.navy,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Divider(color: t.border, height: 1),
+            const SizedBox(height: 4),
+            for (final cid in group.classIds)
+              InkWell(
+                onTap: () => setState(() {
+                  _classId = cid;
+                  _search = '';
+                  _searchController.clear();
+                }),
+                hoverColor: t.royalLight.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(t.radiusSm),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          classNames[cid] ?? cid,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            color: t.royal,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 1,
+                        ),
+                        decoration: BoxDecoration(
+                          color: t.blueLt,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          '${studentCounts[cid] ?? 0}',
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.bold,
+                            color: t.royal,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Divider(color: t.border, height: 1),
-          const SizedBox(height: 4),
-          for (final cid in group.classIds)
-            InkWell(
-              onTap: () => setState(() {
-                _classId = cid;
-                _search = '';
-                _searchController.clear();
-              }),
-              hoverColor: t.royalLight.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(t.radiusSm),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        classNames[cid] ?? cid,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
-                          color: t.royal,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 1,
-                      ),
-                      decoration: BoxDecoration(
-                        color: t.blueLt,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        '${studentCounts[cid] ?? 0}',
-                        style: TextStyle(
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.bold,
-                          color: t.royal,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }

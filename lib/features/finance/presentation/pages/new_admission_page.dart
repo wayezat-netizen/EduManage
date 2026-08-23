@@ -1,6 +1,5 @@
 /// New Admission — the finance work queue of newly admitted students still
-/// needing a per-student fee plan (audit §B.4 "New Admission"). Each row opens
-/// the student-plan dialog pre-targeted at that student.
+/// needing a per-student fee plan (audit §B.4 "New Admission").
 library;
 
 import 'package:flutter/material.dart';
@@ -50,6 +49,7 @@ class NewAdmissionPage extends ConsumerWidget {
             AppColumn(
               label: 'Sr#',
               cell: (s) => ValueCell('${list.indexOf(s) + 1}', muted: true),
+              numeric: true,
             ),
             AppColumn(
               label: 'Name',
@@ -67,6 +67,9 @@ class NewAdmissionPage extends ConsumerWidget {
                 ],
               ),
               sortBy: (s) => s.name,
+              // The name is the only column that should absorb extra desktop
+              // width. SR#, roll and class remain compact and aligned.
+              fill: true,
             ),
             AppColumn(
               label: 'Roll No.',
@@ -87,8 +90,14 @@ class NewAdmissionPage extends ConsumerWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   TextButton(
-                    onPressed: () =>
-                        _showStudentDetails(context, s, roster[s.id]),
+                    onPressed: () => Navigator.of(context).push<void>(
+                      appPageRoute(
+                        (_) => NewAdmissionDetailsPage(
+                          student: s,
+                          record: roster[s.id],
+                        ),
+                      ),
+                    ),
                     child: const Text('View'),
                   ),
                   const SizedBox(width: 4),
@@ -120,49 +129,63 @@ class NewAdmissionPage extends ConsumerWidget {
     final father = student?.fatherName?.trim();
     return (father == null || father.isEmpty) ? 'Not recorded' : father;
   }
+}
 
-  static Future<void> _showStudentDetails(
-    BuildContext context,
-    StudentRef student,
-    Student? record,
-  ) => showDialog<void>(
-    context: context,
-    builder: (_) => AppDialog(
+/// A route rather than an overlay: opening a record keeps the full page stable
+/// on web and gives the user a reliable Back action.
+class NewAdmissionDetailsPage extends StatelessWidget {
+  const NewAdmissionDetailsPage({
+    super.key,
+    required this.student,
+    this.record,
+  });
+
+  final StudentRef student;
+  final Student? record;
+
+  @override
+  Widget build(BuildContext context) {
+    return PageScaffold(
       title: 'Admission Details',
+      subtitle: 'New admission record for ${student.name}.',
       icon: Icons.badge_rounded,
-      // The same four facts, laid out as a labelled record with the student's
-      // avatar on top, rather than four sentences to read through.
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
+      action: AppButton(
+        label: 'Back to admissions',
+        icon: Icons.arrow_back_rounded,
+        variant: AppButtonVariant.ghost,
+        onPressed: () => Navigator.of(context).maybePop(),
+      ),
+      child: AppCard(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 680),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Avatar.forName(student.name, size: 44),
-              const SizedBox(width: 12),
-              Expanded(
-                child: NameCell(student.name, subtitle: student.className),
+              Row(
+                children: [
+                  Avatar.forName(student.name, size: 48),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: NameCell(student.name, subtitle: student.className),
+                  ),
+                ],
+              ),
+              const Divider(height: 30),
+              _DetailRow('Roll No.', NewAdmissionPage._rollNo(record)),
+              _DetailRow('Class', student.className),
+              _DetailRow(
+                'Father Name',
+                NewAdmissionPage._fatherName(record),
               ),
             ],
           ),
-          const Divider(height: 26),
-          _DetailRow('Roll No.', _rollNo(record)),
-          _DetailRow('Class', student.className),
-          _DetailRow('Father Name', _fatherName(record)),
-        ],
-      ),
-      actions: [
-        AppButton(
-          label: 'Close',
-          variant: AppButtonVariant.text,
-          onPressed: () => Navigator.of(context).pop(),
         ),
-      ],
-    ),
-  );
+      ),
+    );
+  }
 }
 
-/// One `label · value` line of the admission details dialog.
+/// One labelled detail line in the admission details page.
 class _DetailRow extends StatelessWidget {
   const _DetailRow(this.label, this.value);
 

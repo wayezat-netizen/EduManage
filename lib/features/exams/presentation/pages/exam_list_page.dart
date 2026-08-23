@@ -1,6 +1,5 @@
 /// Examination screen for one curriculum (Junior / Middle / Board / Cambridge).
-/// Lists the term exams generated for that curriculum's classes, and hosts the
-/// "Start Term Examination" action that creates per-class exam records.
+/// Lists the exams available for that curriculum's classes.
 library;
 
 import 'package:flutter/material.dart';
@@ -23,18 +22,14 @@ class ExamListPage extends ConsumerWidget {
     final label = curriculumLabel(curriculumType);
     return PageScaffold(
       title: '$label Examination',
-      subtitle: 'Term exams for every $label class.',
-      action: FilledButton.icon(
-        onPressed: () => _startTerm(context, ref),
-        icon: const Icon(Icons.play_circle_outline_rounded),
-        label: const Text('Start Term Examination'),
-      ),
+      subtitle: 'Available exams for every $label class.',
       child: AsyncView<List<Exam>>(
         value: exams,
         refresh: examListControllerProvider(curriculumType),
         emptyIcon: Icons.assignment_rounded,
         emptyTitle: 'No exams yet',
-        emptyMessage: 'Start a term examination to generate class exams.',
+        emptyMessage:
+            'No exams are available yet. Ask an administrator to add the class subjects and exam records.',
         builder: (list) => AppDataTable<Exam>(
           rows: list,
           initialSortColumn: 0,
@@ -71,81 +66,4 @@ class ExamListPage extends ConsumerWidget {
     );
   }
 
-  Future<void> _startTerm(BuildContext context, WidgetRef ref) async {
-    final termName = await showDialog<String>(
-      context: context,
-      builder: (_) => const _StartTermDialog(),
-    );
-    if (termName == null || termName.isEmpty) return;
-    final result = await ref
-        .read(examListControllerProvider(curriculumType).notifier)
-        .startTerm(termName);
-    if (!context.mounted) return;
-    result.match(
-      (failure) => AppSnackbar.error(context, failure.message),
-      (created) => AppSnackbar.success(
-        context,
-        'Started $termName for ${created.length} class(es).',
-      ),
-    );
-  }
-}
-
-class _StartTermDialog extends ConsumerStatefulWidget {
-  const _StartTermDialog();
-
-  @override
-  ConsumerState<_StartTermDialog> createState() => _StartTermDialogState();
-}
-
-class _StartTermDialogState extends ConsumerState<_StartTermDialog> {
-  String? _term;
-
-  @override
-  Widget build(BuildContext context) {
-    // The term list is the real audit gate — it comes from the school-wide
-    // Terms defined under School Setup, not a hardcoded list.
-    final terms = ref.watch(termsProvider);
-    final names =
-        terms.valueOrNull?.map((t) => t.name).toList() ??
-        const [
-          'First Term (Mid Term 2026-27)',
-          'Annual term (Final Term 2026-27)',
-        ];
-    _term ??= names.isEmpty ? null : names.first;
-    return AppDialog(
-      title: 'Start Term Examination',
-      width: 360,
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'Generates one exam per class in this curriculum for the term.',
-          ),
-          const SizedBox(height: 16),
-          AppDropdownField<String>(
-            label: 'Term',
-            value: _term,
-            items: [for (final n in names) (n, n)],
-            onChanged: (v) => setState(() => _term = v),
-            required: true,
-          ),
-        ],
-      ),
-      actions: [
-        AppButton(
-          label: 'Cancel',
-          variant: AppButtonVariant.text,
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-        AppButton(
-          label: 'Start',
-          onPressed: _term == null
-              ? null
-              : () => Navigator.of(context).pop(_term),
-        ),
-      ],
-    );
-  }
 }

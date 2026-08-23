@@ -31,6 +31,8 @@ import '../../../attendance/domain/entities/class_info.dart';
 import '../../../attendance/presentation/controllers/attendance_providers.dart';
 import '../../../cmr/presentation/controllers/cmr_providers.dart'
     show cmrClassRosterProvider;
+import '../../../students/presentation/controllers/student_providers.dart'
+    as roster;
 
 /// ⟵ PHASE-2 SWAP POINT.
 final examRepositoryProvider = Provider<ExamRepository>((ref) {
@@ -47,6 +49,10 @@ final markRepositoryProvider = Provider<MarkRepository>((ref) {
   }
   return SupabaseMarkRepository(ref.watch(supabaseClientProvider));
 });
+
+/// Incremented after a marks save. Dashboard and results read providers watch
+/// this lightweight revision so their aggregates refresh without a restart.
+final marksRevisionProvider = StateProvider<int>((ref) => 0);
 
 // ── Curriculum-specific extras (audit §B.3/§B.8) ─────────────────────────────
 
@@ -214,6 +220,23 @@ final curriculumClassesProvider = FutureProvider.autoDispose
           if (c.curriculumType == curriculum) c,
       ];
     });
+
+/// Every currently populated section in the school. Admin enrichment forms use
+/// this rather than a teacher-scoped/curriculum-scoped picker: points and extra
+/// lessons must be recordable for every enrolled student.
+final enrolledClassesProvider =
+    FutureProvider.autoDispose<List<ClassInfo>>((ref) async {
+  final rows = await ref.watch(roster.populatedClassesListProvider.future);
+  return [
+    for (final row in rows)
+      ClassInfo(
+        id: row['id'] as String,
+        name: row['name'] as String,
+        studentCount: row['studentCount'] as int,
+        curriculumType: CurriculumType.junior,
+      ),
+  ];
+});
 
 /// Every student on one curriculum track, as `(id, name)` rows ordered by name.
 /// Powers the module's "pick a student" dropdowns.

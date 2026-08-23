@@ -27,20 +27,9 @@ class _ClassPerformancePageState extends ConsumerState<ClassPerformancePage> {
   String? _sectionId;
   String? _termName;
   DateTime _month = DateTime(DateTime.now().year, DateTime.now().month);
-  ({String sectionId, DateTime month, String? termName})? _submitted;
-
-  void _run() {
-    if (_sectionId == null) return;
-    setState(() => _submitted = (
-          sectionId: _sectionId!,
-          month: _month,
-          termName: _termName,
-        ));
-  }
 
   @override
   Widget build(BuildContext context) {
-    final t = Theme.of(context).extension<AppTokens>()!;
     final classes = ref.watch(classesListProvider);
     final students = ref.watch(studentsProvider);
     // A performance table cannot be generated for an empty section. Limiting
@@ -51,10 +40,6 @@ class _ClassPerformancePageState extends ConsumerState<ClassPerformancePage> {
         .map((student) => student.classId!)
         .toSet();
     final terms = ref.watch(classPerformanceTermsProvider);
-    final records = _submitted == null
-        ? null
-        : ref.watch(classPerformanceRecordsProvider(_submitted!));
-
     return PageScaffold(
       title: 'Monthly Class Performance',
       subtitle:
@@ -157,7 +142,24 @@ class _ClassPerformancePageState extends ConsumerState<ClassPerformancePage> {
                     ),
                   ),
                   FilledButton.icon(
-                    onPressed: _sectionId == null ? null : _run,
+                    onPressed: _sectionId == null
+                        ? null
+                        : () {
+                            final className = classes.valueOrNull
+                                ?.where((item) => item['id'] == _sectionId)
+                                .map((item) => item['name'] as String)
+                                .firstOrNull;
+                            Navigator.of(context).push<void>(
+                              appPageRoute(
+                                (_) => ClassPerformanceTablePage(
+                                  sectionId: _sectionId!,
+                                  sectionName: className ?? 'Class performance',
+                                  month: _month,
+                                  termName: _termName,
+                                ),
+                              ),
+                            );
+                          },
                     icon: const Icon(Icons.visibility_rounded),
                     label: const Text('View class table'),
                   ),
@@ -165,31 +167,57 @@ class _ClassPerformancePageState extends ConsumerState<ClassPerformancePage> {
               ),
             ),
           ),
-          const SizedBox(height: 20),
-          if (records == null)
-            const EmptyState(
-              icon: Icons.table_view_outlined,
-              title: 'Choose report filters',
-              message: 'This is separate from CSV attendance import. Select a class to view its monthly table.',
-            )
-          else
-            records.when(
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (error, _) => EmptyState(
-                icon: Icons.error_outline_rounded,
-                title: 'Could not create class table',
-                message:
-                    'The class-performance report service is not available yet. '
-                    'Apply the pending Supabase migrations, then try again.',
-              ),
-              data: (data) => _ReportTable(
-                records: data,
-                month: _month,
-                termName: _termName,
-                accent: t.royal,
-              ),
-            ),
         ],
+      ),
+    );
+  }
+}
+
+/// The table gets its own route so a large roster never competes with the
+/// filters for vertical space or causes the former inline view to go blank.
+class ClassPerformanceTablePage extends ConsumerWidget {
+  const ClassPerformanceTablePage({
+    super.key,
+    required this.sectionId,
+    required this.sectionName,
+    required this.month,
+    this.termName,
+  });
+
+  final String sectionId;
+  final String sectionName;
+  final DateTime month;
+  final String? termName;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final query = (sectionId: sectionId, month: month, termName: termName);
+    final records = ref.watch(classPerformanceRecordsProvider(query));
+    final t = Theme.of(context).extension<AppTokens>()!;
+    return PageScaffold(
+      title: 'Class Performance Table',
+      subtitle: '$sectionName · ${_monthLabel(month)}',
+      icon: Icons.table_chart_rounded,
+      action: AppButton(
+        label: 'Back to filters',
+        icon: Icons.arrow_back_rounded,
+        variant: AppButtonVariant.ghost,
+        onPressed: () => Navigator.of(context).maybePop(),
+      ),
+      child: records.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (error, _) => const EmptyState(
+          icon: Icons.error_outline_rounded,
+          title: 'Could not create class table',
+          message:
+              'The class-performance report could not be loaded. Check the Supabase report function and try again.',
+        ),
+        data: (data) => _ReportTable(
+          records: data,
+          month: month,
+          termName: termName,
+          accent: t.royal,
+        ),
       ),
     );
   }
@@ -268,11 +296,40 @@ class _ReportTable extends StatelessWidget {
             ),
           ),
           const Divider(height: 1),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.all(12),
-            child: Table(
-              defaultColumnWidth: const IntrinsicColumnWidth(),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              const rollWidth = 76.0;
+              const markWidth = 64.0;
+              const gradeWidth = 58.0;
+              const averageMarkWidth = 84.0;
+              const averageGradeWidth = 72.0;
+              const attendanceWidth = 84.0;
+              final fixedWidth = rollWidth +
+                  subjects.length * (markWidth + gradeWidth) +
+                  averageMarkWidth +
+                  averageGradeWidth +
+                  attendanceWidth * 2;
+              final tableWidth = (constraints.maxWidth - 24)
+                  .clamp(fixedWidth + 220, double.infinity)
+                  .toDouble();
+              return SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.all(12),
+                child: SizedBox(
+                  width: tableWidth,
+                  child: Table(
+              columnWidths: {
+                0: const FixedColumnWidth(rollWidth),
+                1: const FlexColumnWidth(),
+                for (var i = 0; i < subjects.length; i++) ...{
+                  2 + i * 2: const FixedColumnWidth(markWidth),
+                  3 + i * 2: const FixedColumnWidth(gradeWidth),
+                },
+                2 + subjects.length * 2: const FixedColumnWidth(averageMarkWidth),
+                3 + subjects.length * 2: const FixedColumnWidth(averageGradeWidth),
+                4 + subjects.length * 2: const FixedColumnWidth(attendanceWidth),
+                5 + subjects.length * 2: const FixedColumnWidth(attendanceWidth),
+              },
               border: TableBorder.all(color: Colors.black26, width: .7),
               children: [
                 TableRow(
@@ -321,7 +378,10 @@ class _ReportTable extends StatelessWidget {
                     ],
                   ),
               ],
-            ),
+                  ),
+                ),
+              );
+            },
           ),
         ],
       ),
@@ -332,7 +392,6 @@ class _ReportTable extends StatelessWidget {
       TableCell(
         verticalAlignment: TableCellVerticalAlignment.middle,
         child: SizedBox(
-          width: wide ? 190 : 86,
           height: rows == 2 ? 76 : 48,
           child: Center(
             child: Padding(
@@ -345,9 +404,7 @@ class _ReportTable extends StatelessWidget {
 
   Widget _blank() => const SizedBox(height: 48);
 
-  Widget _cell(String text, {bool bold = false, bool wide = false}) => SizedBox(
-        width: wide ? 190 : 86,
-        child: Padding(
+  Widget _cell(String text, {bool bold = false, bool wide = false}) => Padding(
           padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 9),
           child: Text(text, textAlign: wide ? TextAlign.left : TextAlign.center,
               style: TextStyle(fontWeight: bold ? FontWeight.w700 : FontWeight.w400)),

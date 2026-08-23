@@ -12,9 +12,7 @@ import '../../../notices/domain/entities/notice.dart';
 import '../../../notices/presentation/controllers/notice_providers.dart';
 import '../../../students/domain/entities/student.dart';
 import '../../../students/presentation/controllers/student_providers.dart';
-import '../../../teachers/domain/entities/teacher_assignment.dart';
 import '../../../teachers/presentation/controllers/current_staff_provider.dart';
-import '../../../teachers/presentation/controllers/staff_providers.dart';
 import '../../../testing/domain/entities/test_submission.dart';
 import '../../../testing/presentation/controllers/test_submission_providers.dart';
 import '../../../exams/domain/entities/exam.dart';
@@ -23,6 +21,7 @@ import '../../domain/entities/teacher_dashboard_summary.dart';
 import '../../domain/entities/teacher_homework_item.dart';
 import '../controllers/teacher_dashboard_controller.dart';
 import '../controllers/teacher_homework_providers.dart';
+import '../controllers/teacher_subject_performance_provider.dart';
 import '../controllers/teacher_stats_providers.dart';
 
 class TeacherDashboardPage extends ConsumerWidget {
@@ -37,10 +36,9 @@ class TeacherDashboardPage extends ConsumerWidget {
     final studentsAsync = ref.watch(studentsProvider);
     final stats = ref.watch(teacherTodayStatsProvider).valueOrNull ??
         TeacherTodayStats.empty;
-    final assignments = staffId == null
-        ? const <TeacherAssignment>[]
-        : ref.watch(teacherAssignmentsProvider(staffId)).valueOrNull ??
-            const <TeacherAssignment>[];
+    final performance = staffId == null
+        ? const AsyncData<List<TeacherSubjectPerformance>>([])
+        : ref.watch(teacherSubjectPerformanceProvider(staffId));
 
     final t = Theme.of(context).extension<AppTokens>()!;
     final fullName = user?.fullName ?? 'Monica Howard';
@@ -117,7 +115,7 @@ class TeacherDashboardPage extends ConsumerWidget {
                           displayStudents,
                           stats,
                           classAverage,
-                          assignments,
+                          performance,
                           submissionsAsync,
                           staffId,
                         );
@@ -295,7 +293,7 @@ class TeacherDashboardPage extends ConsumerWidget {
     List<Student> displayStudents,
     TeacherTodayStats stats,
     double classAverage,
-    List<TeacherAssignment> assignments,
+    AsyncValue<List<TeacherSubjectPerformance>> performance,
     AsyncValue<List<TestSubmission>> submissionsAsync,
     String? staffId,
   ) {
@@ -466,7 +464,7 @@ class TeacherDashboardPage extends ConsumerWidget {
         const SizedBox(height: 20),
 
         // 6. Class Performance — Final Exam graph (scoped to teacher's subjects)
-        _buildPerformanceGraph(t, assignments, displayStudents),
+        _buildPerformanceGraph(t, performance),
       ],
     );
   }
@@ -608,32 +606,8 @@ class TeacherDashboardPage extends ConsumerWidget {
 
   Widget _buildPerformanceGraph(
     AppTokens t,
-    List<TeacherAssignment> assignments,
-    List<Student> displayStudents,
+    AsyncValue<List<TeacherSubjectPerformance>> performance,
   ) {
-    final byClass = <String, List<double>>{};
-    for (final s in displayStudents) {
-      final classId = s.classId;
-      if (classId == null) continue;
-      (byClass[classId] ??= []).add(s.marksPercent ?? 0);
-    }
-
-    final subjectByClass = <String, String>{};
-    for (final a in assignments) {
-      subjectByClass.putIfAbsent(
-          a.classId.split('|').first, () => a.subjectName);
-    }
-
-    final bars = <String, double>{};
-    byClass.forEach((classId, marks) {
-      final subject = subjectByClass[classId] ?? classId;
-      final avg = marks.isEmpty
-          ? 0.0
-          : marks.reduce((a, b) => a + b) / marks.length;
-      bars[subject] = avg;
-    });
-
-    final entries = bars.entries.toList();
 
     return AppCard(
       padding: const EdgeInsets.all(20),
@@ -653,11 +627,17 @@ class TeacherDashboardPage extends ConsumerWidget {
           const SizedBox(height: 16),
           SizedBox(
             height: 220,
-            child: entries.isEmpty
-                ? Center(
-                    child: Text('No exam data yet',
-                        style: TextStyle(color: t.gray, fontSize: 13)))
-                : BarChart(
+            child: performance.when(
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (_, __) => Center(
+                child: Text('Could not load performance data',
+                    style: TextStyle(color: t.gray, fontSize: 13)),
+              ),
+              data: (entries) => entries.isEmpty
+                  ? Center(
+                      child: Text('No marks submitted yet',
+                          style: TextStyle(color: t.gray, fontSize: 13)))
+                  : BarChart(
                     BarChartData(
                       maxY: 100,
                       gridData: FlGridData(
@@ -687,7 +667,7 @@ class TeacherDashboardPage extends ConsumerWidget {
                               return Padding(
                                 padding: const EdgeInsets.only(top: 6),
                                 child: Text(
-                                  entries[i].key,
+                                  entries[i].subjectName,
                                   style:
                                       TextStyle(color: t.grayLt, fontSize: 10),
                                 ),
@@ -700,7 +680,7 @@ class TeacherDashboardPage extends ConsumerWidget {
                         for (var i = 0; i < entries.length; i++)
                           BarChartGroupData(x: i, barRods: [
                             BarChartRodData(
-                              toY: entries[i].value,
+                              toY: entries[i].averagePercent,
                               color: t.royal,
                               width: 22,
                               borderRadius: BorderRadius.circular(6),
@@ -709,6 +689,7 @@ class TeacherDashboardPage extends ConsumerWidget {
                       ],
                     ),
                   ),
+            ),
           ),
         ],
       ),

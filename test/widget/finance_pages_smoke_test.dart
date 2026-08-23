@@ -102,6 +102,16 @@ void main() {
     expect(find.text('Hania Malik'), findsWidgets);
   });
 
+  testWidgets('New Admission View opens a stable details page', (tester) async {
+    await pumpPage(tester, const NewAdmissionPage());
+    await tester.tap(find.text('View').first);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Admission Details'), findsOneWidget);
+    expect(find.text('Back to admissions'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Scholarship renders seeded awards', (tester) async {
     await pumpPage(tester, const ScholarshipPage());
     expect(find.text('Scholarships'), findsWidgets);

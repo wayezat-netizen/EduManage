@@ -114,8 +114,12 @@ class SupabaseRegistrationRepository implements RegistrationRepository {
         gender: reg.gender,
         dateOfBirth: reg.dateOfBirth,
         registrationNumber: reg.id.toUpperCase(),
-        classId: reg.classId,
-        sectionId: reg.sectionId,
+        // Historic registrations created while the app used seeded ids (for
+        // example `cls-6a`/`7b`) can still be present in the live queue.
+        // `students.section_id` and `students.class_id` are UUID columns, so
+        // never pass those display ids through to PostgreSQL.
+        classId: _uuidOrNull(reg.classId),
+        sectionId: _uuidOrNull(reg.sectionId),
         admissionDate: DateTime.now(),
         entryTestDate: reg.entryTestDate,
         entryTestResult: 'PASS',

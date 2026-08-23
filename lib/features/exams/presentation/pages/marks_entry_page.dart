@@ -96,16 +96,10 @@ class _MarksEntryPageState extends ConsumerState<MarksEntryPage> {
                   ? 'No ${curriculumLabel(_curriculum)} exams yet'
                   : 'Pick an exam and subject',
               message: (rosterExams.valueOrNull ?? const []).isEmpty
-                  ? 'Open Examination and press "Start Term Examination" to '
-                        'create this term\'s exams for classes with students.'
+                  ? 'No exam is available for a populated class yet. Add the '
+                        'class subjects in Academics, then create the exam from '
+                        'Examination.'
                   : 'Choose a class exam and a subject to load the roster.',
-              action: (rosterExams.valueOrNull ?? const []).isEmpty
-                  ? FilledButton.icon(
-                      onPressed: () => _startTermExamination(context),
-                      icon: const Icon(Icons.play_circle_outline_rounded),
-                      label: const Text('Start Term Examination'),
-                    )
-                  : null,
             )
           else
             _MarksGrid(
@@ -118,37 +112,6 @@ class _MarksEntryPageState extends ConsumerState<MarksEntryPage> {
     );
   }
 
-  Future<void> _startTermExamination(BuildContext context) async {
-    final terms = await ref.read(termsProvider.future);
-    if (!context.mounted) return;
-
-    final termName = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) => SimpleDialog(
-        title: const Text('Start Term Examination'),
-        children: [
-          for (final term in terms)
-            SimpleDialogOption(
-              onPressed: () => Navigator.of(dialogContext).pop(term.name),
-              child: Text(term.name),
-            ),
-        ],
-      ),
-    );
-    if (termName == null) return;
-
-    final result = await ref
-        .read(examListControllerProvider(_curriculum).notifier)
-        .startTerm(termName);
-    if (!context.mounted) return;
-    result.match(
-      (failure) => AppSnackbar.error(context, failure.message),
-      (created) => AppSnackbar.success(
-        context,
-        'Created ${created.length} class exam(s). Select an exam to continue.',
-      ),
-    );
-  }
 }
 
 class _Selectors extends StatelessWidget {
@@ -312,6 +275,7 @@ class _MarksGridState extends ConsumerState<_MarksGrid> {
     setState(() => _saving = false);
     // Recompute downstream results/report cards.
     ref.invalidate(examResultsProvider(widget.exam));
+    ref.read(marksRevisionProvider.notifier).state++;
     result.match(
       (failure) => AppSnackbar.error(context, failure.message),
       (_) => AppSnackbar.success(context, 'Marks saved.'),
