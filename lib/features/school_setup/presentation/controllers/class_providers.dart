@@ -14,30 +14,10 @@ import '../../domain/repositories/supabase/supabase_class_repository.dart';
 class LocalClassRepository implements ClassRepository {
   static const _key = 'school_setup.classes.v5_real_client_data_final';
 
-  Map<String, String>? _getTeacherForClass(String name) {
-    final match = RegExp(r'Class (\d+)').firstMatch(name);
-    if (match == null) return null;
-    final num = int.parse(match.group(1)!);
-    return switch (num) {
-      1 => {'id': 'staff-1', 'name': 'Ahmed Raza'},
-      2 => {'id': 'staff-2', 'name': 'Fatima Noor'},
-      3 => {'id': 'staff-5', 'name': 'Ayesha Khan'},
-      4 => {'id': 'staff-6', 'name': 'Wayez Ahmad'},
-      5 => {'id': 'staff-7', 'name': 'Hafsa Eman'},
-      6 => {'id': 'staff-8', 'name': 'Tariq Mahmood'},
-      7 => {'id': 'staff-9', 'name': 'Aisha Malik'},
-      8 => {'id': 'staff-10', 'name': 'Muhammad Bilal'},
-      9 => {'id': 'staff-11', 'name': 'Zainab Bibi'},
-      10 => {'id': 'staff-12', 'name': 'Khurram Shahzad'},
-      _ => null,
-    };
-  }
-
   Future<List<SchoolClass>> _read() async {
     final raw = (await SharedPreferences.getInstance()).getString(_key);
     if (raw == null) {
       final list = seedClasses.map((c) {
-        final teacher = _getTeacherForClass(c.name);
         return SchoolClass(
           id: c.id,
           sectionId: c.id.startsWith('b-')
@@ -60,8 +40,12 @@ class LocalClassRepository implements ClassRepository {
           name: c.name,
           studentCount: c.studentCount,
           classType: c.name.split(' - ').first,
-          teacherId: teacher?['id'],
-          teacherName: teacher?['name'],
+          // No class teacher offline. This used to map the class number onto a
+          // hardcoded `staff-N` and a name, so the Classes screen credited a
+          // teacher who had never been assigned to that class — and the id
+          // matched no staff record the admin could open.
+          teacherId: null,
+          teacherName: null,
           department: c.curriculumType == 'junior'
               ? 'Junior'
               : (c.curriculumType == 'middle'

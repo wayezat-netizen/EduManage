@@ -40,19 +40,6 @@ class NoticeBoardPage extends ConsumerStatefulWidget {
 class _NoticeBoardPageState extends ConsumerState<NoticeBoardPage> {
   _Section _section = _Section.all;
 
-  /// Which notices this student is allowed to see. Class/section scoping is
-  /// broadened here (the student→class roster link is wired separately); the
-  /// hard rules — never teacher-only, never another teacher's/student's notice —
-  /// are enforced.
-  bool _visibleToStudent(Notice n, String studentId) {
-    if (n.audience == 'teachers') return false;
-    if (n.targetTeacherId != null) return false;
-    if (n.targetStudentId != null && n.targetStudentId != studentId) {
-      return false;
-    }
-    return true;
-  }
-
   bool _inSection(Notice n, String studentId) => switch (_section) {
     _Section.all => !n.isExpired,
     _Section.school =>
@@ -71,27 +58,28 @@ class _NoticeBoardPageState extends ConsumerState<NoticeBoardPage> {
   @override
   Widget build(BuildContext context) {
     final user = ref.watch(authControllerProvider).valueOrNull;
-    final notices = ref.watch(noticesControllerProvider);
-    final studentId = user?.id ?? '';
+    // Scoping lives in [studentVisibleNoticesProvider] so this screen and the
+    // dashboard's unread count read the same rule. Read tracking is keyed on
+    // the auth id (that is what `markRead` stores), which is a different value
+    // from the roster id used for targeting.
+    final notices = ref.watch(studentVisibleNoticesProvider);
+    final readerId = user?.id ?? '';
 
     return PageScaffold(
       title: 'Notices',
       subtitle: 'School announcements, homework and reminders for you.',
       child: AsyncView<List<Notice>>(
         value: notices,
-        refresh: noticesControllerProvider,
+        refresh: studentVisibleNoticesProvider,
         emptyIcon: Icons.campaign_rounded,
         emptyTitle: 'No notices yet',
         emptyMessage: 'Notices from your school and teachers will appear here.',
-        builder: (all) {
-          final visible = all
-              .where((n) => _visibleToStudent(n, studentId))
-              .toList();
+        builder: (visible) {
           final unreadCount = visible
-              .where((n) => !n.isReadBy(studentId) && !n.isExpired)
+              .where((n) => !n.isReadBy(readerId) && !n.isExpired)
               .length;
           final rows = visible
-              .where((n) => _inSection(n, studentId))
+              .where((n) => _inSection(n, readerId))
               .toList();
 
           return Column(
@@ -116,12 +104,12 @@ class _NoticeBoardPageState extends ConsumerState<NoticeBoardPage> {
                 for (final n in rows) ...[
                   NoticeCard(
                     notice: n,
-                    unread: !n.isReadBy(studentId),
-                    onTap: studentId.isEmpty
+                    unread: !n.isReadBy(readerId),
+                    onTap: readerId.isEmpty
                         ? null
                         : () => ref
                               .read(noticesControllerProvider.notifier)
-                              .markRead(n.id, studentId),
+                              .markRead(n.id, readerId),
                   ),
                   const SizedBox(height: 12),
                 ],

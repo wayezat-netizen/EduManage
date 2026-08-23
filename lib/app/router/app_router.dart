@@ -257,6 +257,16 @@ ShellRoute _shellRouteFor(Ref ref, AppRole role) {
             className: state.uri.queryParameters['class'],
           ),
         ),
+      // "View Challan" from the student's Fee Status list. The id travels in
+      // the query string, so a hard refresh on this page re-resolves the
+      // challan instead of losing it with the navigator's `extra`.
+      if (role == AppRole.student)
+        GoRoute(
+          path: studentChallanRoute,
+          builder: (context, state) => StudentChallanRoutePage(
+            challanId: state.uri.queryParameters['id'],
+          ),
+        ),
       // A generated report must have a stable, full-page view instead of a
       // dialog. The selection pages pass the computed exam result in `extra`.
       if (role == AppRole.admin)

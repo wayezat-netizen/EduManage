@@ -4,8 +4,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/theme/app_tokens.dart';
+import '../../../../core/utils/money_format.dart';
 import '../../../../core/widgets/widgets.dart';
-import '../../../attendance/data/repositories/mock/mock_attendance_data.dart' as roster;
+import '../../../attendance/domain/entities/class_info.dart';
+import '../../../attendance/presentation/controllers/attendance_providers.dart';
+import '../../../attendance/presentation/controllers/attendance_summary_providers.dart';
+import '../../../finance/presentation/controllers/challan_controller.dart';
+import '../../data/repositories/mock/mock_student_data.dart' show StudentStatus;
 import '../../domain/entities/student.dart';
 import '../controllers/student_providers.dart';
 import 'student_detail_page.dart';
@@ -20,7 +25,10 @@ class ClassSectionStudentDirectoryPage extends ConsumerStatefulWidget {
 
 class _ClassSectionStudentDirectoryPageState
     extends ConsumerState<ClassSectionStudentDirectoryPage> {
-  String? _selectedClassId = 'g-class-6';
+  /// Null = every section. It used to default to the offline seed id
+  /// `g-class-6`, which matches nothing in a live school, so the directory
+  /// opened on an empty class and then papered over it with seeded students.
+  String? _selectedClassId;
   String? _selectedCategory; // null = All, 'junior', 'middle', 'board', 'cambridge'
   final _searchController = TextEditingController();
   String _searchQuery = '';
@@ -44,17 +52,37 @@ class _ClassSectionStudentDirectoryPageState
   Widget build(BuildContext context) {
     final t = Theme.of(context).extension<AppTokens>()!;
     final studentsAsync = ref.watch(studentsProvider);
-
-    final classes = roster.seedClasses;
-    final currentClass = _selectedClassId != null
-        ? classes.firstWhere((c) => c.id == _selectedClassId, orElse: () => classes.first)
-        : null;
+    // The school's real sections, resolved for the signed-in role — the same
+    // list Mark Attendance offers. This was the offline `seedClasses` constant,
+    // so the directory advertised classes the school does not run.
+    final classesAsync = ref.watch(teacherClassesProvider);
 
     return PageScaffold(
       title: 'Student Directory',
       subtitle: 'Organized by Class and Section with fast access and minimal scrolling.',
       icon: Icons.groups_rounded,
-      child: AsyncView<List<Student>>(
+      child: AsyncView<List<ClassInfo>>(
+        value: classesAsync,
+        refresh: teacherClassesProvider,
+        emptyIcon: Icons.class_outlined,
+        emptyTitle: 'No classes yet',
+        emptyMessage: 'Add a class and section before browsing the directory.',
+        builder: (classes) => _buildDirectory(context, t, classes, studentsAsync),
+      ),
+    );
+  }
+
+  Widget _buildDirectory(
+    BuildContext context,
+    AppTokens t,
+    List<ClassInfo> classes,
+    AsyncValue<List<Student>> studentsAsync,
+  ) {
+    final currentClass = _selectedClassId == null
+        ? null
+        : classes.where((c) => c.id == _selectedClassId).firstOrNull;
+
+    return AsyncView<List<Student>>(
         value: studentsAsync,
         refresh: studentsProvider,
         builder: (allStudents) {
@@ -72,26 +100,11 @@ class _ClassSectionStudentDirectoryPageState
           List<Student> filtered = allStudents;
 
           if (_selectedClassId != null) {
+            // A class the roster has no students for shows the empty state.
+            // This used to synthesise students out of the offline seed —
+            // complete with invented registration numbers — so an empty class
+            // looked full and none of those pupils could be opened.
             filtered = filtered.where((s) => s.classId == _selectedClassId || s.className == currentClass?.name).toList();
-            if (filtered.isEmpty) {
-              final rosterMap = roster.seedRosters();
-              final seedList = rosterMap[_selectedClassId] ?? [];
-              filtered = seedList
-                  .map(
-                    (r) => Student(
-                      id: r.studentId,
-                      fullName: r.studentName,
-                      rollNumber: r.rollNo,
-                      classId: _selectedClassId,
-                      className: currentClass?.name ?? 'Class',
-                      fatherName: null,
-                      guardianPhone: null,
-                      registrationNumber: 'REG-2026-${r.rollNo.padLeft(3, '0')}',
-                      status: 'approved',
-                    ),
-                  )
-                  .toList();
-            }
           } else if (_selectedCategory != null) {
             final categoryClassIds = classes.where((c) => c.curriculumType == _selectedCategory).map((c) => c.id).toSet();
             final categoryClassNames = classes.where((c) => c.curriculumType == _selectedCategory).map((c) => c.name).toSet();
@@ -267,11 +280,16 @@ class _ClassSectionStudentDirectoryPageState
                       itemCount: filtered.length,
                       itemBuilder: (context, index) {
                         final student = filtered[index];
-                        final studentClass = classes.firstWhere(
-                          (c) => c.id == student.classId || c.name == student.className,
-                          orElse: () => classes.first,
-                        );
-                        final labelCurriculum = getCurriculumLabel(studentClass.curriculumType);
+                        // `orElse: classes.first` used to label a student with
+                        // some other class's curriculum whenever their own could
+                        // not be found — and threw outright on an empty list.
+                        final studentClass = classes
+                            .where((c) =>
+                                c.id == student.classId ||
+                                c.name == student.className)
+                            .firstOrNull;
+                        final labelCurriculum =
+                            getCurriculumLabel(studentClass?.curriculumType);
                         return InkWell(
                           onTap: () => _showStudentQuickSheet(context, student, t),
                           borderRadius: BorderRadius.circular(t.radiusSm),
@@ -314,7 +332,11 @@ class _ClassSectionStudentDirectoryPageState
                                       ),
                                       const SizedBox(height: 2),
                                       Text(
-                                        'Roll #${student.rollNumber ?? "${index + 1}"} · ${student.className} ($labelCurriculum)',
+                                        // The roll number is whatever the roster
+                                        // holds — the grid position stood in for
+                                        // it before, which reads as a real roll
+                                        // number and is not one.
+                                        'Roll #${student.rollNumber ?? "—"} · ${student.className ?? "Unassigned"} ($labelCurriculum)',
                                         style: TextStyle(fontSize: 12, color: t.gray),
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
@@ -322,7 +344,15 @@ class _ClassSectionStudentDirectoryPageState
                                       const SizedBox(height: 4),
                                       Row(
                                         children: [
-                                          const StatusBadge('ACTIVE', tone: BadgeTone.success),
+                                          // The student's own status, not a
+                                          // fixed "ACTIVE" over every row.
+                                          StatusBadge(
+                                            student.status.toUpperCase(),
+                                            tone: student.status ==
+                                                    StudentStatus.active
+                                                ? BadgeTone.success
+                                                : BadgeTone.neutral,
+                                          ),
                                           const Spacer(),
                                           Icon(Icons.chevron_right_rounded, size: 18, color: t.gray),
                                         ],
@@ -341,13 +371,12 @@ class _ClassSectionStudentDirectoryPageState
             ],
           );
         },
-      ),
     );
   }
 }
 
 /// Slide-out quick detail drawer / sheet for fast student access
-class _StudentQuickDetailSheet extends StatelessWidget {
+class _StudentQuickDetailSheet extends ConsumerWidget {
   const _StudentQuickDetailSheet({required this.student});
 
   final Student student;
@@ -372,7 +401,7 @@ class _StudentQuickDetailSheet extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final t = Theme.of(context).extension<AppTokens>()!;
 
     return Container(
@@ -419,32 +448,12 @@ class _StudentQuickDetailSheet extends StatelessWidget {
           ),
           const Divider(height: 24),
 
-          // Quick stats
-          Row(
-            children: [
-              Expanded(
-                child: _QuickStatCard(
-                  title: 'Attendance',
-                  value: '94%',
-                  subtitle: '22 / 24 Days Present',
-                  icon: Icons.fact_check_rounded,
-                  color: t.green,
-                  t: t,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _QuickStatCard(
-                  title: 'Fee Status',
-                  value: 'Paid',
-                  subtitle: 'Zero Pending Balance',
-                  icon: Icons.payments_rounded,
-                  color: t.royal,
-                  t: t,
-                ),
-              ),
-            ],
-          ),
+          // Quick stats — this student's real attendance and fee position.
+          //
+          // Both tiles were fixed strings ("94%", "22 / 24 Days Present",
+          // "Paid", "Zero Pending Balance") shown identically over every
+          // student, including ones who owed money.
+          _StudentQuickStats(student: student, t: t),
           const SizedBox(height: 16),
 
           // Guardian info
@@ -509,6 +518,76 @@ class _StudentQuickDetailSheet extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// The two live tiles at the top of the quick sheet.
+///
+/// Attendance comes from the same eligibility calculation the student's own
+/// Attendance page shows, and the fee position from the shared challan ledger —
+/// so an admin glancing here sees exactly what the student sees.
+class _StudentQuickStats extends ConsumerWidget {
+  const _StudentQuickStats({required this.student, required this.t});
+
+  final Student student;
+  final AppTokens t;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final attendance = ref.watch(
+      studentAttendanceEligibilityProvider((
+        studentId: student.id,
+        classId: student.classId ?? '',
+      )),
+    );
+    final challans = ref.watch(challansForStudentProvider(student.id));
+
+    final (attValue, attSubtitle) = switch (attendance) {
+      AsyncData(:final value) when value.totalDays > 0 => (
+        '${value.percentage.round()}%',
+        '${value.presentDays} / ${value.totalDays} days present',
+      ),
+      AsyncData() => ('—', 'Not marked yet'),
+      AsyncError() => ('—', 'Could not load'),
+      _ => ('…', 'Loading'),
+    };
+
+    final (feeValue, feeSubtitle, feeColor) = switch (challans) {
+      AsyncData(:final value) => () {
+        final outstanding = value.fold<double>(0, (sum, c) => sum + c.balance);
+        if (value.isEmpty) return ('—', 'No challans issued', t.gray);
+        if (outstanding <= 0) return ('Paid', 'Nothing outstanding', t.green);
+        return (formatPkr(outstanding), 'Outstanding balance', t.red);
+      }(),
+      AsyncError() => ('—', 'Could not load', t.gray),
+      _ => ('…', 'Loading', t.gray),
+    };
+
+    return Row(
+      children: [
+        Expanded(
+          child: _QuickStatCard(
+            title: 'Attendance',
+            value: attValue,
+            subtitle: attSubtitle,
+            icon: Icons.fact_check_rounded,
+            color: t.green,
+            t: t,
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: _QuickStatCard(
+            title: 'Fee Status',
+            value: feeValue,
+            subtitle: feeSubtitle,
+            icon: Icons.payments_rounded,
+            color: feeColor,
+            t: t,
+          ),
+        ),
+      ],
     );
   }
 }

@@ -7,7 +7,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/widgets/widgets.dart';
+import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../students/presentation/controllers/student_providers.dart';
+import '../../../teachers/presentation/controllers/staff_list_controller.dart';
 import '../../domain/entities/notice.dart';
 import '../controllers/notice_providers.dart';
 import '../widgets/notice_ui.dart';
@@ -125,15 +127,20 @@ enum _AudienceMode {
 class _AddNoticePageState extends ConsumerState<AddNoticePage> {
   final _title = TextEditingController();
   final _body = TextEditingController();
-  final _section = TextEditingController();
-  final _student = TextEditingController();
-  final _teacher = TextEditingController();
   final _attachment = TextEditingController();
 
   _AudienceMode _mode = _AudienceMode.all;
   String _category = 'General';
   String _priority = 'normal';
   String? _targetClass;
+
+  /// Targets are picked from the live roster / staff list / section catalogue,
+  /// never typed. They used to be free-text fields, so "Ayaan" or a mistyped
+  /// admission number produced a notice addressed to a student the app could
+  /// never resolve — the notice existed and reached nobody.
+  String? _targetSection;
+  String? _targetStudentId;
+  String? _targetTeacherId;
   DateTime? _publishOn;
   DateTime? _expiresOn;
 
@@ -151,9 +158,6 @@ class _AddNoticePageState extends ConsumerState<AddNoticePage> {
   void dispose() {
     _title.dispose();
     _body.dispose();
-    _section.dispose();
-    _student.dispose();
-    _teacher.dispose();
     _attachment.dispose();
     super.dispose();
   }
@@ -179,7 +183,7 @@ class _AddNoticePageState extends ConsumerState<AddNoticePage> {
           _AudienceMode.specificSection => (
             'students',
             _targetClass,
-            _text(_section),
+            _targetSection,
             null,
             null,
           ),
@@ -187,7 +191,7 @@ class _AddNoticePageState extends ConsumerState<AddNoticePage> {
             'students',
             null,
             null,
-            _text(_student),
+            _targetStudentId,
             null,
           ),
           _AudienceMode.specificTeacher => (
@@ -195,9 +199,23 @@ class _AddNoticePageState extends ConsumerState<AddNoticePage> {
             null,
             null,
             null,
-            _text(_teacher),
+            _targetTeacherId,
           ),
         };
+
+    // A targeted notice with no target chosen would broadcast to everyone —
+    // the opposite of what the admin asked for.
+    final missingTarget = switch (_mode) {
+      _AudienceMode.specificClass => targetClass == null,
+      _AudienceMode.specificSection => targetClass == null,
+      _AudienceMode.specificStudent => targetStudent == null,
+      _AudienceMode.specificTeacher => targetTeacher == null,
+      _ => false,
+    };
+    if (missingTarget) {
+      AppSnackbar.warning(context, 'Choose who this notice is for.');
+      return;
+    }
 
     await ref
         .read(noticesControllerProvider.notifier)
@@ -210,7 +228,9 @@ class _AddNoticePageState extends ConsumerState<AddNoticePage> {
           scheduledFor: _publishOn,
           expiresAt: _expiresOn,
           attachmentName: _text(_attachment),
-          createdBy: 'Admin Office',
+          createdBy:
+              ref.read(authControllerProvider).valueOrNull?.fullName ??
+              'Admin Office',
           targetClass: targetClass,
           targetSection: targetSection,
           targetStudentId: targetStudent,
@@ -219,15 +239,15 @@ class _AddNoticePageState extends ConsumerState<AddNoticePage> {
     if (!mounted) return;
     _title.clear();
     _body.clear();
-    _section.clear();
-    _student.clear();
-    _teacher.clear();
     _attachment.clear();
     setState(() {
       _mode = _AudienceMode.all;
       _category = 'General';
       _priority = 'normal';
       _targetClass = null;
+      _targetSection = null;
+      _targetStudentId = null;
+      _targetTeacherId = null;
       _publishOn = null;
       _expiresOn = null;
     });
@@ -354,6 +374,88 @@ class _AddNoticePageState extends ConsumerState<AddNoticePage> {
       orElse: () => const SizedBox.shrink(),
     );
 
+    // Section names come from the school's own section catalogue, so the value
+    // stored matches what a student's roster row carries.
+    Widget sectionDropdown() => ref
+        .watch(sectionsListProvider)
+        .maybeWhen(
+          data: (list) => DropdownButtonFormField<String?>(
+            initialValue: _targetSection,
+            isExpanded: true,
+            decoration: const InputDecoration(labelText: 'Section'),
+            items: [
+              const DropdownMenuItem(
+                value: null,
+                child: Text('Whole class'),
+              ),
+              for (final s in list)
+                DropdownMenuItem(
+                  value: s['name'] as String,
+                  child: Text(s['name'] as String),
+                ),
+            ],
+            onChanged: (v) => setState(() => _targetSection = v),
+          ),
+          orElse: () => const SizedBox.shrink(),
+        );
+
+    // The value stored is the roster id, which is what the student's Notices
+    // screen matches on — a typed name matched nothing.
+    Widget studentDropdown() => ref
+        .watch(studentsProvider)
+        .when(
+          loading: () => const LinearProgressIndicator(minHeight: 2),
+          error: (e, _) => Text('Could not load the roster: $e'),
+          data: (list) => DropdownButtonFormField<String?>(
+            initialValue: _targetStudentId,
+            isExpanded: true,
+            decoration: const InputDecoration(
+              labelText: 'Student',
+              prefixIcon: Icon(Icons.person_outline_rounded, size: 18),
+            ),
+            items: [
+              const DropdownMenuItem(
+                value: null,
+                child: Text('Select a student'),
+              ),
+              for (final s in list)
+                DropdownMenuItem(
+                  value: s.id,
+                  child: Text(
+                    s.className == null || s.className!.isEmpty
+                        ? s.displayName
+                        : '${s.displayName} · ${s.className}',
+                  ),
+                ),
+            ],
+            onChanged: (v) => setState(() => _targetStudentId = v),
+          ),
+        );
+
+    Widget teacherDropdown() => ref
+        .watch(staffListControllerProvider)
+        .when(
+          loading: () => const LinearProgressIndicator(minHeight: 2),
+          error: (e, _) => Text('Could not load the staff list: $e'),
+          data: (list) => DropdownButtonFormField<String?>(
+            initialValue: _targetTeacherId,
+            isExpanded: true,
+            decoration: const InputDecoration(
+              labelText: 'Teacher',
+              prefixIcon: Icon(Icons.person_outline_rounded, size: 18),
+            ),
+            items: [
+              const DropdownMenuItem(
+                value: null,
+                child: Text('Select a teacher'),
+              ),
+              for (final s in list)
+                DropdownMenuItem(value: s.id, child: Text(s.fullName)),
+            ],
+            onChanged: (v) => setState(() => _targetTeacherId = v),
+          ),
+        );
+
     return switch (_mode) {
       _AudienceMode.specificClass => [
         const SizedBox(height: 12),
@@ -361,38 +463,15 @@ class _AddNoticePageState extends ConsumerState<AddNoticePage> {
       ],
       _AudienceMode.specificSection => [
         const SizedBox(height: 12),
-        _twoUp(
-          classDropdown(),
-          TextField(
-            controller: _section,
-            decoration: const InputDecoration(
-              labelText: 'Section',
-              hintText: 'e.g. A',
-            ),
-          ),
-        ),
+        _twoUp(classDropdown(), sectionDropdown()),
       ],
       _AudienceMode.specificStudent => [
         const SizedBox(height: 12),
-        TextField(
-          controller: _student,
-          decoration: const InputDecoration(
-            labelText: 'Student',
-            hintText: 'Student name or admission no',
-            prefixIcon: Icon(Icons.person_outline_rounded, size: 18),
-          ),
-        ),
+        studentDropdown(),
       ],
       _AudienceMode.specificTeacher => [
         const SizedBox(height: 12),
-        TextField(
-          controller: _teacher,
-          decoration: const InputDecoration(
-            labelText: 'Teacher',
-            hintText: 'Teacher name or staff id',
-            prefixIcon: Icon(Icons.person_outline_rounded, size: 18),
-          ),
-        ),
+        teacherDropdown(),
       ],
       _ => const [],
     };

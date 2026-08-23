@@ -12,22 +12,37 @@ class SupabaseAssessmentRepository implements AssessmentRepository {
   SupabaseAssessmentRepository(this._client);
   final SupabaseClient _client;
 
+  /// A text column, whatever shape it arrives in.
+  ///
+  /// Every one of these was a bare `as String`. Only some of the columns are
+  /// NOT NULL live — a single row with a null `term_id` (the live database has
+  /// one) made the cast throw, and because the whole list is mapped in one
+  /// pass that took down the entire Quizzes & Assignments screen rather than
+  /// dropping the one bad row. A gap must read as a blank, never as an error.
+  static String _str(Object? value, [String fallback = '']) => switch (value) {
+    null => fallback,
+    String s => s,
+    _ => '$value',
+  };
+
   AssessmentItem _map(Map<String, dynamic> row) => AssessmentItem(
-    id: row['id'] as String,
-    teacherId: row['teacher_id'] as String,
-    classId: row['class_id'] as String,
-    className: row['class_name'] as String,
-    subjectName: row['subject_name'] as String,
-    termId: row['term_id'] as String,
-    termName: row['term_name'] as String,
-    kind: AssessmentKind.fromValue(row['kind'] as String),
-    title: row['title'] as String,
+    id: _str(row['id']),
+    teacherId: _str(row['teacher_id']),
+    classId: _str(row['class_id']),
+    className: _str(row['class_name']),
+    subjectName: _str(row['subject_name']),
+    termId: _str(row['term_id']),
+    termName: _str(row['term_name']),
+    // `kind` and the older `component_type` hold the same value; fall back so a
+    // row written before `kind` existed still reads.
+    kind: AssessmentKind.fromValue(
+      _str(row['kind'] ?? row['component_type'], AssessmentKind.quiz.value),
+    ),
+    title: _str(row['title']),
     description: row['description'] as String?,
-    maxMarks: (row['max_marks'] as num).toDouble(),
-    dueDate: row['due_date'] == null
-        ? null
-        : DateTime.parse(row['due_date'] as String),
-    createdAt: DateTime.parse(row['created_at'] as String),
+    maxMarks: (row['max_marks'] as num?)?.toDouble() ?? 0,
+    dueDate: DateTime.tryParse(_str(row['due_date'])),
+    createdAt: DateTime.tryParse(_str(row['created_at'])) ?? DateTime.now(),
   );
 
   Future<String> _schoolId() async {
@@ -53,6 +68,20 @@ class SupabaseAssessmentRepository implements AssessmentRepository {
         .order('created_at', ascending: false);
     return rows.map(_map).toList();
   });
+
+  @override
+  Future<Either<Failure, List<AssessmentItem>>> fetchForClass(String classId) =>
+      guard(() async {
+        if (classId.trim().isEmpty) return const <AssessmentItem>[];
+        final rows = await _client
+            .from('assessment_items')
+            .select()
+            .eq('class_id', classId)
+            .isFilter('deleted_at', null)
+            .order('due_date', ascending: true)
+            .order('created_at', ascending: false);
+        return rows.map(_map).toList();
+      });
 
   @override
   Future<Either<Failure, AssessmentItem>> create({

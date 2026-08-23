@@ -83,6 +83,14 @@ void main() {
       final transfers = MockTransferRepository();
       final students = MockStudentRepository();
       final before = (await students.getStudents()).length;
+      // The store no longer ships two invented transfers, so the incoming one
+      // is recorded here — the same way the Transferred In screen records it.
+      await transfers.addIncoming(
+        studentName: 'Test Inbound',
+        branchName: 'City Campus',
+        transferDate: DateTime(2026, 5, 10),
+        className: 'Middle 7 - B',
+      );
       final pending = (await transfers.fetchTransfers()).firstWhere(
         (t) => t.direction == TransferDirection.inbound && !t.finalized,
       );

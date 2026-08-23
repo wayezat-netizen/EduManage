@@ -15,7 +15,9 @@ import '../../../../core/constants/app_constants.dart';
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/widgets.dart';
 import '../../domain/entities/fee_challan.dart';
+import '../../../../app/di/providers.dart';
 import '../controllers/challan_controller.dart';
+import '../widgets/payment_proof_field.dart';
 import '../../../../core/utils/money_format.dart';
 
 Future<void> openRecordPaymentPage(BuildContext context, FeeChallan challan) =>
@@ -46,7 +48,7 @@ class _RecordPaymentPageState extends ConsumerState<_RecordPaymentPage> {
   );
   final _note = TextEditingController();
   String _method = PaymentMethod.cash;
-  String? _proofImageUrl;
+  PaymentProof? _proof;
   bool _busy = false;
 
   FeeChallan get _c => widget.challan;
@@ -76,9 +78,22 @@ class _RecordPaymentPageState extends ConsumerState<_RecordPaymentPage> {
   }
 
   Future<void> _submit() async {
+    // A second tap while the first is in flight would take the money twice.
+    if (_busy) return;
     if (!_formKey.currentState!.validate()) return;
     setState(() => _busy = true);
     try {
+      // Storage before the ledger: a failed upload throws here and no payment
+      // row is created, so a receipt can never point at a proof that is not
+      // in the bucket.
+      final proof = _proof;
+      final proofPath = proof == null
+          ? null
+          : await uploadPaymentProof(
+              client: ref.read(supabaseClientProvider),
+              challanId: _c.id,
+              proof: proof,
+            );
       final payment = await ref
           .read(challanControllerProvider.notifier)
           .recordPayment(
@@ -86,7 +101,7 @@ class _RecordPaymentPageState extends ConsumerState<_RecordPaymentPage> {
             amount: _entered,
             method: _method,
             note: _note.text.trim().isEmpty ? null : _note.text.trim(),
-            proofImageUrl: _proofImageUrl,
+            proofImageUrl: proofPath,
           );
       if (!mounted) return;
       AppSnackbar.success(
@@ -327,57 +342,21 @@ class _RecordPaymentPageState extends ConsumerState<_RecordPaymentPage> {
                         hintText: 'Cheque no, depositor, who paid…',
                       ),
                       const SizedBox(height: 16),
-                      // Payment Screenshot Proof Upload Field
-                      Container(
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          color: t.bg,
-                          borderRadius: BorderRadius.circular(t.radiusSm),
-                          border: Border.all(color: t.border),
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(
-                              _proofImageUrl != null ? Icons.image_rounded : Icons.add_photo_alternate_rounded,
-                              color: _proofImageUrl != null ? t.green : t.gray,
-                              size: 22,
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'Payment Proof Screenshot',
-                                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: t.text),
-                                  ),
-                                  Text(
-                                    _proofImageUrl != null
-                                        ? 'Screenshot attached (Pending Principal verification)'
-                                        : 'Attach receipt/bank transfer screenshot for verification',
-                                    style: TextStyle(fontSize: 11.5, color: t.gray),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            OutlinedButton.icon(
-                              onPressed: () {
-                                setState(() {
-                                  _proofImageUrl = _proofImageUrl == null
-                                      ? 'assets/images/sample_bank_receipt.png'
-                                      : null;
-                                });
-                              },
-                              icon: Icon(_proofImageUrl != null ? Icons.close_rounded : Icons.file_upload_rounded, size: 16),
-                              label: Text(_proofImageUrl != null ? 'Remove' : 'Attach Proof'),
-                              style: OutlinedButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                                textStyle: const TextStyle(fontSize: 12),
-                              ),
-                            ),
-                          ],
-                        ),
+                      // Optional at the counter: cash handed over needs no
+                      // screenshot. Attaching one marks the payment for the
+                      // principal's verification, so it must never be attached
+                      // by default — it used to toggle in a hardcoded asset
+                      // path, which uploaded nothing and left a cash payment
+                      // sitting unverified against an unsettled challan.
+                      PaymentProofField(
+                        proof: _proof,
+                        enabled: !_busy,
+                        emptyHint:
+                            'Optional — attach a receipt or transfer screenshot '
+                            'to send this payment for verification.',
+                        attachedHint:
+                            'Will be submitted for principal verification.',
+                        onChanged: (proof) => setState(() => _proof = proof),
                       ),
                     ],
                   ),

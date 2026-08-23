@@ -17,16 +17,30 @@ import '../controllers/fee_voucher_providers.dart';
 const _schoolName = SchoolIdentity.name;
 
 class ChallanViewPage extends ConsumerWidget {
-  const ChallanViewPage({super.key, required this.challan});
+  const ChallanViewPage({super.key, required this.challan, this.onBack});
 
   final FeeChallan challan;
+
+  /// Explicit way back, for callers that reach this page by changing the
+  /// location rather than by pushing onto the navigator — `go` leaves nothing
+  /// to pop, so the AppBar would otherwise render no back button at all.
+  final VoidCallback? onBack;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final voucherAsync = ref.watch(feeVoucherProvider(challan));
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Fee Voucher')),
+      appBar: AppBar(
+        title: const Text('Fee Voucher'),
+        leading: onBack == null
+            ? null
+            : IconButton(
+                icon: const Icon(Icons.arrow_back_rounded),
+                tooltip: 'Back to Fee Status',
+                onPressed: onBack,
+              ),
+      ),
       body: SafeArea(
         child: voucherAsync.when(
           loading: () => const Center(child: CircularProgressIndicator()),

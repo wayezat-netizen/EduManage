@@ -18,8 +18,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../app/di/providers.dart';
 import '../../../../core/config/app_config.dart';
-import '../../../attendance/data/repositories/mock/mock_attendance_data.dart'
-    as roster;
+import '../../../../core/constants/app_constants.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../students/domain/entities/student.dart';
 import '../../../students/presentation/controllers/student_providers.dart'
@@ -27,6 +26,7 @@ import '../../../students/presentation/controllers/student_providers.dart'
 import '../../../teachers/domain/entities/staff.dart';
 import '../../../teachers/domain/entities/teacher_assignment.dart';
 import '../../../teachers/domain/staff_options.dart';
+import '../../../teachers/presentation/controllers/current_staff_provider.dart';
 import '../../../teachers/presentation/controllers/staff_list_controller.dart';
 import '../../../teachers/presentation/controllers/staff_providers.dart';
 import '../../data/repositories/mock/hive_cmr_repository.dart';
@@ -126,17 +126,6 @@ final cmrAssignmentsProvider =
       return [for (final list in results) ...list];
     });
 
-/// True when an assignment belongs to [classId] — matched on the id, or on the
-/// denormalised class name, since offline seed ids and live section ids differ.
-bool _assignmentCoversClass(
-  TeacherAssignment a,
-  String classId,
-  String className,
-) =>
-    a.classId == classId ||
-    (className.isNotEmpty &&
-        a.className.trim().toLowerCase() == className.trim().toLowerCase());
-
 /// The teachers who teach the given class.
 ///
 /// Falls back to all active teaching staff when the class has no assignments on
@@ -153,7 +142,7 @@ final cmrClassTeachersProvider = FutureProvider.autoDispose
 
       final matchedIds = <String>{
         for (final a in assignments)
-          if (_assignmentCoversClass(a, arg.classId, arg.className)) a.staffId,
+          if (a.coversClass(arg.classId, arg.className)) a.staffId,
       };
       final matched = <CmrTeacher>[
         for (final id in matchedIds)
@@ -174,6 +163,96 @@ final cmrClassTeachersProvider = FutureProvider.autoDispose
       return [CmrTeacher(id: me!.id, name: name)];
     });
 
+/// What a signed-in teacher is allowed to report on: themselves, the classes
+/// they teach, and the subjects they are awarded for each of those classes.
+///
+/// Only ever non-null for [AppRole.teacher]; admin keeps the full four-step
+/// selection it has always had.
+class CmrTeacherScope {
+  const CmrTeacherScope({
+    required this.teacherId,
+    required this.teacherName,
+    required this.classes,
+    required this.subjectsByClassId,
+  });
+
+  final String teacherId;
+  final String teacherName;
+
+  /// The class rows this teacher may pick, in the same `{id, name}` shape the
+  /// page's class dropdown already consumes.
+  final List<Map<String, dynamic>> classes;
+
+  final Map<String, Set<String>> subjectsByClassId;
+
+  List<String> subjectsFor(String classId) =>
+      (subjectsByClassId[classId] ?? const <String>{}).toList()..sort();
+}
+
+/// The logged-in teacher's CMR scope, or null for every other role.
+final cmrTeacherScopeProvider = FutureProvider.autoDispose<CmrTeacherScope?>((
+  ref,
+) async {
+  final user = ref.watch(authControllerProvider).valueOrNull;
+  if (user == null || user.role != AppRole.teacher) return null;
+
+  final staff = await ref.watch(currentStaffProvider.future);
+  // A teacher with no staff row still gets locked to themselves — they must
+  // never be handed the whole school's dropdown as a fallback.
+  final teacherId = staff?.id ?? user.id;
+  final teacherName = (staff?.fullName ?? user.fullName).trim();
+
+  var assignments = const <TeacherAssignment>[];
+  try {
+    final result = await ref
+        .watch(staffRepositoryProvider)
+        .fetchAssignments(teacherId);
+    assignments = result.getOrElse((_) => const []);
+  } catch (_) {
+    assignments = const [];
+  }
+
+  final options = await _orEmptyRows(
+    () => ref.watch(cmrClassOptionsProvider.future),
+  );
+
+  // Match the school's real class rows against the teacher's assignments, so
+  // the sheet is always keyed by the same class id the rest of the app uses.
+  final classes = <Map<String, dynamic>>[];
+  final subjectsByClassId = <String, Set<String>>{};
+  for (final row in options) {
+    final id = '${row['id']}';
+    final name = '${row['name']}';
+    final mine = [
+      for (final a in assignments)
+        if (a.coversClass(id, name)) a,
+    ];
+    if (mine.isEmpty) continue;
+    classes.add(row);
+    subjectsByClassId[id] = {
+      for (final a in mine)
+        if (a.subjectName.trim().isNotEmpty) a.subjectName.trim(),
+    };
+  }
+
+  return CmrTeacherScope(
+    teacherId: teacherId,
+    teacherName: teacherName,
+    classes: classes,
+    subjectsByClassId: subjectsByClassId,
+  );
+});
+
+Future<List<Map<String, dynamic>>> _orEmptyRows(
+  Future<List<Map<String, dynamic>>> Function() run,
+) async {
+  try {
+    return await run();
+  } catch (_) {
+    return const [];
+  }
+}
+
 /// Whether the teachers on offer for a class are that class's real assignees
 /// (true) or the whole staff list because nothing was assigned (false). The
 /// page says which, so an unfiltered list is never mistaken for a filtered one.
@@ -181,7 +260,7 @@ final cmrClassHasAssignmentsProvider = FutureProvider.autoDispose
     .family<bool, ({String classId, String className})>((ref, arg) async {
       final assignments = await ref.watch(cmrAssignmentsProvider.future);
       return assignments.any(
-        (a) => _assignmentCoversClass(a, arg.classId, arg.className),
+        (a) => a.coversClass(arg.classId, arg.className),
       );
     });
 
@@ -198,7 +277,7 @@ final cmrTeacherSubjectsProvider = FutureProvider.autoDispose
       final mine = <String>{
         for (final a in assignments)
           if (a.staffId == arg.teacherId &&
-              _assignmentCoversClass(a, arg.classId, arg.className) &&
+              a.coversClass(arg.classId, arg.className) &&
               a.subjectName.trim().isNotEmpty)
             a.subjectName.trim(),
       };
@@ -233,40 +312,40 @@ final cmrSubjectCatalogueProvider = FutureProvider.autoDispose<List<String>>((
 
 // ── Roster ────────────────────────────────────────────────────────────────
 
-/// The roster of the selected class.
+/// The roster of the selected class — the Students module, which is the real
+/// remote-first roster every other module reads.
 ///
-/// Prefers the Students module (the real, remote-first roster). Falls back to
-/// the shared attendance roster for classes that module has no rows for — the
-/// same source Attendance, Exams and the student directory already read, not
-/// invented students.
+/// A class with no students returns empty and the sheet shows its empty state.
+/// There used to be a fallback to the offline `seedRosters()` here, which meant
+/// a class the database says is empty was filled with seeded pupils; a teacher
+/// then wrote a report about students who are not in their class.
 final cmrClassRosterProvider = FutureProvider.autoDispose
     .family<List<CmrStudent>, String>((ref, classId) async {
       if (classId.isEmpty) return const [];
       final all = await ref.watch(students.studentsProvider.future);
-      final className = _classNameFor(classId);
+      final className = await _classNameFor(ref, classId);
       final matched = <Student>[
         for (final s in all)
           if (s.classId == classId ||
               (className != null && s.className == className))
             s,
       ];
-      if (matched.isNotEmpty) {
-        matched.sort((a, b) => _rollOrder(a.rollNumber, b.rollNumber));
-        return [
-          for (final s in matched)
-            CmrStudent(id: s.id, name: s.fullName, rollNo: s.rollNumber ?? ''),
-        ];
-      }
-      final seeded = roster.seedRosters()[classId] ?? const [];
+      matched.sort((a, b) => _rollOrder(a.rollNumber, b.rollNumber));
       return [
-        for (final r in seeded)
-          CmrStudent(id: r.studentId, name: r.studentName, rollNo: r.rollNo),
+        for (final s in matched)
+          CmrStudent(id: s.id, name: s.fullName, rollNo: s.rollNumber ?? ''),
       ];
     });
 
-String? _classNameFor(String classId) {
-  for (final c in roster.seedClasses) {
-    if (c.id == classId) return c.name;
+/// The display name of a class id, from the live class catalogue.
+///
+/// Students whose row carries the class *name* but not its id still match, which
+/// is why this exists — it used to read the offline seed list, so a live class
+/// resolved to no name and those students were dropped from the sheet.
+Future<String?> _classNameFor(Ref ref, String classId) async {
+  final options = await ref.watch(cmrClassOptionsProvider.future);
+  for (final option in options) {
+    if ('${option['id']}' == classId) return '${option['name']}';
   }
   return null;
 }

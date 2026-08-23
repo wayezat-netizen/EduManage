@@ -6,7 +6,6 @@ import '../../../../core/error/failure.dart';
 import '../../../../core/network/guard.dart';
 import '../../domain/entities/exam.dart';
 import '../../domain/repositories/exam_repository.dart';
-import 'mock/mock_exam_data.dart' show seedSubjectsForClass;
 
 class SupabaseExamRepository implements ExamRepository {
   SupabaseExamRepository(this._client);
@@ -118,7 +117,29 @@ class SupabaseExamRepository implements ExamRepository {
         return const _TermCreationResult.noSections();
       }
 
+      // The school's own subject catalogue, grouped by section. Term exams used
+      // to be papered with a hardcoded subject list keyed on the class NAME, so
+      // a live exam was created carrying subjects the school does not teach —
+      // and every marks grid then asked for marks in them.
+      final subjectRows = await _client
+          .from('subjects')
+          .select('id, name, class_id')
+          .isFilter('deleted_at', null);
+      final subjectsByClass = <String, List<Map<String, dynamic>>>{};
+      for (final row in subjectRows) {
+        final classId = row['class_id'] as String?;
+        if (classId == null) continue;
+        (subjectsByClass[classId] ??= []).add({
+          'subjectId': '${row['id']}',
+          'subjectName': (row['name'] as String?) ?? '',
+          // `subjects` carries no per-subject total; 100 is the scale every
+          // grade band in this app is expressed against.
+          'maxMarks': 100.0,
+        });
+      }
+
       final created = <Exam>[];
+      final withoutSubjects = <String>[];
       for (final sec in sections) {
         final classId = sec['id'] as String;
         final className = sec['name'] as String? ?? '—';
@@ -137,12 +158,14 @@ class SupabaseExamRepository implements ExamRepository {
 
         if (existing.isNotEmpty) continue;
 
-        // Keyed by the class NAME: live ids are uuids, which carry no grade.
-        final subjectsJson = seedSubjectsForClass(className).map((s) => {
-          'subjectId': s.subjectId,
-          'subjectName': s.subjectName,
-          'maxMarks': s.maxMarks,
-        }).toList();
+        // A class with no subjects on file gets no exam — an exam with an
+        // invented subject list is worse than none, because marks then get
+        // entered against subjects the class does not take.
+        final subjectsJson = subjectsByClass[classId] ?? const [];
+        if (subjectsJson.isEmpty) {
+          withoutSubjects.add(className);
+          continue;
+        }
 
         final row = await _client.from('exams').insert({
           'school_id': schoolId,
@@ -157,7 +180,7 @@ class SupabaseExamRepository implements ExamRepository {
 
         created.add(_mapExam(row));
       }
-      return _TermCreationResult.created(created);
+      return _TermCreationResult.created(created, withoutSubjects);
     });
 
     return result.fold(
@@ -173,6 +196,17 @@ class SupabaseExamRepository implements ExamRepository {
           );
         }
         if (outcome.exams.isEmpty) {
+          if (outcome.withoutSubjects.isNotEmpty) {
+            return Left(
+              ValidationFailure(
+                'No exam was created: '
+                '${outcome.withoutSubjects.join(', ')} '
+                '${outcome.withoutSubjects.length == 1 ? 'has' : 'have'} no '
+                'subjects on file. Add their subjects under Academics → '
+                'Subjects, then start the term again.',
+              ),
+            );
+          }
           return Left(
             ValidationFailure('Every class already has a $termName exam.'),
           );
@@ -245,11 +279,18 @@ class SupabaseExamRepository implements ExamRepository {
 /// or "there are no classes to create an exam for". The UI needs to tell
 /// these two situations apart so an administrator can fix the real cause.
 class _TermCreationResult {
-  const _TermCreationResult.created(this.exams) : noSections = false;
+  const _TermCreationResult.created(this.exams, this.withoutSubjects)
+      : noSections = false;
   const _TermCreationResult.noSections()
       : exams = const [],
+        withoutSubjects = const [],
         noSections = true;
 
   final List<Exam> exams;
+
+  /// Classes skipped because the school has no subjects on file for them. Named
+  /// back to the operator so the fix is actionable, rather than the exam being
+  /// created with a made-up subject list.
+  final List<String> withoutSubjects;
   final bool noSections;
 }

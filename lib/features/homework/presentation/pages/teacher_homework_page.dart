@@ -6,7 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/widgets.dart';
-import '../../../attendance/data/repositories/mock/mock_attendance_data.dart' as roster;
+import '../../../cmr/presentation/controllers/cmr_providers.dart'
+    show cmrClassRosterProvider;
 import '../../domain/entities/homework_item.dart';
 import '../../domain/entities/homework_submission.dart';
 import '../controllers/homework_providers.dart';
@@ -271,9 +272,16 @@ class _SubmissionsView extends ConsumerWidget {
         ),
       ),
       data: (submissions) {
-        final classRoster = roster.seedRosters()[item.classId] ?? const [];
+        // The real class roster, from the Students module. It used to be the
+        // offline `seedRosters()` map, so "Not Submitted" listed seeded pupils
+        // for every live class and never named a student who actually owed the
+        // homework.
+        final classRoster =
+            ref.watch(cmrClassRosterProvider(item.classId)).valueOrNull ??
+                const [];
         final submittedIds = submissions.map((s) => s.studentId).toSet();
-        final pending = classRoster.where((s) => !submittedIds.contains(s.studentId)).toList();
+        final pending =
+            classRoster.where((s) => !submittedIds.contains(s.id)).toList();
 
         return PageScaffold(
           title: 'Submissions — ${item.title}',
@@ -321,7 +329,7 @@ class _SubmissionsView extends ConsumerWidget {
                 const SizedBox(height: 20),
                 Text('Not Submitted (${pending.length})', style: TextStyle(color: t.text, fontWeight: FontWeight.w700)),
                 const SizedBox(height: 8),
-                Wrap(spacing: 8, runSpacing: 8, children: [for (final s in pending) StatusBadge(s.studentName, tone: BadgeTone.warning)]),
+                Wrap(spacing: 8, runSpacing: 8, children: [for (final s in pending) StatusBadge(s.name, tone: BadgeTone.warning)]),
               ],
             ],
           ),

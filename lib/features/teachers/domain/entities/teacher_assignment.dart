@@ -54,4 +54,17 @@ class TeacherAssignment with _$TeacherAssignment {
   /// The class plus its timetable slot, e.g. "9-A (Mon P1 · Room 101)".
   String get classWithSlot =>
       slotLabel.isEmpty ? className : '$className ($slotLabel)';
+
+  /// True when this assignment is for the given class.
+  ///
+  /// Matched on the id, and then on the denormalised class name, because the
+  /// offline seed's class ids and the live `sections` ids are different values
+  /// for the same class. Every screen that asks "which classes does this
+  /// teacher have?" — My Classes, CMR, Monthly Remarks, messaging's class
+  /// teacher lookup — decides it here, so they cannot drift apart.
+  bool coversClass(String classId, String className) {
+    if (this.classId.isNotEmpty && this.classId == classId) return true;
+    final other = className.trim().toLowerCase();
+    return other.isNotEmpty && this.className.trim().toLowerCase() == other;
+  }
 }

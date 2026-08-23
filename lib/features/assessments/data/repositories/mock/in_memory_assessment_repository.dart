@@ -36,6 +36,27 @@ class InMemoryAssessmentRepository implements AssessmentRepository {
   }
 
   @override
+  Future<Either<Failure, List<AssessmentItem>>> fetchForClass(
+    String classId,
+  ) async {
+    if (classId.trim().isEmpty) return const Right(<AssessmentItem>[]);
+    // Soonest due first, undated last — the order a student reads their list
+    // in, and the same order the remote query returns.
+    final items = _items.where((item) => item.classId == classId).toList()
+      ..sort((a, b) {
+        final left = a.dueDate;
+        final right = b.dueDate;
+        if (left == null && right == null) {
+          return b.createdAt.compareTo(a.createdAt);
+        }
+        if (left == null) return 1;
+        if (right == null) return -1;
+        return left.compareTo(right);
+      });
+    return Right(items);
+  }
+
+  @override
   Future<Either<Failure, AssessmentItem>> create({
     required String teacherId,
     required String classId,

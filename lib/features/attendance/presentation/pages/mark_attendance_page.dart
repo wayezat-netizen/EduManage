@@ -81,6 +81,17 @@ class _MarkAttendancePageState extends ConsumerState<MarkAttendancePage> {
     final monday = date.subtract(Duration(days: date.weekday - 1));
     final weekDays = List.generate(7, (index) => monday.add(Duration(days: index)));
 
+    // A weekly state always carries seven day keys once a class is picked, so
+    // `dailyRosters.isNotEmpty` was true even for a class with no students —
+    // Save and Export CSV lit up with nothing behind them.
+    final hasRows = selectedClass != null &&
+        (_isWeeklyView
+            ? (weeklyRoster.valueOrNull?.dailyRosters.values.any(
+                    (roster) => roster.isNotEmpty,
+                  ) ??
+                  false)
+            : (roster.valueOrNull?.isNotEmpty ?? false));
+
     return SingleChildScrollView(
       padding: const EdgeInsets.all(24),
       child: Column(
@@ -189,10 +200,7 @@ class _MarkAttendancePageState extends ConsumerState<MarkAttendancePage> {
             selectedTerm: ref.watch(selectedTermProvider),
             date: date,
             saving: _saving,
-            canSave: selectedClass != null &&
-                (_isWeeklyView
-                    ? (weeklyRoster.valueOrNull?.dailyRosters.isNotEmpty ?? false)
-                    : (roster.valueOrNull?.isNotEmpty ?? false)),
+            canSave: hasRows,
             onClassChanged: (id) =>
                 ref.read(selectedClassProvider.notifier).state = id,
             onGroupChanged: (g) => ref.read(selectedGroupProvider.notifier).state = g,
@@ -204,12 +212,7 @@ class _MarkAttendancePageState extends ConsumerState<MarkAttendancePage> {
                     .read(markAttendanceControllerProvider.notifier)
                     .markAll(AttendanceStatus.present),
             onSave: _save,
-            onExportCsv: selectedClass != null &&
-                    (_isWeeklyView
-                        ? (weeklyRoster.valueOrNull?.dailyRosters.isNotEmpty ?? false)
-                        : (roster.valueOrNull?.isNotEmpty ?? false))
-                ? _exportCsv
-                : null,
+            onExportCsv: hasRows ? _exportCsv : null,
           ),
           const SizedBox(height: 20),
           if (selectedClass == null)
@@ -501,12 +504,29 @@ class _Controls extends ConsumerWidget {
                 final filtered = selectedGroup == null
                     ? classes
                     : classes.where((c) => (c as dynamic).curriculumType == selectedGroup).toList();
+                // A class that the group filter has just excluded is dropped
+                // rather than left as the field's value: a Dropdown whose
+                // value is absent from its items asserts, so narrowing the
+                // group with a class already picked took the screen down.
+                final ids = {for (final c in filtered) (c as dynamic).id as String};
+                if (selectedClass != null && !ids.contains(selectedClass)) {
+                  WidgetsBinding.instance.addPostFrameCallback(
+                    (_) => onClassChanged(null),
+                  );
+                }
                 return DropdownButtonFormField<String>(
-                  initialValue: selectedClass,
+                  initialValue: ids.contains(selectedClass) ? selectedClass : null,
                   isExpanded: true,
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     labelText: 'Class',
                     isDense: true,
+                    // Says why the list is empty instead of offering a picker
+                    // that silently opens onto nothing.
+                    helperText: filtered.isEmpty
+                        ? (classes.isEmpty
+                              ? 'No classes assigned to you'
+                              : 'No classes in this group')
+                        : null,
                   ),
                   hint: const Text('Select class'),
                   items: [
@@ -516,7 +536,7 @@ class _Controls extends ConsumerWidget {
                         child: Text((c as dynamic).name as String),
                       ),
                   ],
-                  onChanged: onClassChanged,
+                  onChanged: filtered.isEmpty ? null : onClassChanged,
                 );
               },
             ),
@@ -530,7 +550,14 @@ class _Controls extends ConsumerWidget {
             onPressed: selectedClass == null
                 ? null
                 : () {
-                    final selectedClassName = selectedClass ?? 'Selected Class';
+                    // The dialog's heading wants the class NAME; it was being
+                    // handed the id, so imports announced themselves against a
+                    // uuid.
+                    final selectedClassName = classesAsync.valueOrNull
+                            ?.where((c) => (c as dynamic).id == selectedClass)
+                            .map((c) => (c as dynamic).name as String)
+                            .firstOrNull ??
+                        'Selected Class';
                     CsvAttendanceImportDialog.show(
                       context,
                       classId: selectedClass!,

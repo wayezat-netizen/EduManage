@@ -4,17 +4,16 @@
 ///
 /// Each row supports two actions:
 ///   - Tap the row / "View Challan" → opens the full in-app challan preview
-///     (ChallanViewPage).
+///     ([StudentChallanRoutePage] → ChallanViewPage), addressed by challan id
+///     so a refresh or a pasted link still lands on it.
 ///   - Tap the download icon → generates the PDF and shares/saves it
 ///     directly, without needing to open the preview page first.
 library;
 
-import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:image_picker/image_picker.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/error/failure.dart';
@@ -28,7 +27,64 @@ import '../../../finance/presentation/controllers/fee_voucher_providers.dart';
 import '../../../../core/utils/money_format.dart';
 import '../../../../app/di/providers.dart';
 import '../../../finance/presentation/pages/challan_view_page.dart';
+import '../../../finance/presentation/widgets/payment_proof_field.dart';
 import '../controllers/student_providers.dart';
+
+/// The student's own fee list.
+const String studentFeesRoute = '/student/fees';
+
+/// Where one challan's voucher lives, under the student shell. Registered in
+/// `app_router.dart`; the challan id travels as `?id=`, never as route `extra`,
+/// so a hard refresh or a pasted link still resolves it.
+const String studentChallanRoute = '$studentFeesRoute/challan';
+
+/// The routed voucher view. Resolves the id against the signed-in student's
+/// own challans — a student can never open someone else's challan by editing
+/// the URL, because that list is already scoped to them.
+class StudentChallanRoutePage extends ConsumerWidget {
+  const StudentChallanRoutePage({super.key, this.challanId});
+
+  final String? challanId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final challans = ref.watch(studentFeeChallansProvider);
+    return challans.when(
+      loading: () => const Scaffold(
+        body: Center(child: CircularProgressIndicator()),
+      ),
+      error: (error, _) => Scaffold(
+        appBar: AppBar(title: const Text('Fee Voucher')),
+        body: EmptyState(
+          icon: Icons.error_outline_rounded,
+          title: 'Could not load this challan',
+          message: error is Failure ? error.message : error.toString(),
+          action: FilledButton(
+            onPressed: () => ref.invalidate(studentFeeChallansProvider),
+            child: const Text('Retry'),
+          ),
+        ),
+      ),
+      data: (list) {
+        final match = list.where((c) => c.id == challanId);
+        if (match.isEmpty) {
+          return Scaffold(
+            appBar: AppBar(title: const Text('Fee Voucher')),
+            body: const EmptyState(
+              icon: Icons.receipt_long_outlined,
+              title: 'Challan not found',
+              message: 'Return to Fee Status and open one of your challans.',
+            ),
+          );
+        }
+        return ChallanViewPage(
+          challan: match.first,
+          onBack: () => context.go(studentFeesRoute),
+        );
+      },
+    );
+  }
+}
 
 class StudentFeeStatusPage extends ConsumerWidget {
   const StudentFeeStatusPage({super.key});
@@ -128,6 +184,10 @@ class _FeeList extends StatelessWidget {
   }
 }
 
+/// Below this width the row's controls stack instead of competing for one
+/// line — a 360–430px phone cannot fit title, amount, badge and three actions.
+const double _stackBelow = 720;
+
 class _FeeRow extends ConsumerStatefulWidget {
   const _FeeRow({required this.challan});
 
@@ -139,6 +199,19 @@ class _FeeRow extends ConsumerStatefulWidget {
 
 class _FeeRowState extends ConsumerState<_FeeRow> {
   bool _isDownloading = false;
+
+  /// Opens the voucher through the router rather than a local
+  /// [MaterialPageRoute], so the challan is addressable and a browser refresh
+  /// on that page re-resolves it from the id instead of losing the object.
+  ///
+  /// `go`, not `push`: an imperative push leaves go_router's reported location
+  /// on `/student/fees`, so the address bar never changes and a refresh lands
+  /// back on the list. `go` makes the URL match the page, which is the whole
+  /// point of routing this at all. [ChallanViewPage.onBack] supplies the way
+  /// back that popping would otherwise have given.
+  void _openChallan(BuildContext context) => context.go(
+    '$studentChallanRoute?id=${Uri.encodeQueryComponent(widget.challan.id)}',
+  );
 
   Future<void> _download() async {
     if (_isDownloading) return;
@@ -173,161 +246,199 @@ class _FeeRowState extends ConsumerState<_FeeRow> {
       pendingPayment = null;
     }
 
+    final title = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          widget.challan.title,
+          style: TextStyle(color: t.text, fontWeight: FontWeight.w600),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          [
+            'Due ${formatDate(widget.challan.dueDate)}',
+            if (widget.challan.arrears > 0)
+              'incl. ${formatPkr(widget.challan.arrears)} arrears',
+            if (widget.challan.isPartiallyPaid)
+              '${formatPkr(widget.challan.received)} received',
+          ].join(' · '),
+          style: TextStyle(color: t.gray, fontSize: 12),
+        ),
+      ],
+    );
+
+    // The balance, not the face amount — this is the number the family has to
+    // act on.
+    final amount = Text(
+      formatPkr(
+        widget.challan.isSettled
+            ? widget.challan.payable
+            : widget.challan.balance,
+      ),
+      style: TextStyle(color: t.text, fontWeight: FontWeight.w600),
+    );
+
+    final badge = pendingPayment != null
+        ? const StatusBadge('PENDING VERIFICATION', tone: BadgeTone.warning)
+        : StatusBadge.forStatus(widget.challan.settlementStatus);
+
+    final Widget? payAction = pendingPayment != null
+        ? OutlinedButton.icon(
+            onPressed: () {
+              showDialog<void>(
+                context: context,
+                builder: (_) => _ViewScreenshotDialog(payment: pendingPayment!),
+              );
+            },
+            icon: const Icon(Icons.image_rounded, size: 16),
+            label: const Text('View Proof'),
+            style: OutlinedButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              textStyle: const TextStyle(fontSize: 12),
+            ),
+          )
+        : (!widget.challan.isSettled &&
+              widget.challan.status != FeeStatus.carriedOver)
+        ? FilledButton.tonal(
+            onPressed: () {
+              showDialog<void>(
+                context: context,
+                builder: (_) => _UploadReceiptDialog(challan: widget.challan),
+              );
+            },
+            style: FilledButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              textStyle: const TextStyle(fontSize: 12),
+            ),
+            child: const Text('Pay Online'),
+          )
+        : null;
+
+    // Its own button rather than a bare label, so it stays a real tap target
+    // when the card stacks and the whole-card InkWell is no longer under it.
+    final viewChallan = TextButton(
+      onPressed: () => _openChallan(context),
+      style: TextButton.styleFrom(
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        visualDensity: VisualDensity.compact,
+        foregroundColor: t.text,
+      ),
+      child: const Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            'View Challan',
+            style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+          ),
+          Icon(Icons.chevron_right_rounded),
+        ],
+      ),
+    );
+
+    // Quick download — no need to open the view page first.
+    final download = studentAsync.when(
+      loading: () => const SizedBox(
+        width: 40,
+        height: 40,
+        child: Center(
+          child: SizedBox(
+            width: 16,
+            height: 16,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
+        ),
+      ),
+      // Keep the control's footprint and explain why it is off, instead of
+      // having the download button vanish without a word.
+      error: (_, _) => const SizedBox(
+        width: 40,
+        height: 40,
+        child: Tooltip(
+          message: "Couldn't load your record — download unavailable",
+          child: Icon(
+            Icons.file_download_off_rounded,
+            size: 18,
+            color: Colors.grey,
+          ),
+        ),
+      ),
+      data: (student) => _isDownloading
+          ? const SizedBox(
+              width: 40,
+              height: 40,
+              child: Center(
+                child: SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+              ),
+            )
+          : IconButton(
+              icon: const Icon(Icons.download_rounded, size: 20),
+              tooltip: 'Download PDF',
+              onPressed: _download,
+            ),
+    );
+
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: AppCard(
-        child: InkWell(
-          borderRadius: BorderRadius.circular(12),
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (_) => ChallanViewPage(challan: widget.challan),
-            ),
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+        // As one flat Row this overflowed by 141px at a 400px viewport, which
+        // pushed "View Challan" off the right edge — it rendered, but no tap
+        // could ever reach it. Below [_stackBelow] the same pieces stack.
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            if (constraints.maxWidth >= _stackBelow) {
+              return InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: () => _openChallan(context),
+                child: Row(
                   children: [
-                    Text(
-                      widget.challan.title,
-                      style: TextStyle(
-                        color: t.text,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      [
-                        'Due ${formatDate(widget.challan.dueDate)}',
-                        if (widget.challan.arrears > 0)
-                          'incl. ${formatPkr(widget.challan.arrears)} arrears',
-                        if (widget.challan.isPartiallyPaid)
-                          '${formatPkr(widget.challan.received)} received',
-                      ].join(' · '),
-                      style: TextStyle(color: t.gray, fontSize: 12),
-                    ),
+                    Expanded(child: title),
+                    amount,
+                    const SizedBox(width: 12),
+                    badge,
+                    const SizedBox(width: 12),
+                    if (payAction != null) ...[
+                      payAction,
+                      const SizedBox(width: 8),
+                    ],
+                    viewChallan,
+                    const SizedBox(width: 4),
+                    download,
                   ],
                 ),
-              ),
-              // The balance, not the face amount — this is the number the
-              // family has to act on.
-              Text(
-                formatPkr(
-                  widget.challan.isSettled
-                      ? widget.challan.payable
-                      : widget.challan.balance,
+              );
+            }
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: title),
+                    const SizedBox(width: 12),
+                    amount,
+                  ],
                 ),
-                style: TextStyle(color: t.text, fontWeight: FontWeight.w600),
-              ),
-              const SizedBox(width: 12),
-              if (pendingPayment != null)
-                const StatusBadge('PENDING VERIFICATION', tone: BadgeTone.warning)
-              else
-                StatusBadge.forStatus(widget.challan.settlementStatus),
-              const SizedBox(width: 12),
-
-              if (pendingPayment != null)
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: OutlinedButton.icon(
-                    onPressed: () {
-                      showDialog<void>(
-                        context: context,
-                        builder: (_) => _ViewScreenshotDialog(payment: pendingPayment!),
-                      );
-                    },
-                    icon: const Icon(Icons.image_rounded, size: 16),
-                    label: const Text('View Proof'),
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                      textStyle: const TextStyle(fontSize: 12),
-                    ),
-                  ),
-                )
-              else if (!widget.challan.isSettled && widget.challan.status != FeeStatus.carriedOver)
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: FilledButton.tonal(
-                    onPressed: () {
-                      showDialog<void>(
-                        context: context,
-                        builder: (_) => _UploadReceiptDialog(challan: widget.challan),
-                      );
-                    },
-                    style: FilledButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                      textStyle: const TextStyle(fontSize: 12),
-                    ),
-                    child: const Text('Pay Online'),
-                  ),
+                const SizedBox(height: 10),
+                // Wrap, not Row: the badge text is long enough on its own to
+                // fill a 360px phone.
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    badge,
+                    ?payAction,
+                    viewChallan,
+                    download,
+                  ],
                 ),
-
-              // "View Challan" label + chevron — opens the preview page.
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    'View Challan',
-                    style: TextStyle(
-                      color: t.text,
-                      fontWeight: FontWeight.w600,
-                      fontSize: 13,
-                    ),
-                  ),
-                  Icon(Icons.chevron_right_rounded, color: t.text),
-                ],
-              ),
-
-              const SizedBox(width: 4),
-
-              // Quick download — no need to open the view page first.
-              studentAsync.when(
-                loading: () => const SizedBox(
-                  width: 40,
-                  height: 40,
-                  child: Center(
-                    child: SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    ),
-                  ),
-                ),
-                // Keep the control's footprint and explain why it is off,
-                // instead of having the download button vanish without a word.
-                error: (_, _) => const SizedBox(
-                  width: 40,
-                  height: 40,
-                  child: Tooltip(
-                    message: "Couldn't load your record — download unavailable",
-                    child: Icon(
-                      Icons.file_download_off_rounded,
-                      size: 18,
-                      color: Colors.grey,
-                    ),
-                  ),
-                ),
-                data: (student) => _isDownloading
-                    ? const SizedBox(
-                        width: 40,
-                        height: 40,
-                        child: Center(
-                          child: SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          ),
-                        ),
-                      )
-                    : IconButton(
-                        icon: const Icon(Icons.download_rounded, size: 20),
-                        tooltip: 'Download PDF',
-                        onPressed: _download,
-                      ),
-              ),
-            ],
-          ),
+              ],
+            );
+          },
         ),
       ),
     );
@@ -348,8 +459,7 @@ class _UploadReceiptDialogState extends ConsumerState<_UploadReceiptDialog> {
   final _txnController = TextEditingController();
   final _noteController = TextEditingController();
   String _method = 'Bank Transfer';
-  final _picker = ImagePicker();
-  XFile? _proofFile;
+  PaymentProof? _proof;
   bool _submitting = false;
 
   @override
@@ -361,24 +471,26 @@ class _UploadReceiptDialogState extends ConsumerState<_UploadReceiptDialog> {
   }
 
   Future<void> _submit() async {
+    // A second tap while the first submit is still in flight would upload the
+    // screenshot twice and record the payment twice.
+    if (_submitting) return;
     if (!_formKey.currentState!.validate()) return;
-    if (_proofFile == null) {
+    final proof = _proof;
+    if (proof == null) {
       AppSnackbar.warning(context, 'Please attach a payment proof screenshot.');
       return;
     }
     setState(() => _submitting = true);
     try {
       final amount = double.tryParse(_amountController.text) ?? 0;
-      final client = ref.read(supabaseClientProvider);
-      final userId = client.auth.currentUser?.id;
-      if (userId == null) throw StateError('Your session has expired. Please sign in again.');
-      final proof = _proofFile!;
-      final path = '$userId/${widget.challan.id}/${DateTime.now().millisecondsSinceEpoch}_${proof.name}';
-      await client.storage.from('payment-proofs').uploadBinary(
-            path,
-            await proof.readAsBytes(),
-            fileOptions: FileOptions(contentType: proof.mimeType),
-          );
+      // Storage first, on purpose: if the upload fails the exception lands
+      // here and no payment row is ever created, so a challan can never end up
+      // with a receipt whose proof does not exist.
+      final path = await uploadPaymentProof(
+        client: ref.read(supabaseClientProvider),
+        challanId: widget.challan.id,
+        proof: proof,
+      );
       final payment = await ref.read(challanControllerProvider.notifier).recordPayment(
         challanId: widget.challan.id,
         amount: amount,
@@ -397,15 +509,6 @@ class _UploadReceiptDialogState extends ConsumerState<_UploadReceiptDialog> {
     }
   }
 
-  Future<void> _pickProof() async {
-    final file = await _picker.pickImage(
-      source: ImageSource.gallery,
-      maxWidth: 2000,
-      imageQuality: 85,
-    );
-    if (file != null && mounted) setState(() => _proofFile = file);
-  }
-
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).extension<AppTokens>()!;
@@ -413,7 +516,7 @@ class _UploadReceiptDialogState extends ConsumerState<_UploadReceiptDialog> {
       backgroundColor: t.surface,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(t.radiusLg)),
       child: Container(
-        width: 500,
+        width: responsiveDialogWidth(context, 500),
         padding: const EdgeInsets.all(24),
         child: Form(
           key: _formKey,
@@ -425,9 +528,13 @@ class _UploadReceiptDialogState extends ConsumerState<_UploadReceiptDialog> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      'Pay Online / Upload Proof',
-                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: t.text),
+                    // Expanded, or the title plus the close button is wider
+                    // than the dialog on a phone.
+                    Expanded(
+                      child: Text(
+                        'Pay Online / Upload Proof',
+                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: t.text),
+                      ),
                     ),
                     IconButton(
                       onPressed: () => Navigator.of(context).pop(),
@@ -481,67 +588,28 @@ class _UploadReceiptDialogState extends ConsumerState<_UploadReceiptDialog> {
                   hintText: 'e.g. Paid from Father\'s account',
                 ),
                 const SizedBox(height: 16),
-                // Screenshot upload preview box
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: t.bg,
-                    borderRadius: BorderRadius.circular(t.radiusSm),
-                    border: Border.all(color: t.border),
-                  ),
-                  child: Column(
-                    children: [
-                      Row(
-                        children: [
-                          Icon(
-                            _proofFile != null ? Icons.image_rounded : Icons.add_photo_alternate_rounded,
-                            color: _proofFile != null ? t.green : t.gray,
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              _proofFile != null ? _proofFile!.name : 'No screenshot attached',
-                              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: t.text),
-                            ),
-                          ),
-                          OutlinedButton(
-                            onPressed: _proofFile == null
-                                ? _pickProof
-                                : () => setState(() => _proofFile = null),
-                            child: Text(_proofFile != null ? 'Remove' : 'Browse Screenshot'),
-                          ),
-                        ],
-                      ),
-                      if (_proofFile != null) ...[
-                        const SizedBox(height: 12),
-                        Container(
-                          height: 180,
-                          width: double.infinity,
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(t.radiusSm),
-                            border: Border.all(color: t.border),
-                          ),
-                          clipBehavior: Clip.antiAlias,
-                          child: FutureBuilder<Uint8List>(
-                            future: _proofFile!.readAsBytes(),
-                            builder: (context, snapshot) => snapshot.hasData
-                                ? Image.memory(snapshot.data!, fit: BoxFit.contain)
-                                : const Center(child: CircularProgressIndicator()),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
+                // Pick → preview → replace/remove, through the same control
+                // the counter's Receive Payment page uses.
+                PaymentProofField(
+                  proof: _proof,
+                  enabled: !_submitting,
+                  emptyHint: 'Attach your bank transfer or wallet screenshot.',
+                  attachedHint: 'Ready to submit for verification.',
+                  onChanged: (proof) => setState(() => _proof = proof),
                 ),
                 const SizedBox(height: 20),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
+                // Wrap, not Row — the same footer pattern the Receive Payment
+                // page uses. As a Row this overflowed by 161px on a phone,
+                // pushing "Submit Payment Proof" off the dialog.
+                Wrap(
+                  alignment: WrapAlignment.end,
+                  spacing: 12,
+                  runSpacing: 8,
                   children: [
                     OutlinedButton(
                       onPressed: _submitting ? null : () => Navigator.of(context).pop(),
                       child: const Text('Cancel'),
                     ),
-                    const SizedBox(width: 12),
                     AppButton(
                       onPressed: _submitting ? null : _submit,
                       icon: Icons.upload_rounded,
@@ -569,7 +637,7 @@ class _ViewScreenshotDialog extends StatelessWidget {
       backgroundColor: t.surface,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(t.radiusLg)),
       child: Container(
-        width: 480,
+        width: responsiveDialogWidth(context, 480),
         padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -640,9 +708,7 @@ class _PrivateProofImage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final future = path.startsWith('http')
-        ? Future<String>.value(path)
-        : ref.read(supabaseClientProvider).storage.from('payment-proofs').createSignedUrl(path, 300);
+    final future = paymentProofUrl(ref.read(supabaseClientProvider), path);
     return FutureBuilder<String>(
       future: future,
       builder: (context, snapshot) {

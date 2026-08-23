@@ -3,6 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/widgets.dart';
+import '../../../students/domain/entities/student.dart';
+import '../../../students/presentation/controllers/student_providers.dart'
+    show studentsProvider;
 import '../../domain/entities/section.dart';
 import '../controllers/class_providers.dart';
 import '../controllers/school_counts_providers.dart';
@@ -28,6 +31,7 @@ class _SectionsPageState extends ConsumerState<SectionsPage> {
   Widget build(BuildContext context) {
     final sectionsAsync = ref.watch(sectionsProvider);
     final classes = ref.watch(classesProvider).valueOrNull ?? const [];
+    final roster = ref.watch(studentsProvider).valueOrNull ?? const <Student>[];
 
     return PageScaffold(
       title: 'Sections',
@@ -49,6 +53,29 @@ class _SectionsPageState extends ConsumerState<SectionsPage> {
         builder: (sections) {
           int classesIn(Section s) =>
               classes.where((c) => c.sectionId == s.id).length;
+
+          // Counted from the roster, like the Classes column beside it.
+          // `Section.students` is a stored figure: the live `sections` table has
+          // no such column so it read 0, and offline it carried a hand-typed
+          // number (41, 86, …) that drifted the moment a student was admitted.
+          final classIdsBySection = <String, Set<String>>{
+            for (final s in sections)
+              s.id: {
+                for (final c in classes)
+                  if (c.sectionId == s.id) c.id,
+              },
+          };
+          int studentsIn(Section s) {
+            final ids = classIdsBySection[s.id] ?? const <String>{};
+            return roster
+                .where(
+                  (student) =>
+                      student.sectionId == s.id ||
+                      (student.classId != null &&
+                          ids.contains(student.classId)),
+                )
+                .length;
+          }
 
           final groups = {
             for (final s in sections)
@@ -138,8 +165,8 @@ class _SectionsPageState extends ConsumerState<SectionsPage> {
                   AppColumn(
                     label: 'Students',
                     numeric: true,
-                    sortBy: (s) => s.students,
-                    cell: (s) => CountCell(s.students),
+                    sortBy: studentsIn,
+                    cell: (s) => CountCell(studentsIn(s)),
                   ),
                   AppColumn(
                     label: 'Created',
@@ -189,9 +216,11 @@ class _SectionsPageState extends ConsumerState<SectionsPage> {
     final counts = ref.watch(schoolCountsProvider).valueOrNull;
     final sectionCount = counts?.sections ?? sections.length;
     final classCount = counts?.classes ?? totalClasses;
+    // Offline this counts the roster rather than summing the sections' stored
+    // figures, which were typed in by hand and never moved again.
     final students =
         counts?.students ??
-        sections.fold<int>(0, (sum, s) => sum + s.students);
+        (ref.watch(studentsProvider).valueOrNull ?? const <Student>[]).length;
 
     return StatCardGrid(
       children: [

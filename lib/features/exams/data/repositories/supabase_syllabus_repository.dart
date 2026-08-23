@@ -23,6 +23,34 @@ class SupabaseSyllabusRepository implements JuniorEnrichmentRepository {
 
   static const _table = 'syllabus_documents';
 
+  /// Whether the live `syllabus_documents` table is actually reachable,
+  /// resolved once per instance.
+  ///
+  /// The table ships in `0014_syllabus_documents.sql` but is **not deployed**
+  /// on the live project, so every read threw `PGRST205` and the Syllabus
+  /// screen rendered "Could not load" behind an Add button that could only
+  /// fail as well. A missing table is a deployment state, not a user-facing
+  /// error: the module falls back to the same offline store it already uses
+  /// for merit points and extra classes, exactly like the `RemoteFirst*`
+  /// repositories elsewhere. Deploy the migration and the live path takes over
+  /// again with no code change.
+  bool? _tableIsLive;
+
+  Future<bool> _live() async {
+    final known = _tableIsLive;
+    if (known != null) return known;
+    try {
+      await _client.from(_table).select('id').limit(1);
+      return _tableIsLive = true;
+    } on PostgrestException catch (e) {
+      // PGRST205: unknown table in the schema cache. 42P01: undefined_table.
+      if (e.code == 'PGRST205' || e.code == '42P01') {
+        return _tableIsLive = false;
+      }
+      rethrow;
+    }
+  }
+
   Future<String> _schoolId() async {
     final userId = _client.auth.currentUser?.id;
     if (userId == null) throw StateError('Please sign in again.');
@@ -49,6 +77,7 @@ class SupabaseSyllabusRepository implements JuniorEnrichmentRepository {
 
   @override
   Future<List<SyllabusDocument>> fetchSyllabus() async {
+    if (!await _live()) return _offline.fetchSyllabus();
     final rows = await _client
         .from(_table)
         .select()
@@ -66,6 +95,14 @@ class SupabaseSyllabusRepository implements JuniorEnrichmentRepository {
   }) async {
     if (fileBytes.isEmpty) {
       throw StateError('The selected file is empty.');
+    }
+    if (!await _live()) {
+      return _offline.addSyllabus(
+        classId: classId,
+        className: className,
+        fileName: fileName,
+        fileBytes: fileBytes,
+      );
     }
     final schoolId = await _schoolId();
     final safeName = fileName.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
@@ -95,6 +132,7 @@ class SupabaseSyllabusRepository implements JuniorEnrichmentRepository {
 
   @override
   Future<Uint8List> readSyllabus(SyllabusDocument doc) async {
+    if (!await _live()) return _offline.readSyllabus(doc);
     final path = doc.filePath;
     if (path == null || path.isEmpty) {
       throw StateError('This entry has no uploaded file.');

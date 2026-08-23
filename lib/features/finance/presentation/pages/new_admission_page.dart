@@ -8,6 +8,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/widgets.dart';
+import '../../../students/domain/entities/student.dart';
+import '../../../students/presentation/controllers/student_providers.dart'
+    as roster_;
 import '../../domain/entities/finance_refs.dart';
 import '../controllers/fee_plan_controllers.dart';
 import '../widgets/fee_plan_forms.dart';
@@ -18,6 +21,15 @@ class NewAdmissionPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final students = ref.watch(studentsProvider);
+    // The authoritative roster row for each student, so Roll No. and Father
+    // Name are the ones on file. They used to be invented here: the roll number
+    // was manufactured from the digits in the id, and the father came from a
+    // five-name lookup table with "Not recorded" for everyone else.
+    final roster = {
+      for (final s in ref.watch(roster_.studentsProvider).valueOrNull ??
+          const <Student>[])
+        s.id: s,
+    };
     return PageScaffold(
       title: 'New Admission',
       subtitle:
@@ -37,7 +49,7 @@ class NewAdmissionPage extends ConsumerWidget {
           columns: [
             AppColumn(
               label: 'Sr#',
-              cell: (s) => ValueCell(_serial(s), muted: true),
+              cell: (s) => ValueCell('${list.indexOf(s) + 1}', muted: true),
             ),
             AppColumn(
               label: 'Name',
@@ -51,12 +63,15 @@ class NewAdmissionPage extends ConsumerWidget {
                 children: [
                   Avatar.forName(s.name, size: 32),
                   const SizedBox(width: 10),
-                  NameCell(s.name, subtitle: _rollNo(s)),
+                  NameCell(s.name, subtitle: _rollNo(roster[s.id])),
                 ],
               ),
               sortBy: (s) => s.name,
             ),
-            AppColumn(label: 'Roll No.', cell: (s) => ValueCell(_rollNo(s))),
+            AppColumn(
+              label: 'Roll No.',
+              cell: (s) => ValueCell(_rollNo(roster[s.id])),
+            ),
             AppColumn(
               label: 'Class',
               cell: (s) => TagCell(s.className),
@@ -64,7 +79,7 @@ class NewAdmissionPage extends ConsumerWidget {
             ),
             AppColumn(
               label: 'Father Name',
-              cell: (s) => ValueCell(_fatherName(s)),
+              cell: (s) => ValueCell(_fatherName(roster[s.id])),
             ),
             AppColumn(
               label: 'Actions',
@@ -72,7 +87,8 @@ class NewAdmissionPage extends ConsumerWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   TextButton(
-                    onPressed: () => _showStudentDetails(context, s),
+                    onPressed: () =>
+                        _showStudentDetails(context, s, roster[s.id]),
                     child: const Text('View'),
                   ),
                   const SizedBox(width: 4),
@@ -92,27 +108,23 @@ class NewAdmissionPage extends ConsumerWidget {
     );
   }
 
-  static String _serial(StudentRef student) =>
-      (int.tryParse(student.id.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0)
-          .toString();
+  /// The roll number on the student's roster row. An admission with no roll
+  /// number yet shows a dash — better than the fabricated `ADM-00N` this used
+  /// to build out of the digits in their id.
+  static String _rollNo(Student? student) {
+    final roll = student?.rollNumber?.trim();
+    return (roll == null || roll.isEmpty) ? '—' : roll;
+  }
 
-  static String _rollNo(StudentRef student) =>
-      'ADM-${_serial(student).padLeft(3, '0')}';
-
-  static String _fatherName(StudentRef student) {
-    const fathers = {
-      'Ayaan Khan': 'Usman Khan',
-      'Fatima Noor': 'Tariq Noor',
-      'Hassan Raza': 'Imran Raza',
-      'Zainab Ali': 'Nadeem Ali',
-      'Bilal Ahmed': 'Sajid Ahmed',
-    };
-    return fathers[student.name] ?? 'Not recorded';
+  static String _fatherName(Student? student) {
+    final father = student?.fatherName?.trim();
+    return (father == null || father.isEmpty) ? 'Not recorded' : father;
   }
 
   static Future<void> _showStudentDetails(
     BuildContext context,
     StudentRef student,
+    Student? record,
   ) => showDialog<void>(
     context: context,
     builder: (_) => AppDialog(
@@ -134,9 +146,9 @@ class NewAdmissionPage extends ConsumerWidget {
             ],
           ),
           const Divider(height: 26),
-          _DetailRow('Roll No.', _rollNo(student)),
+          _DetailRow('Roll No.', _rollNo(record)),
           _DetailRow('Class', student.className),
-          _DetailRow('Father Name', _fatherName(student)),
+          _DetailRow('Father Name', _fatherName(record)),
         ],
       ),
       actions: [

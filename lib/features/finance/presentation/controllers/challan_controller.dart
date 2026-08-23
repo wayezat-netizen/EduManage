@@ -17,6 +17,23 @@ final feePaymentsProvider = FutureProvider<List<FeePayment>>((ref) async {
   return result.getOrElse((_) => const []);
 });
 
+/// One student's challans, from the ledger every other fee screen reads.
+///
+/// The one place a per-student fee position is derived, so the admin's student
+/// directory, the student's own Fee Status page and any report can never
+/// disagree about what a student owes.
+final challansForStudentProvider =
+    FutureProvider.family<List<FeeChallan>, String>((ref, studentId) async {
+  if (studentId.isEmpty) return const [];
+  final result = await ref.watch(challanRepositoryProvider).fetchChallans();
+  return result
+      .map((all) => [
+            for (final c in all)
+              if (c.studentId == studentId) c,
+          ])
+      .getOrElse((failure) => throw failure);
+});
+
 class ChallanController extends AsyncNotifier<List<FeeChallan>> {
   @override
   Future<List<FeeChallan>> build() async {

@@ -9,8 +9,7 @@ library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../attendance/data/repositories/mock/mock_attendance_data.dart'
-    as roster;
+import '../../../attendance/presentation/controllers/attendance_providers.dart';
 import '../../../teachers/presentation/controllers/staff_providers.dart';
 import '../../domain/entities/exam.dart';
 import '../../domain/entities/exam_result.dart';
@@ -31,16 +30,17 @@ class LeaderboardEntry {
   final String className;
 }
 
-/// Looks up which curriculum a class belongs to via the shared class
-/// roster (the same list [InMemoryExamRepository] uses internally), so we
-/// can call [ExamRepository.fetchExams] — which is scoped by curriculum —
-/// without hardcoding curriculum-type strings anywhere else.
-String? _curriculumForClass(String classId) {
-  for (final c in roster.seedClasses) {
-    if (c.id == classId) return c.curriculumType;
-  }
-  return null;
-}
+/// The curriculum each class belongs to, keyed by class id.
+///
+/// Resolved from the school's live sections — the same list Mark Attendance
+/// offers, scoped to what the signed-in role may see. It used to read the
+/// offline `seedClasses` constant, so a live class resolved to no curriculum
+/// and its exams were never fetched at all.
+final _curriculumByClassProvider =
+    FutureProvider.autoDispose<Map<String, String>>((ref) async {
+  final classes = await ref.watch(teacherClassesProvider.future);
+  return {for (final c in classes) c.id: c.curriculumType};
+});
 
 /// All exams for the classes assigned to [staffId], across whichever
 /// curricula those classes belong to. Powers the teacher dashboard's
@@ -52,8 +52,13 @@ final teacherClassExamsProvider = FutureProvider.autoDispose
   final classIds = assignments.map((a) => a.classId).toSet();
   if (classIds.isEmpty) return const [];
 
-  final curriculumTypes =
-      classIds.map(_curriculumForClass).whereType<String>().toSet();
+  // The assignment row carries the curriculum it was made under; the section
+  // catalogue answers for the rest.
+  final byClass = await ref.watch(_curriculumByClassProvider.future);
+  final curriculumTypes = <String>{
+    for (final a in assignments)
+      ?(a.curriculumType ?? byClass[a.classId]),
+  };
 
   final examRepo = ref.watch(examRepositoryProvider);
   final allExams = <Exam>[];
@@ -90,7 +95,7 @@ final schoolTopStudentsProvider =
     FutureProvider.autoDispose<List<LeaderboardEntry>>((ref) async {
   final examRepo = ref.watch(examRepositoryProvider);
   final curriculumTypes =
-      roster.seedClasses.map((c) => c.curriculumType).toSet();
+      (await ref.watch(_curriculumByClassProvider.future)).values.toSet();
 
   // Keep the last exam seen per class (repository order) as a "most
   // recent" stand-in — the Exam entity has no created-date field to sort by.

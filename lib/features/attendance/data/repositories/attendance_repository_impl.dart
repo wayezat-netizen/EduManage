@@ -29,6 +29,24 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
   static String _dateOnly(DateTime d) =>
       DateTime(d.year, d.month, d.day).toIso8601String().split('T').first;
 
+  /// The signed-in user's `profiles` row (role + school), or null when the
+  /// session has no profile. Read before the staff lookup because an admin has
+  /// no `staff` row at all — see [teacherClasses].
+  Future<({String role, String? schoolId})?> _currentProfile() async {
+    final userId = _remote.client.auth.currentUser?.id;
+    if (userId == null) return null;
+    final rows = await _remote.client
+        .from(Tables.profiles)
+        .select('role, school_id')
+        .eq('id', userId)
+        .limit(1);
+    if (rows.isEmpty) return null;
+    return (
+      role: rows.first['role'] as String? ?? '',
+      schoolId: rows.first['school_id'] as String?,
+    );
+  }
+
   /// The `staff.id` of the signed-in teacher, or null when the session is not
   /// linked to a staff row (e.g. an offline/demo login).
   Future<String?> _currentStaffId() async {
@@ -43,7 +61,67 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
     return rows.isEmpty ? null : rows.first['id'] as String;
   }
 
-  /// The sections the signed-in teacher may mark.
+  /// Every section in [schoolId] — what an **admin** may mark and report on.
+  ///
+  /// An admin has no `teacher_subject_assignments` rows (and usually no `staff`
+  /// row either), so resolving their picker the teacher way returned an empty
+  /// list: the Class dropdown on Mark Attendance and Attendance Reports was
+  /// permanently blank, which in turn left Save and Create Report permanently
+  /// disabled. Their scope is the whole school, not one timetable.
+  Future<List<ClassInfo>> _schoolSections(String? schoolId) async {
+    final query = _remote.client
+        .from(Tables.sections)
+        .select('id, name, class_id, curriculum_type')
+        .isFilter('deleted_at', null);
+    final rows = schoolId == null
+        ? await query
+        : await query.eq('school_id', schoolId);
+    return _toClassInfo({
+      for (final row in rows) row['id'] as String: row,
+    });
+  }
+
+  /// Roster sizes + the [ClassInfo] mapping, shared by the admin (whole school)
+  /// and teacher (assigned sections) paths so the two can never disagree about
+  /// a class's name, curriculum or student count.
+  ///
+  /// [curriculumByKey] is the teacher path's `class_id|class_name` override,
+  /// since the same group id can carry different curricula per section.
+  Future<List<ClassInfo>> _toClassInfo(
+    Map<String, Map<String, dynamic>> sections, {
+    Map<String, String> curriculumByKey = const {},
+  }) async {
+    if (sections.isEmpty) return const <ClassInfo>[];
+
+    // One round trip for every roster size, grouped client-side.
+    final students = await _remote.client
+        .from(Tables.students)
+        .select('section_id')
+        .inFilter('section_id', sections.keys.toList())
+        .eq('status', 'active')
+        .isFilter('deleted_at', null);
+    final counts = <String, int>{};
+    for (final row in students) {
+      final sectionId = row['section_id'] as String?;
+      if (sectionId != null) counts[sectionId] = (counts[sectionId] ?? 0) + 1;
+    }
+
+    return [
+      for (final entry in sections.entries)
+        ClassInfo(
+          id: entry.key,
+          name: entry.value['name'] as String? ?? '—',
+          studentCount: counts[entry.key] ?? 0,
+          curriculumType:
+              curriculumByKey['${entry.value['class_id']}|${entry.value['name']}'] ??
+              entry.value['curriculum_type'] as String? ??
+              CurriculumType.junior,
+        ),
+    ]..sort((a, b) => a.name.compareTo(b.name));
+  }
+
+  /// The sections the signed-in user may mark: every section of their school
+  /// for an admin, and only their own assignments for a teacher.
   ///
   /// `teacher_subject_assignments.class_id` is a plain uuid with no FK. In the
   /// live data it is usually a `classes.id` **group** id (e.g. "Class 8"),
@@ -56,6 +134,11 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
   /// across teachers who should be fully isolated.
   @override
   Future<Either<Failure, List<ClassInfo>>> teacherClasses() => guard(() async {
+    final profile = await _currentProfile();
+    if (profile?.role == AppRole.admin.value) {
+      return _schoolSections(profile!.schoolId);
+    }
+
     final staffId = await _currentStaffId();
     if (staffId == null) return const <ClassInfo>[];
 
@@ -113,41 +196,19 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
     }
     if (resolved.isEmpty) return const <ClassInfo>[];
 
-    // One round trip for every roster size, grouped client-side.
-    final students = await _remote.client
-        .from(Tables.students)
-        .select('section_id')
-        .inFilter('section_id', resolved.keys.toList())
-        .eq('status', 'active')
-        .isFilter('deleted_at', null);
-    final counts = <String, int>{};
-    for (final row in students) {
-      final sectionId = row['section_id'] as String?;
-      if (sectionId != null) counts[sectionId] = (counts[sectionId] ?? 0) + 1;
-    }
-
     // Match curriculum_type by (class_id group, class_name) pair, since the
     // same class_id group can carry different curricula per section.
-    final curriculumByKey = <String, String>{
-      for (final a in assignments)
-        if (a['class_id'] != null &&
-            a['class_name'] != null &&
-            a['curriculum_type'] != null)
-          '${a['class_id']}|${a['class_name']}': a['curriculum_type'] as String,
-    };
-
-    return [
-      for (final entry in resolved.entries)
-        ClassInfo(
-          id: entry.key,
-          name: entry.value['name'] as String? ?? '—',
-          studentCount: counts[entry.key] ?? 0,
-          curriculumType:
-              curriculumByKey['${entry.value['class_id']}|${entry.value['name']}'] ??
-              entry.value['curriculum_type'] as String? ??
-              CurriculumType.junior,
-        ),
-    ]..sort((a, b) => a.name.compareTo(b.name));
+    return _toClassInfo(
+      resolved,
+      curriculumByKey: <String, String>{
+        for (final a in assignments)
+          if (a['class_id'] != null &&
+              a['class_name'] != null &&
+              a['curriculum_type'] != null)
+            '${a['class_id']}|${a['class_name']}':
+                a['curriculum_type'] as String,
+      },
+    );
   });
 
   @override

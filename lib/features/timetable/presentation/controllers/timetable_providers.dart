@@ -30,9 +30,13 @@ final timetableScopeProvider = StateProvider<TimetableScope>(
   (ref) => TimetableScope.byClass,
 );
 
-/// The class whose timetable is shown when scope is byClass. Defaults to the
-/// demo class so existing callers keep working unchanged.
-final timetableClassProvider = StateProvider<String>((ref) => 'class-6a');
+/// The class whose timetable is shown when scope is byClass.
+///
+/// Empty until a role wrapper or the admin picker sets it. It used to default
+/// to the offline demo id `class-6a`, which matches no live section — so any
+/// screen that reached the timetable before resolving its own class silently
+/// showed that one instead.
+final timetableClassProvider = StateProvider<String>((ref) => '');
 
 /// The teacher (staffId) whose timetable is shown when scope is byTeacher.
 final timetableTeacherProvider = StateProvider<String?>((ref) => null);

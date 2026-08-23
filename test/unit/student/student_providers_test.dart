@@ -1,4 +1,3 @@
-import 'package:edumanage/features/student/data/repositories/mock/in_memory_student_repository.dart';
 import 'package:edumanage/features/student/presentation/controllers/student_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -10,10 +9,22 @@ void main() {
   useHiveTestBoxes();
 
   group('Student module', () {
-    test('dashboard summary exposes hasDues', () async {
-      final s = (await InMemoryStudentRepository().dashboard())
+    test('dashboard summary is measured, never canned', () async {
+      // The aggregate used to return four constants (94% attendance, 4 unread
+      // notices, 5 classes today). Now every figure is read from a repository,
+      // so a signed-out reader — who has no roster row — gets zeros, not
+      // another student's numbers.
+      final container = ProviderContainer(
+        overrides: [currentStudentIdProvider.overrideWithValue('')],
+      );
+      addTearDown(container.dispose);
+
+      final s = (await container.read(studentRepositoryProvider).dashboard())
           .getOrElse((f) => throw StateError(f.message));
       expect(s.attendancePct, inInclusiveRange(0, 1));
+      expect(s.attendancePct, 0);
+      expect(s.classesToday, 0);
+      expect(s.nextClass, isNull);
       expect(s.hasDues, s.feesDue > 0);
     });
 

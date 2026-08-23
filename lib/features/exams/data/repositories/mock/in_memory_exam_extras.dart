@@ -7,13 +7,14 @@ library;
 import 'dart:typed_data';
 
 import '../../../../../core/constants/app_constants.dart';
-import '../../../../attendance/data/repositories/mock/mock_attendance_data.dart'
-    as roster;
+import '../../../../../core/persistence/hive_boxes.dart';
+import '../../../../../core/persistence/json_box_store.dart';
 import '../../../domain/entities/academic_calendar.dart';
 import '../../../domain/entities/board.dart';
 import '../../../domain/entities/enrichment.dart';
 import '../../../domain/entities/exam.dart';
 import '../../../domain/repositories/exam_extras_repositories.dart';
+import 'exam_extras_json.dart';
 import 'mock_exam_data.dart';
 
 const _schoolId = 'demo-school';
@@ -125,21 +126,41 @@ class InMemoryAcademicCalendarRepository implements AcademicCalendarRepository {
 
 // ── Subject catalog ──────────────────────────────────────────────────────────
 
+/// The per-curriculum exam subject catalogue, persisted in Hive.
+///
+/// A subject an admin added here used to live in a plain map, so it disappeared
+/// on the next refresh and any exam created afterwards was missing it. The
+/// standard curriculum lists are written into the box the first time it is
+/// opened and are editable from then on — they are the offline catalogue, not a
+/// mask over one.
 class InMemorySubjectCatalogRepository implements SubjectCatalogRepository {
-  final Map<String, List<ExamSubject>> _byCurriculum = {
-    for (final c in [
-      CurriculumType.junior,
-      CurriculumType.middle,
-      CurriculumType.board,
-      CurriculumType.cambridge,
-    ])
-      c: [...seedSubjects(c)],
-  };
-  var _seq = 0;
+  InMemorySubjectCatalogRepository() {
+    for (final c in _curricula) {
+      if (_store.read(c).isEmpty) {
+        persistInBackground(
+          _store.put(c, seedSubjects(c)),
+          'the $c subject catalogue',
+        );
+      }
+    }
+  }
+
+  static const _curricula = [
+    CurriculumType.junior,
+    CurriculumType.middle,
+    CurriculumType.board,
+    CurriculumType.cambridge,
+  ];
+
+  final _store = JsonListStore<ExamSubject>(
+    HiveBoxes.examSubjects,
+    encode: examSubjectToJson,
+    decode: examSubjectFromJson,
+  );
 
   @override
   Future<List<ExamSubject>> fetchSubjects(String curriculumType) async =>
-      List.unmodifiable(_byCurriculum[curriculumType] ?? const []);
+      _store.read(curriculumType);
 
   @override
   Future<void> addSubject({
@@ -147,48 +168,41 @@ class InMemorySubjectCatalogRepository implements SubjectCatalogRepository {
     required String name,
     double maxMarks = 100,
   }) async {
-    (_byCurriculum[curriculumType] ??= []).add(
-      ExamSubject(
-        subjectId: 'subj-${++_seq}',
-        subjectName: name,
-        maxMarks: maxMarks,
-      ),
+    final subject = ExamSubject(
+      subjectId: name.toLowerCase().replaceAll(RegExp(r'\s+'), '_'),
+      subjectName: name,
+      maxMarks: maxMarks,
     );
+    final current = _store.read(curriculumType);
+    if (current.any((s) => s.subjectId == subject.subjectId)) return;
+    await _store.put(curriculumType, [...current, subject]);
   }
 }
 
 // ── Board ────────────────────────────────────────────────────────────────────
 
+/// Board groups + registry, persisted in Hive.
+///
+/// It started with three invented groups ("Pre-Medical A", "Pre-Engineering A",
+/// "Computer A") that no school had created, and kept everything the admin
+/// added in a plain list that emptied on the next refresh. It now starts empty
+/// and keeps what is entered.
 class InMemoryBoardRepository implements BoardRepository {
-  final List<BoardGroup> _groups = [
-    const BoardGroup(
-      id: 'bg-01',
-      schoolId: _schoolId,
-      name: 'Pre-Medical A',
-      groupType: 'PRE-MEDICAL',
-      classType: 'SSC 9',
-    ),
-    const BoardGroup(
-      id: 'bg-02',
-      schoolId: _schoolId,
-      name: 'Pre-Engineering A',
-      groupType: 'PRE-ENGINEERING',
-      classType: 'SSC 10',
-    ),
-    const BoardGroup(
-      id: 'bg-03',
-      schoolId: _schoolId,
-      name: 'Computer A',
-      groupType: 'COMPUTER',
-      classType: 'SSC 9',
-    ),
-  ];
-
-  final List<BoardRegistryEntry> _registry = [];
-  var _seq = 0;
+  final _groups = JsonBoxStore<BoardGroup>(
+    HiveBoxes.boardGroups,
+    encode: boardGroupToJson,
+    decode: boardGroupFromJson,
+    idOf: (g) => g.id,
+  );
+  final _registry = JsonBoxStore<BoardRegistryEntry>(
+    HiveBoxes.boardRegistry,
+    encode: boardRegistryToJson,
+    decode: boardRegistryFromJson,
+    idOf: (e) => e.id,
+  );
 
   @override
-  Future<List<BoardGroup>> fetchGroups() async => List.unmodifiable(_groups);
+  Future<List<BoardGroup>> fetchGroups() async => _groups.readAll();
 
   @override
   Future<void> addGroup({
@@ -196,9 +210,9 @@ class InMemoryBoardRepository implements BoardRepository {
     required String groupType,
     required String classType,
   }) async {
-    _groups.add(
+    await _groups.put(
       BoardGroup(
-        id: 'bg-${++_seq}',
+        id: 'bg-${DateTime.now().microsecondsSinceEpoch}',
         schoolId: _schoolId,
         name: name,
         groupType: groupType,
@@ -209,14 +223,13 @@ class InMemoryBoardRepository implements BoardRepository {
 
   @override
   Future<void> toggleLock(String groupId) async {
-    final i = _groups.indexWhere((g) => g.id == groupId);
-    if (i == -1) return;
-    _groups[i] = _groups[i].copyWith(locked: !_groups[i].locked);
+    final group = _groups.readAll().where((g) => g.id == groupId).firstOrNull;
+    if (group == null) return;
+    await _groups.put(group.copyWith(locked: !group.locked));
   }
 
   @override
-  Future<List<BoardRegistryEntry>> fetchRegistry() async =>
-      List.unmodifiable(_registry);
+  Future<List<BoardRegistryEntry>> fetchRegistry() async => _registry.readAll();
 
   @override
   Future<void> registerStudent({
@@ -226,22 +239,23 @@ class InMemoryBoardRepository implements BoardRepository {
     required String academicYearId,
     void Function()? onGroupChanged,
   }) async {
-    final existing = _registry.indexWhere(
-      (e) => e.studentId == studentId && e.academicYearId == academicYearId,
-    );
-    if (existing != -1) {
-      if (_registry[existing].boardGroupId != boardGroupId) {
+    final existing = _registry
+        .readAll()
+        .where(
+          (e) => e.studentId == studentId && e.academicYearId == academicYearId,
+        )
+        .firstOrNull;
+    if (existing != null) {
+      if (existing.boardGroupId != boardGroupId) {
         // Group changed for this year → prior marks would be deleted.
         onGroupChanged?.call();
       }
-      _registry[existing] = _registry[existing].copyWith(
-        boardGroupId: boardGroupId,
-      );
+      await _registry.put(existing.copyWith(boardGroupId: boardGroupId));
       return;
     }
-    _registry.add(
+    await _registry.put(
       BoardRegistryEntry(
-        id: 'reg-${++_seq}',
+        id: 'reg-${DateTime.now().microsecondsSinceEpoch}',
         studentId: studentId,
         studentName: studentName,
         boardGroupId: boardGroupId,
@@ -253,13 +267,19 @@ class InMemoryBoardRepository implements BoardRepository {
 
 // ── Cambridge ────────────────────────────────────────────────────────────────
 
+/// Cambridge student × subject enrolments, persisted in Hive so an enrolment
+/// survives the refresh that used to erase it.
 class InMemoryCambridgeRepository implements CambridgeRepository {
-  final List<CambridgeEnrollment> _enrollments = [];
-  var _seq = 0;
+  final _enrollments = JsonBoxStore<CambridgeEnrollment>(
+    HiveBoxes.cambridgeEnrollments,
+    encode: cambridgeEnrollmentToJson,
+    decode: cambridgeEnrollmentFromJson,
+    idOf: (e) => e.id,
+  );
 
   @override
   Future<List<CambridgeEnrollment>> fetchEnrollments() async =>
-      List.unmodifiable(_enrollments);
+      _enrollments.readAll();
 
   @override
   Future<void> enroll({
@@ -270,16 +290,16 @@ class InMemoryCambridgeRepository implements CambridgeRepository {
     required String classType,
     required String academicYearId,
   }) async {
-    final dupe = _enrollments.any(
+    final dupe = _enrollments.readAll().any(
       (e) =>
           e.studentId == studentId &&
           e.subjectId == subjectId &&
           e.academicYearId == academicYearId,
     );
     if (dupe) return;
-    _enrollments.add(
+    await _enrollments.put(
       CambridgeEnrollment(
-        id: 'ce-${++_seq}',
+        id: 'ce-${DateTime.now().microsecondsSinceEpoch}',
         studentId: studentId,
         studentName: studentName,
         subjectId: subjectId,
@@ -291,52 +311,40 @@ class InMemoryCambridgeRepository implements CambridgeRepository {
   }
 
   @override
-  Future<void> unenroll(String enrollmentId) async {
-    _enrollments.removeWhere((e) => e.id == enrollmentId);
-  }
+  Future<void> unenroll(String enrollmentId) async =>
+      _enrollments.delete(enrollmentId);
 }
 
 // ── Junior enrichment ────────────────────────────────────────────────────────
 
+/// Merit points, extra classes and syllabus entries, persisted in Hive.
+///
+/// The constructor used to award a merit point and file a syllabus entry
+/// against the first student of the first seeded junior class "so the pages are
+/// demoable" — a record about a real-looking pupil that nobody had entered. The
+/// stores now start empty and keep what the school actually records.
 class InMemoryJuniorEnrichmentRepository implements JuniorEnrichmentRepository {
-  InMemoryJuniorEnrichmentRepository() {
-    // Seed a couple of point awards + one syllabus row for the first junior
-    // roster student, so the pages are demoable.
-    final juniorClass = roster.seedClasses.firstWhere(
-      (c) => c.curriculumType == CurriculumType.junior,
-    );
-    final first = roster.seedRosters()[juniorClass.id]?.first;
-    if (first != null) {
-      _points.add(
-        MeritPoint(
-          id: 'mp-seed-1',
-          studentId: first.studentId,
-          studentName: first.studentName,
-          category: 'Homework Done',
-          points: 1,
-          date: DateTime(2026, 5, 2),
-        ),
-      );
-      _syllabus.add(
-        SyllabusDocument(
-          id: 'syl-seed-1',
-          classId: juniorClass.id,
-          className: juniorClass.name,
-          title: 'Term 1 Syllabus',
-          subjectName: 'Mathematics',
-          uploadDate: DateTime(2025, 9),
-        ),
-      );
-    }
-  }
-
-  final List<MeritPoint> _points = [];
-  final List<ExtraClassSession> _extra = [];
-  final List<SyllabusDocument> _syllabus = [];
-  var _seq = 0;
+  final _points = JsonBoxStore<MeritPoint>(
+    HiveBoxes.meritPoints,
+    encode: meritPointToJson,
+    decode: meritPointFromJson,
+    idOf: (p) => p.id,
+  );
+  final _extra = JsonBoxStore<ExtraClassSession>(
+    HiveBoxes.extraClasses,
+    encode: extraClassToJson,
+    decode: extraClassFromJson,
+    idOf: (s) => s.id,
+  );
+  final _syllabus = JsonBoxStore<SyllabusDocument>(
+    HiveBoxes.syllabus,
+    encode: syllabusToJson,
+    decode: syllabusFromJson,
+    idOf: (d) => d.id,
+  );
 
   @override
-  Future<List<MeritPoint>> fetchPoints() async => List.unmodifiable(_points);
+  Future<List<MeritPoint>> fetchPoints() async => _points.readAll();
 
   @override
   Future<void> addPoint({
@@ -346,9 +354,9 @@ class InMemoryJuniorEnrichmentRepository implements JuniorEnrichmentRepository {
     required int points,
     DateTime? date,
   }) async {
-    _points.add(
+    await _points.put(
       MeritPoint(
-        id: 'mp-${++_seq}',
+        id: 'mp-${DateTime.now().microsecondsSinceEpoch}',
         studentId: studentId,
         studentName: studentName,
         category: category,
@@ -359,8 +367,7 @@ class InMemoryJuniorEnrichmentRepository implements JuniorEnrichmentRepository {
   }
 
   @override
-  Future<List<ExtraClassSession>> fetchExtraClasses() async =>
-      List.unmodifiable(_extra);
+  Future<List<ExtraClassSession>> fetchExtraClasses() async => _extra.readAll();
 
   @override
   Future<void> addExtraClass({
@@ -373,9 +380,9 @@ class InMemoryJuniorEnrichmentRepository implements JuniorEnrichmentRepository {
     String? studentName,
     double? extraHours,
   }) async {
-    _extra.add(
+    await _extra.put(
       ExtraClassSession(
-        id: 'ec-${++_seq}',
+        id: 'ec-${DateTime.now().microsecondsSinceEpoch}',
         teacherName: teacherName,
         subject: subject,
         classId: classId,
@@ -389,12 +396,12 @@ class InMemoryJuniorEnrichmentRepository implements JuniorEnrichmentRepository {
   }
 
   @override
-  Future<List<SyllabusDocument>> fetchSyllabus() async =>
-      List.unmodifiable(_syllabus);
+  Future<List<SyllabusDocument>> fetchSyllabus() async => _syllabus.readAll();
 
-
-  /// Offline the file has nowhere durable to live, so the bytes are held in
-  /// memory for this session and the record points at them by id.
+  /// Offline the PDF itself has nowhere durable to live, so the bytes are held
+  /// in memory for this session and the record points at them by id. The
+  /// metadata row persists either way, and [readSyllabus] says plainly when the
+  /// file is not available rather than showing a broken viewer.
   final Map<String, Uint8List> _syllabusFiles = {};
 
   @override
@@ -404,9 +411,9 @@ class InMemoryJuniorEnrichmentRepository implements JuniorEnrichmentRepository {
     required String fileName,
     required Uint8List fileBytes,
   }) async {
-    final id = 'syl-${++_seq}';
+    final id = 'syl-${DateTime.now().microsecondsSinceEpoch}';
     _syllabusFiles[id] = fileBytes;
-    _syllabus.add(
+    await _syllabus.put(
       SyllabusDocument(
         id: id,
         classId: classId,

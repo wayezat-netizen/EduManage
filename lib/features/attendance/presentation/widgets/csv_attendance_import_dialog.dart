@@ -3,7 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/widgets.dart';
-import '../../../attendance/data/repositories/mock/mock_attendance_data.dart' as roster;
+import '../../../cmr/presentation/controllers/cmr_providers.dart'
+    show cmrClassRosterProvider;
 import '../../../attendance/domain/entities/student_attendance.dart';
 
 class CsvAttendanceRow {
@@ -66,14 +67,15 @@ class CsvAttendanceImportDialog extends ConsumerStatefulWidget {
 }
 
 class _CsvAttendanceImportDialogState extends ConsumerState<CsvAttendanceImportDialog> {
+  /// Starts as the header alone and is prefilled from the class's real roster
+  /// once it loads. It used to ship five invented pupils ("Aamir Khan", …) as
+  /// the worked example, which imported cleanly into nothing.
   final _csvController = TextEditingController(
-    text: '''RollNo,StudentName,Date,Status,Term
-1,Aamir Khan,2026-08-10,present,Term 1
-2,Bisma Malik,2026-08-10,present,Term 1
-3,Chaudhry Bilal,2026-08-10,absent,Term 1
-4,Daniya Riaz,2026-08-10,leave,Term 1
-5,Emaan Fatima,2026-08-10,present,Term 1''',
+    text: 'RollNo,StudentName,Date,Status,Term',
   );
+
+  /// Prefill happens once; after that the field is the operator's to edit.
+  bool _prefilled = false;
 
   late String _selectedTerm;
   List<CsvAttendanceRow> _parsedRows = [];
@@ -188,30 +190,56 @@ class _CsvAttendanceImportDialogState extends ConsumerState<CsvAttendanceImportD
 
     setState(() => _importing = true);
     try {
-      final rosterMap = roster.seedRosters();
-      final classRoster = rosterMap[widget.classId] ?? [];
+      // The class's real roster. This used to read the offline `seedRosters()`
+      // map, and a row that matched nobody was given an invented `std-0N` id —
+      // so importing a CSV wrote attendance against students who do not exist.
+      final classRoster =
+          await ref.read(cmrClassRosterProvider(widget.classId).future);
 
       final attendanceList = <StudentAttendance>[];
-      for (int i = 0; i < validRows.length; i++) {
-        final row = validRows[i];
-        final matchedStudent = classRoster.firstWhere(
-          (s) => s.studentName.toLowerCase() == row.studentName.toLowerCase() || s.rollNo == row.rollNo,
-          orElse: () => StudentAttendance(
-            studentId: 'std-0${i + 1}',
-            studentName: row.studentName,
-            rollNo: row.rollNo,
-            status: row.status,
-          ),
-        );
-
+      final unmatched = <String>[];
+      for (final row in validRows) {
+        final matched = classRoster
+            .where(
+              (s) =>
+                  s.name.toLowerCase() == row.studentName.toLowerCase() ||
+                  (s.rollNo.isNotEmpty && s.rollNo == row.rollNo),
+            )
+            .firstOrNull;
+        if (matched == null) {
+          unmatched.add(row.studentName);
+          continue;
+        }
         attendanceList.add(
-          matchedStudent.copyWith(
+          StudentAttendance(
+            studentId: matched.id,
+            studentName: matched.name,
+            rollNo: matched.rollNo,
             status: row.status,
           ),
         );
       }
 
+      if (attendanceList.isEmpty) {
+        if (!mounted) return;
+        setState(() => _importing = false);
+        AppSnackbar.error(
+          context,
+          'No row matched a student in this class. Check the names and roll '
+          'numbers against the class roster.',
+        );
+        return;
+      }
+
       await widget.onImportConfirmed(attendanceList);
+      if (mounted && unmatched.isNotEmpty) {
+        AppSnackbar.warning(
+          context,
+          '${unmatched.length} row(s) skipped — not on this class roster: '
+          '${unmatched.take(3).join(', ')}'
+          '${unmatched.length > 3 ? '…' : ''}',
+        );
+      }
       if (!mounted) return;
       Navigator.of(context).pop();
       AppSnackbar.success(context, 'Successfully imported ${attendanceList.length} attendance records via CSV!');
@@ -227,6 +255,20 @@ class _CsvAttendanceImportDialogState extends ConsumerState<CsvAttendanceImportD
     final t = Theme.of(context).extension<AppTokens>()!;
     final validCount = _parsedRows.where((r) => r.isValid).length;
     final invalidCount = _parsedRows.length - validCount;
+
+    // Give the operator this class's actual students to edit, marked present,
+    // as soon as the roster arrives.
+    final roster =
+        ref.watch(cmrClassRosterProvider(widget.classId)).valueOrNull;
+    if (!_prefilled && roster != null && roster.isNotEmpty) {
+      _prefilled = true;
+      final today = DateTime.now().toIso8601String().split('T').first;
+      _csvController.text = [
+        'RollNo,StudentName,Date,Status,Term',
+        for (final s in roster)
+          '${s.rollNo},${s.name},$today,present,$_selectedTerm',
+      ].join('\n');
+    }
 
     return Dialog(
       backgroundColor: t.surface,

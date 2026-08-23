@@ -49,6 +49,28 @@ class HiveBoxes {
   /// Class Management Report sheets, keyed by class/month/subject.
   static const classManagementReports = 'class_management_reports';
 
+  /// Exams & Assessments evaluation sheets (Class Performance, Homework, Quiz,
+  /// Final Marks, Term Remarks), keyed by class/term/subject/assessment.
+  static const evaluationMarks = 'evaluation_marks';
+
+  /// Monthly teacher remarks, one entry per class + report period.
+  static const teacherRemarks = 'teacher_remarks';
+
+  /// Academic terms, when the school database has none to serve.
+  static const terms = 'terms';
+
+  /// Examination extras with no deployed table — board groups + registry,
+  /// Cambridge enrolments, merit points, extra classes, syllabus entries.
+  static const boardGroups = 'board_groups';
+  static const boardRegistry = 'board_registry';
+  static const cambridgeEnrollments = 'cambridge_enrollments';
+  static const meritPoints = 'merit_points';
+  static const extraClasses = 'extra_classes';
+  static const syllabus = 'syllabus';
+
+  /// Per-curriculum exam subject catalogue (subject + total marks).
+  static const examSubjects = 'exam_subjects';
+
   static const all = <String>[
     meta,
     students,
@@ -69,6 +91,16 @@ class HiveBoxes {
     smsMessages,
     subjects,
     classManagementReports,
+    evaluationMarks,
+    teacherRemarks,
+    terms,
+    boardGroups,
+    boardRegistry,
+    cambridgeEnrollments,
+    meritPoints,
+    extraClasses,
+    syllabus,
+    examSubjects,
   ];
 }
 
