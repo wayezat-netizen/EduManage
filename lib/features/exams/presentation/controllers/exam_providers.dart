@@ -233,7 +233,7 @@ final enrolledClassesProvider =
         id: row['id'] as String,
         name: row['name'] as String,
         studentCount: row['studentCount'] as int,
-        curriculumType: CurriculumType.junior,
+        curriculumType: 'junior',
       ),
   ];
 });

@@ -403,12 +403,10 @@ class _ReportTable extends StatelessWidget {
       );
 
   Widget _blank() => const SizedBox(height: 48);
-
   Widget _cell(String text, {bool bold = false, bool wide = false}) => Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 9),
-          child: Text(text, textAlign: wide ? TextAlign.left : TextAlign.center,
-              style: TextStyle(fontWeight: bold ? FontWeight.w700 : FontWeight.w400)),
-        ),
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 9),
+        child: Text(text, textAlign: wide ? TextAlign.left : TextAlign.center,
+            style: TextStyle(fontWeight: bold ? FontWeight.w700 : FontWeight.w400)),
       );
 
   String _csv(List<_StudentPerformance> students, Map<String, String> subjects) {
