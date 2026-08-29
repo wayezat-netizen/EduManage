@@ -1,5 +1,3 @@
-import 'dart:ui' as ui;
-
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -335,6 +333,7 @@ class _HeroContent extends StatelessWidget {
   // Accent variety for the feature tiles. Sky sits beside the brand blue
   // without fighting it; the warm pair and green carry the rest.
   static const Color _sky = Color(0xFF0EA5E9);
+  static const Color _teal = Color(0xFF14B8A6);
   static const Color _orange = Color(0xFFF59E0B);
   static const Color _pink = Color(0xFFEF4444);
 
@@ -375,13 +374,11 @@ class _HeroContent extends StatelessWidget {
         'Smart Notifications',
         'Instant alerts for fees, exams & more.',
       ),
-      // NOTE: this used to be `t.gold`, which is #2563EB (blue) in the default
-      // skin — the one cold tile on an otherwise violet page.
       _FeatureData(
-        Icons.workspace_premium_rounded,
-        _accentLight,
-        'Trusted by Many',
-        'Loved by 1,200+ students.',
+        Icons.menu_book_rounded,
+        _teal,
+        'Learning Resources',
+        'Access school materials in one place.',
       ),
     ];
 
@@ -393,8 +390,6 @@ class _HeroContent extends StatelessWidget {
       features: features,
       columns: compact ? (isXs ? 1 : 2) : 3,
     );
-    final stats = const _StatsBar();
-
     if (compact) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -405,8 +400,6 @@ class _HeroContent extends StatelessWidget {
           headline,
           SizedBox(height: isXs ? 18 : 24),
           grid,
-          SizedBox(height: isXs ? 12 : 16),
-          stats,
         ],
       );
     }
@@ -415,12 +408,13 @@ class _HeroContent extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         header,
-        const Spacer(),
+        // Keep a little more breathing room below the feature grid than above
+        // it, so the headline sits closer to the school identity.
+        const Spacer(flex: 3),
         headline,
         const SizedBox(height: 26),
         grid,
-        const Spacer(),
-        stats,
+        const Spacer(flex: 5),
       ],
     );
   }
@@ -534,18 +528,16 @@ class _Headline extends StatelessWidget {
     final width = MediaQuery.sizeOf(context).width;
     final isXs = compact && width < kBpXs;
 
-    final size = compact ? (isXs ? 26.0 : 34.0) : 46.0;
-    final subtitleSize = isXs ? 14.0 : 16.0;
-
+    final size = compact ? (isXs ? 23.0 : 29.0) : 38.0;
     // One display-face style for both lines, so the gradient line sits on the
     // exact same metrics as the solid one.
     final headline = AppFont.display(
       TextStyle(
         color: Colors.white,
-        fontWeight: FontWeight.w800,
+        fontWeight: FontWeight.w600,
         fontSize: size,
         height: 1.05,
-        letterSpacing: -1.6,
+        letterSpacing: -0.8,
       ),
     );
 
@@ -559,19 +551,6 @@ class _Headline extends StatelessWidget {
             colors: [_accentLight, Colors.white],
           ).createShader(rect),
           child: Text('Stronger Education.', style: headline),
-        ),
-        SizedBox(height: isXs ? 12 : 16),
-        ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 520),
-          child: Text(
-            'All the tools you need to run your school efficiently & effectively.',
-            style: TextStyle(
-              fontSize: subtitleSize,
-              height: 1.55,
-              fontWeight: FontWeight.w500,
-              color: Colors.white.withValues(alpha: 0.78),
-            ),
-          ),
         ),
       ],
     );
@@ -729,268 +708,6 @@ class _FeatureCardState extends State<_FeatureCard> {
 }
 
 // ============================================================
-// STATS BAR — translucent glass (synchronized with the feature cards)
-// ============================================================
-class _StatsBar extends StatelessWidget {
-  const _StatsBar();
-
-  @override
-  Widget build(BuildContext context) {
-    final width = MediaQuery.sizeOf(context).width;
-
-    const items = [
-      _StatItem(
-        icon: Icons.account_balance_rounded,
-        titlePrefix: 'Since ',
-        targetValue: 2021,
-        titleSuffix: '',
-        subtitle: 'Building Better Futures',
-      ),
-      _StatItem(
-        icon: Icons.groups_rounded,
-        titlePrefix: '',
-        targetValue: 1200,
-        titleSuffix: '+ Students',
-        subtitle: 'Growing Together',
-      ),
-      _StatItem(
-        icon: Icons.workspace_premium_rounded,
-        titlePrefix: '',
-        targetValue: 100,
-        titleSuffix: '% Commit',
-        subtitle: 'To Excellence',
-      ),
-      _StatItem(
-        icon: Icons.verified_user_rounded,
-        isStatic: true,
-        staticTitle: 'Safe & Secure',
-        targetValue: 0,
-        titleSuffix: '',
-        subtitle: 'Data protection first',
-      ),
-    ];
-
-    Widget content;
-    if (width < kBpXs) {
-      // Extra-small phones: four items stacked, each full width — the
-      // safest layout, nothing gets squeezed.
-      content = Column(
-        children: [
-          for (var i = 0; i < items.length; i++) ...[
-            if (i > 0) const SizedBox(height: 10),
-            items[i],
-          ],
-        ],
-      );
-    } else if (width < kBpSm) {
-      // Small phones: a 2x2 grid so each tile keeps enough breathing room.
-      content = Column(
-        children: [
-          Row(
-            children: [
-              Expanded(child: items[0]),
-              const SizedBox(width: 12),
-              Expanded(child: items[1]),
-            ],
-          ),
-          const SizedBox(height: 14),
-          Row(
-            children: [
-              Expanded(child: items[2]),
-              const SizedBox(width: 12),
-              Expanded(child: items[3]),
-            ],
-          ),
-        ],
-      );
-    } else {
-      // Tablet and up: the original single row with dividers.
-      content = Row(
-        children: [
-          Expanded(child: items[0]),
-          const _StatDivider(),
-          Expanded(child: items[1]),
-          const _StatDivider(),
-          Expanded(child: items[2]),
-          const _StatDivider(),
-          Expanded(child: items[3]),
-        ],
-      );
-    }
-
-    // NOTE: this used to be a BackdropFilter blur. Over a dark scrimmed photo
-    // the blur was nearly invisible, but it forced a full-width saveLayer +
-    // gaussian blur on every frame — including every frame of the entrance
-    // animation above it. A flat translucent fill reads the same and costs
-    // nothing.
-    return RepaintBoundary(
-      child: Container(
-        width: double.infinity,
-        padding: EdgeInsets.symmetric(
-          horizontal: width < kBpXs ? 16 : 22,
-          vertical: width < kBpXs ? 14 : 16,
-        ),
-        decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.10),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: Colors.white.withValues(alpha: 0.16)),
-        ),
-        child: content,
-      ),
-    );
-  }
-}
-
-class _StatItem extends StatelessWidget {
-  const _StatItem({
-    required this.icon,
-    this.titlePrefix = '',
-    required this.targetValue,
-    required this.titleSuffix,
-    required this.subtitle,
-    this.isStatic = false,
-    this.staticTitle = '',
-  });
-
-  final IconData icon;
-  final String titlePrefix;
-  final int targetValue;
-  final String titleSuffix;
-  final String subtitle;
-  final bool isStatic;
-  final String staticTitle;
-
-  @override
-  Widget build(BuildContext context) {
-    // Display face + tabular figures so the counters don't jitter as they run.
-    final titleStyle = AppFont.display(
-      const TextStyle(
-        fontWeight: FontWeight.w700,
-        fontSize: 14.5,
-        color: Colors.white,
-        letterSpacing: -0.2,
-        fontFeatures: [ui.FontFeature.tabularFigures()],
-      ),
-    );
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: 38,
-          height: 38,
-          decoration: BoxDecoration(
-            color: _accentLight.withValues(alpha: 0.20),
-            shape: BoxShape.circle,
-            border: Border.all(color: _accentLight.withValues(alpha: 0.34)),
-          ),
-          child: Icon(icon, color: _accentLight, size: 18),
-        ),
-        const SizedBox(width: 10),
-        Flexible(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.center,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // Four stats share one row, so the headline shrinks rather than
-              // overflowing when the bar gets tight.
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: isStatic
-                    ? Text(staticTitle, style: titleStyle)
-                    : Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (titlePrefix.isNotEmpty)
-                            Text(titlePrefix, style: titleStyle),
-                          _AnimatedCountText(
-                            target: targetValue,
-                            textStyle: titleStyle,
-                          ),
-                          if (titleSuffix.isNotEmpty)
-                            Text(titleSuffix, style: titleStyle),
-                        ],
-                      ),
-              ),
-              const SizedBox(height: 1),
-              Text(
-                subtitle,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 11,
-                  color: Colors.white.withValues(alpha: 0.62),
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _AnimatedCountText extends StatefulWidget {
-  const _AnimatedCountText({required this.target, required this.textStyle});
-  final int target;
-  final TextStyle textStyle;
-
-  @override
-  State<_AnimatedCountText> createState() => _AnimatedCountTextState();
-}
-
-class _AnimatedCountTextState extends State<_AnimatedCountText>
-    with SingleTickerProviderStateMixin {
-  // Short on purpose: each tick re-lays out the number, four of these run at
-  // once, and a counter that crawls for ~2s reads as the page being slow.
-  late final AnimationController _controller = AnimationController(
-    duration: const Duration(milliseconds: 750),
-    vsync: this,
-  );
-  late final Animation<double> _animation = Tween<double>(
-    begin: 0,
-    end: widget.target.toDouble(),
-  ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOutExpo));
-
-  @override
-  void initState() {
-    super.initState();
-    _controller.forward();
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _animation,
-      builder: (context, _) =>
-          Text(_animation.value.toInt().toString(), style: widget.textStyle),
-    );
-  }
-}
-
-class _StatDivider extends StatelessWidget {
-  const _StatDivider();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 1,
-      height: 30,
-      margin: const EdgeInsets.symmetric(horizontal: 8),
-      color: Colors.white.withValues(alpha: 0.14),
-    );
-  }
-}
-
-// ============================================================
 // RIGHT SIDE — FULL-HEIGHT ROLE-SELECTION PANEL
 // ============================================================
 
@@ -1017,12 +734,12 @@ class _PortalPanel extends StatelessWidget {
         ],
       ),
       child: SafeArea(
-        child: Center(
+        child: Align(
+          alignment: Alignment.topCenter,
           child: SingleChildScrollView(
-            physics: const BouncingScrollPhysics(),
             padding: EdgeInsets.symmetric(
               horizontal: tightPadding ? 32 : 48,
-              vertical: 36,
+              vertical: 16,
             ),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 400),
@@ -1212,8 +929,6 @@ class _PortalContent extends StatelessWidget {
             ),
           ],
         ),
-        if (!rolesOnly) const SizedBox(height: 16),
-        if (!rolesOnly) _HelpTile(t: t),
       ],
     );
   }
@@ -1400,96 +1115,3 @@ class _RoleTileState extends State<_RoleTile> {
   }
 }
 
-class _HelpTile extends StatelessWidget {
-  const _HelpTile({required this.t});
-  final AppTokens t;
-
-  /// Signed-out users have no in-app channel to reach anyone, so the useful
-  /// answer here is the school's own contact details.
-  Future<void> _showHelp(BuildContext context) => showDialog<void>(
-    context: context,
-    builder: (context) => AlertDialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      icon: const Icon(Icons.headset_mic_rounded, color: _accent, size: 28),
-      title: const Text('Need help signing in?'),
-      content: const Text(
-        'Your school administrator issues and resets portal accounts.\n\n'
-        'Reach the school office during working hours, or ask your class '
-        'teacher to pass the request on, and they can restore your access '
-        'from the admin portal.',
-        style: TextStyle(height: 1.45),
-      ),
-      actions: [
-        FilledButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Got it'),
-        ),
-      ],
-    ),
-  );
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(14),
-        // The tile advertises a chevron and a hover state, so it has to lead
-        // somewhere — it used to be an empty handler.
-        onTap: () => _showHelp(context),
-        child: Container(
-          width: double.infinity,
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-          decoration: BoxDecoration(
-            color: _accent.withValues(alpha: 0.07),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: _accent.withValues(alpha: 0.16)),
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 34,
-                height: 34,
-                decoration: BoxDecoration(
-                  color: _accent.withValues(alpha: 0.13),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: const Icon(
-                  Icons.headset_mic_rounded,
-                  size: 17,
-                  color: _accent,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Need help?',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 13,
-                        color: _accent,
-                      ),
-                    ),
-                    const SizedBox(height: 1),
-                    Text(
-                      'Contact School Administrator',
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        color: _accent.withValues(alpha: 0.82),
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const Icon(Icons.chevron_right_rounded, color: _accent, size: 18),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}

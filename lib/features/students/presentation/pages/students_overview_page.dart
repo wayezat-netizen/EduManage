@@ -10,10 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/widgets.dart';
 import '../../../school_setup/domain/entities/school_class.dart';
-import '../../../school_setup/domain/entities/section.dart';
 import '../../../school_setup/presentation/controllers/class_providers.dart';
-import '../../../school_setup/presentation/controllers/section_providers.dart'
-    as school_setup;
 import '../../data/repositories/mock/mock_student_data.dart';
 import '../../domain/entities/student.dart';
 import '../../domain/repositories/student_repository.dart';
@@ -86,9 +83,6 @@ class _StudentsOverviewPageState extends ConsumerState<StudentsOverviewPage> {
     // This is deliberately the same School Setup source as the Classes page.
     // A student directory must never keep a separate hard-coded class list.
     final schoolClasses = ref.watch(classesProvider).valueOrNull ?? const <SchoolClass>[];
-    final schoolSections =
-        ref.watch(school_setup.sectionsProvider).valueOrNull ??
-        const <Section>[];
     // In the live schema, a student belongs to a `sections` row, while the
     // School Setup Classes page lists the parent `classes` rows. Keep the
     // directory on the same roster unit as students so its counts and taps
@@ -261,7 +255,6 @@ class _StudentsOverviewPageState extends ConsumerState<StudentsOverviewPage> {
               return _buildSectionsGrid(
                 all,
                 schoolClasses,
-                schoolSections,
                 liveClassSections,
                 t,
               );
@@ -272,38 +265,9 @@ class _StudentsOverviewPageState extends ConsumerState<StudentsOverviewPage> {
     );
   }
 
-  /// Builds the directory from School Setup's sections and classes, including
-  /// classes with no enrolled student yet (such as ECE I).
-  List<_ClassGroup> _groupsFor(
-    List<SchoolClass> classes,
-    List<Section> sections,
-  ) {
-    final sectionNames = {for (final section in sections) section.id: section.name};
-    final byGroup = <String, List<SchoolClass>>{};
-    for (final schoolClass in classes) {
-      if (schoolClass.isLocked) continue;
-      final group = schoolClass.sectionName ??
-          sectionNames[schoolClass.sectionId] ??
-          schoolClass.department ??
-          'Classes';
-      byGroup.putIfAbsent(group, () => <SchoolClass>[]).add(schoolClass);
-    }
-    final titles = byGroup.keys.toList()..sort(_compareAcademicNames);
-    return [
-      for (final title in titles)
-        _ClassGroup(
-          title,
-          (byGroup[title]!..sort((a, b) => _compareAcademicNames(a.name, b.name)))
-              .map((schoolClass) => schoolClass.id)
-              .toList(),
-        ),
-    ];
-  }
-
   Widget _buildSectionsGrid(
     List<Student> allStudents,
     List<SchoolClass> schoolClasses,
-    List<Section> schoolSections,
     List<ClassSections> liveClassSections,
     AppTokens t,
   ) {
@@ -326,20 +290,26 @@ class _StudentsOverviewPageState extends ConsumerState<StudentsOverviewPage> {
       for (final s in allStudents)
         if (s.classId != null && s.className != null) s.classId!: s.className!,
     };
+    // One card represents one selectable class/section. The old nested view
+    // trusted an inconsistent parent-class link from older data, so a single
+    // card could contain unrelated classes and grow far taller than its
+    // neighbours. A flat, roster-unit grid keeps the hierarchy truthful:
+    // school → class/section → its students.
     final groups = liveClassSections.isNotEmpty
         ? [
             for (final group in liveClassSections)
-              _ClassGroup(
-                group.name,
-                group.sections.map((section) => section.id).toList(),
-              ),
+              for (final section in group.sections)
+                _ClassGroup(section.name, [section.id]),
           ]
-        : _groupsFor(schoolClasses, schoolSections);
+        : [
+            for (final schoolClass in schoolClasses)
+              if (!schoolClass.isLocked)
+                _ClassGroup(schoolClass.name, [schoolClass.id]),
+          ];
+    groups.sort((a, b) => _compareAcademicNames(a.title, b.title));
 
-    // A Wrap rather than a fixed-extent GridView: each card sizes to the number
-    // of classes it holds, so no group is clipped and — crucially — no card
-    // needs its own inner scrollable. An inner ListView here swallowed the
-    // mouse wheel on desktop and fought the page scroll on touch.
+    // Every tile contains exactly one roster unit, so all cards have the same
+    // height and line up cleanly across each row.
     return LayoutBuilder(
       builder: (context, c) {
         // Compact tiles: most groups hold only a handful of sections, so wide
@@ -371,10 +341,8 @@ class _StudentsOverviewPageState extends ConsumerState<StudentsOverviewPage> {
   ) {
     return AppCard(
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
-      child: ConstrainedBox(
-        // Keep compact groups aligned in a desktop row without giving their
-        // contents a large, empty fixed-height panel.
-        constraints: const BoxConstraints(minHeight: 88),
+      child: SizedBox(
+        height: 118,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -456,7 +424,8 @@ class _StudentsOverviewPageState extends ConsumerState<StudentsOverviewPage> {
           ],
         ),
       ),
-    );
+    
+  );
   }
 }
 

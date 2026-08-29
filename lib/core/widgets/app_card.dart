@@ -34,24 +34,26 @@ class _AppCardState extends State<AppCard> {
     final lifted = interactive && _hovered && !reduceMotion;
 
     final decorated = AnimatedContainer(
-      duration: const Duration(milliseconds: 140),
-      curve: Curves.easeOut,
+      duration: const Duration(milliseconds: 180),
+      curve: Curves.easeOutCubic,
       padding: widget.padding,
       transform: Matrix4.translationValues(0, lifted ? -2 : 0, 0),
       decoration: BoxDecoration(
         color: t.surface,
         // radiusLg (16) — one card radius everywhere in the app.
         borderRadius: BorderRadius.circular(t.radiusLg),
-        border: Border.all(color: lifted ? t.royal : t.border),
+        border: Border.all(
+          color: lifted ? t.royal : t.border.withValues(alpha: 0.92),
+        ),
         // On hover the card lifts 2px and the shadow deepens to match — a
         // believable slate-tinted lift (same ramp as the theme's shadows).
         boxShadow: lifted
             ? const [
                 BoxShadow(
                   color: Color(0x1A0F172A),
-                  blurRadius: 16,
-                  offset: Offset(0, 6),
-                  spreadRadius: -6,
+                  blurRadius: 24,
+                  offset: Offset(0, 10),
+                  spreadRadius: -10,
                 ),
                 BoxShadow(
                   color: Color(0x0F0F172A),

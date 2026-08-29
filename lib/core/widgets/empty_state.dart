@@ -29,23 +29,35 @@ class EmptyState extends StatelessWidget {
             // The glyph sits in a soft tinted disc so an empty list reads as a
             // finished, intentional state rather than a lone floating icon.
             Container(
-              width: 72,
-              height: 72,
+              width: 80,
+              height: 80,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: t.bg2,
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [t.blueLt, t.violetLt],
+                ),
                 shape: BoxShape.circle,
-                border: Border.all(color: t.border),
+                border: Border.all(color: t.royal.withValues(alpha: 0.12)),
+                boxShadow: [
+                  BoxShadow(
+                    color: t.royal.withValues(alpha: 0.12),
+                    blurRadius: 22,
+                    offset: const Offset(0, 9),
+                    spreadRadius: -10,
+                  ),
+                ],
               ),
-              child: Icon(icon, size: 34, color: t.grayLt),
+              child: Icon(icon, size: 36, color: t.royal),
             ),
-            const SizedBox(height: 18),
+            const SizedBox(height: 20),
             Text(
               title,
               style: TextStyle(
                 color: t.text,
                 fontSize: 18,
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w700,
               ),
             ),
             if (message != null) ...[

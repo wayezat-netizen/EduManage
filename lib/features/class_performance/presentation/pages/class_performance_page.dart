@@ -299,11 +299,11 @@ class _ReportTable extends StatelessWidget {
           LayoutBuilder(
             builder: (context, constraints) {
               const rollWidth = 76.0;
-              const markWidth = 64.0;
-              const gradeWidth = 58.0;
-              const averageMarkWidth = 84.0;
-              const averageGradeWidth = 72.0;
-              const attendanceWidth = 84.0;
+              const markWidth = 72.0;
+              const gradeWidth = 68.0;
+              const averageMarkWidth = 96.0;
+              const averageGradeWidth = 92.0;
+              const attendanceWidth = 104.0;
               final fixedWidth = rollWidth +
                   subjects.length * (markWidth + gradeWidth) +
                   averageMarkWidth +
@@ -338,7 +338,7 @@ class _ReportTable extends StatelessWidget {
                     _head('Roll No.', rows: 2),
                     _head('Student name', rows: 2, wide: true),
                     for (final subject in subjects.values) ...[_head(subject), _head('')],
-                    ...[_head('Student average'), _head('')],
+                    ...[_head('Average'), _head('')],
                     ...[_head('Attendance'), _head('')],
                   ],
                 ),
@@ -353,8 +353,8 @@ class _ReportTable extends StatelessWidget {
                     ],
                     _head('Average mark'),
                     _head('Average grade'),
-                    _head('Absent days\nof month'),
-                    _head('Absent days\nof term'),
+                    _head('Month\nabsences'),
+                    _head('Term\nabsences'),
                   ],
                 ),
                 for (final student in students)
@@ -396,7 +396,17 @@ class _ReportTable extends StatelessWidget {
           child: Center(
             child: Padding(
               padding: const EdgeInsets.all(7),
-              child: Text(text, textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w800)),
+              child: Text(
+                text,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  height: 1.2,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
             ),
           ),
         ),

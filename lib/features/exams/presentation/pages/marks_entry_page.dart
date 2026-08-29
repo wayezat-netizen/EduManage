@@ -10,8 +10,6 @@ import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/widgets.dart';
 import '../../../attendance/presentation/controllers/attendance_providers.dart'
     show teacherClassesProvider;
-import '../../../students/presentation/controllers/student_providers.dart'
-    as students;
 import '../../domain/entities/exam.dart';
 import '../../domain/entities/mark.dart';
 import '../controllers/exam_list_controller.dart';
@@ -20,11 +18,15 @@ import '../controllers/marks_entry_controller.dart';
 import '../exam_format.dart';
 
 class MarksEntryPage extends ConsumerStatefulWidget {
-  const MarksEntryPage({super.key, this.curriculumType});
+  const MarksEntryPage({super.key, this.curriculumType, this.initialClassId});
 
   /// Fixed curriculum (Admin's Junior/Middle/Board/Cambridge screens). Null lets
   /// the user choose (Teacher's cross-curriculum "Enter Marks").
   final String? curriculumType;
+
+  /// A report's Edit action supplies this so marks entry opens on that report's
+  /// class rather than leaving the operator to find it again in a long list.
+  final String? initialClassId;
 
   @override
   ConsumerState<MarksEntryPage> createState() => _MarksEntryPageState();
@@ -39,10 +41,6 @@ class _MarksEntryPageState extends ConsumerState<MarksEntryPage> {
   Widget build(BuildContext context) {
     final fixedCurriculum = widget.curriculumType != null;
     final exams = ref.watch(examListControllerProvider(_curriculum));
-    final populatedClasses = ref.watch(students.populatedClassesListProvider);
-    final populatedClassIds = populatedClasses.valueOrNull
-        ?.map((entry) => entry['id'] as String)
-        .toSet();
     // The classes this role may actually enter marks for: the whole school for
     // an admin, only their own assignments for a teacher. Without it the
     // Teacher portal's Enter Marks screen listed every exam in the school, so
@@ -55,11 +53,11 @@ class _MarksEntryPageState extends ConsumerState<MarksEntryPage> {
     final rosterExams = exams.whenData(
       (list) => [
         for (final exam in list)
-          if ((populatedClassIds?.contains(exam.classId) ?? true) &&
-              (allowedClassIds?.contains(exam.classId) ?? true))
+          if (allowedClassIds?.contains(exam.classId) ?? true)
             exam,
       ],
     );
+    final selectedExam = _exam ?? _initialExam(rosterExams.valueOrNull ?? []);
 
     return PageScaffold(
       title: 'Marks Entry',
@@ -73,7 +71,7 @@ class _MarksEntryPageState extends ConsumerState<MarksEntryPage> {
             showCurriculum: !fixedCurriculum,
             curriculum: _curriculum,
             exams: rosterExams,
-            exam: _exam,
+            exam: selectedExam,
             subjectId: _subjectId,
             onCurriculum: (c) => setState(() {
               _curriculum = c;
@@ -87,7 +85,7 @@ class _MarksEntryPageState extends ConsumerState<MarksEntryPage> {
             onSubject: (s) => setState(() => _subjectId = s),
           ),
           const SizedBox(height: 20),
-          if (_exam == null || _subjectId == null)
+          if (selectedExam == null || _subjectId == null)
             // Same reason as Results: with no exams created yet, "pick an
             // exam" is advice the operator cannot act on.
             EmptyState(
@@ -103,8 +101,8 @@ class _MarksEntryPageState extends ConsumerState<MarksEntryPage> {
             )
           else
             _MarksGrid(
-              key: ValueKey('${_exam!.id}-$_subjectId'),
-              exam: _exam!,
+              key: ValueKey('${selectedExam.id}-$_subjectId'),
+              exam: selectedExam,
               subjectId: _subjectId!,
             ),
         ],
@@ -112,8 +110,13 @@ class _MarksEntryPageState extends ConsumerState<MarksEntryPage> {
     );
   }
 
-}
+  Exam? _initialExam(List<Exam> exams) {
+    final classId = widget.initialClassId;
+    if (classId == null || classId.isEmpty) return null;
+    return exams.where((exam) => exam.classId == classId).firstOrNull;
+  }
 
+}
 class _Selectors extends StatelessWidget {
   const _Selectors({
     required this.showCurriculum,

@@ -355,7 +355,7 @@ class DashboardShell extends StatelessWidget {
             children: [
               for (var i = 0; i < kpis.length; i++) ...[
                 if (i > 0) const SizedBox(width: 12),
-                Expanded(child: kpis[i]),
+                Expanded(child: SizedBox(height: 174, child: kpis[i])),
               ],
             ],
           );
@@ -366,7 +366,8 @@ class DashboardShell extends StatelessWidget {
           spacing: gap,
           runSpacing: gap,
           children: [
-            for (final kpi in kpis) SizedBox(width: tileWidth, child: kpi),
+            for (final kpi in kpis)
+              SizedBox(width: tileWidth, height: 164, child: kpi),
           ],
         );
       },

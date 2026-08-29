@@ -28,12 +28,12 @@ class AppThemes {
   // Resting elevation for cards (AppCard uses this): a soft, believable lift.
   static const _shadowMd = [
     BoxShadow(
-      color: Color(0x140F172A),
-      blurRadius: 8,
-      offset: Offset(0, 2),
-      spreadRadius: -2,
+      color: Color(0x120F172A),
+      blurRadius: 18,
+      offset: Offset(0, 8),
+      spreadRadius: -10,
     ),
-    BoxShadow(color: Color(0x0D0F172A), blurRadius: 2, offset: Offset(0, 1)),
+    BoxShadow(color: Color(0x0A0F172A), blurRadius: 3, offset: Offset(0, 1)),
   ];
   // Overlays / dialogs / popovers only.
   static const _shadowLg = [
@@ -66,10 +66,10 @@ class AppThemes {
     goldLight: Color(0xFF3B82F6),
     goldDark: Color(0xFF1D4ED8),
     goldGlow: Color(0x1F2563EB),
-    // Page canvas is pure white; bg2 is the very subtle blue-tinted surface
-    // used for inner tiles/chips inside cards.
-    bg: Color(0xFFFFFFFF),
-    bg2: Color(0xFFF8FAFC),
+    // A cool canvas separates white working surfaces from the page without
+    // altering any layout or content.
+    bg: Color(0xFFF8FAFC),
+    bg2: Color(0xFFF1F5F9),
     white: Color(0xFFFFFFFF),
     surface: Color(0xFFFFFFFF),
     text: Color(0xFF0F172A),
@@ -86,9 +86,9 @@ class AppThemes {
     blueLt: Color(0xFFEFF6FF),
     violet: Color(0xFF6366F1),
     violetLt: Color(0xFFEEF2FF),
-    radius: 12,
-    radiusSm: 8,
-    radiusLg: 16,
+    radius: 14,
+    radiusSm: 10,
+    radiusLg: 20,
     shadow: _shadow,
     shadowMd: _shadowMd,
     shadowLg: _shadowLg,
@@ -144,9 +144,9 @@ class AppThemes {
     blueLt: Color(0xFFEFF5EA),
     violet: Color(0xFF6D4EF0),
     violetLt: Color(0xFFECE7FE),
-    radius: 12,
-    radiusSm: 8,
-    radiusLg: 16,
+    radius: 14,
+    radiusSm: 10,
+    radiusLg: 20,
     shadow: _shadow,
     shadowMd: _shadowMd,
     shadowLg: _shadowLg,
@@ -198,9 +198,9 @@ class AppThemes {
     blueLt: Color(0xFFEEECFF),
     violet: Color(0xFF6C63FF),
     violetLt: Color(0xFFEEECFF),
-    radius: 12,
-    radiusSm: 8,
-    radiusLg: 16,
+    radius: 14,
+    radiusSm: 10,
+    radiusLg: 20,
     shadow: _shadow,
     shadowMd: _shadowMd,
     shadowLg: _shadowLg,
@@ -301,7 +301,7 @@ class AppThemes {
       // TextFormField / dropdown / date field across the whole app.
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: t.white,
+        fillColor: Color.lerp(t.white, t.bg2, 0.38),
         isDense: true,
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 14,
@@ -334,7 +334,7 @@ class AppThemes {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(t.radiusSm),
-          borderSide: BorderSide(color: t.royal, width: 1.6),
+          borderSide: BorderSide(color: t.royal, width: 1.8),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(t.radiusSm),

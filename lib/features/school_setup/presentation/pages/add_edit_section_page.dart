@@ -68,8 +68,7 @@ class AddEditSectionPage extends ConsumerWidget {
       title: isEdit ? 'Edit Section' : 'Add Section',
       subtitle: isEdit
           ? 'Update ${section?.name ?? 'this section'} and its availability.'
-          : 'Sections are the top level of the school structure — classes sit '
-                'inside them.',
+          : null,
       icon: Icons.category_rounded,
       sectionLabel: 'Section details',
       loading: teachersAsync.isLoading,
@@ -77,18 +76,19 @@ class AddEditSectionPage extends ConsumerWidget {
       successMessage: isEdit ? 'Section updated.' : 'Section created.',
       onCancel: close,
       onSaved: close,
+      dense: false,
       fields: [
         const SectionHeader(
           'Identity',
           subtitle: 'How this section is named across the school.',
         ),
-        const TextSpec(
-          'name',
-          'Section Name',
-          required: true,
-          hintText: 'e.g. Senior Section',
-        ),
         FieldRow([
+          const TextSpec(
+            'name',
+            'Section Name',
+            required: true,
+            hintText: 'e.g. Senior Section',
+          ),
           DropdownSpec(
             'groupType',
             'Group Type',
@@ -108,16 +108,16 @@ class AddEditSectionPage extends ConsumerWidget {
           subtitle:
               'A locked section stays visible but cannot take new classes.',
         ),
-        // Status only exists on a section that has already been created —
-        // a brand-new section is always active.
-        if (isEdit)
-          const DropdownSpec(
-            'status',
-            'Status',
-            required: true,
-            items: [('active', 'Active'), ('locked', 'Locked')],
-          ),
-        const DateSpec('createdAt', 'Added Date'),
+        FieldRow([
+          if (isEdit)
+            const DropdownSpec(
+              'status',
+              'Status',
+              required: true,
+              items: [('active', 'Active'), ('locked', 'Locked')],
+            ),
+          const DateSpec('createdAt', 'Added Date'),
+        ]),
         const TextSpec(
           'description',
           'Description',

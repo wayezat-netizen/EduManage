@@ -8,7 +8,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/widgets/widgets.dart';
 import '../../domain/entities/exam.dart';
 import '../controllers/exam_list_controller.dart';
-import '../controllers/exam_providers.dart';
 import '../exam_format.dart';
 
 class ExamListPage extends ConsumerWidget {

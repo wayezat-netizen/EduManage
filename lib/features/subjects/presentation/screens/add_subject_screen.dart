@@ -49,7 +49,7 @@ void _close() {
 
     return AppFormView(
       title: 'Add Subject',
-      subtitle: 'Add a subject to a class and assign who teaches it.',
+      subtitle: null,
       icon: Icons.menu_book_rounded,
       sectionLabel: 'Subject details',
       loading: loading,
@@ -57,26 +57,29 @@ void _close() {
       successMessage: 'Subject added.',
       onCancel: _close,
       onSaved: _close,
+      dense: false,
       fields: [
         const SectionHeader(
           'What is taught',
           subtitle: 'Name the subject and the class it belongs to.',
         ),
-        DropdownSpec(
-          'classId',
-          'Class',
-          required: true,
-          items: [
-            for (final c in classes)
-              (c.id, '${c.name} (${sectionName(c.sectionId)})'),
-          ],
-        ),
-        const TextSpec(
-          'name',
-          'Subject Name',
-          required: true,
-          hintText: 'e.g. Mathematics',
-        ),
+        FieldRow([
+          DropdownSpec(
+            'classId',
+            'Class',
+            required: true,
+            items: [
+              for (final c in classes)
+                (c.id, '${c.name} (${sectionName(c.sectionId)})'),
+            ],
+          ),
+          const TextSpec(
+            'name',
+            'Subject Name',
+            required: true,
+            hintText: 'e.g. Mathematics',
+          ),
+        ]),
         const SectionHeader(
           'Assignment',
           subtitle: 'Who delivers it, and whether it is currently offered.',

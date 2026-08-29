@@ -458,10 +458,6 @@ class _SectionLabel extends StatelessWidget {
               Expanded(child: Divider(height: 1, color: t.border)),
             ],
           ),
-          if (subtitle case final s?) ...[
-            const SizedBox(height: 4),
-            Text(s, style: TextStyle(color: t.gray, fontSize: 12.5)),
-          ],
         ],
       ),
     );
@@ -808,10 +804,6 @@ class _AppFormViewState extends State<AppFormView> {
                   color: t.text,
                 ),
               ),
-              if (widget.subtitle case final s?) ...[
-                const SizedBox(height: 3),
-                Text(s, style: TextStyle(fontSize: 13.5, color: t.gray)),
-              ],
             ],
           ),
         ),

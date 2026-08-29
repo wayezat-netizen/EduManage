@@ -299,7 +299,7 @@ class _IdentityCard extends StatelessWidget {
                       gradient: LinearGradient(
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
-                        colors: [t.navyDeep, t.royalHover],
+                        colors: [t.royal, t.royalLight],
                       ),
                     ),
                   ),
@@ -321,8 +321,8 @@ class _IdentityCard extends StatelessWidget {
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
                         colors: [
-                          t.navyDeep.withValues(alpha: 0.38),
-                          t.royalHover.withValues(alpha: 0.18),
+                          t.royal.withValues(alpha: 0.22),
+                          t.royalLight.withValues(alpha: 0.08),
                         ],
                       ),
                     ),

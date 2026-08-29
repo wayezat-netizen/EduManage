@@ -327,7 +327,10 @@ class ClassPerformanceReportPage extends ConsumerWidget {
               variant: AppButtonVariant.ghost,
               onPressed: () => Navigator.of(context).push<void>(
                 appPageRoute(
-                  (_) => MarksEntryPage(curriculumType: curriculumType),
+                  (_) => MarksEntryPage(
+                    curriculumType: curriculumType,
+                    initialClassId: classId,
+                  ),
                 ),
               ),
             ),
@@ -351,8 +354,8 @@ class ClassPerformanceReportPage extends ConsumerWidget {
   Widget _buildExcelGrid(BuildContext context, ClassPerformance data) {
     final theme = Theme.of(context);
 
-    final borderColor = theme.dividerColor.withOpacity(0.5);
-    final headerBgColor = theme.colorScheme.primary.withOpacity(0.08);
+    final borderColor = theme.dividerColor.withValues(alpha: 0.5);
+    final headerBgColor = theme.colorScheme.primary.withValues(alpha: 0.08);
     final headerTextColor = theme.colorScheme.primary;
     final rowBgColor = theme.cardColor;
 
@@ -464,21 +467,21 @@ class ClassPerformanceReportPage extends ConsumerWidget {
                                   _gridCell(
                                     row.averageMark(data.subjects).toStringAsFixed(0),
                                     width: colAvgMark,
-                                    bgColor: headerBgColor.withOpacity(0.04),
+                                    bgColor: headerBgColor.withValues(alpha: 0.04),
                                     borderColor: borderColor,
                                     isBold: true,
                                   ),
                                   _gridCell(
                                     row.averageGrade(data.subjects, data.scale),
                                     width: colAvgGrade,
-                                    bgColor: headerBgColor.withOpacity(0.04),
+                                    bgColor: headerBgColor.withValues(alpha: 0.04),
                                     borderColor: borderColor,
                                     isBold: true,
                                   ),
                                   _gridCell(
                                     (data.period.isMonthly ? row.absentDaysInPeriod : row.absentDaysInTerm).toString(),
                                     width: colAttendance,
-                                    bgColor: headerBgColor.withOpacity(0.04),
+                                    bgColor: headerBgColor.withValues(alpha: 0.04),
                                     borderColor: borderColor,
                                   ),
                                 ],

@@ -131,7 +131,6 @@ class SupabaseStudentRepository implements StudentRepository {
     final school = await _client
         .from('schools')
         .select('id')
-        .isFilter('deleted_at', null)
         .limit(1)
         .maybeSingle();
     final id = school?['id'] as String?;

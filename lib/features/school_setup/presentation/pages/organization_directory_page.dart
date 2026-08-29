@@ -157,7 +157,7 @@ class _OrganisationDirectoryPageState
       title: _posts ? 'Posts' : 'Section Levels',
       subtitle: _posts
           ? 'Define the job posts staff can be appointed to and their section level.'
-          : 'Organize the school into levels such as Senior, Middle and Cambridge.',
+          : null,
       icon: _posts ? Icons.work_outline_rounded : Icons.account_tree_rounded,
       action: FilledButton.icon(
         onPressed: () => _openForm(departments),

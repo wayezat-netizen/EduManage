@@ -45,7 +45,7 @@ class _SubjectsListScreenState extends ConsumerState<SubjectsListScreen> {
   Widget build(BuildContext context) {
     return PageScaffold(
       title: 'Subjects',
-      subtitle: 'The catalogue of subjects taught in each class.',
+      subtitle: '',
       icon: Icons.menu_book_rounded,
       actions: [
         OutlinedButton.icon(

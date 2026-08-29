@@ -112,11 +112,15 @@ class AddPointPage extends ConsumerWidget {
         emptyIcon: Icons.stars_rounded,
         emptyTitle: 'No points awarded yet',
         builder: (list) => AppDataTable<MeritPoint>(
-          rows: list
-              .where(
-                (p) => _studentIdsFor(ref, curriculumType).contains(p.studentId),
-              )
-              .toList(),
+          rows: () {
+            final ids = _studentIdsFor(ref, curriculumType);
+            // A roster can briefly be unavailable while its remote query is
+            // loading. Hiding every saved point in that state made a
+            // successful award look as though it had disappeared.
+            return list
+                .where((p) => ids.isEmpty || ids.contains(p.studentId))
+                .toList();
+          }(),
           columns: [
             AppColumn(
               label: 'Student',
@@ -176,7 +180,8 @@ class MyPerformanceDurationPage extends ConsumerWidget {
         builder: (list) {
           final totals = <String, ({String name, int total})>{};
           final ids = _studentIdsFor(ref, curriculumType);
-          for (final p in list.where((p) => ids.contains(p.studentId))) {
+          for (final p
+              in list.where((p) => ids.isEmpty || ids.contains(p.studentId))) {
             final prev = totals[p.studentId];
             totals[p.studentId] = (
               name: p.studentName,

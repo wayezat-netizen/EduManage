@@ -15,8 +15,8 @@ import '../../../../core/constants/app_constants.dart';
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/widgets/widgets.dart';
-import '../../../students/presentation/controllers/student_providers.dart'
-    as students;
+import '../../../cmr/presentation/controllers/cmr_providers.dart'
+    show cmrClassOptionsProvider;
 import '../../../exams/domain/entities/academic_calendar.dart';
 import '../../../exams/domain/entities/report_period.dart';
 import '../../../exams/presentation/controllers/class_performance_providers.dart';
@@ -86,7 +86,10 @@ class _PerformanceQuickCardState extends ConsumerState<PerformanceQuickCard> {
   Widget build(BuildContext context) {
     final t = Theme.of(context).extension<AppTokens>()!;
     final terms = ref.watch(termsProvider);
-    final classesAsync = ref.watch(students.populatedClassesListProvider);
+    // Match CMR's class source. The previous "populated only" filter could
+    // return no options when roster and class IDs arrived from different
+    // sources, leaving this dashboard card blank even though CMR had classes.
+    final classesAsync = ref.watch(cmrClassOptionsProvider);
 
     return AppCard(
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
@@ -242,6 +245,14 @@ class _PerformanceQuickCardState extends ConsumerState<PerformanceQuickCard> {
           ),
           icon: const Icon(Icons.insights_rounded, size: 18),
           label: const Text('Get Result'),
+        ),
+      ),
+      const SizedBox(height: 6),
+      Center(
+        child: TextButton.icon(
+          onPressed: () => context.go('/admin/cmr'),
+          icon: const Icon(Icons.fact_check_outlined, size: 16),
+          label: const Text('Open Class Management Report'),
         ),
       ),
     ];

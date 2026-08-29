@@ -40,7 +40,9 @@ class PageScaffold extends StatelessWidget {
        );
 
   final String title;
-  final String subtitle;
+  /// Kept for source compatibility with existing pages. Supporting copy is
+  /// intentionally not rendered: the product now uses title-first headers.
+  final String? subtitle;
   final Widget child;
 
   /// Single trailing action. Prefer [actions] when there is more than one.
@@ -112,16 +114,6 @@ class PageScaffold extends StatelessWidget {
                   ),
                 ),
               ),
-              // An empty subtitle renders nothing at all — pages whose own
-              // content already says what the screen is (the admission flow's
-              // progress rail) pass '' rather than repeating themselves.
-              if (subtitle.isNotEmpty) ...[
-                const SizedBox(height: 3),
-                Text(
-                  subtitle,
-                  style: TextStyle(color: t.gray, fontSize: 13.5, height: 1.4),
-                ),
-              ],
             ],
           ),
         ),
@@ -245,17 +237,6 @@ class PageSection extends StatelessWidget {
                       ),
                     ],
                   ),
-                  if (subtitle != null) ...[
-                    const SizedBox(height: 3),
-                    Padding(
-                      // Align the subtitle under the label text, past the bar.
-                      padding: const EdgeInsets.only(left: 11),
-                      child: Text(
-                        subtitle!,
-                        style: TextStyle(fontSize: 13, color: t.grayLt),
-                      ),
-                    ),
-                  ],
                 ],
               ),
             ),

@@ -63,15 +63,12 @@ class _AdminDashboardView extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = Theme.of(context).extension<AppTokens>()!;
 
-    // Sparkline for the Fees card, derived from the real monthly collection
-    // series (normalized 0..1). The other three tiles have no history to draw,
-    // so they carry no sparkline rather than a decorative made-up one.
-    final feeSpark = _normalize([
-      for (final p in summary.feeCollectionSeries) p.collectedAmount,
-    ]);
     final feesMonth = summary.feeCollectionSeries.isEmpty
         ? ''
         : ' (${summary.feeCollectionSeries.last.label})';
+    final feesBilled = summary.feeCollectionSeries.isEmpty
+        ? 0.0
+        : summary.feeCollectionSeries.last.billedAmount;
 
     return DashboardShell(
       greeting: 'Good morning, $adminName',
@@ -109,7 +106,9 @@ class _AdminDashboardView extends ConsumerWidget {
           icon: Icons.school_rounded,
           delta: _pctDelta(summary.studentsDeltaPct),
           deltaPositive: (summary.studentsDeltaPct ?? 0) >= 0,
-          caption: summary.studentsDeltaPct == null ? null : 'vs last month',
+          caption: summary.studentsDeltaPct == null
+              ? 'Active enrolments'
+              : 'vs last month',
           onTap: () => context.go('/admin/students'),
         ),
         StatCard(
@@ -120,7 +119,9 @@ class _AdminDashboardView extends ConsumerWidget {
           icon: Icons.groups_rounded,
           delta: summary.staffDelta == null ? null : '${summary.staffDelta}',
           deltaPositive: (summary.staffDelta ?? 0) >= 0,
-          caption: summary.staffDelta == null ? null : 'vs last month',
+          caption: summary.staffDelta == null
+              ? 'Active team members'
+              : 'vs last month',
           // Routes to the combined Staff Dashboard (teaching + non-teaching),
           // not the filtered StaffView.teaching-only list — see app_router.dart's
           // (AppRole.admin, 'staff-dashboard') route.
@@ -134,8 +135,9 @@ class _AdminDashboardView extends ConsumerWidget {
           icon: Icons.payments_rounded,
           delta: _pctDelta(summary.feesDeltaPct),
           deltaPositive: (summary.feesDeltaPct ?? 0) >= 0,
-          caption: summary.feesDeltaPct == null ? null : 'vs last month',
-          sparkline: feeSpark,
+          caption: feesBilled > 0
+              ? 'of ${formatPkr(feesBilled)} billed'
+              : 'No bills issued this month',
           // '/admin/finance/fees' doesn't exist — the real fee-report route is
           // 'reports-complete' (CompleteFeeReportsPage), shared with finance.
           onTap: () => context.go('/admin/reports-complete'),
@@ -149,7 +151,7 @@ class _AdminDashboardView extends ConsumerWidget {
           delta: _pctDelta(summary.attendanceDeltaPct),
           deltaPositive: (summary.attendanceDeltaPct ?? 0) >= 0,
           caption: summary.attendanceDeltaPct == null
-              ? null
+              ? 'Today\'s marked registers'
               : 'vs last marked day',
           // '/admin/attendance' is the student view; the admin report-style
           // route is 'attendance-reports' (AttendanceReportsPage).
@@ -160,27 +162,11 @@ class _AdminDashboardView extends ConsumerWidget {
         feeCollectionSeries: summary.feeCollectionSeries,
       ),
       secondaryChart: _FeeStatusCard(breakdown: summary.feeStatusBreakdown),
-      tableCard: null,
-      // Right rail: compact calendar on top, then the Easy My Performance
-      // lookup at the bottom absorbing the remaining height. It replaced
-      // today's schedule, which restated the timetable the rail already links
-      // to; the lookup answers a question the dashboard could not otherwise
-      // answer without opening the Examination module.
-      rail: const [CalendarCard(), PerformanceQuickCard()],
-      banner: summary.feeStatusBreakdown.overdueCount > 0
-          ? AlertBanner(
-              title:
-                  '${summary.feeStatusBreakdown.overdueCount} fee challans are overdue.',
-              message:
-                  'Send a batch reminder to guardians before the next late-fee cutoff.',
-              ctaLabel: 'Send reminders',
-              onCta: () => AppSnackbar.info(
-                context,
-                'Reminders will be sent via a background job — Phase 2.',
-              ),
-              dismissKey: 'admin-dashboard-overdue-banner',
-            )
-          : null,
+      // The calendar and performance lookup deliberately share one horizontal
+      // section, so neither is visually stranded in a narrow right rail.
+      tableCard: const _DashboardToolsRow(),
+      rail: null,
+      banner: null,
     );
   }
 }
@@ -253,10 +239,20 @@ class _DashboardSearchFieldState extends State<_DashboardSearchField> {
 /// fill under the line, and dotted horizontal gridlines. The chart area
 /// expands to fill whatever height the card is given (see [build]) so the
 /// whole dashboard can compress to one screen without scrolling.
-/// Fixed purple/orange pair for the fee chart, independent of the app's
-/// blue-leaning `royal`/`goldDark` tokens — matches the reference design.
-const Color _feeCollectedColor = Color(0xFF7C5CFC);
-const Color _feeBilledColor = Color(0xFFFB923C);
+/// Collection and billed amounts use clear, product-consistent blue/teal
+/// series. Values are still supplied entirely by [feeCollectionSeries].
+const Color _feeCollectedColor = Color(0xFF2563EB);
+const Color _feeBilledColor = Color(0xFF0F9F9A);
+
+String _compactPkr(double value) {
+  if (value >= 1000000) {
+    return 'Rs ${(value / 1000000).toStringAsFixed(value >= 10000000 ? 0 : 1)}M';
+  }
+  if (value >= 1000) {
+    return 'Rs ${(value / 1000).toStringAsFixed(value >= 100000 ? 0 : 1)}K';
+  }
+  return 'Rs ${value.round()}';
+}
 
 class _FeeCollectionCard extends StatelessWidget {
   const _FeeCollectionCard({required this.feeCollectionSeries});
@@ -284,6 +280,17 @@ class _FeeCollectionCard extends StatelessWidget {
       if (p.billedAmount > maxVal) maxVal = p.billedAmount;
     }
     final maxY = maxVal <= 0 ? 100.0 : maxVal * 1.15;
+    final totalCollected = feeCollectionSeries.fold<double>(
+      0,
+      (sum, point) => sum + point.collectedAmount,
+    );
+    final totalBilled = feeCollectionSeries.fold<double>(
+      0,
+      (sum, point) => sum + point.billedAmount,
+    );
+    final collectionRate = totalBilled == 0
+        ? 0.0
+        : (totalCollected / totalBilled * 100).clamp(0.0, 100.0).toDouble();
 
     return AppCard(
       child: Column(
@@ -314,6 +321,26 @@ class _FeeCollectionCard extends StatelessWidget {
                         ),
                         const SizedBox(width: 14),
                         _LegendDot(color: _feeBilledColor, label: 'Billed'),
+                      ],
+                    ),
+                    const SizedBox(height: 5),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '${_compactPkr(totalCollected)} received of '
+                            '${_compactPkr(totalBilled)} billed',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: t.gray,
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        _CollectionRatePill(rate: collectionRate),
                       ],
                     ),
                   ],
@@ -375,11 +402,11 @@ class _FeeCollectionCard extends StatelessWidget {
                   leftTitles: AxisTitles(
                     sideTitles: SideTitles(
                       showTitles: true,
-                      reservedSize: 36,
+                      reservedSize: 52,
                       interval: maxY / 4,
                       getTitlesWidget: (value, meta) => Text(
-                        value == 0 ? '0' : '${(value / 1000).round()}k',
-                        style: TextStyle(color: t.grayLt, fontSize: 10),
+                        _compactPkr(value),
+                        style: TextStyle(color: t.grayLt, fontSize: 9.5),
                       ),
                     ),
                   ),
@@ -421,7 +448,7 @@ class _FeeCollectionCard extends StatelessWidget {
                 ),
                 // Billed drawn first (so Collected's fill sits visually on
                 // top where the two overlap, same layering as the
-                // reference's purple-over-orange look), each with its own
+                // reference's two-series treatment), each with its own
                 // soft gradient fill down to the baseline.
                 lineBarsData: [
                   LineChartBarData(
@@ -1034,7 +1061,11 @@ const Map<String, _CalendarEvent> _calendarEvents = {
 };
 
 class CalendarCard extends StatefulWidget {
-  const CalendarCard({super.key});
+  const CalendarCard({super.key, this.fillAvailableHeight = false});
+
+  /// Used by the dashboard tools row so the calendar and performance cards
+  /// form one aligned pair. Other placements keep the compact intrinsic card.
+  final bool fillAvailableHeight;
 
   @override
   State<CalendarCard> createState() => _CalendarCardState();
@@ -1150,15 +1181,8 @@ class _CalendarCardState extends State<CalendarCard> {
         ? _selectedKey
         : '${selectedDate.day} ${_monthNames[selectedDate.month - 1].substring(0, 3)} ${selectedDate.year}';
 
-    // Hard cap on width: whatever slot the parent layout hands this card
-    // (a narrow side-rail in the 2-column breakpoint, or the full stacked
-    // width in the 1-column breakpoint), the calendar itself never grows
-    // past this size. This is what stops the day cells from ballooning
-    // into giant squares when DashboardShell collapses to a single column.
-       return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 280),
-      child: AppCard(
-        padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+    final card = AppCard(
+        padding: const EdgeInsets.all(14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
@@ -1167,32 +1191,50 @@ class _CalendarCardState extends State<CalendarCard> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
+                  child: Row(
                     children: [
-                      Text(
-                        _monthNames[_visibleMonth.month - 1],
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppFont.display(
-                          TextStyle(
-                            color: t.text,
-                           fontSize: 12.5,
-                            height: 1.1,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: -0.3,
-                          ),
+                      Container(
+                        width: 32,
+                        height: 32,
+                        decoration: BoxDecoration(
+                          color: t.royal.withValues(alpha: 0.10),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Icon(
+                          Icons.calendar_month_rounded,
+                          size: 18,
+                          color: t.royal,
                         ),
                       ),
-                      Text(
-                        '${_visibleMonth.year}',
-                        style: TextStyle(
-                          color: t.grayLt,
-                          fontSize: 11,
-                          height: 1.2,
-                          fontWeight: FontWeight.w600,
-                          letterSpacing: 0.4,
+                      const SizedBox(width: 9),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              '${_monthNames[_visibleMonth.month - 1]} ${_visibleMonth.year}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppFont.display(
+                                TextStyle(
+                                  color: t.text,
+                                  fontSize: 14,
+                                  height: 1.1,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: -0.3,
+                                ),
+                              ),
+                            ),
+                            Text(
+                              'School calendar',
+                              style: TextStyle(
+                                color: t.grayLt,
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ],
@@ -1228,8 +1270,9 @@ class _CalendarCardState extends State<CalendarCard> {
               SizedBox(
                 // The header row of weekday initials needs less height than the
                 // day cells, which now carry a tap target rather than just a
-                // glyph.
-                 height: row == 0 ? 12 : 19,
+                // glyph. A little extra room keeps the larger desktop card
+                // as readable as the performance lookup beside it.
+                height: row == 0 ? 16 : 25,
                 child: Row(
                   children: [
                     for (var col = 0; col < 7; col++)
@@ -1255,8 +1298,9 @@ class _CalendarCardState extends State<CalendarCard> {
             ),
           ],
         ),
-      ),
-    );
+      );
+
+    return widget.fillAvailableHeight ? SizedBox.expand(child: card) : card;
   }
 }
 
@@ -1454,13 +1498,62 @@ class _CalNavButton extends StatelessWidget {
   }
 }
 
-/// Scales a series to 0..1 for a decorative sparkline. A flat or empty series
-/// returns a gentle mid-line so the card still shows something.
-List<double> _normalize(List<double> values) {
-  if (values.length < 2) return const [0.5, 0.5];
-  final min = values.reduce((a, b) => a < b ? a : b);
-  final max = values.reduce((a, b) => a > b ? a : b);
-  final span = max - min;
-  if (span <= 0) return List.filled(values.length, 0.5);
-  return [for (final v in values) (v - min) / span];
+/// A compact, data-derived summary makes a sparse month understandable without
+/// adding made-up chart points. It updates from the same challan totals as the
+/// lines above it.
+class _CollectionRatePill extends StatelessWidget {
+  const _CollectionRatePill({required this.rate});
+
+  final double rate;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).extension<AppTokens>()!;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: _feeCollectedColor.withValues(alpha: 0.09),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: _feeCollectedColor.withValues(alpha: 0.18)),
+      ),
+      child: Text(
+        '${rate.toStringAsFixed(rate >= 10 ? 0 : 1)}% collected',
+        style: TextStyle(
+          color: t.royal,
+          fontSize: 10.5,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    );
+  }
+}
+
+/// Keeps the dashboard's two operational tools visually paired on wide
+/// displays, while retaining a comfortable vertical stack on phones.
+class _DashboardToolsRow extends StatelessWidget {
+  const _DashboardToolsRow();
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      const calendar = CalendarCard(fillAvailableHeight: true);
+      const performance = PerformanceQuickCard();
+      if (constraints.maxWidth < 760) {
+        return Column(
+          children: [calendar, const SizedBox(height: 14), performance],
+        );
+      }
+      return SizedBox(
+        height: 286,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(child: calendar),
+            const SizedBox(width: 14),
+            const Expanded(child: performance),
+          ],
+        ),
+      );
+    },
+  );
 }

@@ -217,11 +217,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                                     isDarkText: true),
                               ),
                               Expanded(
-                                child: Center(
+                                child: Align(
+                                  alignment: Alignment.topCenter,
                                   child: SingleChildScrollView(
                                     padding: const EdgeInsets.symmetric(
                                       horizontal: 40,
-                                      vertical: 20,
+                                      vertical: 16,
                                     ),
                                     child: ConstrainedBox(
                                       constraints: const BoxConstraints(
@@ -788,7 +789,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
             ),
           ],
         ),
-        const SizedBox(height: 24),
+        // Match the login CTA baseline to the branding panel's stats card.
+        const SizedBox(height: 28),
         // CTA button — now a subtle gradient fill instead of a flat colour,
         // which reads noticeably more "designed" against the flat form above.
         DecoratedBox(

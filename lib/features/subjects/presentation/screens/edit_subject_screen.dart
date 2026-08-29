@@ -75,6 +75,7 @@ class _EditSubjectScreenState extends ConsumerState<EditSubjectScreen> {
           successMessage: 'Subject updated.',
           onCancel: _close,
           onSaved: _close,
+          dense: false,
           fields: [
             const SectionHeader(
               'What is taught',

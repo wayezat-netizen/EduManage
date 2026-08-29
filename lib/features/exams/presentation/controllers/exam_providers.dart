@@ -157,11 +157,23 @@ final examResultsProvider = FutureProvider.autoDispose
         names[m.studentId] = m.studentName;
       }
 
+      // A report card must be selectable for every active member of the exam's
+      // class, not only the students who already have a saved mark. This also
+      // lets a teacher open a student's blank card before entering marks.
+      final enrolled = await ref.watch(roster.studentsProvider.future);
+      final studentsById = {
+        for (final student in enrolled)
+          if (student.status == 'active' && student.classId == exam.classId)
+            student.id: student.fullName,
+      };
+      final studentIds = <String>{...studentsById.keys, ...bySubject.keys};
+
       return [
-        for (final studentId in bySubject.keys)
+        for (final studentId in studentIds)
           StudentExamResult(
             studentId: studentId,
-            studentName: names[studentId]!,
+            studentName:
+                studentsById[studentId] ?? names[studentId] ?? 'Student',
             curriculumType: exam.curriculumType,
             scores: [
               for (final subj in exam.subjects)

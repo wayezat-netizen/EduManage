@@ -274,13 +274,13 @@ class _ClassesPageState extends ConsumerState<ClassesPage> {
           'Class identity',
           subtitle: 'How this class appears across the school.',
         ),
-        const TextSpec(
-          'name',
-          'Class Name',
-          required: true,
-          hintText: 'e.g. Class 5 — Blue',
-        ),
         FieldRow([
+          const TextSpec(
+            'name',
+            'Class Name',
+            required: true,
+            hintText: 'e.g. Class 5 — Blue',
+          ),
           DropdownSpec(
             'sectionId',
             'Section',
@@ -314,14 +314,14 @@ class _ClassesPageState extends ConsumerState<ClassesPage> {
                 (row['id'] as String, row['full_name'] as String),
             ],
           ),
-        ]),
-        FieldRow([
           DropdownSpec(
             'totalWeekDays',
             'Total Week Days',
             required: true,
             items: [for (var d = 1; d <= 7; d++) (d, '$d')],
           ),
+        ]),
+        FieldRow([
           TextSpec(
             'capacity',
             'Class Capacity',
@@ -333,13 +333,13 @@ class _ClassesPageState extends ConsumerState<ClassesPage> {
               return (n == null || n <= 0) ? 'Enter a valid number' : null;
             },
           ),
+          const TextSpec(
+            'description',
+            'Description',
+            maxLines: 1,
+            hintText: 'Optional notes about this class.',
+          ),
         ]),
-        const TextSpec(
-          'description',
-          'Description',
-          maxLines: 3,
-          hintText: 'Optional notes about this class.',
-        ),
       ],
       initialValues: {
         'name': existing?.name ?? '',

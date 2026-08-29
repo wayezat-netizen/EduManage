@@ -1,4 +1,4 @@
-﻿import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../domain/entities/academic_year.dart';
 import '../../domain/repositories/academic_year_repository.dart';
@@ -6,21 +6,19 @@ import '../../domain/repositories/academic_year_repository.dart';
 /// Temporary offline mock — keeps academic years in memory instead of hitting Supabase.
 /// Data resets every time the app restarts.
 class MockAcademicYearRepository implements AcademicYearRepository {
-  /// Pre-populate the year selector so an administrator can create terms for
-  /// any school session from 1998-1999 through 2039-2040.
-  final List<AcademicYear> _years = List.generate(42, (index) {
-    final startYear = 1998 + index;
-    final endYear = startYear + 1;
-    return AcademicYear(
-      id: 'academic-year-$startYear',
+  /// The demo starts with the current school session only. Administrators can
+  /// add another year when the school needs it.
+  final List<AcademicYear> _years = [
+    AcademicYear(
+      id: 'academic-year-2026',
       schoolId: 'local-school-1',
-      name: '$startYear-$endYear',
-      startDate: DateTime(startYear, 7, 1),
-      endDate: DateTime(endYear, 6, 30),
-      isCurrent: startYear == 2026,
+      name: '2026-2027',
+      startDate: DateTime(2026, 7, 1),
+      endDate: DateTime(2027, 6, 30),
+      isCurrent: true,
       createdAt: DateTime.now(),
-    );
-  });
+    ),
+  ];
 
   @override
   Future<List<AcademicYear>> getAcademicYears() async {

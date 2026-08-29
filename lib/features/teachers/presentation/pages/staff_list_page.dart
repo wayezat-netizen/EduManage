@@ -37,32 +37,17 @@ class StaffListPage extends ConsumerStatefulWidget {
 class _StaffListPageState extends ConsumerState<StaffListPage> {
   static const _nonTeaching = NonTeachingPostOptions.values;
 
-  String _query = '';
-  String? _post;
-
   StaffView get _view => widget.view;
-
-  @override
-  void didUpdateWidget(covariant StaffListPage oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    // The router reuses this State when switching between the Teachers,
-    // Non-Teaching and Vacated routes — a filter left over from one view must
-    // not silently apply to the next.
-    if (oldWidget.view != widget.view) {
-      _query = '';
-      _post = null;
-    }
-  }
 
   (String, String, IconData) get _header => switch (_view) {
     StaffView.teaching => (
       'Teachers',
-      'Teaching staff — posts, subjects, privileges and status.',
+      '',
       Icons.people_alt_rounded,
     ),
     StaffView.nonTeaching => (
       'Staff (Non-Teaching)',
-      'Support staff — security, library, admin, hostel and more.',
+      '',
       Icons.groups_rounded,
     ),
     StaffView.vacated => (
@@ -82,14 +67,6 @@ class _StaffListPageState extends ConsumerState<StaffListPage> {
     StaffView.nonTeaching => s.isActive && _nonTeaching.contains(s.post),
     StaffView.vacated => !s.isActive,
     StaffView.all => true,
-  };
-
-  /// The post options offered by the filter — scoped to the current view so the
-  /// Teachers page never offers "GARDENER".
-  List<String> get _postOptions => switch (_view) {
-    StaffView.teaching => TeacherPostOptions.values,
-    StaffView.nonTeaching => NonTeachingPostOptions.values,
-    _ => StaffPostOptions.values,
   };
 
   String get _defaultPost => _view == StaffView.nonTeaching
@@ -120,29 +97,14 @@ class _StaffListPageState extends ConsumerState<StaffListPage> {
         emptyMessage: 'Add your first staff record to get started.',
         builder: (all) {
           final scoped = all.where(_matches).toList();
-          final filtered = scoped.where((s) {
-            final haystack = [
-              s.fullName,
-              s.post,
-              s.teacherSubject ?? '',
-              s.email ?? '',
-              s.phone ?? '',
-              _addressLine(s) ?? '',
-            ].join(' ').toLowerCase();
-            if (!haystack.contains(_query)) return false;
-            if (_post != null && s.post != _post) return false;
-            return true;
-          }).toList();
+          final filtered = scoped;
 
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _summary(scoped, all),
               const SizedBox(height: 24),
-              PageSection(
-                title: title,
-                subtitle: 'Search by name, post, subject or contact details.',
-                child: AppDataTable<Staff>(
+              AppDataTable<Staff>(
                   rows: filtered,
                   rowsPerPage: 12,
                   initialSortColumn: 0,
@@ -165,31 +127,7 @@ class _StaffListPageState extends ConsumerState<StaffListPage> {
                           label: const Text('Add Staff'),
                         )
                       : null,
-                  header: AppToolbar(
-                    search: AppSearchField(
-                      hintText: 'Search staff by name, post or contact…',
-                      onChanged: (v) =>
-                          setState(() => _query = v.trim().toLowerCase()),
-                    ),
-                    filters: [
-                      AppFilterDropdown<String>(
-                        label: 'Post',
-                        value: _post,
-                        allLabel: 'All posts',
-                        items: [for (final p in _postOptions) (p, p)],
-                        onChanged: (v) => setState(() => _post = v),
-                      ),
-                    ],
-                    trailing: [
-                      AppResultCount(
-                        shown: filtered.length,
-                        total: scoped.length,
-                        noun: 'record',
-                      ),
-                    ],
-                  ),
                   columns: _columns(),
-                ),
               ),
             ],
           );

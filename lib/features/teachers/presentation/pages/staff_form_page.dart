@@ -408,7 +408,7 @@ class _StaffFormViewState extends ConsumerState<StaffFormView> {
                                         setState(() => _post = v ?? _post),
                                   ),
                                   _dropdown<String?>(
-                                    label: 'Subject Taught (teaching staff)',
+                                    label: 'Subject Taught',
                                     value: _teacherSubject,
                                     icon: Icons.menu_book_rounded,
                                     hint: 'Not applicable',
@@ -529,6 +529,7 @@ class _StaffFormViewState extends ConsumerState<StaffFormView> {
                                   'Highest Qualification (short summary)',
                                   icon: Icons.workspace_premium_outlined,
                                   hint: 'e.g. MSc Computer Science',
+                                  accent: _P.teal,
                                 ),
                                 const SizedBox(height: 18),
                                 for (var i = 0; i < 2; i++) ...[
@@ -544,6 +545,7 @@ class _StaffFormViewState extends ConsumerState<StaffFormView> {
                                         'School / College / University',
                                         icon: Icons.account_balance_outlined,
                                         hint: 'Where they studied',
+                                        accent: _P.teal,
                                       ),
                                       const _Gap(),
                                       _pair(
@@ -553,6 +555,7 @@ class _StaffFormViewState extends ConsumerState<StaffFormView> {
                                           'Degree or Exam Name',
                                           icon: Icons.description_outlined,
                                           hint: 'e.g. BSc Computer Science',
+                                          accent: _P.teal,
                                         ),
                                         _text(
                                           _qualYear[i],
@@ -560,6 +563,7 @@ class _StaffFormViewState extends ConsumerState<StaffFormView> {
                                           icon: Icons.event_outlined,
                                           hint: 'e.g. 2019',
                                           keyboardType: TextInputType.number,
+                                          accent: _P.teal,
                                         ),
                                       ),
                                       const _Gap(),
@@ -602,6 +606,7 @@ class _StaffFormViewState extends ConsumerState<StaffFormView> {
                                         'Organization',
                                         icon: Icons.business_outlined,
                                         hint: 'Previous school or workplace',
+                                        accent: _P.amber,
                                       ),
                                       const _Gap(),
                                       _pair(
@@ -610,12 +615,14 @@ class _StaffFormViewState extends ConsumerState<StaffFormView> {
                                           _expPosition[i],
                                           'Position Held',
                                           icon: Icons.badge_outlined,
+                                          accent: _P.amber,
                                         ),
                                         _text(
                                           _expPeriod[i],
                                           'Period',
                                           icon: Icons.date_range_outlined,
                                           hint: 'e.g. 2018 - 2021',
+                                          accent: _P.amber,
                                         ),
                                       ),
                                     ],
@@ -640,14 +647,23 @@ class _StaffFormViewState extends ConsumerState<StaffFormView> {
                                   'Street Address',
                                   icon: Icons.home_outlined,
                                   hint: 'House number, street, area',
+                                  accent: _P.slate,
                                 ),
                                 const _Gap(),
                                 _pair(
                                   wide,
-                                  _text(_city, 'City',
-                                      icon: Icons.location_city_outlined),
-                                  _text(_country, 'Country',
-                                      icon: Icons.public_outlined),
+                                  _text(
+                                    _city,
+                                    'City',
+                                    icon: Icons.location_city_outlined,
+                                    accent: _P.slate,
+                                  ),
+                                  _text(
+                                    _country,
+                                    'Country',
+                                    icon: Icons.public_outlined,
+                                    accent: _P.slate,
+                                  ),
                                 ),
                               ],
                             ),
@@ -696,6 +712,7 @@ class _StaffFormViewState extends ConsumerState<StaffFormView> {
     int maxLines = 1,
     TextInputType? keyboardType,
     String? Function(String?)? validator,
+    Color accent = _P.primary,
     ValueChanged<String>? onChanged,
   }) {
     return _Labeled(
@@ -708,7 +725,7 @@ class _StaffFormViewState extends ConsumerState<StaffFormView> {
         onChanged: onChanged,
         style: const TextStyle(
             fontSize: 14.5, color: _P.ink, fontWeight: FontWeight.w500),
-        decoration: _inputDecoration(hint: hint, icon: icon),
+        decoration: _inputDecoration(hint: hint, icon: icon, accent: accent),
         validator: validator ??
             (required
                 ? (v) => (v == null || v.trim().isEmpty)
@@ -727,14 +744,8 @@ class _StaffFormViewState extends ConsumerState<StaffFormView> {
     bool required = false,
     String? hint,
     IconData? icon,
+    Color accent = _P.primary,
   }) {
-    // A stored value the option list doesn't offer would assert inside
-    // DropdownButton ("there should be exactly one item with value: …") and
-    // take the whole form down. Real records carry values this UI never wrote
-    // — a staff row whose privilege column holds a role, say — so an
-    // unrecognised value shows as unselected instead of crashing the page. It
-    // is left untouched in state, so saving an unrelated edit does not quietly
-    // rewrite it.
     final known = items.any((it) => it.$1 == value);
     return _Labeled(
       label: label,
@@ -742,10 +753,10 @@ class _StaffFormViewState extends ConsumerState<StaffFormView> {
       child: DropdownButtonFormField<T>(
         initialValue: known ? value : null,
         isExpanded: true,
-        icon: const Icon(Icons.expand_more_rounded, color: _P.muted),
+        icon: Icon(Icons.expand_more_rounded, color: accent),
         style: const TextStyle(
             fontSize: 14.5, color: _P.ink, fontWeight: FontWeight.w500),
-        decoration: _inputDecoration(hint: hint, icon: icon),
+        decoration: _inputDecoration(hint: hint, icon: icon, accent: accent),
         hint: hint == null ? null : Text(hint),
         items: [
           if (!required && null is T)
@@ -767,6 +778,7 @@ class _StaffFormViewState extends ConsumerState<StaffFormView> {
     required DateTime? value,
     required ValueChanged<DateTime?> onPick,
     bool required = false,
+    Color accent = _P.primary,
   }) {
     final text = value == null
         ? 'Select a date'
@@ -791,13 +803,13 @@ class _StaffFormViewState extends ConsumerState<StaffFormView> {
           padding: const EdgeInsets.symmetric(horizontal: 14),
           decoration: BoxDecoration(
             color: const Color(0xFFF8FAFD),
-            border: Border.all(color: _P.border),
+            border: Border.all(color: accent.withValues(alpha: 0.22)),
             borderRadius: BorderRadius.circular(12),
           ),
           child: Row(
             children: [
-              const Icon(Icons.calendar_today_rounded,
-                  size: 18, color: _P.muted),
+              Icon(Icons.calendar_today_rounded,
+                  size: 18, color: accent),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
@@ -809,7 +821,7 @@ class _StaffFormViewState extends ConsumerState<StaffFormView> {
                   ),
                 ),
               ),
-              const Icon(Icons.expand_more_rounded, color: _P.muted),
+              Icon(Icons.expand_more_rounded, color: accent),
             ],
           ),
         ),
@@ -817,7 +829,7 @@ class _StaffFormViewState extends ConsumerState<StaffFormView> {
     );
   }
 
-  InputDecoration _inputDecoration({String? hint, IconData? icon}) {
+  InputDecoration _inputDecoration({String? hint, IconData? icon, required Color accent}) {
     OutlineInputBorder border(Color c, [double w = 1]) => OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide(color: c, width: w),
@@ -832,13 +844,13 @@ class _StaffFormViewState extends ConsumerState<StaffFormView> {
           ? null
           : Padding(
               padding: const EdgeInsets.only(left: 12, right: 8),
-              child: Icon(icon, size: 18, color: _P.muted),
+              child: Icon(icon, size: 18, color: accent),
             ),
       prefixIconConstraints: const BoxConstraints(minWidth: 0, minHeight: 0),
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-      enabledBorder: border(_P.border),
-      border: border(_P.border),
-      focusedBorder: border(_P.primary, 1.6),
+      enabledBorder: border(accent.withValues(alpha: 0.22)),
+      border: border(accent.withValues(alpha: 0.22)),
+      focusedBorder: border(accent, 1.6),
       errorBorder: border(const Color(0xFFD92D20)),
       focusedErrorBorder: border(const Color(0xFFD92D20), 1.6),
     );
@@ -1137,15 +1149,6 @@ class _SectionCard extends StatelessWidget {
                           letterSpacing: 0.1,
                         ),
                       ),
-                      const SizedBox(height: 3),
-                      Text(
-                        subtitle,
-                        style: const TextStyle(
-                          fontSize: 12.6,
-                          height: 1.45,
-                          color: _P.muted,
-                        ),
-                      ),
                     ],
                   ),
                 ),
@@ -1282,6 +1285,7 @@ class _Pill extends StatelessWidget {
           border: Border.all(color: selected ? _P.primary : _P.border),
         ),
         child: Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
             Icon(
               selected

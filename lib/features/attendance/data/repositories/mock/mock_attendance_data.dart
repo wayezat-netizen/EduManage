@@ -133,6 +133,25 @@ Map<String, List<StudentAttendance>> seedRosters() {
     ];
   }
 
+  // Every demo class must be useful in the dashboard, CMR, and exam flows.
+  // Some hand-written rosters above predated the wider class catalogue and
+  // contained only two to seven pupils. Top those up to ten so selecting any
+  // class always opens a meaningful roster with marks, without changing live
+  // Supabase data.
+  for (final c in seedClasses) {
+    final students = map[c.id]!;
+    for (var i = students.length; i < 10; i++) {
+      final names = c.id.startsWith('g-') ? girlsNames : boysNames;
+      students.add(
+        _row(
+          'std-${c.id}-supplement-$i',
+          names[(c.id.hashCode + i) % names.length],
+          '${c.name.replaceAll("Class ", "").split(" ").first}-${i + 1}',
+        ),
+      );
+    }
+  }
+
   // Inject dynamically registered extra students
   for (final extra in additionalRosterStudents) {
     final list = map[extra.classId] ?? [];
