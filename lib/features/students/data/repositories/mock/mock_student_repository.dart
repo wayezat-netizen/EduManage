@@ -9,6 +9,7 @@ import '../../../../../core/persistence/json_box_store.dart';
 import '../../../../attendance/data/repositories/mock/mock_attendance_data.dart'
     as roster;
 import '../../../domain/entities/student.dart';
+import '../../../domain/entities/student_enrollment_import.dart';
 import '../../../domain/repositories/student_repository.dart';
 import '../../persistence/student_json.dart';
 import 'mock_student_data.dart';
@@ -98,6 +99,14 @@ class MockStudentRepository implements StudentRepository {
   }
 
   @override
+  Future<StudentEnrollmentImportResult> importEnrollment({
+    required String campus,
+    required List<StudentEnrollmentImportRow> rows,
+  }) => throw UnsupportedError(
+    'Connect and sign in to Supabase as an administrator before importing a campus roster.',
+  );
+
+  @override
   Future<void> updateStudent({
     required String id,
     required StudentInput input,
@@ -158,6 +167,12 @@ class MockStudentRepository implements StudentRepository {
       credentialSet: true,
     );
     await _store.put(_students[i]);
+  }
+
+  @override
+  Future<({int resetCount, int skippedCount, int failedCount})>
+  resetStudentPasswords({String? studentId, required String temporaryPassword}) {
+    throw UnsupportedError('Student passwords require a configured Supabase connection.');
   }
 
   @override

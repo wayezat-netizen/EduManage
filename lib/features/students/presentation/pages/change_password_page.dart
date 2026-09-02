@@ -1,12 +1,11 @@
-/// Change Password (audit §B.2) — resets a student's login by Roll Number, no
-/// old password required. MOCK ONLY: no password is ever stored or displayed
-/// (audit Part E #2 — never plaintext). Submitting marks the student's
-/// credentials as (re)set; real hashing lands with Supabase Auth in Phase 2.
+/// Admin-only password resets for existing student Auth accounts. Passwords
+/// travel only to the protected Edge Function and are never stored in Dart.
 library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/utils/password_strength.dart';
 import '../../../../core/widgets/widgets.dart';
 import '../controllers/student_providers.dart';
 
@@ -22,6 +21,7 @@ class _ChangePasswordPageState extends ConsumerState<ChangePasswordPage> {
   final _roll = TextEditingController();
   final _pass = TextEditingController();
   final _confirm = TextEditingController();
+  bool _isSubmitting = false;
 
   @override
   void dispose() {
@@ -41,34 +41,96 @@ class _ChangePasswordPageState extends ConsumerState<ChangePasswordPage> {
       AppSnackbar.error(context, 'No student found with roll number "$roll".');
       return;
     }
-    // Never store the password itself — just flag credentials as set.
+    setState(() => _isSubmitting = true);
     try {
-      await ref
+      final result = await ref
           .read(studentRepositoryProvider)
-          .setCredentials(id: match.first.id, username: match.first.username);
+          .resetStudentPasswords(
+            studentId: match.first.id,
+            temporaryPassword: _pass.text,
+          );
+      if (!mounted) return;
+      if (result.resetCount == 0) {
+        AppSnackbar.error(
+          context,
+          'This student has no provisioned login. Create their login first.',
+        );
+        return;
+      }
+      AppSnackbar.success(context, 'Password reset for ${match.first.fullName}.');
     } on UnsupportedError {
-      // The school database holds no credential columns — say so instead of
-      // failing with a raw error the operator can do nothing about.
       if (mounted) {
         AppSnackbar.error(
           context,
-          'Student logins are not stored on the school database, so this '
-          'reset cannot be recorded.',
+          'Connect to Supabase to reset a student password.',
         );
       }
       return;
     } catch (e) {
       if (mounted) AppSnackbar.error(context, 'Could not reset the password: $e');
       return;
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
     }
-    ref.invalidate(studentsProvider);
-    if (!mounted) return;
-    final name = match.first.fullName;
-    _formKey.currentState!.reset();
-    _roll.clear();
-    _pass.clear();
-    _confirm.clear();
-    AppSnackbar.success(context, 'Password reset for $name.');
+  }
+
+  Future<void> _resetAllProvisioned() async {
+    final passwordError = PasswordStrength.validate(_pass.text);
+    if (passwordError != null) {
+      AppSnackbar.error(context, passwordError);
+      return;
+    }
+    if (_pass.text != _confirm.text) {
+      AppSnackbar.error(context, 'Passwords do not match.');
+      return;
+    }
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Reset all student passwords?'),
+        content: const Text(
+          'Every provisioned student login in this school will receive this '
+          'temporary password and must change it at their next sign-in.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Reset all'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _isSubmitting = true);
+    try {
+      final result = await ref
+          .read(studentRepositoryProvider)
+          .resetStudentPasswords(temporaryPassword: _pass.text);
+      if (!mounted) return;
+      final details = [
+        '${result.resetCount} reset',
+        if (result.skippedCount > 0) '${result.skippedCount} without logins skipped',
+        if (result.failedCount > 0) '${result.failedCount} failed',
+      ].join('; ');
+      if (result.failedCount > 0) {
+        AppSnackbar.error(context, 'Password reset completed with issues: $details.');
+      } else {
+        AppSnackbar.success(context, 'Student passwords reset: $details.');
+      }
+      _pass.clear();
+      _confirm.clear();
+    } on UnsupportedError {
+      if (mounted) AppSnackbar.error(context, 'Connect to Supabase to reset student passwords.');
+    } catch (e) {
+      if (mounted) AppSnackbar.error(context, 'Could not reset passwords: $e');
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
+    }
   }
 
   @override
@@ -103,8 +165,7 @@ class _ChangePasswordPageState extends ConsumerState<ChangePasswordPage> {
                     controller: _pass,
                     required: true,
                     obscureText: true,
-                    validator: (v) =>
-                        v.length < 6 ? 'Min 6 characters' : null,
+                    validator: PasswordStrength.validate,
                   ),
                   const SizedBox(height: 16),
                   AppTextField(
@@ -119,7 +180,18 @@ class _ChangePasswordPageState extends ConsumerState<ChangePasswordPage> {
                   AppButton(
                     label: 'Reset Password',
                     icon: Icons.lock_reset_rounded,
-                    onPressed: _submit,
+                    loading: _isSubmitting,
+                    onPressed: _isSubmitting ? null : _submit,
+                    expand: true,
+                  ),
+                  const SizedBox(height: 12),
+                  AppButton(
+                    label: 'Reset All Provisioned Student Logins',
+                    icon: Icons.warning_amber_rounded,
+                    variant: AppButtonVariant.destructive,
+                    loading: _isSubmitting,
+                    onPressed: _isSubmitting ? null : _resetAllProvisioned,
+                    expand: true,
                   ),
                 ],
               ),

@@ -16,6 +16,7 @@ import '../../domain/entities/student.dart';
 import '../../domain/repositories/student_repository.dart';
 import '../controllers/student_providers.dart';
 import '../widgets/student_detail_dialog.dart';
+import '../widgets/student_enrollment_import_dialog.dart';
 import '../widgets/student_form_dialog.dart';
 
 class _ClassGroup {
@@ -89,6 +90,8 @@ class _StudentsOverviewPageState extends ConsumerState<StudentsOverviewPage> {
     // cannot be keyed to different ids.
     final liveClassSections =
         ref.watch(classSectionsProvider).valueOrNull ?? const <ClassSections>[];
+    final canImportEnrollment =
+        ref.watch(studentsAreRemoteProvider).valueOrNull ?? false;
     final filter = widget.statusFilter;
     final t = Theme.of(context).extension<AppTokens>()!;
 
@@ -128,12 +131,29 @@ class _StudentsOverviewPageState extends ConsumerState<StudentsOverviewPage> {
       // repository really inserts (it used to refuse, so the button was hidden
       // rather than left to fail).
       action: filter == null
-          ? FilledButton.icon(
-              onPressed: () => Navigator.of(
-                context,
-              ).push<void>(appPageRoute((_) => const StudentFormDialog())),
-              icon: const Icon(Icons.person_add_rounded),
-              label: const Text('Add Student'),
+          ? Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: canImportEnrollment
+                      ? () => showStudentEnrollmentImportDialog(context, ref)
+                      : null,
+                  icon: const Icon(Icons.upload_file_rounded),
+                  label: Text(
+                    canImportEnrollment
+                        ? 'Import CSV'
+                        : 'Import CSV (connect Supabase)',
+                  ),
+                ),
+                FilledButton.icon(
+                  onPressed: () => Navigator.of(
+                    context,
+                  ).push<void>(appPageRoute((_) => const StudentFormDialog())),
+                  icon: const Icon(Icons.person_add_rounded),
+                  label: const Text('Add Student'),
+                ),
+              ],
             )
           : null,
       child: Column(

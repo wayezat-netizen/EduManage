@@ -2,8 +2,9 @@
 // without a live Supabase connection by overriding the auth controller with a
 // signed-out fake.
 //
-// TODO(team): add feature tests per plan §9 (unit for use cases/repos/mappers,
-// widget for the design-system kit, integration for role flows, pgTAP for RLS).
+// The wider test plan covers unit tests for use cases/repos/mappers, widget
+// tests for the design-system kit, integration for role flows, and pgTAP RLS
+// tests.
 
 import 'package:edumanage/core/theme/app_themes.dart';
 import 'package:edumanage/features/auth/domain/entities/app_user.dart';

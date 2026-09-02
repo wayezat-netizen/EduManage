@@ -4,6 +4,7 @@
 import 'package:edumanage/core/theme/app_themes.dart';
 import 'package:edumanage/features/students/domain/entities/registration.dart';
 import 'package:edumanage/features/students/domain/entities/student.dart';
+import 'package:edumanage/features/students/domain/entities/student_enrollment_import.dart';
 import 'package:edumanage/features/students/domain/repositories/registration_repository.dart';
 import 'package:edumanage/features/students/domain/repositories/student_repository.dart';
 import 'package:edumanage/features/students/presentation/controllers/student_providers.dart';
@@ -52,6 +53,16 @@ class _RefusingRegistrations implements RegistrationRepository {
 class _EmptyStudents implements StudentRepository {
   @override
   Future<void> addStudent(StudentInput input) async {}
+
+  @override
+  Future<StudentEnrollmentImportResult> importEnrollment({
+    required String campus,
+    required List<StudentEnrollmentImportRow> rows,
+  }) async => const StudentEnrollmentImportResult(
+    inserted: 0,
+    skipped: 0,
+    sectionCount: 0,
+  );
 
   @override
   Future<void> deleteStudent(String id) async {}

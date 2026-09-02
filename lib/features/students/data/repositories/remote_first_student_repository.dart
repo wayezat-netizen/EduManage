@@ -12,6 +12,7 @@
 library;
 
 import '../../domain/entities/student.dart';
+import '../../domain/entities/student_enrollment_import.dart';
 import '../../domain/repositories/student_repository.dart';
 
 class RemoteFirstStudentRepository implements StudentRepository {
@@ -77,6 +78,13 @@ class RemoteFirstStudentRepository implements StudentRepository {
       (await _source()).addStudent(input);
 
   @override
+  Future<StudentEnrollmentImportResult> importEnrollment({
+    required String campus,
+    required List<StudentEnrollmentImportRow> rows,
+  }) async =>
+      (await _source()).importEnrollment(campus: campus, rows: rows);
+
+  @override
   Future<void> updateStudent({
     required String id,
     required StudentInput input,
@@ -105,6 +113,14 @@ class RemoteFirstStudentRepository implements StudentRepository {
   @override
   Future<void> setCredentials({required String id, String? username}) async =>
       (await _source()).setCredentials(id: id, username: username);
+
+  @override
+  Future<({int resetCount, int skippedCount, int failedCount})>
+  resetStudentPasswords({String? studentId, required String temporaryPassword}) async =>
+      (await _source()).resetStudentPasswords(
+        studentId: studentId,
+        temporaryPassword: temporaryPassword,
+      );
 
   @override
   Future<void> setLegacyHistory({

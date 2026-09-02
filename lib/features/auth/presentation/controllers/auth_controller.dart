@@ -207,7 +207,7 @@ class AuthController extends AsyncNotifier<AppUser?> {
   /// initials, profile menu). This updates local session state so the UI is
   /// interactive right now.
   ///
-  /// TODO (Supabase): once `AppConfig.isConfigured` is true, also persist
+  /// When `AppConfig.isConfigured` is true, this should also persist
   /// this to your `profiles` table / Supabase auth user, e.g.:
   ///   await ref.read(authRepositoryProvider).updateProfile(
   ///     fullName: fullName,

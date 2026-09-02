@@ -3,7 +3,8 @@
 /// The choice is persisted locally so it survives a restart — it used to be
 /// in-memory only, so every relaunch silently reverted the user's theme.
 ///
-/// TODO(team): once Supabase is wired, mirror this to `profiles.preferences` so
+/// Future enhancement: mirror this to `profiles.preferences` when Supabase is
+/// configured, so
 /// the choice follows the account across devices. The local value stays the
 /// source of truth for offline mode.
 library;

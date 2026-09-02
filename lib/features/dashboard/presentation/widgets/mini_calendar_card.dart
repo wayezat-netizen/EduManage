@@ -34,8 +34,8 @@ class _MiniCalendarCardState extends State<MiniCalendarCard> {
   late DateTime _visibleMonth;
   DateTime? _selectedEventDay;
 
-  // TODO: replace with a real school-calendar provider once that module
-  // exists; keys are 'yyyy-MM-dd'.
+  // Demo events until the school-calendar provider is available; keys use
+  // `yyyy-MM-dd`.
   static final Map<String, SchoolCalendarEvent> _events = {
     '2026-07-20': const SchoolCalendarEvent(
       title: 'Mid-Term Exams Begin',

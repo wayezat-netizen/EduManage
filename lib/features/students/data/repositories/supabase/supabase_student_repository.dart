@@ -31,6 +31,7 @@ library;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../domain/entities/student.dart';
+import '../../../domain/entities/student_enrollment_import.dart';
 import '../../../domain/repositories/student_repository.dart';
 import '../mock/mock_student_data.dart' show StudentStatus;
 
@@ -154,6 +155,19 @@ class SupabaseStudentRepository implements StudentRepository {
   }
 
   @override
+  Future<StudentEnrollmentImportResult> importEnrollment({
+    required String campus,
+    required List<StudentEnrollmentImportRow> rows,
+  }) async {
+    final data = await _client.rpc(
+      'import_enrolment_roster',
+      params: {'p_campus': campus, 'p_rows': [for (final row in rows) row.toJson()]},
+    );
+    if (data is! Map) throw StateError('Unexpected response from student import.');
+    return StudentEnrollmentImportResult.fromJson(Map<String, dynamic>.from(data));
+  }
+
+  @override
   Future<void> updateStudent({
     required String id,
     required StudentInput input,
@@ -182,6 +196,26 @@ class SupabaseStudentRepository implements StudentRepository {
   Future<void> setCredentials({required String id, String? username}) async {
     throw UnsupportedError(
       'Student login credentials are not stored on the school database.',
+    );
+  }
+
+  @override
+  Future<({int resetCount, int skippedCount, int failedCount})>
+  resetStudentPasswords({String? studentId, required String temporaryPassword}) async {
+    final response = await _client.functions.invoke(
+      'reset-student-passwords',
+      body: {
+        'temporaryPassword': temporaryPassword,
+        if (studentId != null) 'studentIds': [studentId],
+      },
+    );
+    final data = response.data;
+    if (data is! Map) throw StateError('Unexpected password-reset response.');
+    int count(String key) => (data[key] as num?)?.toInt() ?? 0;
+    return (
+      resetCount: count('resetCount'),
+      skippedCount: count('skippedCount'),
+      failedCount: count('failedCount'),
     );
   }
 

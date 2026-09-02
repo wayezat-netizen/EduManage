@@ -1,4 +1,5 @@
 import '../entities/student.dart';
+import '../entities/student_enrollment_import.dart';
 
 /// Fields an admission/edit form can supply. Grouped in a value object so the
 /// repository signature stays readable as the audit's field set grows (§B.2).
@@ -63,6 +64,12 @@ abstract class StudentRepository {
 
   Future<void> addStudent(StudentInput input);
 
+  /// Imports a validated enrolment roster through the admin-only server flow.
+  Future<StudentEnrollmentImportResult> importEnrollment({
+    required String campus,
+    required List<StudentEnrollmentImportRow> rows,
+  });
+
   /// Update the core (form-editable) fields of an existing student.
   Future<void> updateStudent({
     required String id,
@@ -83,6 +90,11 @@ abstract class StudentRepository {
   /// Mock-only: mark a student's login credentials as (re)set. No password is
   /// ever stored or returned (audit Part E #2).
   Future<void> setCredentials({required String id, String? username});
+
+  /// Resets existing Supabase Auth accounts. An empty [studentIds] is not
+  /// permitted; callers omit it to target every provisioned student account.
+  Future<({int resetCount, int skippedCount, int failedCount})>
+  resetStudentPasswords({String? studentId, required String temporaryPassword});
 
   /// Old Student Registration (audit §B.8): attach a legacy exam-history note.
   Future<void> setLegacyHistory({required String id, required String note});

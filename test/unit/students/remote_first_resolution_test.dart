@@ -6,6 +6,7 @@ import 'package:edumanage/features/students/data/repositories/remote_first_regis
 import 'package:edumanage/features/students/data/repositories/remote_first_student_repository.dart';
 import 'package:edumanage/features/students/domain/entities/registration.dart';
 import 'package:edumanage/features/students/domain/entities/student.dart';
+import 'package:edumanage/features/students/domain/entities/student_enrollment_import.dart';
 import 'package:edumanage/features/students/domain/repositories/registration_repository.dart';
 import 'package:edumanage/features/students/domain/repositories/student_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -25,6 +26,16 @@ class _FakeStudents implements StudentRepository {
 
   @override
   Future<void> addStudent(StudentInput input) async => added.add(input);
+
+  @override
+  Future<StudentEnrollmentImportResult> importEnrollment({
+    required String campus,
+    required List<StudentEnrollmentImportRow> rows,
+  }) async => StudentEnrollmentImportResult(
+    inserted: rows.length,
+    skipped: 0,
+    sectionCount: 0,
+  );
 
   @override
   Future<void> deleteStudent(String id) async {}

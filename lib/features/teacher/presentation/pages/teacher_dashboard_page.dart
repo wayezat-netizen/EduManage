@@ -629,7 +629,7 @@ class TeacherDashboardPage extends ConsumerWidget {
             height: 220,
             child: performance.when(
               loading: () => const Center(child: CircularProgressIndicator()),
-              error: (_, __) => Center(
+              error: (_, _) => Center(
                 child: Text('Could not load performance data',
                     style: TextStyle(color: t.gray, fontSize: 13)),
               ),
